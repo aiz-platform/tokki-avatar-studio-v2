@@ -95,7 +95,7 @@ def P(*parts, keep=(), wig=(), dip=0, label="", act=None, behind=False):
 # behind=True: the arms are drawn behind the legs, pelvis and torso from the frame they start to move till they are
 # back at the rest (at the rest they touch nothing, so the switch does not show). The frames go out as "behind".
 BEHIND_SPANS = {}
-BEHIND = {"upperL": -72, "foreL": -67, "upperR": 72, "foreR": 67}  # the lab's pose 뒷짐: the hands hidden behind the hips
+BEHIND = {"upperL": -66, "foreL": -67, "upperR": 66, "foreR": 67}  # the hands hidden behind the hips (at the lab's pose 뒷짐's 72 they stood out beside a robe or a long coat)
 
 
 def note_behind(m, spec, *weights):
