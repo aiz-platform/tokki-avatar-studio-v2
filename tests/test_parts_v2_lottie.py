@@ -1,5 +1,6 @@
 """The 리깅 테스트's frames made one Lottie (pipeline/parts_v2_lottie.py) and written by the studio's Lottie 내보내기."""
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -188,6 +189,28 @@ def test_a_union_lying_over_itself_is_put_right():
     assert abs(twice.area) == 920 and v2.area(twice) == 900
     got = v2.combine(twice, v2.to_path("M20 20H40V40H20Z", v2.IDENTITY), v2.PathOp.UNION)
     assert abs(got.area) == pytest.approx(1200, abs=0.5)
+
+
+def test_a_fold_all_but_along_a_sleeves_edge_is_joined_turned():
+    """궁금함's arm behind the back (top001): skia joins the two wrong at every size, and right once they are turned."""
+    def path(d):  # (as it is: path_segments would tidy the points, and skia then has no trouble)
+        p = v2.pathops.Path()
+        for verb, args in re.findall(r"([MLCZ])([^MLCZ]*)", d):
+            {"M": p.moveTo, "L": p.lineTo, "C": p.cubicTo, "Z": p.close}[verb](*map(float, args.split()))
+        return p
+    arm = path(
+        "M83.48635 147.14845C84.80965 142.45 89.55385 139.57674 94.50809 140.21504L93.01964 147.76064C93.30194 148.47545 93.4173 149.25948 "
+        "93.32446 150.06221C93.31239 150.16664 93.29742 150.26868 93.2783 150.37016L93.29887 150.37486L93.19877 150.72929L88.10797 168.6497"
+        "2L88.10075 168.67514C88.02609 168.94756 87.99223 169.22958 88.00034 169.51202C88.00869 169.80327 88.06155 170.09154 88.1571 170.36"
+        "679C88.25265 170.64204 88.38976 170.90106 88.56365 171.13484C88.73755 171.36862 88.9462 171.57442 89.18234 171.74509L87.56145 170."
+        "57361L86.59963 173.95934L81.6347 172.63004L76.66977 171.30074L83.09302 148.64684L83.06338 148.64294ZM81.63467 172.63014L81.63441 1"
+        "72.63094L78.6918 176.84514L78.56542 176.75389C78.14921 176.45337 77.78142 176.09093 77.47484 175.67915C77.16826 175.26738 76.92648"
+        " 174.81111 76.75791 174.32622C76.58935 173.84131 76.49596 173.33347 76.481 172.82031C76.46605 172.30717 76.52969 171.79474 76.6697"
+        "4 171.30084Z")
+    fold = path(
+        "M86.52544 174.04312L76.69217 171.41037L76.7439 171.21718L86.57716 173.84993Z")
+    assert v2.combine(arm, fold, v2.PathOp.UNION, must=False) is None
+    assert abs(v2.combine(arm, fold, v2.PathOp.UNION).area) == pytest.approx(343.334, abs=0.03)
 
 
 def test_a_motions_data_is_written_beside_the_lottie(server, tmp_path, monkeypatch):  # noqa: F811

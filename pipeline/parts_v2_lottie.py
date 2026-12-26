@@ -202,6 +202,11 @@ def combine(a, b, kind, must=True):
             if abs(expected - abs(got.area) / z / z) <= 0.02 + 0.002 * min(area_a, area_b):
                 return got.transform(1 / z, 0, 0, 1 / z, 0, 0)
     if must:
+        for turn in (0.03, 0.3, 1.1, 1.6):  # (edges all but along each other, a fold beside a sleeve: right once turned, as stroked's)
+            c, s = math.cos(turn), math.sin(turn)
+            got = combine(a.transform(c, s, -s, c, 0, 0), b.transform(c, s, -s, c, 0, 0), kind, must=False)
+            if got is not None:
+                return got.transform(c, -s, s, c, 0, 0)
         raise ValueError(f"{NOT_READ}: 도형을 자르는 계산이 맞지 않습니다")
     return None
 
