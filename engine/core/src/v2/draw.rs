@@ -1028,20 +1028,38 @@ impl<'a> Draw<'a> {
             return if shoe.over { vec![] } else if shoe.boot.is_some() { self.boot_under(s, TROUSERS_HEM, shoe, shoe.sides[s].clone()) } else { self.at(b, shoe.sides[s].clone()) };
         }
         if self.top.is_some() && el.role == Role::Shirt { return self.shirt(b) }
+        let mut out = if el.role == Role::Hand { self.hand_line(b) } else { vec![] };
         if let Some(to) = self.placed().and_then(|v| v.skin_to[s]).filter(|_| el.role == Role::Hand) {
             let k = &self.k.arms[s];
             let mut d = k.band(k.half - SKIN_IN, -60.0, to);
             d.extend(k.band(60.0, to - 0.01, 120.0));
-            return self.at(b, vec![clipped(Clip::of(Arc::new(d)), el.nodes.clone())]);
+            out.extend(self.at(b, vec![clipped(Clip::of(Arc::new(d)), el.nodes.clone())]));
+            return out;
         }
         if el.role == Role::Shoe {
             if let Some(hem) = self.legs().and_then(|l| l.bottom.hem[s]).filter(|h| *h != 0.0) {
                 return self.at(b, vec![at(&tr(self.shoe_out(s, self.k.sample_span[s], hem + HEM_LOW), 0.0), el.nodes.clone())]);
             }
         }
-        let mut out = self.at(b, el.nodes.clone());
+        out.extend(self.at(b, el.nodes.clone()));
         if let Some(shoe) = shoe.filter(|k| self.legs().is_none() && k.over && id == self.k.rig.sample_calf[s]) { out.extend(self.shoe_over(s, TROUSERS_HEM, shoe)) }
         out
+    }
+
+    /// handLine: a bare forearm or hand (or a glove alone, with no line of its own) over the other's, drawn before it:
+    /// the same line as a sleeve's in front
+    fn hand_line(&mut self, b: usize) -> Nodes {
+        let (s, o) = (side_of(b), 1 - side_of(b));
+        self.done.insert(("hand", s));
+        if !self.done.contains(&("hand", o)) { return vec![] }
+        let worn = |s: usize| {
+            let skin = self.k.rig.elements.iter().find(|e| e.role == Role::Hand && e.bone == Some(fore(s))).map_or(&[][..], |e| &e.nodes);
+            let glove = if self.placed().is_some_and(|v| v.line[fore(s)].is_empty()) { self.sleeve(fore(s)) } else { &[] };
+            skin.iter().chain(glove).cloned().collect::<Nodes>()
+        };
+        let mut line = vec![];
+        all_paths(&worn(s), &ID, &mut |p, m| line.push(Node::Path(Path { m: *m, paint: black(2.0 * BEHIND_LINE, 0.15), ..p.clone() })));
+        vec![clipped(clip_of(shapes(&worn(o), &self.w[fore(o)]).collect()), self.at(b, line))]
     }
 
     fn pants(&mut self, id: usize, b: usize, legs: &'a Legs) -> Nodes {

@@ -102,3 +102,4 @@ def test_the_page_makes_plays_and_saves_one(server):  # noqa: F811
     assert got["after"] == 1, got  # (there again once the page is opened anew)
     assert got["elbows"] == [], "an elbow turns over 50 degrees in one frame"
     assert got["sways"] == [True], "a swaying figure's feet leave the floor"
+    assert got["hands"] == {"folded": True}, "two hands together look one block"
