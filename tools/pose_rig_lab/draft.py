@@ -22,7 +22,7 @@ TOP_WITH = ["bottom/bottom001", "bottom/bottom005"]  # a draft top is checked wi
 FEET_WITH = ["bottom/bottom001", "bottom/bottom002", "bottom/bottom019", "bottom/bottom005"]  # ...shoes and socks with short, long and ankle trousers and a skirt...
 BOTTOM_WITH = ["top/top001", "shoes/shoes002"]       # ...a draft bottom with this top and the sample's shoes
 # 모션 점검's findings that hang on the outfit (motion_check.js MC_KINDS; the others are the motion's own, the same in any outfit)
-MOVE_KINDS = {"swap": "앞뒤가 튐", "hand": "숨은 손이 보임", "ankle": "발목 길이가 바뀜"}
+MOVE_KINDS = {"swap": "앞뒤가 튐", "hand": "숨은 손이 보임", "ankle": "발목 길이가 바뀜", "shape": "모양이 튐"}
 
 
 def lab_build():
@@ -103,7 +103,7 @@ def moves(key, page):
     import motion_check
     other = "top/top001" if key.startswith("bottom/") else "bottom/bottom001"
     return [{"kind": MOVE_KINDS[f["kind"]], "pose": f"{f['label']}@{f['frame']}", "at": f["at"], "with": other}
-            for _, found in motion_check.check([f"{key}+{other}"], page) for f in found if f["kind"] in MOVE_KINDS]
+            for _, found in motion_check.check([f"{key}+{other}"], page, shapes=True) for f in found if f["kind"] in MOVE_KINDS]
 
 
 def main(key, svg, out):

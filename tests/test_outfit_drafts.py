@@ -210,7 +210,7 @@ def test_an_upload_is_checked_in_the_motions_too_in_the_app_as_well(monkeypatch,
     assert old.read_text() != html, "the rule has moved"
     with ThreadPoolExecutor(2) as pool:
         none, found = pool.map(lambda page: draft.moves("bottom/bottom901", page), [now, old])
-    assert none == [] and {(f["kind"], f["with"]) for f in found} == {("발목 길이가 바뀜", "top/top001")}, (none, found)
+    assert none == [] and {(f["kind"], f["with"]) for f in found} == {("발목 길이가 바뀜", "top/top001"), ("모양이 튐", "top/top001")}, (none, found)  # (the shoe's edge, at once)
     spots = od.places(found)
     assert any(p["pose"].startswith("제자리 걷기@") for p in spots) and spots[0]["says"] == ["움직이다가 신발 위 발목이 길어지거나 짧아집니다"], spots
     monkeypatch.setenv("AVATAR_PAGE_RUNNER", json.dumps([str(ELECTRON), str(ROOT / "app")]))

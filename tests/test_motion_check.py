@@ -18,7 +18,8 @@ def node(script, *args):
 
 def test_a_motion_broken_on_purpose_is_found_and_a_calm_one_is_not():
     assert node("motion_check_faults.js") == {"calm": [], "jerk": ["speed"], "unrested": ["rest", "rest"], "swapped": ["swap"], "shown": ["hand"], "jumps": [],
-                                               "ankle": [], "ankleBefore": ["march", "dance_combo"]}
+                                               "ankle": [], "ankleBefore": ["march", "dance_combo"],
+                                               "shapes": {"knee": [["shape", "ok"]], "mended": [], "broken": [["shape", "fix", 6, 6]]}}
 
 
 def test_the_motions_shipped_have_nothing_to_mend():

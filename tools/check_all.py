@@ -66,7 +66,7 @@ PARTS = {"motions": "common", "acting": "common", "parts": "v1", "arm": "v1", "m
 OUTLINE_KINDS = {"꺾임": "kink", "턱": "step", "틈": "gap", "조각": "speck", "각진 곡선": "facet", "끊김": "apart", "맨살 선": "seam", "안쪽 꺾임": "inner", "무늬 빠짐": "lost", "피부 비침": "skin", "맨다리 틈": "legslit"}  # (outline_check's)
 ALL_KINDS = {"pop": "깜빡임", "jump": "급변", "rest": "시작·끝 자세", "arm": "몸 앞 팔", "mouth": "입 떨림",
              "parts": "의상 영역", "waist_gap": "허리 틈", "shoe_gap": "신발 틈", "top_out": "상의 조각", "bottom_out": "하의 조각", "shoe_out": "신발 조각", "skin_out": "살 조각", "belly_out": "배 위 하의", "arm_out": "팔 비침", "side_step": "옆선 턱",
-             "speed": "관절이 튐", "swap": "앞뒤가 튐", "hand": "숨은 손이 보임", "foot": "발이 들뜸", "ankle": "발목 길이가 바뀜",  # (motion_check.js's; its "rest" as above)
+             "speed": "관절이 튐", "swap": "앞뒤가 튐", "hand": "숨은 손이 보임", "foot": "발이 들뜸", "ankle": "발목 길이가 바뀜", "shape": "모양이 튐",  # (motion_check.js's; its "rest" as above)
              "changed": "기준과 다름", "nobase": "기준 없음", **{k: v for v, k in OUTLINE_KINDS.items()}}  # (as the 점검 tab names them)
 QUICK_PARTS = ["top/top005", "top/top011", "top/top013", "top/top021", "top/top025", "top/top029", "top/top034",
                "setup/setup011", "setup/setup018", "setup/setup019", "setup/setup033"]
@@ -120,7 +120,7 @@ def _same(a, b):
     if a["group"] in ("motions", "acting"):
         return all(a.get(k) == b.get(k) for k in ("motion", "sample", "frame", "message"))
     if a["group"] == "move":  # one motion's, whatever is worn
-        return a["motion"] == b["motion"]
+        return a["motion"] == b["motion"] and (a["kind"] != "shape" or math.dist(a["at"], b["at"]) <= COMBO_SAME)  # (shape: the outfit's)
     if a["group"] == "same":  # one outfit's, in all its poses: looked at and kept together
         return a["target"] == b["target"]
     if a["group"] == "combo":  # one place of a pose, whatever is worn: a rule of the page's draws them all
@@ -588,19 +588,20 @@ def run_outline(run, quick, workers, progress):
     return len(todo)
 
 
-def _move_job(items):
+def _move_job(items, shapes):
     sys.path.insert(0, str(ROOT / "tools" / "pose_rig_lab"))
     import motion_check
-    return list(motion_check.check(items))
+    return list(motion_check.check(items, shapes=shapes))
 
 
 def run_move(run, quick, workers, progress):
     """모션 v2: every v2 motion in each outfit (motion_check.js). What moves whatever is worn is one problem, not one an outfit."""
     todo = run.summary.get("items") or (QUICK_MOVE if quick else v2_outfits() + v2_setups())
-    parts, done = [p for i in range(0, len(todo), 6) if (p := todo[i:i + 6])], 0
+    size = 6 if quick else 2  # (모양이 튐, the full check's, takes half a minute an outfit and up to three)
+    parts, done = [p for i in range(0, len(todo), size) if (p := todo[i:i + size])], 0
     progress(0, len(todo), f"모션 v2: 옷 {len(todo)}벌 × 모든 v2 모션")
     with ProcessPoolExecutor(min(workers, len(parts))) as pool:
-        jobs = {pool.submit(_move_job, p): p for p in parts}
+        jobs = {pool.submit(_move_job, p, not quick): p for p in parts}
         for job in as_completed(jobs):
             done += len(jobs[job])
             progress(done, len(todo), f"모션 v2 {jobs[job][-1]}")

@@ -32,6 +32,18 @@ const PAGE = path.join(__dirname, '..', 'catalog', 'rig_test', 'index.html');
       }
       return wide;
     });
+    // 모양이 튐: a square coming on in the middle of a frame, and another in the same frame; a knee kept as it is; a mended outfit
+    out.shapes = await page.evaluate(async () => {
+      const got = {}, says = (r) => Object.values(r).map((f) => [f.kind, f.level, f.frame, f.value]), drawn = rigSvg;
+      wear({ top: 'top/top001', bottom: 'bottom/bottom008', shoes: '', socks: '' });
+      got.knee = says(await mcShapes(['stomp'])).map(([k, l]) => [k, l]);
+      wear(setupWorn('setup045'));
+      got.mended = says(await mcShapes(['wave']));
+      const y = (f) => motionAt(MOTIONS.hop, f).angles.upperL, [small, big] = [y(5.3), y(5.6)], up = y(6) > y(5) ? 1 : -1;
+      rigSvg = (st) => drawn(st) + ((st.angles.upperL - small) * up > 0 ? '<path fill="#00ff00" d="M20 20h1v1h-1z"/>' : '') + ((st.angles.upperL - big) * up > 0 ? '<path fill="#0000ff" d="M20 40h6v6h-6z"/>' : '');
+      try { got.broken = says(await mcShapes(['hop'])); } finally { rigSvg = drawn; }
+      return got;
+    });
     // the sample's shoe over its bare leg in every order, and as it was before that rule (rigSvg: SAMPLE_SHOE_TOP)
     const html = fs.readFileSync(PAGE, 'utf8'), old = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'motion_check_')), 'old.html');
     const unruled = html.replace('+ HEM_LOW > SAMPLE_SHOE_TOP) continue', '+ HEM_LOW > -1e9) continue');

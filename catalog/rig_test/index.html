@@ -5497,12 +5497,13 @@ const MC = {
   HAND: 8, HIDDEN: 6,   // lab, lab²: a hand held still behind the body, seen this much within HAND of its middle
   TILT: 4.7, LIFT: 3,   // degrees a planted foot tilts; lab a foot is off the floor by when it is lifted
   ANKLE: [1, 6],        // lab: a shoe begins this much higher or lower on its leg than in most frames (mended 2); more is the other foot passing
+  SHAPE: 2.5, ALIKE: 4,  // lab: an outfit's drawing changing at once (mended 2.5-11.5; under it nothing is seen); degrees between poses taken for one
   SEEN: 40,             // 0-1020: a pixel's change seen (a hand coming in over a cloth near its colour)
   SCALE: 2,
 };
 // looked at by the user and kept as they are: [motion, kind] -> why
 const MC_KEPT = { disco: { fast: "박자에 맞춰 탁 찌르는 동작이라 그대로 두기로 함" }, auto_sway: { foot: "발랄한 느낌이 좋아 그대로 두기로 함" }, auto_celebrate: { fast: "만세로 팔을 번쩍 드는 동작이라 그대로 두기로 함" } };
-const MC_KINDS = { speed: "관절이 튐", rest: "시작·끝 자세", swap: "앞뒤가 튐", hand: "숨은 손이 보임", foot: "발이 들뜸", ankle: "발목 길이가 바뀜" };
+const MC_KINDS = { speed: "관절이 튐", rest: "시작·끝 자세", swap: "앞뒤가 튐", hand: "숨은 손이 보임", foot: "발이 들뜸", ankle: "발목 길이가 바뀜", shape: "모양이 튐" };
 const MC_JOINT = { upperL: "왼쪽 위팔이", upperR: "오른쪽 위팔이", foreL: "왼쪽 팔꿈치가", foreR: "오른쪽 팔꿈치가", thighL: "왼쪽 허벅지가", thighR: "오른쪽 허벅지가", calfL: "왼쪽 무릎이", calfR: "오른쪽 무릎이", torso: "몸통이", pelvis: "골반이", head: "머리가" };
 const mcCanvas = document.createElement("canvas");
 mcCanvas.width = 200 * MC.SCALE; mcCanvas.height = 280 * MC.SCALE;
@@ -5670,15 +5671,73 @@ async function mcAnkles(keys) {
   }
   return out;
 }
-// (동작 이어 보기 is the poses shown one after another, not a motion to be used: left out)
-const mcKeys = () => Object.keys(MOTIONS).filter((k) => !MOTIONS[k].keys);
-// every motion in the outfit worn: [{motion, label, kind, level, frame, value, message, at?}], the worst first
-async function motionCheck(keys = mcKeys(), onStep = () => {}, moves = true, feet = true) {
-  const out = [], ankles = feet ? await mcAnkles(keys) : {};
+// what a knee lifted in long trousers and a striped sock's bands at the knee do, looked at and kept (2026-12-27): why, or null
+function mcShapeKept(a, b, at) {
+  const skin = bottomV2()?.skin, W = [a, b].map(mcDraws);
+  for (const sd of ["L", "R"]) {
+    if (!skin?.sideOut || skin.sideOut[sd].at(-1)[0] <= skin.sideKnee[sd]) continue;
+    const [up, turned] = [(w) => liftOfAt(w, skin, sd) > KNEE_LIFT, (w) => hipTurn(w, sd) >= LIFT_TURN].map((is) => is(W[0]) !== is(W[1]));
+    if (up && !turned) return "긴바지를 입고 다리를 빠르게 드는 순간이라 그대로 두기로 함";
+  }
+  return /^socks\/(setup052|socks004)$/.test($("outfitSocks").value) && at[1] > 190 ? "줄무늬 양말의 무릎은 그대로 두기로 함" : null;
+}
+// an outfit's drawing built another way from one instant to the next (a rule of the page's coming on), though the parts'
+// order is the same: {motion: finding}. Found by what the drawing is made of (its tags and colours), not by its picture:
+// each frame is only written, and drawn just where that changes. Half a minute an outfit, up to three: not in the page's
+// button nor the quick check
+async function mcShapes(keys, onStep = () => {}) {
+  const ids = new Map(), known = new Map(), seen = new Set(), tried = new Set(), out = {};
+  const built = (st) => {
+    const k = mcOrder(st) + JSON.stringify([st.angles, st.offsets, st.root]);
+    if (!known.has(k)) {
+      const s = [...mcBody(st).matchAll(/<(\/?[a-zA-Z]+)|(?:fill|stroke)="([^"]*)"/g)].map((m) => m[1] || (m[2].startsWith("url") ? "u" : m[2])).join();
+      if (!ids.has(s)) ids.set(s, ids.size);
+      known.set(k, ids.get(s));
+    }
+    return known.get(k);
+  };
+  const near = (st) => { const s = ruled(st); return mcOrder(s) + BONES.map((b) => Math.round((s.angles[b] || 0) / MC.ALIKE)).join() +
+    Object.entries(s.offsets || {}).filter(([b]) => b !== "head").map(([b, o]) => b + o.map((v) => Math.round(v / (MC.ALIKE / 2)))).join(); };
+  // (with its head: the neck's own edge is under it)
+  const whole = (st) => { const was = bodyOnly; bodyOnly = true; try { return mcPixels(rigSvg(st)); } finally { bodyOnly = was; } };
   for (const [i, key] of keys.entries()) {
     onStep(i, keys.length);
     await new Promise((r) => setTimeout(r, 0));
-    for (const f of [...(moves ? mcMoves(key) : []), ...await mcLayers(key), ...(ankles[key] ? [ankles[key]] : [])]) out.push({ motion: key, label: MOTIONS[key].label, ...f });
+    const at = (t) => motionAt(MOTIONS[key], t);
+    for (let f = 1; f <= motionEnd(MOTIONS[key]); f++) {
+      const two = [near(at(f - 1)), near(at(f))].sort().join(">");
+      if (seen.has(two)) continue;
+      seen.add(two);
+      const end = built(at(f));
+      // (every change within the frame: each looked at between 1/128 of a frame before it and after)
+      for (let from = f - 1, is = built(at(from)), n = 0; is !== end && n < 8; n++) {
+        let a = from, b = f;
+        for (let k = 0; k < 7; k++) { const h = (a + b) / 2; if (built(at(h)) === is) a = h; else b = h; }
+        const then = built(at(b)), pair = [is, then].sort().join(">");
+        from = b; is = then;
+        if (tried.has(pair)) continue;  // (shortcut: one rule coming on is drawn where first met, not in each pose; draw all of them if one is missed)
+        tried.add(pair);
+        const { side, at: where } = mcSquare(await whole(at(a)), await whole(at(b)));
+        if (side < MC.SHAPE) continue;
+        const kept = mcShapeKept(at(a), at(b), where), was = out[key];
+        if (was && (kept ? was.level !== "ok" || was.value >= side : was.level !== "ok" && was.value >= side)) continue;
+        out[key] = { kind: "shape", level: kept ? "ok" : side >= MC.POP ? "fix" : "look", frame: f, value: +side.toFixed(1), at: where.map((v) => +v.toFixed(1)),
+          message: `옷의 모양이 한 프레임에 폭 ${side.toFixed(1)}만큼 바뀝니다${kept ? `: ${kept}` : ""}` };
+      }
+    }
+  }
+  return out;
+}
+// (동작 이어 보기 is the poses shown one after another, not a motion to be used: left out)
+const mcKeys = () => Object.keys(MOTIONS).filter((k) => !MOTIONS[k].keys);
+// every motion in the outfit worn: [{motion, label, kind, level, frame, value, message, at?}], the worst first
+async function motionCheck(keys = mcKeys(), onStep = () => {}, moves = true, feet = true, shape = false) {
+  const out = [], ankles = feet ? await mcAnkles(keys) : {}, shapes = shape ? await mcShapes(keys, onStep) : {};
+  for (const [i, key] of keys.entries()) {
+    onStep(i, keys.length);
+    await new Promise((r) => setTimeout(r, 0));
+    const layers = await mcLayers(key), changed = shapes[key] && !layers.some((l) => l.kind === "swap" && Math.abs(l.frame - shapes[key].frame) <= 1) ? [shapes[key]] : [];
+    for (const f of [...(moves ? mcMoves(key) : []), ...layers, ...(ankles[key] ? [ankles[key]] : []), ...changed]) out.push({ motion: key, label: MOTIONS[key].label, ...f });
   }
   const rank = { fix: 0, look: 1, ok: 2 };
   return out.sort((a, b) => rank[a.level] - rank[b.level]);
