@@ -30,6 +30,9 @@ os.environ["AVATAR_USER_MOTIONS_DIR"] = _NO_USER_MOTIONS.name
 # studio server reads when it is imported (the maker's tests put it in a folder of their own each, too)
 _NO_IMPORTS = tempfile.TemporaryDirectory(prefix="avatar_motion_imports_")
 os.environ["AVATAR_MOTION_IMPORTS_DIR"] = _NO_IMPORTS.name
+# nor the 시안 and the memos kept on this Mac (outfit_drafts/): a work zip holds the memos
+_NO_DRAFTS = tempfile.TemporaryDirectory(prefix="avatar_outfit_drafts_")
+os.environ["AVATAR_OUTFIT_DRAFTS_DIR"] = _NO_DRAFTS.name
 
 
 @pytest.fixture(scope="session")

@@ -5,6 +5,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -26,3 +28,15 @@ def test_the_motions_shipped_have_nothing_to_mend():
     found = dict(motion_check.check(["top/top001", "setup/setup016", "setup/setup027", "bottom/bottom001", "bottom/bottom005"]))
     assert len(found) == 5
     assert [(o, f["motion"], f["message"]) for o, fs in found.items() for f in fs if f["level"] == "fix"] == []
+
+
+@pytest.mark.parametrize("app", ["", "1"])
+def test_the_card_checks_and_a_memo_is_kept_listed_and_opened(tmp_path, app):
+    from test_viewer import run_server
+    for url in run_server(tmp_path / "rigged", {"AVATAR_OUTFIT_DRAFTS_DIR": str(tmp_path / "drafts"), "AVATAR_APP": app, "AVATAR_DATA_DIR": str(tmp_path / "data") if app else ""}):
+        got = node("motion_check_page.js", url)
+    assert got["errors"] == []
+    assert "꼭 고칠 것 0" in got["checked"] and got["ok"] > 0
+    assert got["stopped"] == ["disco", None, True] and got["saved"].startswith("저장했습니다")
+    assert got["memos"] == [["모션 디스코 포인트 · 0.7초", "팔이 너무 빨라요 <b>"]]
+    assert got["opened"] == ["disco", 20, "팔이 너무 빨라요 <b>"] and got["done"] == "할 것 0개 · 처리함 1개"

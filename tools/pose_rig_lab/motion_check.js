@@ -231,7 +231,35 @@ $("btnMotionCheck").onclick = async () => {
     box.querySelectorAll(".mc-row").forEach((b) => b.onclick = () => showMotionAt(b.dataset.m, +b.dataset.f));
   } catch (e) { $("motionCheckState").textContent = "점검하지 못했습니다: " + e.message; } finally { btn.disabled = false; }
 };
-function showMotionAt(key, at) {
-  if (!MOTIONS[key]) return;
+// 메모: a word to the developer on the frame the motion is stopped at (the studio's 작업 ▾ → 메모 lists them: work.js)
+function showMotionAt(key, at, memo) {
+  if (!MOTIONS[key]) return;  // (a memo of a motion this studio has not)
   play(key); pause(); frame = Math.min(at, motionEnd(cur)); renderFrame();
+  if (memo != null) memoOpen(memo);
 }
+let memoAt = null;
+function memoOpen(text = "") {
+  pause(); frame = Math.round(frame); renderFrame();
+  memoAt = { motion: picked, label: cur.label, frame };
+  $("motionMemo").hidden = false; $("motionMemoAt").textContent = `${cur.label} ${(frame / 30).toFixed(1)}초`;
+  $("motionMemoText").value = text; $("motionMemoSays").textContent = "";
+  $("motionMemo").scrollIntoView({ block: "nearest" });
+}
+$("btnMotionMemo").onclick = async () => {
+  memoOpen();
+  const { motion, frame: f } = memoAt;
+  try {
+    const mine = (await (await fetch("/api/memos")).json()).find((m) => m.id === `motion/${motion}/${f}`);
+    if (mine && memoAt?.motion === motion && memoAt.frame === f && !$("motionMemoText").value) $("motionMemoText").value = mine.memo;
+  } catch { /* (written anew) */ }
+  $("motionMemoText").focus();
+};
+$("motionMemoSave").onclick = async () => {
+  const whole = $("outfitSetup").value, memo = $("motionMemoText").value.trim();
+  const worn = (whole ? [`${/^spitem/.test(whole) ? "spitem" : "setup"}/${whole}`] : ["outfitV2", "outfitV2Bottom", "outfitShoes", "outfitSocks"].map((id) => $(id).value)).filter((v) => /^[a-z]+\/[a-z]+\d{3}$/.test(v));
+  try {
+    const r = await fetch("/api/memos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...memoAt, worn, memo }) }), got = await r.json();
+    if (!r.ok) throw new Error(got.error);
+    $("motionMemoSays").textContent = memo ? "저장했습니다. 상단 「작업 ▾ → 메모」에 모입니다" : "메모를 지웠습니다";
+  } catch (e) { $("motionMemoSays").textContent = `저장하지 못했습니다: ${e.message}`; }
+};

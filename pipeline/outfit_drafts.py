@@ -176,9 +176,9 @@ def _item(key):
 
 
 def item_memos():
-    """GET /api/outfit-drafts/items: {"top/top001": how many memos}, the catalog's outfits with one."""
+    """GET /api/outfit-drafts/items: {"top/top001": how many memos not done yet}, the catalog's outfits with one."""
     return {f"{p.parent.name[:-3]}/{p.parent.name}": n for p in sorted((folder() / "catalog").glob("*/notes.json"))
-            if (n := len(json.loads(p.read_text())))}
+            if (n := sum(not m.get("done") for m in json.loads(p.read_text())))}
 
 
 def _info(path):
@@ -393,7 +393,7 @@ def note(body):
         if ok is not None:
             one.update(ok=ok, says=[s for p in _spots(at) if (p["pose"], p["with"]) == (pose, other) for s in p["says"]])
         if memo is not None:
-            one.update(memo=memo.strip(), worn=worn)
+            one.update(memo=memo.strip(), worn=worn, done=False)  # (처리함: memos.py)
         notes = [n for n in notes if n["ok"] or n["memo"]]
         if len(notes) > 200:
             raise ValueError("메모가 너무 많습니다")

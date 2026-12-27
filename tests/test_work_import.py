@@ -121,7 +121,7 @@ def test_apply_takes_the_new_and_the_copies_and_the_differences_only_when_chosen
                       "settings/motion_types.json": {"spitem001": "tub", "spitem002": "animal"},
                       "user_motions/u_hungry.json": record, "sets/couple.json": {**SET, "name": "다른 커플"}})
     got = studio_server.work_import_apply({"zip": zip64, "take": ["type/spitem002"]})
-    assert got["added"] == {"accessory": 1, "hair": 0, "type": 1, "outfit": 0, "motion": 1, "set": 1}
+    assert got["added"] == {"accessory": 1, "hair": 0, "type": 1, "outfit": 0, "motion": 1, "set": 1, "memo": 0}
     assert got["renamed"] == [{"group": "motion", "from": "u_hungry", "to": "u_hungry_2"},
                               {"group": "set", "from": "couple", "to": "couple-2"}]
     assert accessories.load(accessories.ACCESSORY_PARTS) == {"headwear029": EARS, "backitem004": WINGS}  # (mine kept)
@@ -154,7 +154,7 @@ def test_item_settings_of_another_catalog_version_are_left_out(here):
     assert states(plan) == {"accessory/backitem004": "skip", "hair/hair001": "skip", "type/spitem001": "new"}
     assert "카탈로그 버전이 달라" in plan["entries"][0]["note"]
     got = studio_server.work_import_apply({"zip": zip64, "take": ["accessory/backitem004"]})
-    assert got["added"] == {"accessory": 0, "hair": 0, "type": 1, "outfit": 0, "motion": 0, "set": 0}
+    assert got["added"] == {"accessory": 0, "hair": 0, "type": 1, "outfit": 0, "motion": 0, "set": 0, "memo": 0}
     assert not accessories.ACCESSORY_PARTS.exists() and here["jobs"] == []
 
 
@@ -406,7 +406,7 @@ def test_the_work_menu_exports_lists_and_imports_in_the_page(tmp_path, monkeypat
         assert done.returncode == 0, done.stderr[-3000:]
         got = json.loads(done.stdout)
     assert got["errors"] == [], got["errors"]
-    assert got["first"] == {"open": True, "items": ["작업 내보내기", "작업 가져오기…", "Lottie 다시 가져오기…"], "recent": ["아직 내보낸 것이 없습니다"]}
+    assert got["first"] == {"open": True, "items": ["작업 내보내기", "메모…", "작업 가져오기…", "Lottie 다시 가져오기…"], "recent": ["아직 내보낸 것이 없습니다"]}
     assert got["exportDialog"] == {"motions": [["u_hungry", True, "내 배고픔 · u_hungry"]],
                                    "groups": [["types", True, "스페셜 아이템 모션 타입"], ["sets", True, "세트 1개"]],
                                    "ok": False}, got["exportDialog"]

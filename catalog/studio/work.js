@@ -25,7 +25,7 @@
 
   const WORK_ZIP_MAX = 32 << 20;  // studio_server.WORK_IMPORT_ZIP_MAX
   const WORK_GROUP_TITLES = { accessory: "악세사리·바디템 모션 설정", hair: "헤어 모션 설정", type: "스페셜 아이템 모션 타입", outfit: "의상 조정 · 조각 수정",
-                              motion: "내가 만든 모션", set: "세트" };
+                              motion: "내가 만든 모션", set: "세트", memo: "메모" };
   const WORK_STATE_WORDS = { new: "새로 추가", same: "같아서 건너뜀", copy: "이름이 겹쳐 사본으로 추가",
                              differs: "내 것과 다름", skip: "가져올 수 없음" };
   let workImport = null;  // {zip: base64, plan} of the zip being asked about (the dialog open)
@@ -75,6 +75,41 @@
   document.addEventListener("click", (e) => { if (!$("work-menu").contains(e.target)) workMenuShut(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") workMenuShut(); });
 
+  // ---------------------------------------------------------------- 메모 (pipeline/memos.py): the designer's words to the
+  // developer, an outfit's pose or a motion's frame each, in one list: opened where it was written, marked 처리함
+  async function openMemos() {
+    workMenuShut();
+    try { renderMemos(await fetchJson("api/memos")); $("memos").hidden = false; }
+    catch (e) { toast(`메모를 읽지 못했습니다: ${e.message}`); }
+  }
+  function renderMemos(list) {
+    const open = list.filter((m) => !m.done).length;
+    $("memos-meta").textContent = list.length ? `할 것 ${open}개 · 처리함 ${list.length - open}개` : "아직 메모가 없습니다. 아이템의 「포즈별 보기 · 메모」나 모션(파츠 v2)의 「메모」에서 남깁니다.";
+    $("memos-body").replaceChildren(...list.map((m) => {
+      const row = workEl("div", "memo-row" + (m.done ? " done" : ""), null, { "data-id": m.id }), acts = workEl("div", "memo-acts");
+      const go = workEl("button", "", "열기", { type: "button" }), done = workEl("button", "", m.done ? "다시 할 것으로" : "처리함", { type: "button" });
+      go.onclick = () => { if (mode === "itemedit" && !itemEditLeaveOk()) return; $("memos").hidden = true; if (m.kind === "motion") openMotionMemo(m); else openDraft(m.target, null, "poses"); };
+      done.onclick = async () => {
+        try { renderMemos(await fetchJson("api/memos/done", workPost({ id: m.id, done: !m.done }))); readDrafts(); }
+        catch (e) { toast(`저장하지 못했습니다: ${e.message}`); }
+      };
+      acts.append(go, done);
+      row.append(workEl("b", "", m.kind === "motion" ? `모션 ${m.label} · ${(m.place / 30).toFixed(1)}초` : `옷 ${m.target} · ${m.place}`),
+                 workEl("div", "note", `입은 것: ${m.worn.join(", ") || "샘플"}`), workEl("p", "", m.memo), acts);
+      return row;
+    }));
+  }
+  // (the page of the 파츠 v2 motions may not be loaded yet: shown once it is)
+  function openMotionMemo(m) {
+    if (partsSystem !== "v2") setParts("v2");
+    setMode("motion");
+    const frame = $("motionv2-frame"), show = () => frame.contentWindow.showMotionAt?.(m.target, m.place, m.memo);
+    if (frame.contentWindow?.showMotionAt) show(); else frame.addEventListener("load", show, { once: true });
+  }
+  $("btn-memos").onclick = openMemos;
+  $("memos-close").onclick = () => { $("memos").hidden = true; };
+  $("memos").addEventListener("keydown", (e) => { if (e.key === "Escape") $("memos").hidden = true; });
+
   // ---------------------------------------------------------------- 작업 내보내기
   $("btn-export-work").onclick = async () => {
     if (workBusy) return;
@@ -102,7 +137,7 @@
     }
     const groups = [["catalog", "아이템 모션 설정", list.groups.catalog], ["types", "스페셜 아이템 모션 타입", list.groups.types],
                     ["outfits", "의상 조정 · 조각 수정", list.groups.outfits],
-                    ["sets", `세트 ${list.groups.sets}개`, list.groups.sets > 0]];
+                    ["sets", `세트 ${list.groups.sets}개`, list.groups.sets > 0], ["memos", `메모 ${list.groups.memos}개`, list.groups.memos > 0]];
     for (const [group, text, there] of groups) if (there) body.append(workExportTick({ "data-group": group }, text));
     if (!body.children.length) body.append(workEl("div", "note", "내보낼 작업이 없습니다."));
     workExportReady();
@@ -309,7 +344,7 @@
   };
   // 「가져왔습니다: 모션 2 · 세트 1 (사본 1개)」
   function workImportedText(got) {
-    const words = { accessory: "악세사리·바디템 설정", hair: "헤어 설정", type: "모션 타입", outfit: "의상 조정", motion: "모션", set: "세트" };
+    const words = { accessory: "악세사리·바디템 설정", hair: "헤어 설정", type: "모션 타입", outfit: "의상 조정", motion: "모션", set: "세트", memo: "메모" };
     const said = Object.entries(got.added).filter(([, n]) => n).map(([g, n]) => `${words[g]} ${n}`);
     if (!said.length) return "가져온 것이 없습니다";
     const notes = [...(got.renamed.length ? [`사본 ${got.renamed.length}개`] : []),
@@ -321,6 +356,7 @@
     if (got.added.set) { await loadServerSets(); renderSaved(); if (mode === "saved") renderSets(); }
     try { await refreshManifest(); } catch { /* the lists show it next time */ }
     if (mode === "motion") renderMotion();
+    if (got.added.memo) { readDrafts(); openMemos(); }
     if (got.added.motion) $("motionv2-frame").contentWindow?.refreshMade?.();  // (the 파츠 v2 list, when it was opened)
     if (mode === "edit") renderEdit();
     if (mode === "history") renderHistoryTab();

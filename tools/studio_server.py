@@ -107,6 +107,8 @@ API (JSON)
                               /confirm {"key", "v", "on"}: 확정, or taken back; /adopt {"key"} -> {"item"}: put in as the catalog's item
                               drawn the same (adopt_draft: git files written);
                               GET /memos?key=<key>: the memos and their drawings, a zip
+  GET  /api/memos             every memo, an outfit's or a motion's (pipeline/memos.py); POST {"motion", "label", "frame", "worn", "memo"}: one on
+                              a motion's frame; POST /done {"id", "done"}: 처리함
                               (the app: 404; GET /rig_test/index.html?draft=<key>&v=<version>: the page with it in)
   GET  /api/motion-v2         [the 파츠 v2 motions made by words (motion_v2.saved)]
   POST /api/motion-v2/create  {"request", "previous"?: the motion on show} -> 202 a job (the AI's queue): its "result" is
@@ -451,6 +453,7 @@ import item_plan  # noqa: E402
 import check_all  # noqa: E402
 import engine_package  # noqa: E402
 import face_channels  # noqa: E402
+import memos  # noqa: E402
 import local_settings  # noqa: E402
 import lottie_compat  # noqa: E402
 import lottie_release  # noqa: E402
@@ -996,7 +999,7 @@ def work_zip_file(today=None):
     raise ValueError(f"{day}: 오늘 작업 내보내기가 너무 많습니다")
 
 
-WORK_PICK_GROUPS = {"catalog": "catalog/", "types": "settings/", "outfits": "outfits/", "sets": "sets/"}  # a group picked -> its files' folder
+WORK_PICK_GROUPS = {"catalog": "catalog/", "types": "settings/", "outfits": "outfits/", "sets": "sets/", "memos": "memos/"}  # a group picked -> its files' folder
 
 
 def work_version():
@@ -1009,7 +1012,7 @@ def work_version():
 def work_export_list():
     """GET /api/export/work: what 작업 내보내기 can hold (work_files), for its dialog: {"motions": [{"name", "label"}] in the
     zip's order (label: the file's, "" when it has none or cannot be read), "groups": {"catalog": any item setting,
-    "types": the motion-type setting, "outfits": the outfits' values the app saved, "sets": how many}}."""
+    "types": the motion-type setting, "outfits": the outfits' values the app saved, "sets": how many, "memos": how many (memos.py)}}."""
     files = work_files(work_version())
     motions = []
     for name, path in files:
@@ -1023,7 +1026,7 @@ def work_export_list():
     return {"motions": motions, "groups": {"catalog": any(n.startswith("catalog/") for n, _ in files),
                                            "types": any(n.startswith("settings/") for n, _ in files),
                                            "outfits": any(n.startswith("outfits/") for n, _ in files),
-                                           "sets": sum(n.startswith("sets/") for n, _ in files)}}
+                                           "sets": sum(n.startswith("sets/") for n, _ in files), "memos": len(memos.listed())}}
 
 
 def work_pick(body):
@@ -1035,7 +1038,7 @@ def work_pick(body):
     if not isinstance(motions, list) or not all(isinstance(m, str) for m in motions):
         raise ValueError("motions: 모션 이름의 목록이어야 합니다")
     if not isinstance(groups, list) or not all(isinstance(g, str) and g in WORK_PICK_GROUPS for g in groups):
-        raise ValueError("groups: catalog, types, outfits, sets 중에서 고른 목록이어야 합니다")
+        raise ValueError("groups: catalog, types, outfits, sets, memos 중에서 고른 목록이어야 합니다")
     if not motions and not groups:
         raise ValueError("내보낼 것을 하나 이상 고르세요")
     return {"motions": motions, "groups": groups}
@@ -1074,6 +1077,8 @@ def export_work(today=None, pick=None):
             continue
         except OSError:
             raise ValueError(f"{name}을(를) 읽지 못했습니다") from None
+    if pick is None or "memos" in pick["groups"]:
+        contents.update(memos.for_zip())
     catalog = None if version is None else {"name": version.name, "version": version_number(version)}
     names = ["manifest.json", *contents]
     manifest = {"app": os.environ.get("APP_VERSION") or repository_commit(),
@@ -1106,7 +1111,7 @@ WORK_IMPORT_FILES_MAX = 2000       # files in it
 WORK_IMPORT_FILE_MAX = 16 << 20    # one file unpacked (a motion: USER_MOTION_BODY_MAX)
 WORK_IMPORT_TOTAL_MAX = 128 << 20  # all unpacked
 WORK_GROUPS = {"accessory": "악세사리·바디템 모션 설정", "hair": "헤어 모션 설정", "type": "스페셜 아이템 모션 타입", "outfit": "의상 조정 · 조각 수정",
-               "motion": "내가 만든 모션", "set": "세트"}
+               "motion": "내가 만든 모션", "set": "세트", "memo": "메모"}
 WORK_NOT_ZIP = "작업 zip이 아닙니다. 「작업 내보내기」로 만든 work-날짜_번호.zip을 골라 주세요"
 
 
@@ -1156,7 +1161,7 @@ def read_work_zip(raw):
                 raise ValueError(f"{info.filename[:80]}이(가) JSON이 아닙니다") from None
 
         work = {"manifest": None, "accessory": None, "hair": None, "types": None, "outfits": None, "reviewed": [], "motions": {},
-                "sets": {}, "skipped": []}
+                "sets": {}, "memos": [], "skipped": []}
         single = {"manifest.json": "manifest", "catalog/accessory_parts.json": "accessory",
                   "catalog/hair_motion.json": "hair", "settings/motion_types.json": "types",
                   "outfits/outfit_values.json": "outfits"}
@@ -1174,6 +1179,11 @@ def read_work_zip(raw):
                 work["motions"][stem] = read(info)
             elif folder == "user_motions" and stem and stem.startswith("v2/") and motion_v2.NAME.fullmatch(stem[3:]):
                 work["motions"][stem[3:]] = read(info)
+            elif name == "memos/memos.json":
+                got = read(info)
+                work["memos"] = got if isinstance(got, list) else []
+            elif name == "memos/메모.md":
+                pass  # (the same, to read)
             elif folder == "sets" and stem and SET_ID.fullmatch(stem):
                 work["sets"][stem] = read(info)
             else:
@@ -1307,6 +1317,7 @@ def work_import_plan(work):
         if here is None and (SETS_DIR / f"{set_id}.json").exists():
             here = {}  # (a file this studio cannot read: not replaced)
         entries.append(work_entry("set", key, shown, "new" if here is None else "same" if here == clean else "copy"))
+    entries += [work_entry("memo", f"memo/{key}", name, state, note) for key, name, state, note, _ in memos.against(work["memos"])]
     return {"manifest": {"app": str(manifest.get("app") or "")[:40], "made": str(manifest.get("made") or "")[:40]},
             "catalog": {"zip": zip_version, "current": current, "same": same_catalog},
             "entries": entries, "skipped": work["skipped"][:50]}
@@ -1459,6 +1470,10 @@ def work_import_apply(body):
         added["set"] += 1
         if got != set_id:
             renamed.append({"group": "set", "from": set_id, "to": got})
+    got_memos = {f"memo/{key}": m for key, *_, m in memos.against(work["memos"])} if picked("memo") else {}
+    for e in picked("memo"):
+        memos.take_in(got_memos[e["key"]])
+        added["memo"] += 1
     job = new_job(items, None, True, f"작업 가져오기: 아이템 {len(items)}개") if items else None
     gone = [r["name"] for r in replaced]  # (their pieces are of the motions trashed: deleted, made again by the designer)
     stale = [tuple(key.split("/", 1)) for key, entry in catalog_rig.load_manifest()["items"].items()
@@ -1838,7 +1853,7 @@ MOTION_POSTS = ("/api/motion-ai/settings", "/api/motion-create", "/api/motion-cr
                 "/api/joint-rules", "/api/rig-test/parts/check", "/api/rig-test/build", "/api/rig-test/export", "/api/rig-test/export-data", "/api/rig-test/avatar",
                 "/api/motion-v2/create", "/api/motion-v2/save", "/api/motion-v2/trash",
                 "/api/outfit-drafts", "/api/outfit-drafts/again", "/api/outfit-drafts/note", "/api/outfit-drafts/parts",
-                "/api/outfit-drafts/trash", "/api/outfit-drafts/confirm", "/api/outfit-drafts/adopt")
+                "/api/outfit-drafts/trash", "/api/outfit-drafts/confirm", "/api/outfit-drafts/adopt", "/api/memos", "/api/memos/done")
 CREATE_ACTIONS = ("create", "plan", "itemplan", "partcheck", "motionv2")  # the jobs that ask the AI: a queue of their own, one at a time
 CATALOG_POSTS = ("/api/catalogs/load", "/api/catalogs/switch", "/api/catalogs/delete")
 # the Mac app (see the head's last section): the features it leaves out, answered 404 (app_blocked) and not drawn by the page
@@ -6003,6 +6018,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json(local_settings.ai_settings())
         if path == "/api/outfit-drafts":
             return self.send_json(outfit_drafts.saved())
+        if path == "/api/memos":
+            return self.send_json(memos.listed())
         if path == "/api/outfit-drafts/items":
             return self.send_json(outfit_drafts.item_memos())
         if path == "/api/outfit-drafts/memos":
@@ -6194,6 +6211,7 @@ class Handler(SimpleHTTPRequestHandler):
                        "/api/rig-test/avatar": rig_test_avatar,
                        "/api/outfit-drafts/trash": outfit_drafts.trash, "/api/outfit-drafts/note": outfit_drafts.note,
                        "/api/outfit-drafts/confirm": outfit_drafts.confirm,
+                       "/api/memos": memos.save, "/api/memos/done": memos.set_done,
                        "/api/motion-v2/save": save_motion_v2, "/api/motion-v2/trash": trash_motion_v2,
                        "/api/export/work": lambda body: export_work(pick=work_pick(body)),
                        "/api/import/work/check": work_import_check, "/api/import/work": work_import_apply,
