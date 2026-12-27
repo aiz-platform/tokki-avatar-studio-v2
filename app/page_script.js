@@ -5,6 +5,7 @@
 // a Mac with the app needs neither Node nor Chrome, and the drawings are read by the same code. No window, no sign-in, no
 // studio server, and nothing kept: only these scripts, by name.
 const { app, BrowserWindow } = require('electron');
+const fs = require('fs');
 const Module = require('module');
 const os = require('os');
 const path = require('path');
@@ -40,13 +41,25 @@ function browser(end) {
   };
 }
 
+/** A folder of this process's own in `all`: three run at once for one drawing, and sharing one they broke each other's
+ *  cache and now and then one crashed. Chromium writes a little there as it ends, so the next one takes the ended ones' away. */
+function ownFolder(all) {
+  fs.mkdirSync(all, { recursive: true });
+  for (const pid of fs.readdirSync(all).filter((n) => /^\d+$/.test(n))) {
+    try { process.kill(Number(pid), 0); } catch (e) {
+      if (e.code === 'ESRCH') fs.rmSync(path.join(all, pid), { recursive: true, force: true, maxRetries: 2 });
+    }
+  }
+  return path.join(all, String(process.pid));
+}
+
 function run([name, args], scripts) {
   if (!SCRIPTS.includes(name)) {
     console.error(`${FLAG}: ${SCRIPTS.join(', ')}`);
     app.exit(2);
     return;
   }
-  app.setPath('userData', path.join(os.tmpdir(), 'avatar-page-script'));  // (not the running app's; one folder: Chromium writes a little there as it ends)
+  app.setPath('userData', ownFolder(path.join(os.tmpdir(), 'avatar-page-script')));  // (not the running app's)
   app.setActivationPolicy('prohibited');  // (nothing in the Dock)
   app.on('window-all-closed', () => { /* (close() ends it) */ });
   let ended = false;
@@ -65,4 +78,4 @@ function run([name, args], scripts) {
   require(script);
 }
 
-module.exports = { asked, run };
+module.exports = { asked, ownFolder, run };
