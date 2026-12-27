@@ -986,13 +986,13 @@ def test_every_moving_hair_hangs_on_the_hair_chain(catalog, item_rigs):
 
 def test_a_hair_pack_has_its_bending_layers_skinned(catalog, head_box, item_rigs):
     import hair_motion
-    pack = engine_bundle.hair_pack(catalog, "hair001", head_box)
+    pack = engine_bundle.hair_pack(catalog, "hair035", head_box)
     names = {l["name"] for l in pack["layers"]}
-    assert pack["item"] == "hair001" and names == {"front_hair", "core_hair", "back_hair"}
+    assert pack["item"] == "hair035" and names == {"front_hair", "core_hair", "back_hair"}
     for l in pack["layers"]:
         assert l["skinned"] and {f"{l['name']}_mid", f"{l['name']}_tip"} <= set(l["skinBones"]), l["name"]
         assert pack["bones"][f"{l['name']}_tip"]["parent"] == f"{l['name']}_mid"
-    _, rig, _, owned = item_rigs("hair", "hair001")
+    _, rig, _, owned = item_rigs("hair", "hair035")
     want = {p["name"]: (which, p["bone"], sp) for p, which, sp in hair_motion.chains_of(rig, owned, hair_motion.DEFAULT)}
     assert {c["layer"]: (c["part"], c["base"], c["span"]) for c in pack["chains"]} == want
     assert pack["bones"]["back_hair_mid"]["parent"] == want["back_hair"][1]
@@ -1031,7 +1031,7 @@ def test_the_motion_clips_carry_the_head_chain_on_the_spring_grid():
 
 def test_the_hair_values_are_the_with_hair_tracks(item_rigs):
     import hair_motion
-    _, rig, _, owned = item_rigs("hair", "hair001")
+    _, rig, _, owned = item_rigs("hair", "hair035")
     smile = engine_bundle.code_motion("smile")
     got = engine_bundle.hair_values(rig, owned, smile, hair_motion.DEFAULT)
     _, moved = hair_motion.with_hair(rig, owned, smile, hair_motion.DEFAULT)
@@ -1056,12 +1056,13 @@ def test_the_acting_hair_values_have_no_wind(item_rigs):
 
 def test_the_hair_package_swaps_the_bending_layers(tmp_path):
     cat = Catalog()
-    keys = [f"{s}/{i}" for s, i in cat.selected_items(BASIC)]
+    worn = {**BASIC, "hair": "hair035"}  # (bends in front and behind)
+    keys = [f"{s}/{i}" for s, i in cat.selected_items(worn)]
     engine_bundle.write_bundle(cat, keys, tmp_path, motions=())
     manifest, shared, packs = engine_bundle.load_bundle(tmp_path)
     hairs = engine_bundle.load_hair(tmp_path, manifest)
-    plain = engine_bundle.assemble(cat, manifest, shared, packs, BASIC)
-    bent = engine_bundle.assemble(cat, manifest, shared, packs, BASIC, hair=hairs)
+    plain = engine_bundle.assemble(cat, manifest, shared, packs, worn)
+    bent = engine_bundle.assemble(cat, manifest, shared, packs, worn, hair=hairs)
     order = lambda pkg: [f"{l['itemIndex']}:{l['name']}" for l in pkg["layers"]]
     assert order(bent) == order(plain)
     hair_index = next(i for i, it in enumerate(bent["items"]) if it["slot"] == "hair")

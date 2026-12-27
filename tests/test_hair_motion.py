@@ -113,16 +113,17 @@ def test_spans_read_from_the_catalog_match_the_rigs(catalog, item_rigs):
 def test_short_hair_has_nothing_to_bend(catalog):
     assert hair_motion.parts_of(hair_motion.catalog_points(catalog, "hair005")) == {}
     long = hair_motion.parts_of(hair_motion.catalog_points(catalog, "hair017"))
-    assert long["back"] == ["back_hair"] and "front_hair" in long["front"]
+    assert long == {"back": ["back_hair"]}  # (its front ends by the ears: it stays on the skin)
+    assert "front_hair" in hair_motion.parts_of(hair_motion.catalog_points(catalog, "hair035"))["front"]  # (long side locks)
 
 
 def test_the_moving_hairs_are_those_that_bend_and_are_not_turned_off(catalog, hairs):
     """The studio's 「모션」 badge on a hair (catalog_rig.store_info "hairMotion"): a hair too short to bend, or with
     every part it bends turned off, does not move; the others with their parts that move and how."""
     got = hair_motion.moving_hairs(catalog)
-    assert got["hair017"] == hair_motion.DEFAULT
-    assert "hair005" not in got and "hair012" not in got  # (too short to bend)
-    assert len(got) == 35, sorted(got)
+    assert got["hair035"] == hair_motion.DEFAULT and got["hair017"] == {"back": hair_motion.DEFAULT["back"]}
+    assert not {"hair003", "hair005", "hair012"} & set(got)  # (too short to bend)
+    assert len(got) == 14, sorted(got)
     hair_motion.save_settings("hair017", {"front": {"follow": "off"}, "back": {"follow": "strong", "wind": "weak"}})
     assert hair_motion.moving_hairs(catalog)["hair017"] == {"back": {"follow": "strong", "wind": "weak"}}
     hair_motion.save_settings("hair017", OFF)
@@ -130,8 +131,15 @@ def test_the_moving_hairs_are_those_that_bend_and_are_not_turned_off(catalog, ha
 
 
 # ---------------------------------------------------------------- how it moves
-def test_roots_stay_and_ends_rest_at_both_ends(item_rigs):
+def test_the_ends_do_not_swing_wider_than_the_head_nor_spring_in_a_jump(item_rigs):
     _, rig, _, owned = item_rigs("hair", "hair017")
+    for name, widest, step in (("tease", 23, 4), ("hop", 13, 7)):  # px: across, and in one frame (29 and 5, 17 and 13 before)
+        lag = tip_lag(rig, owned, MOTIONS[name], hair_motion.DEFAULT)
+        assert np.ptp(lag[:, 0]) < widest and np.hypot(*np.diff(lag, axis=0).T).max() < step, name
+
+
+def test_roots_stay_and_ends_rest_at_both_ends(item_rigs):
+    _, rig, _, owned = item_rigs("hair", "hair035")
     tease = MOTIONS["tease"]
     got_rig, got = hair_motion.with_hair(rig, owned, tease, hair_motion.DEFAULT)
     moved = 0.0
@@ -150,7 +158,7 @@ def test_the_given_rig_and_motion_are_not_changed(item_rigs):
     tease = MOTIONS["tease"]
     bones, skins, tracks = dict(rig.bones), dict(rig.skins), dict(tease.bones)
     got_rig, got = hair_motion.with_hair(rig, owned, tease, hair_motion.DEFAULT)
-    assert got_rig is not rig and got is not tease and "front_hair_mid" in got_rig.bones
+    assert got_rig is not rig and got is not tease and "back_hair_mid" in got_rig.bones
     assert rig.bones == bones and rig.skins == skins and tease.bones == tracks
     assert hair_motion.with_hair(rig, owned, tease, OFF) == (rig, tease)
     assert hair_motion.moves(hair_motion.DEFAULT) and not hair_motion.moves(OFF)
@@ -257,7 +265,7 @@ def test_wind_alone_does_not_bend_while_acting(item_rigs):
     got_rig, got = hair_motion.with_hair(rig, owned, MOTIONS["smile"], wind_only, wind=False)
     assert got_rig is rig and got is MOTIONS["smile"]
     assert hair_motion.chains_of(rig, owned, wind_only, wind=False) == []
-    assert len(hair_motion.chains_of(rig, owned, wind_only)) == 3
+    assert len(hair_motion.chains_of(rig, owned, wind_only)) == 1
 
 
 def test_live_compose_acting_turns_the_wind_off(monkeypatch, catalog, head_box, tmp_path):

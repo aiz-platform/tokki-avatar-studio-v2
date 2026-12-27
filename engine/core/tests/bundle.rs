@@ -304,11 +304,11 @@ fn face_data_the_rules_cannot_read_is_a_format_error() {
 #[test]
 fn the_bundle_reads_the_bending_hairs() {
     let bundle = Bundle::from_files(&common::bundle_files_with_hair()).unwrap();
-    for item in ["hair001", "hair028"] {
+    for (item, front) in [("hair035", true), ("hair028", false)] {  // (hair028: its front is too short to bend)
         let h = &bundle.hairs[item];
         assert_eq!(h.item, item);
         assert!(h.layers.iter().all(|l| l.skinned), "{item}");
-        assert!(h.chains.iter().any(|c| c.part == "front") && h.chains.iter().any(|c| c.part == "back"), "{item}");
+        assert!(h.chains.iter().any(|c| c.part == "front") == front && h.chains.iter().any(|c| c.part == "back"), "{item}");
         assert!(bundle.manifest.hair_settings.contains_key(item), "{item}");
     }
     assert_eq!(bundle.manifest.hair_rules.as_ref().unwrap().STEP, 0.25);

@@ -73,12 +73,12 @@ def test_a_hair_fragment_is_stale_when_its_settings_change(store, catalog, hair_
 
 def test_hair_follows_in_a_live_compose_before_it_is_made_again(store, catalog, head_box, hair_settings):
     import hair_motion
-    with hair_motion.overridden({"hair001": HAIR_OFF}):
-        catalog_rig.generate([("hair", "hair001")], ["tease"], catalog=catalog)
-    assert entry("hair/hair001")["motions"]["tease"]["own"] is False
+    with hair_motion.overridden({"hair035": HAIR_OFF}):
+        catalog_rig.generate([("hair", "hair035")], ["tease"], catalog=catalog)
+    assert entry("hair/hair035")["motions"]["tease"]["own"] is False
     tease = catalog_rig.all_motions()["tease"]
-    lottie, missing = catalog_rig.live_compose(catalog, {"hair": "hair001", "faceexpression": "faceexpression001-01"},
-                                               tease, head_box, {}, only=("hair", "hair001"))
+    lottie, missing = catalog_rig.live_compose(catalog, {"hair": "hair035", "faceexpression": "faceexpression001-01"},
+                                               tease, head_box, {}, only=("hair", "hair035"))
     assert missing == []
     front = next(l for l in lottie["layers"] if l.get("nm") == "front_hair")
     assert keyframed(front)
@@ -86,26 +86,26 @@ def test_hair_follows_in_a_live_compose_before_it_is_made_again(store, catalog, 
 
 def test_the_hair_under_a_hat_bends_by_the_front_settings(store, catalog, head_box, hair_settings):
     import hair_motion
-    catalog_rig.generate([("hair", "hair017")], ["tease"], catalog=catalog)
+    catalog_rig.generate([("hair", "hair035")], ["tease"], catalog=catalog)
     tease = catalog_rig.all_motions()["tease"]
-    selection = {"hair": "hair017", "headwear": "headwear004", "faceexpression": "faceexpression001-01"}
-    lottie, missing = catalog_rig.hair_preview(catalog, selection, "hair017", hair_motion.DEFAULT, tease, head_box, {},
+    selection = {"hair": "hair035", "headwear": "headwear004", "faceexpression": "faceexpression001-01"}
+    lottie, missing = catalog_rig.hair_preview(catalog, selection, "hair035", hair_motion.DEFAULT, tease, head_box, {},
                                                alone=True)
     names = [l.get("nm") for l in lottie["layers"] if l.get("ty") == 4]
     assert missing == [] and "core_hair" in names and "front_hair" not in names, names
     assert set(names) <= {"front_hair", "core_hair", "back_hair"}, names
     assert keyframed(next(l for l in lottie["layers"] if l.get("nm") == "core_hair"))
     off = {"front": {"follow": "off"}, "back": {"follow": "normal"}}
-    lottie, _ = catalog_rig.hair_preview(catalog, selection, "hair017", off, tease, head_box, {}, alone=True)
+    lottie, _ = catalog_rig.hair_preview(catalog, selection, "hair035", off, tease, head_box, {}, alone=True)
     assert not keyframed(next(l for l in lottie["layers"] if l.get("nm") == "core_hair"))
 
 
 def test_a_hair_preview_alone_has_only_the_hair(store, catalog, head_box, hair_settings):
     import hair_motion
-    catalog_rig.generate([("hair", "hair017")], ["tease"], catalog=catalog)
+    catalog_rig.generate([("hair", "hair035")], ["tease"], catalog=catalog)
     tease = catalog_rig.all_motions()["tease"]
-    lottie, missing = catalog_rig.hair_preview(catalog, {"hair": "hair017", "faceexpression": "faceexpression001-01"},
-                                               "hair017", hair_motion.DEFAULT, tease, head_box, {}, alone=True)
+    lottie, missing = catalog_rig.hair_preview(catalog, {"hair": "hair035", "faceexpression": "faceexpression001-01"},
+                                               "hair035", hair_motion.DEFAULT, tease, head_box, {}, alone=True)
     names = {l.get("nm") for l in lottie["layers"] if l.get("ty") == 4}
     assert missing == [] and names and names <= {"front_hair", "core_hair", "back_hair"}, names
 

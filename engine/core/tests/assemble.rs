@@ -41,8 +41,11 @@ fn the_assembly_with_hair_is_the_pipelines() {
             wb.sort();
             assert_eq!(got.into_iter().cloned().collect::<Vec<_>>(), wb, "{id} {}", item.item);
         }
-        assert!(!scene.hair.is_empty(), "{id}");
-        bent += 1;
+        // (none bends under a hat that hides the back hair of a short front: sleeveless)
+        let bends = want["layers"].as_array().unwrap().iter()
+            .any(|l| l["skinBones"].as_array().is_some_and(|b| b.iter().any(|b| b.as_str().unwrap().ends_with("hair_mid"))));
+        assert_eq!(!scene.hair.is_empty(), bends, "{id}");
+        bent += bends as usize;
     }
     assert!(bent >= 2, "only {bent} combinations with a bending hair");
 }

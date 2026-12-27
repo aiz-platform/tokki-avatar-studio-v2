@@ -66,6 +66,10 @@ fn the_spring_is_the_pipelines() {
     let (mut worst, mut n, mut files) = (0.0f64, 0usize, 0usize);
     for (m, c) in motion_cases() {
         let scene = assemble(&bundle, &selection(&common::combo(&c)));
+        if scene.hair.is_empty() {  // (its hat hides the back hair, the one that bends)
+            assert_eq!(c, "sleeveless");
+            continue;
+        }
         let clips = &bundle.motions[&m];
         let clip = &clips.clips[clips.types[&scene.motion_type]];
         let frames = clips.frames - 1;
@@ -92,9 +96,9 @@ fn the_spring_is_the_pipelines() {
         files += 1;
     }
     println!("{files} motions x combinations, {n} values: worst {worst:.2e} px");
-    // every code motion on every test combination whose hair bends (engine_bundle.hair_combos: 8 of them)
+    // every code motion on every test combination whose hair bends (engine_bundle.hair_combos: 8 of them, less the sleeveless)
     let motions = bundle.manifest.motions.len();
-    assert!(motions >= 37 && files >= motions * 8, "only {files} cases of {motions} motions");
+    assert!(motions >= 37 && files >= motions * 7, "only {files} cases of {motions} motions");
 }
 
 /// A fixed motion played by the engine (play_motion, then seek a frame at a time): its hair bones are the pipeline's.
@@ -105,6 +109,10 @@ fn a_played_motion_bends_the_hair_as_the_pipeline() {
     for (m, c) in motion_cases() {
         let scene = assemble(&bundle, &selection(&common::combo(&c)));
         let shown: Vec<String> = scene.hair.iter().flat_map(|h| h.chains.iter().map(|c| c.layer.clone())).collect();
+        if scene.hair.is_empty() {  // (its hat hides the back hair, the one that bends)
+            assert_eq!(c, "sleeveless");
+            continue;
+        }
         let mut e = AvatarEngine::new(&bundle, &selection(&common::combo(&c))).unwrap();
         e.play_motion(&m, 0.0, 0.0).unwrap();
         let frames = bundle.motions[&m].frames;
@@ -127,7 +135,7 @@ fn a_played_motion_bends_the_hair_as_the_pipeline() {
 #[test]
 fn the_spring_worked_out_in_pieces_is_the_same() {
     let bundle = Bundle::from_files(&common::bundle_files_with_hair()).unwrap();
-    let sel = selection(&common::combo("basic"));
+    let sel = selection(&common::combo("gloves"));  // (its hair bends in front and behind)
     let frames = bundle.motions["smile"].frames - 1;
     let mut step = AvatarEngine::new(&bundle, &sel).unwrap();
     step.play_motion("smile", 0.0, 0.0).unwrap();

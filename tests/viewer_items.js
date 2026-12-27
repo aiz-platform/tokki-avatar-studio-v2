@@ -216,7 +216,7 @@ const openTab = require('./open_tab');
       realign: { 'hair/hair017': reason } }; renderEdit(); }, REASON);
     const seenPreviews = await page.evaluate(() => window.__previews.length);
     await (await (await cellOf('hair017')).$('.cell-open')).click();
-    await page.waitForFunction(() => [...document.querySelectorAll('#items-card .plan-item-head > b')].some((b) => b.textContent.startsWith('앞머리')));
+    await page.waitForFunction(() => [...document.querySelectorAll('#items-card .plan-item-head > b')].some((b) => b.textContent.startsWith('뒷머리')));
     await page.waitForFunction((n) => window.__previews.length > n, {}, seenPreviews);
     out.hair = await page.evaluate(() => ({
       item: document.getElementById('itemedit-item').textContent, del: document.getElementById('btn-itemedit-delete').checkVisibility(),

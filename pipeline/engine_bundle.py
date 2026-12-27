@@ -1129,7 +1129,7 @@ def fixture_combos(catalog):
     alias = next(k for k, v in sorted(catalog_rig.shared_rigs(catalog).items()) if v == f"faceexpression/{face}")
     combos["coloring"] = {**combos["basic"], "faceexpression": alias.split("/", 1)[1]}
     combos["mask"] = {**combos["basic"], "faceitem": "faceitem015"}  # (over the eyes: catalog/fixes.json coversEyes)
-    combos["front"] = {**combos["basic"], "hair": "hair002"}  # (a hair only the front of which bends)
+    combos["front"] = {**combos["basic"], "hair": "hair023"}  # (a hair only the front of which bends)
     combos["wind"] = {**combos["basic"], "hair": "hair004"}  # (its wind blown: catalog/hair_motion.json)
     return combos
 

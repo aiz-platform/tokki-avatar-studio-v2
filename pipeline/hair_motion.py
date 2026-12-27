@@ -1,7 +1,7 @@
 """Hair that bends at its ends: the roots stay on the head, the ends follow it a beat late and settle (follow), and a
 gust of wind may blow them once a motion (wind). docs/item-motion.md has the rules; the 「헤어」 tab edits them.
 
-Each hair layer (PARTS: the front's and the back's) whose drawing hangs MIN_HANG px or more
+Each hair layer (PARTS: the front's and the back's) whose drawing hangs its part's MIN_HANG px or more
 below its root line gets two bones under its own (<part>_mid at the root line, <part>_tip halfway down, on the mid)
 and a skin: weight 0 above the root line, blending into the mid bone down to the middle of what hangs, then into
 the tip bone at its lowest point. The bones only move (no turn: a side lock is not lifted). Their tracks are worked
@@ -35,7 +35,7 @@ from svg_to_lottie import bezier_points, load_svg_paths, parse_d
 ROOT = Path(__file__).resolve().parent.parent
 HAIR_MOTION = Path(os.environ.get("AVATAR_HAIR_MOTION") or catalog_store.settings_path("hair_motion.json"))
 HAIR_SLOT = "hair"
-VERSION = 1  # what the fragments of a hair are made with: raised when how it moves changes (they go stale)
+VERSION = 2  # what the fragments of a hair are made with: raised when how it moves changes (they go stale)
 
 # core_hair: the front hair under a hat; deco_hair: its side locks; back_deco_hair: the back hair under a hat
 PARTS = {"front": ("front_hair", "core_hair", "deco_hair"), "back": ("back_hair", "back_deco_hair")}
@@ -47,15 +47,17 @@ DEFAULT = {"front": {"follow": "normal", "wind": None}, "back": {"follow": "norm
 
 # where it bends (canvas px of 545 x 763; the sample face every hair is rigged with)
 FACE_BOX = (146.0, 150.0, 391.0, 392.0)
-MIN_HANG = 30              # px a layer must hang below its root line to bend (shorter: it stays as drawn)
+# px a layer must hang below its root line to bend (shorter: it stays as drawn). The front's: past the ears (a short
+# cut's sideburns, 114 at most, lie on the skin: bent, they slid over the ear and the cheek; the shortest bob hangs 131)
+MIN_HANG = {"front": 120, "back": 30}
 FRONT_ROOT = 0.25          # the front's root line: the face's top + this share of its height (the forehead)
 BACK_ROOT = (0.1, 0.5)     # the back's: below this share of the layer's own height, and of the face's
 # how it follows (the values of the spike the user picked, build/hair_spike)
 REACH = {"front": 0.07, "back": 0.08}   # the furthest sideways, x what hangs below the root line x where the point is
-LIFT = (0.05, 0.02)                     # the furthest lift up / stretch down, likewise
+LIFT = (0.02, 0.015)                    # the furthest lift up / stretch down, likewise (0.05: it shrank and sprang back in a jump)
 SWING = {"front": 14, "back": 20}       # frames of one free swing; the end swings TIP_SLOWER times slower
 TIP_SLOWER = 1.3
-DAMPING = 0.3
+DAMPING = 0.55  # (0.3: the ends swung wider than the head itself)
 SETTLE = 10                             # the last frames eased to rest
 STEP, PROBE = 0.25, 0.5                 # frames: the spring's step, the head's acceleration measured over +-PROBE
 # the gust: in over WIND_SPAN[0..1], out over [2..3] of the motion's length; flutter period and share; lift; the
@@ -175,7 +177,7 @@ def part_of(layer_key):
 
 def span(layer_key, points):
     """{"root": the root line's y, "bottom": the lowest y, "x": the middle's x, "hang": bottom - root} of a hair
-    layer's points (canvas px), or None when it hangs less than MIN_HANG below its root line (or is no hair layer)."""
+    layer's points (canvas px), or None when it hangs less than its part's MIN_HANG below its root line (or is no hair layer)."""
     part = part_of(layer_key)
     pts = np.asarray(points, float).reshape(-1, 2)
     if part is None or not len(pts):
@@ -186,7 +188,7 @@ def span(layer_key, points):
         root = face_top + FRONT_ROOT * face_h
     else:
         root = max(top + BACK_ROOT[0] * (bottom - top), face_top + BACK_ROOT[1] * face_h)
-    if bottom - root < MIN_HANG:
+    if bottom - root < MIN_HANG[part]:
         return None
     return {"root": root, "bottom": bottom, "x": float(pts[:, 0].min() + pts[:, 0].max()) / 2, "hang": bottom - root}
 

@@ -262,10 +262,10 @@ def test_an_items_plan_card_is_used_in_chrome(store, tmp_path):  # noqa: F811
     assert out["versions"] == {"top001": "v2", "top002": "v2", "bottom002": "v2", "bottom012": "v2"}, out["versions"]  # (every top and bottom)
     assert out["hairPrice"]["hair017"] not in ("v1", "v2", None), out["hairPrice"]
     # 헤어: its editor on the avatar with a motion to preview it in, what it does and why it is to realign
-    assert out["hair"] == {"item": "헤어 · hair017저장된 움직임: 앞머리 따라 출렁 보통 · 뒷머리 따라 출렁 보통"
+    assert out["hair"] == {"item": "헤어 · hair017저장된 움직임: 뒷머리 따라 출렁 보통"
                                    f"다시 맞춰야 함 {reason}", "del": True,
                            "pressed": "edit", "motionBox": True, "motion": "tease", "alone": False,
-                           "titles": ["앞머리 · 따라 출렁", "뒷머리 · 따라 출렁"]}, out["hair"]
+                           "titles": ["뒷머리 · 따라 출렁"]}, out["hair"]
 
 
 def test_every_tab_opens_without_a_script_error(store, tmp_path):  # noqa: F811
