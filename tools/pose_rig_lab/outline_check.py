@@ -660,7 +660,7 @@ def overlay_svg(drawn, result, box):
 def poses_of(page, item):
     tools = ROOT / "tools"
     r = subprocess.run([*page_script("outline_poses.js"), str(page), item],
-                       cwd=tools, capture_output=True, text=True, check=True)
+                       cwd=tools, capture_output=True, text=True, errors="replace", check=True)  # (the app's Chromium logs bytes that are no text)
     out = json.loads(r.stdout)
     if out["errors"]:
         raise RuntimeError(f"{item}: the page failed: {out['errors']}")

@@ -288,7 +288,7 @@ def make(key, v, progress, popen=subprocess.Popen):
         progress(0, 2, "움직이는 조각으로 바꾸는 중")
         proc = popen([sys.executable, str(ROOT / "tools" / "pose_rig_lab" / "draft.py"),
                       f"{json.loads((at.parent / 'draft.json').read_text())['slot']}/{key}", str(at / "drawing.svg"), str(at)],
-                     cwd=str(ROOT), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                     cwd=str(ROOT), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace")
         for line in proc.stdout:
             if line.strip() == "converted":
                 progress(1, 2, "모든 포즈에서 점검하는 중")

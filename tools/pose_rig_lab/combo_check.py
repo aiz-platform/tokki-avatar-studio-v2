@@ -249,7 +249,7 @@ def drawn(item, wanted, page=PAGE):
     """The figure as the page draws it, for each (bottom, pose) of `wanted`: {(bottom, pose): svg markup}."""
     r = subprocess.run([*page_script(POSES_JS.name), str(page), "shoes/" if item == SAMPLE_SHOES else item,
                         json.dumps(sorted({b for b, _ in wanted})), json.dumps(sorted({p for _, p in wanted}), ensure_ascii=False), str(SCALE), str(FROM), "", "drawn"],
-                       cwd=ROOT / "tools", capture_output=True, text=True, check=True)
+                       cwd=ROOT / "tools", capture_output=True, text=True, errors="replace", check=True)  # (as outline_check.poses_of)
     rows = map(json.loads, r.stdout.splitlines())
     return {(row["bottom"], row["pose"]): row["drawn"] for row in rows if (row["bottom"], row["pose"]) in wanted}
 

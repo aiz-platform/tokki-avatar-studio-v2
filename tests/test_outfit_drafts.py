@@ -469,3 +469,15 @@ def test_a_draft_is_looked_at_in_every_pose(store, tmp_path, drafts):  # noqa: F
                               "ok": True, "cell": "<b>셔츠</b>시안반영 대기메모 1", "again": True}, out["confirm"]
     assert out["moves"] == {"worn": "top/top901", "name": "<b>셔츠</b>", "playing": "st_idle", "rules": False, "own": [False, True]}, out["moves"]
     assert "<script>" in out["refused"] and out["kept"] == 1, out
+
+
+def test_a_log_that_is_no_text_does_not_lose_the_check(monkeypatch):
+    """The Mac app's Chromium writes bytes that are not UTF-8 to its log: what was found is still read (2026-12-27)."""
+    import combo_check
+    import outline_check
+    says = "import sys; sys.stderr.buffer.write(b'log \\xc7 x'); print({!r})"
+    runner = lambda out: lambda _: [sys.executable, "-c", says.format(out)]  # noqa: E731
+    monkeypatch.setattr(outline_check, "page_script", runner('{"errors": [], "poses": {"가": 1}}'))
+    assert outline_check.poses_of("page", "item") == {"가": 1}
+    monkeypatch.setattr(combo_check, "page_script", runner('{"bottom": "b", "pose": "가", "drawn": "<g/>"}'))
+    assert combo_check.drawn("item", {("b", "가")}) == {("b", "가"): "<g/>"}
