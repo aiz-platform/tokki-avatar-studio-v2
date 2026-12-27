@@ -136,6 +136,9 @@
   .reflect-row.todo b { color: var(--event); }
   .motion-group { margin: 12px 0 6px; font-size: 12px; color: var(--muted); font-weight: 600; }
   .motion-group:first-child { margin-top: 0; }
+  .mc-row { display: block; width: 100%; height: auto; text-align: left; white-space: normal; padding: 6px 10px; margin: 4px 0; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); font-size: 12.5px; }
+  .mc-kind { padding: 1px 6px; border-radius: 6px; background: var(--chip); }
+  #motionCheck { margin: 0 0 10px; } #motionMemo { margin: 8px 0 0; } #motionMemo textarea { display: block; width: 100%; margin: 4px 0; } #motionCheck h4 { margin: 10px 0 4px; } .mc-fix { color: var(--danger, #c0392b); }
   .motion-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
   .motion-tiles button { height: 32px; font-size: 12.5px; border-radius: 8px; background: var(--chip); border: 1px solid transparent; color: inherit; padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .motion-tiles button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
@@ -339,6 +342,8 @@
             <div class="make-acts"><button type="button" id="btnMadeShow">시안 재생</button><input id="madeName" maxlength="40" aria-label="모션 이름">
               <button type="button" class="primary" id="btnMadeSave">저장</button><button type="button" id="btnMadeSaveNew">새 모션으로 저장</button>
               <button type="button" id="btnMadeDrop">시안 버리기</button></div></div></div>
+        <div id="motionCheck"><button type="button" id="btnMotionCheck" title="지금 입은 옷으로 모든 모션을 봅니다: 한 프레임에 튀는 관절, 대기와 다른 시작·끝, 몸의 앞뒤가 튀는 곳, 옷 옆으로 보이는 숨은 손, 들뜨는 발">모션 점검</button>
+          <span class="note" id="motionCheckState" role="status">지금 입은 옷으로 모든 모션을 봅니다.</span><div id="motionCheckList"></div></div>
         <div id="motionBtns"></div>
         <p class="note" id="motionDesc" style="margin:8px 0 0; min-height:1.5em"></p>
         <details class="fine" open><summary>세부 조정</summary>
@@ -4693,6 +4698,7 @@ if (DRAFT && new URLSearchParams(location.search).get("view") !== "draft") {  //
 }
 if (parent !== window) parent.postMessage({ type: "rig-test:ready" }, location.origin === "null" ? "*" : location.origin);
 /*PARTS_EDIT_JS*/
+/*MOTION_CHECK_JS*/
 
 // ---- 모아보기 (?view=grid): each v2 outfit (a top with the sample's trousers, a bottom with the sample's shirt, a one-piece
 // outfit whole: its own top, bottom, shoes and socks) in each

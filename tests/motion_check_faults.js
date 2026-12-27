@@ -1,0 +1,47 @@
+// 모션 점검 of motions broken on purpose (test_motion_check.py): node motion_check_faults.js -> {name: [[kind, level]]}
+const fs = require('fs'), os = require('os'), path = require('path');
+const puppeteer = require('../tools/node_modules/puppeteer-core');
+const PAGE = path.join(__dirname, '..', 'catalog', 'rig_test', 'index.html');
+(async () => {
+  const browser = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true });
+  let out;
+  try {
+    const page = await browser.newPage();
+    await page.goto('file://' + PAGE, { waitUntil: 'load' });
+    out = await page.evaluate(async () => {
+      const got = {}, still = (tracks, more = {}) => ({ label: 'x', group: 'studio', frames: 40, tracks, ...more });
+      const over = { foreL: [[0, down.angles.foreL], [12, -110], [28, -110], [40, down.angles.foreL]], upperL: [[0, down.angles.upperL], [40, down.angles.upperL]] };
+      const made = {
+        calm: still({ ry: [[0, 0], [20, 2], [40, 0]] }),
+        jerk: still({ foreL: [[0, 0], [10, 0], [11, -80], [20, -80], [40, 0]] }),
+        unrested: still({ foreL: [[0, -40], [40, -40]] }),
+        swapped: still(over, { front: ['foreL'], orders: [[0, down.order], [20, ARMS_BEHIND], [36, down.order]] }),
+        shown: { ...MOTIONS.auto_curious, tracks: { ...MOTIONS.auto_curious.tracks, foreL: MOTIONS.auto_curious.tracks.foreL.map(([f, v]) => [f, v * 67 / 81]), foreR: MOTIONS.auto_curious.tracks.foreR.map(([f, v]) => [f, v * 67 / 81]) } },
+      };
+      for (const [k, m] of Object.entries(made)) { MOTIONS[k] = m; got[k] = (await motionCheck([k])).filter((f) => f.level === 'fix').map((f) => f.kind); }
+      return got;
+    });
+    // instants where an outfit's drawing changed at once (-> how wide, in units: under 1.5 nothing shows)
+    out.jumps = await page.evaluate(async () => {
+      const wide = [], two = (n) => ({ top: 'top/top' + n, bottom: 'bottom/bottom' + n, shoes: '', socks: '' });
+      for (const [w, motion, at] of [['setup045', 'wave', 0.01], ['setup043', 'wave', 0.01], [two('019'), 'wave', 0.01], ['setup033', 'march', 3.15],
+        ['setup016', 'lunge', 9.67], ['setup062', 'squat', 9.92], ['setup060', 'clap', 3.49], [two('001'), 'dance_combo', 22.87]]) {
+        wear(typeof w === 'string' ? setupWorn(w) : w);
+        const [a, b] = [at - 0.03, at + 0.03].map((f) => mcBody(motionAt(MOTIONS[motion], Math.max(0, f)))), { side } = mcSquare(await mcPixels(a), await mcPixels(b));
+        if (side >= 1.5) wide.push([typeof w === 'string' ? w : w.top, motion, side]);
+      }
+      return wide;
+    });
+    // the sample's shoe over its bare leg in every order, and as it was before that rule (rigSvg: SAMPLE_SHOE_TOP)
+    const html = fs.readFileSync(PAGE, 'utf8'), old = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'motion_check_')), 'old.html');
+    const unruled = html.replace('+ HEM_LOW > SAMPLE_SHOE_TOP) continue', '+ HEM_LOW > -1e9) continue');
+    if (unruled === html) throw new Error('the rule has moved');
+    fs.writeFileSync(old, unruled);
+    for (const [name, file] of [['ankle', PAGE], ['ankleBefore', old]]) {
+      await page.goto('file://' + file, { waitUntil: 'load' });
+      out[name] = await page.evaluate(async () => { wear({ top: '', bottom: 'bottom/bottom001', shoes: '', socks: '' }); return Object.keys(await mcAnkles(['idle', 'march', 'dance_combo'])); });
+    }
+    fs.rmSync(path.dirname(old), { recursive: true });
+  } finally { await browser.close(); }
+  process.stdout.write(JSON.stringify(out), () => process.exit(0));
+})().catch((e) => { console.error(e); process.exit(1); });

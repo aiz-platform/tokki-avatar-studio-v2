@@ -136,6 +136,9 @@
   .reflect-row.todo b { color: var(--event); }
   .motion-group { margin: 12px 0 6px; font-size: 12px; color: var(--muted); font-weight: 600; }
   .motion-group:first-child { margin-top: 0; }
+  .mc-row { display: block; width: 100%; height: auto; text-align: left; white-space: normal; padding: 6px 10px; margin: 4px 0; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); font-size: 12.5px; }
+  .mc-kind { padding: 1px 6px; border-radius: 6px; background: var(--chip); }
+  #motionCheck { margin: 0 0 10px; } #motionMemo { margin: 8px 0 0; } #motionMemo textarea { display: block; width: 100%; margin: 4px 0; } #motionCheck h4 { margin: 10px 0 4px; } .mc-fix { color: var(--danger, #c0392b); }
   .motion-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
   .motion-tiles button { height: 32px; font-size: 12.5px; border-radius: 8px; background: var(--chip); border: 1px solid transparent; color: inherit; padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .motion-tiles button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
@@ -339,6 +342,8 @@
             <div class="make-acts"><button type="button" id="btnMadeShow">시안 재생</button><input id="madeName" maxlength="40" aria-label="모션 이름">
               <button type="button" class="primary" id="btnMadeSave">저장</button><button type="button" id="btnMadeSaveNew">새 모션으로 저장</button>
               <button type="button" id="btnMadeDrop">시안 버리기</button></div></div></div>
+        <div id="motionCheck"><button type="button" id="btnMotionCheck" title="지금 입은 옷으로 모든 모션을 봅니다: 한 프레임에 튀는 관절, 대기와 다른 시작·끝, 몸의 앞뒤가 튀는 곳, 옷 옆으로 보이는 숨은 손, 들뜨는 발">모션 점검</button>
+          <span class="note" id="motionCheckState" role="status">지금 입은 옷으로 모든 모션을 봅니다.</span><div id="motionCheckList"></div></div>
         <div id="motionBtns"></div>
         <p class="note" id="motionDesc" style="margin:8px 0 0; min-height:1.5em"></p>
         <details class="fine" open><summary>세부 조정</summary>
@@ -5474,6 +5479,244 @@ if (parent !== window) parent.postMessage({ type: "rig-test:ready" }, location.o
   window.partsEdit = { mend, picked: () => picked, svgPaths, parsePath, writePath, pick, facts: () => facts(), report: () => report, setItem: (id) => { const s = /^(bottom\/|base\/legs)/.test(id) ? "peBottom" : "peTop"; $(s).value = id; choose(s); }, item: () => item, flow: () => flow,
                        edits: () => edits, overrides: () => partOverrides };
 })();
+
+// ---- 모션 점검: each motion read for what must be mended (fix), what a person should look at (look), and what the check
+// sees but is right (ok, with why). Page code, so the studio, the Mac app (no Node there) and check_all.py (motion_check.py)
+// all give the same findings. The limits were set by the motions as they were before their mends and as accepted
+// (docs/parts-v2.md 「모션 점검」); change one only with both at hand.
+const MC = {
+  FAST: 50, NEAR: 35,   // degrees a joint turns in one frame: mended ones 63-142, accepted ones up to 46
+  REST: 2,              // lab: a joint this far from 대기 at the first or the last frame
+  POP: 3, SWAP: 2.5,    // lab: what changes at once with the order of the parts, past what the joints moved (mended 8.2)
+  HAND: 8, HIDDEN: 6,   // lab, lab²: a hand held still behind the body, seen this much within HAND of its middle
+  TILT: 4.7, LIFT: 3,   // degrees a planted foot tilts; lab a foot is off the floor by when it is lifted
+  ANKLE: [1, 6],        // lab: a shoe begins this much higher or lower on its leg than in most frames (mended 2); more is the other foot passing
+  SEEN: 40,             // 0-1020: a pixel's change seen (a hand coming in over a cloth near its colour)
+  SCALE: 2,
+};
+// looked at by the user and kept as they are: [motion, kind] -> why
+const MC_KEPT = { disco: { fast: "박자에 맞춰 탁 찌르는 동작이라 그대로 두기로 함" }, auto_sway: { foot: "발랄한 느낌이 좋아 그대로 두기로 함" }, auto_celebrate: { fast: "만세로 팔을 번쩍 드는 동작이라 그대로 두기로 함" } };
+const MC_KINDS = { speed: "관절이 튐", rest: "시작·끝 자세", swap: "앞뒤가 튐", hand: "숨은 손이 보임", foot: "발이 들뜸", ankle: "발목 길이가 바뀜" };
+const MC_JOINT = { upperL: "왼쪽 위팔이", upperR: "오른쪽 위팔이", foreL: "왼쪽 팔꿈치가", foreR: "오른쪽 팔꿈치가", thighL: "왼쪽 허벅지가", thighR: "오른쪽 허벅지가", calfL: "왼쪽 무릎이", calfR: "오른쪽 무릎이", torso: "몸통이", pelvis: "골반이", head: "머리가" };
+const mcCanvas = document.createElement("canvas");
+mcCanvas.width = 200 * MC.SCALE; mcCanvas.height = 280 * MC.SCALE;
+async function mcPixels(inner) {
+  const im = new Image(), x = mcCanvas.getContext("2d", { willReadFrequently: true });
+  im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${mcCanvas.width}" height="${mcCanvas.height}" viewBox="0 0 200 280">${inner}</svg>`);
+  await im.decode();
+  x.clearRect(0, 0, mcCanvas.width, mcCanvas.height); x.drawImage(im, 0, 0);
+  return x.getImageData(0, 0, mcCanvas.width, mcCanvas.height).data;
+}
+// the figure without its head (hair, face and hat are not the body's)
+const mcBody = (st) => {
+  const was = bodyOnly;
+  bodyOnly = true;
+  try { return rigSvg({ ...st, order: st.order.filter((id) => id !== "-" && BONE_OF[id] !== "head") }); } finally { bodyOnly = was; }
+};
+// the largest square of the picture that changed: {side, at} in lab (a line that moved is long but thin); with `c`, only
+// where that differs from b too
+function mcSquare(a, b, c) {
+  const w = mcCanvas.width, h = mcCanvas.height, row = new Uint16Array(w + 1), A = new Uint32Array(a.buffer), B = new Uint32Array(b.buffer);
+  let best = 0, at = [100, 140];
+  for (let y = 0; y < h; y++) for (let x = 0, diag = 0; x < w; x++) {
+    const k = y * w + x, i = k * 4, up = row[x + 1];
+    if (A[k] === B[k]) { row[x + 1] = 0; diag = up; continue; }
+    const diff = (p) => Math.abs(p[i] - b[i]) + Math.abs(p[i + 1] - b[i + 1]) + Math.abs(p[i + 2] - b[i + 2]) + Math.abs(p[i + 3] - b[i + 3]) > MC.SEEN;
+    row[x + 1] = diff(a) && (!c || diff(c)) ? 1 + Math.min(diag, up, row[x]) : 0;
+    if (row[x + 1] > best) { best = row[x + 1]; at = [(x + 1 - best / 2) / MC.SCALE, (y + 1 - best / 2) / MC.SCALE]; }
+    diag = up;
+  }
+  return { side: best / MC.SCALE, at };
+}
+const mcHand = (W, sd) => apply(W["fore" + sd], armAxis(SKIN_FORE[sd], [RIG.pivots["fore" + sd][0] - RIG.pivots["upper" + sd][0], 0]).hand);
+// points of the body that move as its joints do
+function mcPoints(W) {
+  const out = [];
+  for (const sd of ["L", "R"]) {
+    const ankle = RIG.pivots["calf" + sd][0];
+    for (const b of ["upper", "fore", "thigh", "calf"]) out.push(apply(W[b + sd], RIG.pivots[b + sd]));
+    out.push(mcHand(W, sd), apply(W["calf" + sd], [ankle - 8, FLOOR_Y]), apply(W["calf" + sd], [ankle + 8, FLOOR_Y]));
+  }
+  for (const q of [[80, 140], [120, 140], [80, 185], [120, 185]]) out.push(apply(W.torso, q), apply(W.pelvis, q));
+  return out;
+}
+const mcFar = (a, b) => Math.max(...a.map((p, i) => Math.hypot(p[0] - b[i][0], p[1] - b[i][1])));
+const mcOrder = (st) => (st.order || []).join() + (st.front?.a > 0.001 ? "+" + st.front.a.toFixed(3) : "");
+const mcDraws = (st) => worlds(ruled(st), $("useOffsets").checked);
+// what does not hang on the outfit worn (once a motion): speed, rest, foot
+function mcMoves(key) {
+  const m = MOTIONS[key], end = Math.floor(motionEnd(m)), out = [], add = (kind, level, f, value, message) => out.push({ kind, level, frame: f, value: +value.toFixed(1), message });
+  const states = Array.from({ length: end + 1 }, (_, f) => ruled(motionAt(m, f))), Ws = states.map((st) => worlds(st, $("useOffsets").checked));
+  let top = [0];
+  for (let f = 1; f <= end; f++) for (const b of BONES) {
+    const by = Math.abs(normAng((states[f].angles[b] || 0) - (states[f - 1].angles[b] || 0)));
+    if (by > top[0]) top = [by, f, b];
+  }
+  if (top[0] > MC.NEAR) {
+    const kept = MC_KEPT[key]?.fast;
+    add("speed", top[0] > MC.FAST ? "fix" : kept ? "ok" : "look", top[1], top[0], `${MC_JOINT[top[2]] || top[2]} 한 프레임에 ${top[0].toFixed(0)}° 돕니다${top[0] <= MC.FAST && kept ? `: ${kept}` : ""}`);
+  }
+  const rest = mcPoints(mcDraws(down));
+  for (const [f, what] of [[0, "첫"], [end, "마지막"]]) {
+    const by = mcFar(rest, mcPoints(Ws[f]));
+    if (by > MC.REST) add("rest", "fix", f, by, `${what} 프레임이 대기 자세와 ${by.toFixed(1)}만큼 다릅니다: 다른 모션과 이어질 때 튑니다`);
+  }
+  // both feet on the floor from end to end: a foot tilting is a slip (one that steps, jumps or is the designer's pose is not)
+  const feet = Ws.map((W) => ["L", "R"].map((sd) => [-8, 8].map((dx) => apply(W["calf" + sd], [RIG.pivots["calf" + sd][0] + dx, FLOOR_Y]))));
+  const lifted = feet.some((two) => two.some((p) => Math.max(p[0][1], p[1][1]) < FLOOR_Y - MC.LIFT));
+  let tilt = [0];
+  feet.forEach((two, f) => two.forEach(([a, b]) => { const t = Math.abs(Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI); if (t > tilt[0]) tilt = [t, f]; }));
+  if (tilt[0] > MC.TILT) {
+    const why = MC_KEPT[key]?.foot ? MC_KEPT[key].foot : lifted ? "발을 떼는 동작" : m.group === "pose" ? "디자이너가 그린 운동 · 춤 자세" : null;
+    add("foot", why ? "ok" : "look", tilt[1], tilt[0], `발바닥이 바닥에서 ${tilt[0].toFixed(0)}° 기웁니다${why ? `: ${why}` : ""}`);
+  }
+  return out;
+}
+// what hangs on the outfit worn: the parts' order changing, the hands behind the body. Only the frames they are at are drawn
+async function mcLayers(key) {
+  const m = MOTIONS[key], end = Math.floor(motionEnd(m)), out = [];
+  let was = motionAt(m, 0), pop = null;
+  for (let f = 1; f <= end; f++) {
+    let st = motionAt(m, f);
+    if (mcOrder(st) !== mcOrder(was)) {
+      // a change at once, or a fade of some frames: looked at in one frame of it, the one nearest half see-through (a
+      // body drawn is what takes the time), in the order before it and the one after: what the order alone changes
+      const half = (q) => Math.abs((q.front?.a ?? 0) - 0.5);
+      const from = f;
+      let at = f, mid = st;
+      for (let next; f < end && mcOrder(next = motionAt(m, f + 1)) !== mcOrder(st); f++) { st = next; if (half(st) < half(mid)) { mid = st; at = f + 1; } }
+      const { side, at: where } = mcSquare(await mcPixels(mcBody({ ...mid, order: was.order, front: was.front })), await mcPixels(mcBody({ ...mid, order: st.order, front: st.front })),
+        // (at once: and as the frame before really was. The page draws a waist by the legs' order and their lift together: the old order alone is a picture never shown)
+        f === from && await mcPixels(mcBody(was)));
+      if (side > MC.SWAP && (!pop || side > pop.value)) pop = { kind: "swap", level: side >= MC.POP ? "fix" : "look", frame: at, value: +side.toFixed(1), at: where.map((v) => +v.toFixed(1)), message: `몸의 앞뒤가 바뀌면서 폭 ${side.toFixed(1)}의 조각이 비쳐 보이거나 갑자기 나타납니다` };
+    }
+    was = st;
+  }
+  if (pop) out.push(pop);
+  const behind = (st) => { const i = (b) => st.order.findIndex((id) => BONE_OF[id] === b); return i("foreL") < i("torso") && !(st.front?.a > 0.001); };
+  const kept = { L: MARKUP[SKIN_FORE.L], R: MARKUP[SKIN_FORE.R] };
+  let seen = null;
+  for (let f = 4; f <= end - 4; f += 4) {
+    const st = motionAt(m, f), W = mcDraws(st), hands = ["L", "R"].map((sd) => mcHand(W, sd)), next = mcDraws(motionAt(m, f + 1));
+    // (held still, both by the body's middle: on their way there they are seen, as they should be)
+    if (!m.orders || !behind(st) || hands.some((h, i) => Math.abs(h[0] - 100) > 16 || Math.hypot(h[0] - mcHand(next, "LR"[i])[0], h[1] - mcHand(next, "LR"[i])[1]) > 0.5)) continue;
+    let px;
+    try {
+      for (const sd of ["L", "R"]) MARKUP[SKIN_FORE[sd]] = kept[sd].replace(/fill="#[0-9A-Fa-f]{3,8}"/g, 'fill="#ff00ff"');
+      px = mcBody(st);
+    } finally { for (const sd of ["L", "R"]) MARKUP[SKIN_FORE[sd]] = kept[sd]; }
+    px = await mcPixels(px);
+    let n = 0;
+    for (const [hx, hy] of hands) for (let y = Math.round((hy - MC.HAND) * MC.SCALE); y < (hy + MC.HAND) * MC.SCALE; y++) for (let x = Math.round((hx - MC.HAND) * MC.SCALE); x < (hx + MC.HAND) * MC.SCALE; x++) {
+      const i = (y * mcCanvas.width + x) * 4;
+      if (px[i] > 230 && px[i + 1] < 40 && px[i + 2] > 230) n++;
+    }
+    n /= MC.SCALE ** 2;
+    if (n > MC.HIDDEN && (!seen || n > seen.value)) seen = { kind: "hand", level: "fix", frame: f, value: +n.toFixed(1), at: hands[0].map((v) => +v.toFixed(1)), message: "뒤로 숨긴 손이 옷 옆이나 아래로 보입니다" };
+  }
+  if (seen) out.push(seen);
+  return out;
+}
+// where each shoe begins on its own leg, held still by it: the shoe over the leg in some frames and under it in others, the
+// ankle grew and shrank. Once for all the motions: the legs' poses they share are drawn once ({motion: finding})
+async function mcAnkles(keys) {
+  const foot = $("outfitShoes").value === "none" ? SOCKS_V2?.[$("outfitSocks").value] : SHOES_V2?.[$("outfitShoes").value];
+  if (special()) return {};
+  const legs = (st) => st.order.filter((id) => /^(thigh|calf|pelvis|torso)/.test(BONE_OF[id] || "")), poses = new Map();
+  for (const key of keys) for (let f = 0; f <= motionEnd(MOTIONS[key]); f++) {
+    const st = motionAt(MOTIONS[key], f), order = legs(st);
+    const id = [order, ...["L", "R"].flatMap((sd) => ["thigh" + sd, "calf" + sd].flatMap((b) => [Math.round(st.angles[b] / 5), ...(st.offsets?.[b] || [0, 0]).map((v) => Math.round(v / 3))]))].join("|");
+    if (!poses.has(id)) poses.set(id, { st: { ...st, order }, at: {}, tops: {} });
+    poses.get(id).at[key] ??= f;
+  }
+  const paint = (s) => s.replace(FOOT_SKIN, "").replace(/(fill|stroke)="#[0-9A-Fa-f]{3,8}"/g, '$1="#ff00ff"'), was = bodyOnly, skirt = bottomV2()?.bottom.skirt;
+  const kept = Object.fromEntries(Object.keys(SHOE_SIDE).map((id) => [id, MARKUP[id]])), own = foot && { L: foot.L, R: foot.R }, k = 2.5 * MC.SCALE;
+  for (const p of poses.values()) {
+    const W = mcDraws(p.st);
+    let s;
+    try {
+      bodyOnly = true;
+      for (const id in kept) MARKUP[id] = paint(kept[id]);
+      if (foot) for (const sd of ["L", "R"]) foot[sd] = paint(own[sd]);
+      s = rigSvg(p.st);
+    } finally { bodyOnly = was; Object.assign(MARKUP, kept); if (foot) Object.assign(foot, own); }
+    const px = await mcPixels(["L", "R"].map((sd, i) => `<svg x="${i * 100}" width="100" height="105" viewBox="${RIG.pivots["calf" + sd][0] - 20} 200 40 42"><g transform="matrix(${inv(W["calf" + sd]).map(f6).join(" ")})">${s}</g></svg>`).join(""));
+    ["L", "R"].forEach((sd, i) => {
+      const x = (i * 100 + 50) * MC.SCALE, at = (y) => (y * mcCanvas.width + x) * 4;
+      for (let y = 8; y < 42 * k; y++) {
+        const q = at(y), o = at(y - 8);
+        if (!(px[q] > 200 && px[q + 1] < 60 && px[q + 2] > 200)) continue;
+        // (under a skirt: only a bare leg's, its hem comes and goes over the shoe)
+        if (!skirt || Math.abs(px[o] - 243) + Math.abs(px[o + 1] - 159) + Math.abs(px[o + 2] - 141) < 30) p.tops[sd] = y / k;
+        break;
+      }
+    });
+  }
+  const out = {};
+  for (const sd of ["L", "R"]) {
+    const tops = [...poses.values()].filter((p) => p.tops[sd] !== undefined).map((p) => p.tops[sd]).sort((a, b) => a - b), usual = tops[tops.length >> 1];
+    for (const p of poses.values()) {
+      const by = Math.abs(p.tops[sd] - usual);
+      if (by >= MC.ANKLE[0] && by <= MC.ANKLE[1]) for (const [key, f] of Object.entries(p.at)) if (!out[key] || by > out[key].value) {
+        out[key] = { kind: "ankle", level: "fix", frame: f, value: +by.toFixed(1), at: apply(mcDraws(p.st)["calf" + sd], [RIG.pivots["calf" + sd][0], 200 + usual]).map((v) => +v.toFixed(1)), message: `${sd === "L" ? "왼쪽" : "오른쪽"} 발목이 신발 위에서 ${by.toFixed(1)}만큼 길어지거나 짧아집니다` };
+      }
+    }
+  }
+  return out;
+}
+// (동작 이어 보기 is the poses shown one after another, not a motion to be used: left out)
+const mcKeys = () => Object.keys(MOTIONS).filter((k) => !MOTIONS[k].keys);
+// every motion in the outfit worn: [{motion, label, kind, level, frame, value, message, at?}], the worst first
+async function motionCheck(keys = mcKeys(), onStep = () => {}, moves = true, feet = true) {
+  const out = [], ankles = feet ? await mcAnkles(keys) : {};
+  for (const [i, key] of keys.entries()) {
+    onStep(i, keys.length);
+    await new Promise((r) => setTimeout(r, 0));
+    for (const f of [...(moves ? mcMoves(key) : []), ...await mcLayers(key), ...(ankles[key] ? [ankles[key]] : [])]) out.push({ motion: key, label: MOTIONS[key].label, ...f });
+  }
+  const rank = { fix: 0, look: 1, ok: 2 };
+  return out.sort((a, b) => rank[a.level] - rank[b.level]);
+}
+// a frame of every pose of the legs and the waist the motions pass through (within `tol` degrees), "label@frame" as
+// combo_poses.js takes them: what the garments that meet are looked at in, not all of the motions' frames
+function motionPoses(tol = 5) {
+  const at = (st) => { const s = ruled(st), t = s.angles.torso || 0; return ["pelvis", "thighL", "calfL", "thighR", "calfR"].map((b) => (s.angles[b] || 0) - t); };
+  const near = (a, b) => a.every((v, i) => Math.abs(normAng(v - b[i])) <= tol), seen = Object.values(POSES).map(at), out = [];
+  for (const m of mcKeys().map((k) => MOTIONS[k])) for (let f = 0; f <= motionEnd(m); f++) {
+    const v = at(motionAt(m, f));
+    if (!seen.some((s) => near(s, v))) { seen.push(v); out.push(`${m.label}@${f}`); }
+  }
+  return out;
+}
+// the frame before and the frame a finding is at, side by side: a PNG, base64
+async function motionShot(key, frame) {
+  const c = document.createElement("canvas"), k = 3, x = c.getContext("2d");
+  c.width = 400 * k; c.height = 280 * k; x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
+  for (const [i, f] of [Math.max(0, frame - 1), frame].entries()) {
+    const im = new Image();
+    im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${200 * k}" height="${280 * k}" viewBox="0 0 200 280">${rigSvg(motionAt(MOTIONS[key], f))}</svg>`);
+    await im.decode(); x.drawImage(im, i * 200 * k, 0);
+  }
+  return c.toDataURL("image/png").split(",")[1];
+}
+// the card over the motions (모션 menu): the outfit worn, every motion; a finding opens its motion at its frame
+$("btnMotionCheck").onclick = async () => {
+  const btn = $("btnMotionCheck"), box = $("motionCheckList"), t = performance.now();
+  btn.disabled = true; box.innerHTML = "";
+  try {
+    const found = await motionCheck(undefined, (i, n) => { $("motionCheckState").textContent = `${n}개 중 ${i + 1}번째 모션을 보는 중`; });
+    const of = (l) => found.filter((f) => f.level === l), n = Object.fromEntries(["fix", "look", "ok"].map((l) => [l, of(l).length]));
+    const row = (f) => `<button type="button" class="mc-row" data-m="${escText(f.motion)}" data-f="${f.frame}"><b>${escText(f.label)}</b> <span class="mc-kind">${MC_KINDS[f.kind]}</span> ${(f.frame / 30).toFixed(1)}초 · ${escText(f.message)}</button>`;
+    $("motionCheckState").textContent = `모션 ${mcKeys().length}개를 ${((performance.now() - t) / 1000).toFixed(0)}초에 봤습니다: 꼭 고칠 것 ${n.fix} · 눈으로 볼 것 ${n.look}. 옷을 바꾸면 다시 누르세요.`;
+    box.innerHTML = [["fix", "꼭 고칠 것"], ["look", "눈으로 볼 것"]].filter(([l]) => n[l]).map(([l, name]) => `<h4 class="mc-${l}">${name} ${n[l]}</h4>${of(l).map(row).join("")}`).join("") +
+      (n.ok ? `<details><summary>문제 아님 ${n.ok} (이유)</summary>${of("ok").map(row).join("")}</details>` : "");
+    box.querySelectorAll(".mc-row").forEach((b) => b.onclick = () => showMotionAt(b.dataset.m, +b.dataset.f));
+  } catch (e) { $("motionCheckState").textContent = "점검하지 못했습니다: " + e.message; } finally { btn.disabled = false; }
+};
+function showMotionAt(key, at) {
+  if (!MOTIONS[key]) return;
+  play(key); pause(); frame = Math.min(at, motionEnd(cur)); renderFrame();
+}
 
 
 // ---- 모아보기 (?view=grid): each v2 outfit (a top with the sample's trousers, a bottom with the sample's shirt, a one-piece

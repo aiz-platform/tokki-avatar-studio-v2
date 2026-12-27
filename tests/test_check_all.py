@@ -307,7 +307,7 @@ def test_each_parts_system_has_its_own_checks():
     """v1's groups are of the items the pipeline rigs; the outline (parts v2) is of the 리깅 테스트's v2 outfits
     alone, in its poses: a v1 item is never checked there."""
     assert set(check_all.PARTS) == set(check_all.GROUPS)
-    assert [g for g, p in check_all.PARTS.items() if p == "v2"] == ["outline", "combo", "same"]
+    assert [g for g, p in check_all.PARTS.items() if p == "v2"] == ["move", "outline", "combo", "same"]
     assert [g for g, p in check_all.PARTS.items() if p == "common"] == ["motions", "acting"]
     assert list(check_all.GROUPS) == [g for row in ("common", "v1", "v2") for g, p in check_all.PARTS.items() if p == row]
     path = list(sys.path)
@@ -371,7 +371,7 @@ def test_the_check_tab_shows_the_checks_of_each_parts_system_and_the_outlines_po
         shown = json.loads(out)
         break
     assert shown["errors"] == []
-    assert shown["rows"] == {"common": ["motions", "acting"], "v1": ["parts", "arm"], "v2": ["outline", "combo", "same"]}
+    assert shown["rows"] == {"common": ["motions", "acting"], "v1": ["parts", "arm"], "v2": ["move", "outline", "combo", "same"]}
     # 확인된 그림: no 숨기기 on its card, 기준으로 저장 keeps the picture and closes it
     assert shown["base"] == {"dismiss": False, "all": True, "left": 0}, shown["base"]
     assert (check_all.BASE / "top-top018-대기.png").read_bytes() == b"now"

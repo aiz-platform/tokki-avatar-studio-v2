@@ -61,11 +61,12 @@ IGNORES = Path(os.environ.get("AVATAR_CHECK_IGNORES") or ROOT / "catalog" / "che
 FIXED = Path(os.environ.get("AVATAR_CHECK_FIXED") or ROOT / "catalog" / "check_fixed.json")  # written as they are fixed
 CHECKLIST = Path(os.environ.get("AVATAR_CHECKLIST") or ROOT / "docs" / "check-checklist.md")  # made from the two
 SAMPLES = ROOT / "catalog" / "acting_samples.json"
-GROUPS = {"motions": "모션", "acting": "액팅", "parts": "의상 영역", "arm": "몸 앞 팔", "outline": "외곽선", "combo": "조합", "same": "확인된 그림"}  # (run in this order)
-PARTS = {"motions": "common", "acting": "common", "parts": "v1", "arm": "v1", "outline": "v2", "combo": "v2", "same": "v2"}  # each group's row
+GROUPS = {"motions": "모션", "acting": "액팅", "parts": "의상 영역", "arm": "몸 앞 팔", "move": "모션 v2", "outline": "외곽선", "combo": "조합", "same": "확인된 그림"}  # (run in this order)
+PARTS = {"motions": "common", "acting": "common", "parts": "v1", "arm": "v1", "move": "v2", "outline": "v2", "combo": "v2", "same": "v2"}  # each group's row
 OUTLINE_KINDS = {"꺾임": "kink", "턱": "step", "틈": "gap", "조각": "speck", "각진 곡선": "facet", "끊김": "apart", "맨살 선": "seam", "안쪽 꺾임": "inner", "무늬 빠짐": "lost", "피부 비침": "skin", "맨다리 틈": "legslit"}  # (outline_check's)
 ALL_KINDS = {"pop": "깜빡임", "jump": "급변", "rest": "시작·끝 자세", "arm": "몸 앞 팔", "mouth": "입 떨림",
              "parts": "의상 영역", "waist_gap": "허리 틈", "shoe_gap": "신발 틈", "top_out": "상의 조각", "bottom_out": "하의 조각", "shoe_out": "신발 조각", "skin_out": "살 조각", "belly_out": "배 위 하의", "arm_out": "팔 비침", "side_step": "옆선 턱",
+             "speed": "관절이 튐", "swap": "앞뒤가 튐", "hand": "숨은 손이 보임", "foot": "발이 들뜸", "ankle": "발목 길이가 바뀜",  # (motion_check.js's; its "rest" as above)
              "changed": "기준과 다름", "nobase": "기준 없음", **{k: v for v, k in OUTLINE_KINDS.items()}}  # (as the 점검 tab names them)
 QUICK_PARTS = ["top/top005", "top/top011", "top/top013", "top/top021", "top/top025", "top/top029", "top/top034",
                "setup/setup011", "setup/setup018", "setup/setup019", "setup/setup033"]
@@ -80,6 +81,7 @@ OUTLINE_SAME = 2.0  # lab units (the asset's 200 x 280): an outfit's finding thi
 OUTLINE_CELL = 2.0  # lab: where an outline finding is, in cells this big (a fix may move it a little)
 OUTLINE_SHOT = 10.0  # lab each way of a finding: its picture
 QUICK_OUTLINE = ["top/top001", "bottom/bottom001"]
+QUICK_MOVE = ["top/top001", "setup/setup016", "setup/setup027"]  # a top, a robe (hands behind it), bare arms
 QUICK_COMBO = ["top/top009", "top/top028", "shoes/shoes003"]  # a wide top, a short one, a boot: what the rules were made on
 COMBO_SAME = 5.0  # lab: a combination's finding this near another's in the same pose is the same one
 SAME_SCALE = 8  # px per lab unit the kept pictures are drawn at
@@ -117,6 +119,8 @@ def _same(a, b):
         return False
     if a["group"] in ("motions", "acting"):
         return all(a.get(k) == b.get(k) for k in ("motion", "sample", "frame", "message"))
+    if a["group"] == "move":  # one motion's, whatever is worn
+        return a["motion"] == b["motion"]
     if a["group"] == "same":  # one outfit's, in all its poses: looked at and kept together
         return a["target"] == b["target"]
     if a["group"] == "combo":  # one place of a pose, whatever is worn: a rule of the page's draws them all
@@ -584,6 +588,34 @@ def run_outline(run, quick, workers, progress):
     return len(todo)
 
 
+def _move_job(items):
+    sys.path.insert(0, str(ROOT / "tools" / "pose_rig_lab"))
+    import motion_check
+    return list(motion_check.check(items))
+
+
+def run_move(run, quick, workers, progress):
+    """모션 v2: every v2 motion in each outfit (motion_check.js). What moves whatever is worn is one problem, not one an outfit."""
+    todo = run.summary.get("items") or (QUICK_MOVE if quick else v2_outfits() + v2_setups())
+    parts, done = [p for i in range(0, len(todo), 6) if (p := todo[i:i + 6])], 0
+    progress(0, len(todo), f"모션 v2: 옷 {len(todo)}벌 × 모든 v2 모션")
+    with ProcessPoolExecutor(min(workers, len(parts))) as pool:
+        jobs = {pool.submit(_move_job, p): p for p in parts}
+        for job in as_completed(jobs):
+            done += len(jobs[job])
+            progress(done, len(todo), f"모션 v2 {jobs[job][-1]}")
+            try:
+                found = job.result()
+            except Exception as e:  # noqa: BLE001
+                run.summary["failed"].append({"group": "move", "target": ", ".join(jobs[job]), "error": str(e)[:300]})
+                continue
+            for item, fs in found:
+                for f in fs:
+                    png = f.pop("png")
+                    run.add({"group": "move", "target": item, "mode": "move", **f}, png)
+    return len(todo)
+
+
 COMBO_WORDS = {"waist_gap": "상의 밑단과 하의 사이로 바탕이 보임", "shoe_gap": "신발과 바지·다리 사이로 바탕이 보임",
                "top_out": "상의가 하의·다리 옆으로 가늘게 나옴", "bottom_out": "하의가 상의·다리 옆으로 가늘게 나옴",
                "shoe_out": "신발이 하의·다리 옆으로 가늘게 나옴", "skin_out": "살이 하의 옆으로 가늘게 나옴",
@@ -766,7 +798,7 @@ def main():
     ap.add_argument("--groups", nargs="+", choices=list(GROUPS), default=list(GROUPS))
     ap.add_argument("--quick", action="store_true")
     ap.add_argument("--workers", type=int, default=max(1, min(6, (os.cpu_count() or 2) - 2)))
-    ap.add_argument("--items", nargs="+", help="only these v2 outfits (outline, combo, same), e.g. bottom/bottom001")
+    ap.add_argument("--items", nargs="+", help="only these v2 outfits (move, outline, combo, same), e.g. bottom/bottom001")
     ap.add_argument("--progress-json", action="store_true")
     ap.add_argument("--checklist", action="store_true", help="only write docs/check-checklist.md")
     args = ap.parse_args()
@@ -790,6 +822,7 @@ def main():
                    "arm": lambda: run_arm(run, args.quick, args.workers, progress),
                    "motions": lambda: run_motions(run, args.quick, args.workers, progress),
                    "acting": lambda: run_acting(run, args.quick, args.workers, progress),
+                   "move": lambda: run_move(run, args.quick, args.workers, progress),
                    "outline": lambda: run_outline(run, args.quick, args.workers, progress),
                    "combo": lambda: run_combo(run, args.quick, args.workers, progress),
                    "same": lambda: run_same(run, args.workers, progress)}[group]()

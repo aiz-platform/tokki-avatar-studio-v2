@@ -80,9 +80,9 @@
   // (tools/check_all.py as a job, POST api/check-runs): parts, the arm in front, the representative combinations'
   // motions and the sample scripts (parts v1), the v2 outfits' outlines in the 리깅 테스트 poses (parts v2); each run
   // kept, its issues new or not against the last, dismissible
-  const CHECK_GROUPS = { motions: "모션", acting: "액팅", parts: "의상 영역", arm: "몸 앞 팔", outline: "외곽선", combo: "조합", same: "확인된 그림" };
+  const CHECK_GROUPS = { motions: "모션", acting: "액팅", parts: "의상 영역", arm: "몸 앞 팔", move: "모션 v2", outline: "외곽선", combo: "조합", same: "확인된 그림" };
   const CHECK_ORDER = Object.keys(CHECK_GROUPS);  // (공통, 파츠 v1, 파츠 v2: as the rows; an older run's in this order too)
-  const ALL_KINDS = { ...CHECK_KIND, parts: "의상 영역", kink: "꺾임", step: "턱", gap: "틈", speck: "조각", facet: "각진 곡선", apart: "끊김", seam: "맨살 선", inner: "안쪽 꺾임", lost: "무늬 빠짐", skin: "피부 비침", legslit: "맨다리 틈", waist_gap: "허리 틈", shoe_gap: "신발 틈", top_out: "상의 조각", bottom_out: "하의 조각", shoe_out: "신발 조각", skin_out: "살 조각", belly_out: "배 위 하의", arm_out: "팔 비침", side_step: "옆선 턱", changed: "기준과 다름", nobase: "기준 없음" };
+  const ALL_KINDS = { ...CHECK_KIND, parts: "의상 영역", speed: "관절이 튐", swap: "앞뒤가 튐", hand: "숨은 손이 보임", foot: "발이 들뜸", ankle: "발목 길이가 바뀜", kink: "꺾임", step: "턱", gap: "틈", speck: "조각", facet: "각진 곡선", apart: "끊김", seam: "맨살 선", inner: "안쪽 꺾임", lost: "무늬 빠짐", skin: "피부 비침", legslit: "맨다리 틈", waist_gap: "허리 틈", shoe_gap: "신발 틈", top_out: "상의 조각", bottom_out: "하의 조각", shoe_out: "신발 조각", skin_out: "살 조각", belly_out: "배 위 하의", arm_out: "팔 비침", side_step: "옆선 턱", changed: "기준과 다름", nobase: "기준 없음" };
   const ALSO_SHOWN = 12;  // (a combination's: hundreds)
   let checkRuns = [], checkRun = null, checkFilter = { group: null, show: "open", slots: new Set(), items: new Set() };
   async function renderCheckTab() {
@@ -148,7 +148,7 @@
   };
   // the items an issue is about: parts, the arm and the outline check one item (the target); a motion or an acting, a
   // combination: every item it wears ([slot, item], the base body left out)
-  const issueOne = (it) => ["parts", "arm", "outline", "same"].includes(it.group) && it.target.includes("/");
+  const issueOne = (it) => ["parts", "arm", "move", "outline", "same"].includes(it.group) && it.target.includes("/");
   const issueParts = (it) => (issueOne(it) ? [it.target.split("/")] : it.items ? it.items.map((i) => i.split("/")) : selectedItems(it.selection || {}).filter(([s]) => s !== "base"));
   // 부위 · 의상 (multi): an issue shows when one of its items is of a part picked (none picked: any) and is one of the
   // outfits picked (none picked: any). Each chip counts the issues it would show among those shown otherwise
@@ -213,14 +213,15 @@
       ...(run.failed?.length ? [Object.assign(document.createElement("span"), { className: "note",
         textContent: `실패 ${run.failed.length}개: ${run.failed.slice(0, 3).map((f) => f.target).join(", ")}${run.failed.length > 3 ? " …" : ""}` })] : []));
     // against the checklist (docs/check-checklist.md): a case once fixed back first, one hidden before last (faded)
-    const rank = (i) => (i.fixedBefore ? 0 : i.hiddenBefore ? 2 : 1);
+    // (모션 v2's: what must be mended before what a person should look at)
+    const rank = (i) => (i.fixedBefore ? 0 : i.hiddenBefore ? 3 : i.level === "look" ? 2 : 1);
     const base = run.issues.filter((i) => (!checkFilter.group || i.group === checkFilter.group) &&
       (checkFilter.show === "ignored" ? i.ignored : !i.ignored && (checkFilter.show !== "new" || i.new)));
     renderPartFilter(base);
     const shown = partFilter(base).sort((a, b) => rank(a) - rank(b));
     const day = (t) => new Date(t * 1000).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" });
     $("check-issues").innerHTML = shown.length ? shown.map((it) => {
-      const where = it.mode === "acting" ? `${it.t.toFixed(1)}초` : it.mode === "pose" ? `리깅 테스트 · ${it.pose} 포즈` : it.motion ? `${motionLabel(it.motion)}${it.frame != null ? ` · ${it.frame}프레임` : ""}` : "";
+      const where = it.mode === "move" ? `${it.label} · ${it.frame}프레임 (왼쪽이 바로 앞 프레임)` : it.mode === "acting" ? `${it.t.toFixed(1)}초` : it.mode === "pose" ? `리깅 테스트 · ${it.pose} 포즈` : it.motion ? `${motionLabel(it.motion)}${it.frame != null ? ` · ${it.frame}프레임` : ""}` : "";
       // the part at fault: parts, the arm and the outline check one item (the target); a motion or an acting, a
       // combination: its items
       const one = issueOne(it), parts = issueParts(it);
@@ -241,6 +242,7 @@
         (it.fixedBefore ? `<span class="new" title="${esc(`${it.fixedBefore.date} 고침: ${it.fixedBefore.fix}`)}">전에 고친 문제가 다시 생김</span>` : "") +
         (it.hiddenBefore ? `<span class="was">이전에 숨김 · ${esc(day(it.hiddenBefore.at))}${it.hiddenBefore.note ? ` · ${esc(it.hiddenBefore.note)}` : ""}</span>` : "") +
         `${it.new ? `<span class="new">새로 생김</span>` : ""}<span>${esc(CHECK_GROUPS[it.group])}</span>` +
+        (it.level ? `<span${it.level === "fix" ? ` class="new"` : ""}>${it.level === "fix" ? "꼭 고칠 것" : "눈으로 볼 것"}</span>` : "") +
         `<span>${esc(ALL_KINDS[it.kind] || it.kind)}</span>${it.also?.length ? `<span>같은 문제 ${it.also.length + 1}곳</span>` : ""}</div>` +
         `<div><b>${esc(name)}</b></div><div>${esc(it.message)}</div><div class="where">${esc(where)}</div>${also}` +
         `<div class="acts">${it.selection ? `<button type="button" class="open">열기</button>` : ""}` +
