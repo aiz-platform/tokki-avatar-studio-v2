@@ -139,6 +139,20 @@ if [ -x "$PY" ] && [ -f "$STUDIO/tools/studio_server.py" ]; then
 else
   fail "no server to start: ${STUDIO#"$APP"/}/tools/studio_server.py"
 fi
+
+# (a designer's SVG made parts v2 and checked in every pose, its pictures drawn by the app itself (page_script.js), with no
+# Node or Chrome on PATH; on the tests' catalog)
+FIXTURES="$(cd "$(dirname "$0")/.." && pwd)/tests/fixtures/catalog"
+DRAWING=$(ls "$FIXTURES"/assets/bottom/bottom003.*.svg 2>/dev/null | head -1)
+EXE="$APP/Contents/MacOS/Avatar Studio"
+if out=$(cd "$STUDIO" && env -i PATH=/usr/bin:/bin:/usr/sbin:/sbin HOME="$VERIFY_HOME" TMPDIR="$TMP/" AVATAR_APP=1 \
+  AVATAR_DATA_DIR="$DATA" AVATAR_CATALOG_DIR="$FIXTURES" AVATAR_PAGE_RUNNER="[\"$EXE\"]" \
+  PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1 \
+  "$PY" tools/pose_rig_lab/draft.py bottom/bottom901 "$DRAWING" "$TMP/draft" 2>&1) && [ -s "$TMP/draft/found.json" ]; then
+  pass "an uploaded SVG is converted and checked in every pose"
+else
+  fail "an uploaded SVG: $(tail -5 <<<"$out")"
+fi
 cleanup
 SERVER=""
 trap - EXIT

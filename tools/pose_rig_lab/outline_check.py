@@ -39,6 +39,7 @@ from scipy.ndimage import gaussian_filter1d
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "pipeline"))
+from app_paths import page_script  # noqa: E402
 
 SCALE = 40          # px per lab unit, the outline drawn at
 SMOOTH = 1.0        # px: the edge's pixel steps smoothed along it
@@ -658,7 +659,7 @@ def overlay_svg(drawn, result, box):
 
 def poses_of(page, item):
     tools = ROOT / "tools"
-    r = subprocess.run(["node", str(tools / "pose_rig_lab" / "outline_poses.js"), str(page), item],
+    r = subprocess.run([*page_script("outline_poses.js"), str(page), item],
                        cwd=tools, capture_output=True, text=True, check=True)
     out = json.loads(r.stdout)
     if out["errors"]:

@@ -7,9 +7,8 @@
   // 「+ SVG 올리기」 and the drafts come first in the 상의 · 하의 lists (avatar.js renderGrid). One pressed opens here: the
   // 리깅 테스트 page with it in (GET rig_test/index.html?draft=), its poses or its motions. The server makes it parts v2
   // and checks it as a job (pipeline/outfit_drafts.py); its state is asked every DRAFT_POLL ms meanwhile. Names and the
-  // server's words are escaped. The app has the catalog's outfits here (their poses, memos,
-  // 의상 조정 and 조각 수정) but no upload: the check needs Node and Chrome
-  const UPLOADS_ON = SERVER && !window.AVATAR_APP;
+  // server's words are escaped. The app has all of it but 반영 (it writes the repository's files)
+  const CAN_ADOPT = !window.AVATAR_APP;
   const DRAFT_POLL = 2000;
   const DRAFT_SLOTS = { top: "상의", bottom: "하의", shoes: "신발", socks: "양말" };
   const DRAFT_FEET = ["shoes", "socks"];  // drawn from the front: taken as they are, no pieces to mend
@@ -24,13 +23,13 @@
   function readDrafts() {
     if (!SERVER) return;
     const get = (path, was) => fetch(path).then((r) => (r.ok ? r.json() : was));
-    Promise.all([UPLOADS_ON ? get("api/outfit-drafts", drafts) : drafts, get("api/outfit-drafts/items", itemMemos)]).then((got) => {
+    Promise.all([get("api/outfit-drafts", drafts), get("api/outfit-drafts/items", itemMemos)]).then((got) => {
       if (JSON.stringify(got) === JSON.stringify([drafts, itemMemos])) return;
       [drafts, itemMemos] = got; if (mode === "edit") renderEdit();  // (the tab open by now)
     }).catch(() => {});
   }
   function draftCells(slot) {
-    if (!UPLOADS_ON || !DRAFT_SLOTS[slot]) return [];
+    if (!SERVER || !DRAFT_SLOTS[slot]) return [];
     const cell = (cls, inner, title, onclick) => {
       const c = document.createElement("button");
       c.type = "button"; c.className = `cell ${cls}`; c.innerHTML = inner; c.title = title; c.onclick = onclick;
@@ -39,7 +38,7 @@
     return [cell("upload", `<div class="none">+</div><div class="name">SVG 올리기</div>`,
                  `${DRAFT_FEET.includes(slot) ? "정면으로, 두 발을 떨어뜨려" : "「기본 대기」 자세로"} 그린 ${DRAFT_SLOTS[slot]} SVG(200 × 280)를 올리면 모든 포즈에서 보여 줍니다`, () => pickDraft({ slot })),
       ...drafts.filter((d) => d.slot === slot).map((d) => {
-        const done = d.adopted ? "반영함" : d.match.length ? "반영할 수 있음" : d.confirmed ? "반영 대기" : "";
+        const done = d.adopted ? "반영함" : d.match.length && CAN_ADOPT ? "반영할 수 있음" : d.confirmed ? "반영 대기" : "";
         const state = done || { making: "점검 중", failed: "실패", stopped: "점검 전" }[d.state];
         // (the drawing cut to where a top or a bottom is, as the catalog's thumbnails are)
         const near = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${DRAFT_NEAR[slot]}">${d.svg.replace(/^[^]*?(?=<svg)/, "")}</svg>`;
@@ -96,10 +95,10 @@
     $("btn-draft-confirm").title = d.state !== "ready" ? "점검이 끝난 뒤에 확정할 수 있습니다" : d.count ? `볼 곳 ${d.count}개를 고치거나 괜찮다고 표시하면 확정할 수 있습니다` : "이 버전을 최종으로 정합니다";
     $("draft-done").hidden = !locked;
     if (locked) {
-      const item = d.match[0];
+      const item = CAN_ADOPT && d.match[0];
       $("draft-done").querySelector(".need-text").textContent = d.adopted ? `v${d.confirmed}을(를) 카탈로그의 ${d.adopted.split("/")[1]}에 반영했습니다. 개발자가 점검하고 엔진 데이터로 내보내면 끝납니다.`
         : item ? `v${d.confirmed}을(를) 확정했습니다. 지금 카탈로그의 ${item}이(가) 이 시안과 같은 그림입니다.`
-        : `v${d.confirmed}을(를) 확정했습니다. SVG를 내려받아 어드민에 올리고, 그 카탈로그를 불러오면 여기서 반영할 수 있습니다.`;
+        : `v${d.confirmed}을(를) 확정했습니다. SVG를 내려받아 어드민에 올리${CAN_ADOPT ? "고, 그 카탈로그를 불러오면 여기서 반영할 수 있습니다." : "세요. 카탈로그에 들어가면 개발자가 반영합니다."}`;
       $("btn-draft-svg").hidden = d.v !== d.confirmed;
       $("btn-draft-svg").href = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(d.svg)}`;
       $("btn-draft-svg").download = `${d.name}.svg`;

@@ -34,7 +34,7 @@ const DROPPED_ENV = ['ELECTRON_RUN_AS_NODE', 'NODE_OPTIONS', 'PYTHONHOME', 'PYTH
  * Its own values win over the same names in `base`; the other AVATAR_* variables of `base` pass through (the server
  * reads those first), as do PATH, HOME and SHELL.
  */
-function serverEnv(home, base, version) {
+function serverEnv(home, base, version, runner) {
   const env = { ...base };
   for (const name of DROPPED_ENV) delete env[name];
   return {
@@ -46,6 +46,7 @@ function serverEnv(home, base, version) {
     PYTHONNOUSERSITE: '1',   // (no packages from the user's own site-packages in the app's Python)
     PYTHONUNBUFFERED: '1',   // (the log shows a line when it is printed)
     APP_VERSION: version,
+    AVATAR_PAGE_RUNNER: JSON.stringify(runner),  // (this app: draws the 시안's checks, page_script.js)
   };
 }
 

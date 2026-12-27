@@ -1863,10 +1863,9 @@ APP_MODE = os.environ.get("AVATAR_APP") == "1"
 ENGINE_BUILD = os.environ.get("AVATAR_ENGINE_BUILD") == "1" and not APP_MODE
 ENGINE_BUILD_OFF = "엔진 빌드가 꺼져 있습니다. ./studio.sh --engine-build로 켜거나 .env.local에 AVATAR_ENGINE_BUILD=1을 둡니다"
 APP_VERSION = os.environ.get("APP_VERSION", "")  # (the app's own, `<YYYYMMDD>-<git short hash>`; none from a checkout)
-APP_LEFT_OUT = ("/api/outfit-drafts", "/api/joint-rules", "/api/rig-test/parts/check", "/api/rig-test/build", "/api/rig/reflect", "/api/acting", "/api/chat", "/api/models", "/api/checks", "/api/check-runs", "/api/check-kept",
+APP_LEFT_OUT = ("/api/outfit-drafts/adopt", "/api/joint-rules", "/api/rig-test/build", "/api/rig/reflect", "/api/acting", "/api/chat", "/api/models", "/api/checks", "/api/check-runs", "/api/check-kept",
                 "/api/check-ignores", "/api/check-base", "/api/engine-package", "/api/lab", "/lab", "/check-runs")
-# (of the 시안's, the app keeps what looks at an outfit of the catalog and its memos: pipeline/outfit_drafts.py ITEM)
-APP_KEPT = re.compile(r"/api/outfit-drafts/(items|memos|note|(top|bottom|setup|shoes|socks|spitem)[0-8]\d\d)")
+# (of the 시안's only 반영, which writes git files; its checks are drawn by the app itself: app/page_script.js)
 APP_LEFT_OUT_ACTIONS = ("check", "checkall", "package")  # the jobs of the 점검 and 패키지 tabs (new_job's action)
 APP_REFUSAL = {"error": "앱에 없는 기능입니다"}
 
@@ -5800,12 +5799,12 @@ def served_inside(base, rel):
 
 def app_blocked(method, path):
     """Whether the app (APP_MODE) leaves this request out: its path is one of a left-out feature's (APP_LEFT_OUT, the
-    path alone or what is under it, APP_KEPT aside; the query is not read). The method does not matter: a feature is left out whole.
+    path alone or what is under it; the query is not read). The method does not matter: a feature is left out whole.
     Never outside the app."""
     if not APP_MODE:
         return False
     clean = path.split("?", 1)[0].split("#", 1)[0]
-    return not APP_KEPT.fullmatch(clean) and any(clean == left or clean.startswith(left + "/") for left in APP_LEFT_OUT)
+    return any(clean == left or clean.startswith(left + "/") for left in APP_LEFT_OUT)
 
 
 def app_blocked_job(body):

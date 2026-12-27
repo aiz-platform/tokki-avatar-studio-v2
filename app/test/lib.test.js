@@ -44,7 +44,8 @@ test('freePort: never a port that is in use', async () => {
 
 test('serverEnv: the four variables, the Python settings and the version, the base kept as it was', () => {
   const base = { PATH: '/usr/bin', LANG: 'ko_KR.UTF-8' };
-  const env = lib.serverEnv('/Users/joel', base, '20261124-abc1234');
+  const env = lib.serverEnv('/Users/joel', base, '20261124-abc1234', ['/Applications/Avatar Studio.app/x']);
+  assert.equal(env.AVATAR_PAGE_RUNNER, '["/Applications/Avatar Studio.app/x"]');
   assert.equal(env.AVATAR_APP, '1');
   assert.equal(env.AVATAR_DATA_DIR, '/Users/joel/Library/Application Support/Avatar Studio');
   assert.equal(env.AVATAR_OUTPUT_DIR, '/Users/joel/Documents/Avatar Studio/Exports');

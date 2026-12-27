@@ -37,7 +37,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pipeline"))
-from app_paths import data_path  # noqa: E402
+from app_paths import data_path, page_script  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 POSES_JS = Path(__file__).with_name("combo_poses.js")
@@ -219,7 +219,7 @@ def check_item(item, bottoms, page=PAGE, poses=POSES):
     known = tempfile.NamedTemporaryFile("w", suffix=".json")
     known.write(json.dumps(list(kept)))
     known.flush()
-    p = subprocess.Popen(["node", str(POSES_JS), str(page), "shoes/" if item == SAMPLE_SHOES else item, json.dumps(bottoms),
+    p = subprocess.Popen([*page_script(POSES_JS.name), str(page), "shoes/" if item == SAMPLE_SHOES else item, json.dumps(bottoms),
                           json.dumps(poses, ensure_ascii=False), str(SCALE), str(FROM), known.name], cwd=ROOT / "tools", stdout=subprocess.PIPE, text=True)
     found = []
     for line in p.stdout:
@@ -247,7 +247,7 @@ def check_item(item, bottoms, page=PAGE, poses=POSES):
 
 def drawn(item, wanted, page=PAGE):
     """The figure as the page draws it, for each (bottom, pose) of `wanted`: {(bottom, pose): svg markup}."""
-    r = subprocess.run(["node", str(POSES_JS), str(page), "shoes/" if item == SAMPLE_SHOES else item,
+    r = subprocess.run([*page_script(POSES_JS.name), str(page), "shoes/" if item == SAMPLE_SHOES else item,
                         json.dumps(sorted({b for b, _ in wanted})), json.dumps(sorted({p for _, p in wanted}), ensure_ascii=False), str(SCALE), str(FROM), "", "drawn"],
                        cwd=ROOT / "tools", capture_output=True, text=True, check=True)
     rows = map(json.loads, r.stdout.splitlines())

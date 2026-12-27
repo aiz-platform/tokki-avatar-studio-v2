@@ -12,6 +12,7 @@ const { spawn } = require('child_process');
 const lib = require('./lib');
 const auth = require('./auth');
 const { createGate } = require('./gate');
+const pageScript = require('./page_script');
 
 const DEV = !app.isPackaged;  // `npm start` runs from the repository's .venv and sources, the .dmg's app from its own copy
 // a packaged app asks for the sign-in unless its build flags (build-flags.json inside the app, written by `build.sh --no-login`)
@@ -22,6 +23,14 @@ const LOGIN = auth.loginRequired(
 const REPO = path.resolve(__dirname, '..');
 const HOME = os.homedir();
 const PAGES = path.join(__dirname, 'pages');
+
+// (started by the studio server to draw a check's pictures, not by the user: nothing below is for it)
+const toRun = pageScript.asked(process.argv);
+if (toRun) {
+  pageScript.run(toRun, path.join(DEV ? REPO : path.join(process.resourcesPath, 'studio'), 'tools', 'pose_rig_lab'));
+  return;
+}
+
 const READY_TIMEOUT_MS = 60000;
 const READY_POLL_MS = 200;
 const LOG_ROTATE_BYTES = 10 * 1024 * 1024;
@@ -49,7 +58,7 @@ function appVersion() {
 const VERSION = appVersion();
 
 function serverEnvironment() {
-  const env = lib.serverEnv(HOME, process.env, VERSION);
+  const env = lib.serverEnv(HOME, process.env, VERSION, DEV ? [process.execPath, __dirname] : [process.execPath]);
   if (DEV) {
     env.AVATAR_DATA_DIR = path.join(DEV_BUILD, 'dev-data');
     env.AVATAR_OUTPUT_DIR = path.join(DEV_BUILD, 'dev-exports');

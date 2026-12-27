@@ -15,6 +15,7 @@ files:
   - lib.js
   - auth.js
   - gate.js
+  - page_script.js
   - preload.js
   - pages/**
   - version.json

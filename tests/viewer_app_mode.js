@@ -51,7 +51,7 @@ const openTab = require('./open_tab');
                filterRow: [...document.querySelectorAll('.filter-row button')].map((b) => b.id).filter(Boolean) };
     });
     const lab = await page.evaluate(() => document.getElementById('lab-frame').getAttribute('src'));
-    // an outfit of the catalog in every pose with its memos, its 의상 조정 and 조각 수정 to look at; no upload
+    // an outfit of the catalog in every pose with its memos, its 의상 조정 and 조각 수정 to look at; 「+ SVG 올리기」
     await openTab(page, 'edit');
     await page.evaluate(() => [...document.querySelectorAll('#tabs button')].find((b) => b.textContent === '의상').click());
     const top = () => [...document.querySelectorAll('#grid .cell')].find((c) => c.querySelector('.name')?.textContent === 'top001');

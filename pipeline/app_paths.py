@@ -11,6 +11,7 @@ What the studio only reads (pipeline/, catalog/'s pages and settings in git) sta
 
 Standard library only: every module of pipeline/ and tools/ may import it.
 """
+import json
 import os
 from pathlib import Path
 
@@ -32,6 +33,13 @@ def data_root():
 def data_path(*parts):
     """A path under data_root()."""
     return data_root().joinpath(*parts)
+
+
+def page_script(name):
+    """The start of the command that runs a script of tools/pose_rig_lab which opens the 리깅 테스트 page in Chrome: node, or
+    in the Mac app the app itself (AVATAR_PAGE_RUNNER, app/page_script.js), where there is neither Node nor Chrome."""
+    runner = os.environ.get("AVATAR_PAGE_RUNNER")
+    return [*json.loads(runner), "--page-script", name] if runner else ["node", str(ROOT / "tools" / "pose_rig_lab" / name)]
 
 
 def writable_setting(rel):

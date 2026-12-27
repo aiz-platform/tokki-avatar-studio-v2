@@ -109,7 +109,7 @@
   // a bottom's pieces (and the skin legs') are each hip width's own: the ones edited are of the width worn
   const keyOf = (id) => { const k = id + (id.startsWith("bottom/") ? hipSfx(id) : id === "base/legs" ? hipSfx($("outfitV2Bottom").value) : ""); return PIECES_AS_CONVERTED[k] ? k : id; };
   const plain = (id) => id.replace(/#.*/, "");
-  let item = keyOf(EDIT_ITEMS[0]), picked = null, apart = 3, edits = {}, drag = null, selPt = null, saving = false, canSave = false, canCheck = false;  // (canCheck: not in the app, which has no Node or Chrome)
+  let item = keyOf(EDIT_ITEMS[0]), picked = null, apart = 3, edits = {}, drag = null, selPt = null, saving = false, canSave = false, canCheck = false;  // (canCheck: in the app a 시안's only, which is checked again after a save)
   const undo = [];
   const converted = (id) => PIECES_AS_CONVERTED[id] || [];
   // the piece as now on the page: the overrides saved or being edited, else as converted
@@ -721,7 +721,7 @@
   // the saved ones as the studio has them now (the page was built from the file as it was then)
   savedReads.push(fetch("/api/rig-test/parts").then((r) => r.ok ? r.json() : Promise.reject())
     .then((got) => {
-      canSave = !!got.canSave && !DRAFT?.confirmed; canCheck = !!got.canCheck; partOverrides = { ...got.saved, ...DRAFT?.parts };
+      canSave = !!got.canSave && !DRAFT?.confirmed; canCheck = !!got.canCheck || !!OWN; partOverrides = { ...got.saved, ...DRAFT?.parts };
       for (const it of PARTS_V2) replacePieces(it.id);
       if (!canSave) $("peSaved").textContent = OWN ? "확정한 시안: 보기만" : "보기만(스튜디오에서 열면 저장)";
       if (!playing) draw(); drawAll(); drawTools(); drawHistory();

@@ -175,7 +175,6 @@ def test_a_check_is_a_job_of_the_ais_queue(server):  # noqa: F811
     assert got["state"] == "done", got
     report = got["result"]["report"]
     assert report["verdict"] == "bad" and [i["fix"]["op"] for i in report["issues"]] == ["move", "revert", "fill"], report
-    assert "/api/rig-test/parts/check" in studio_server.APP_LEFT_OUT
 
 
 def test_the_page_plays_as_the_studios_rig_tab():

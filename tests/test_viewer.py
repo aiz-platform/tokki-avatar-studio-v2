@@ -351,7 +351,7 @@ def test_the_app_page_leaves_out_the_tabs_and_the_check_button_of_the_features_t
     assert out["sent"] == {m: ["edit", ["panel-edit"], ["edit"]] for m in ("acting", "chat", "check", "lab")}, out["sent"]
     flow = out["poses"].pop("flow")  # (a piece saved: no check after it, which needs Chrome)
     assert "앱에서는 자동으로 점검하지 않으니" in flow, flow
-    assert out["poses"] == {"upload": False, "memos": "메모 1개 내보내기", "own": [True, True], "saved": ["이 상의에 저장됨", "저장됨"]}, out["poses"]
+    assert out["poses"] == {"upload": True, "memos": "메모 1개 내보내기", "own": [True, True], "saved": ["이 상의에 저장됨", "저장됨"]}, out["poses"]
     kept = json.loads((tmp_path / "data" / "outfit_values.json").read_text())
     assert kept["top_fits"] == {"top/top001": {"length": "tuck"}} and list(kept["part_overrides"]) == ["top/top001"], kept
     assert out["lab"] is None, out  # (the 모아보기 page is never asked for)

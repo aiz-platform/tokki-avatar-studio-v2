@@ -1,6 +1,7 @@
 """시안 (pipeline/outfit_drafts.py, tools/pose_rig_lab/draft.py, catalog/studio/drafts.js): a designer's SVG uploaded."""
 import io
 import json
+import os
 import re
 import subprocess
 import sys
@@ -17,6 +18,7 @@ from test_viewer import run_server, store  # noqa: E402, F401
 ASSETS = ROOT / "tests" / "fixtures" / "catalog" / "assets"
 DRAWN = next((ASSETS / "top").glob("top001.*.svg")).read_text()
 TROUSERS = next((ASSETS / "bottom").glob("bottom003.*.svg")).read_text()
+ELECTRON = ROOT / "app" / "node_modules" / "electron" / "dist" / "Electron.app" / "Contents" / "MacOS" / "Electron"
 
 
 def svg(inside, box='viewBox="0 0 200 280"', head=""):
@@ -168,6 +170,27 @@ def test_an_upload_is_made_and_checked_for_real_and_again_with_a_piece_changed(d
     then = od.read(key)
     assert then["state"] == "ready" and then["items"] == first["items"]
     assert len(then["places"]) > len(first["places"]), then["places"]  # (the leg's gap is seen: the change is what was checked)
+
+
+@pytest.mark.skipif(not ELECTRON.exists(), reason="app/node_modules (cd app && npm install)")
+def test_the_app_draws_the_checks_itself_as_node_and_chrome_do(monkeypatch, tmp_path):
+    """app/page_script.js: the same bytes, with no node; a drawing that fails is not taken for nothing found."""
+    from app_paths import page_script
+    known = tmp_path / "known.json"
+    known.write_text("[]")
+    page = str(ROOT / "catalog" / "rig_test" / "index.html")
+    asked = [("outline_poses.js", page, "bottom/bottom003"),
+             ("combo_poses.js", page, "top/top001", '["bottom/bottom005"]', '["동작01", "춤 이어 추기@27"]', "4", "130", str(known))]
+
+    def run(name, *args, **env):
+        return subprocess.run([*page_script(name), *args], cwd=ROOT / "tools", env={**os.environ, **env}, capture_output=True)
+    drawn = [run(*a) for a in asked]
+    monkeypatch.setenv("AVATAR_PAGE_RUNNER", json.dumps([str(ELECTRON), str(ROOT / "app")]))
+    for was, a in zip(drawn, asked):
+        now = run(*a, PATH="/usr/bin:/bin")
+        assert now.returncode == was.returncode == 0 and len(now.stdout) > 1000 and now.stdout == was.stdout, now.stderr[-2000:]
+    assert run("outline_poses.js", page, "top/top777").returncode == 1
+    assert run("../../tests/open_tab.js").returncode == 2  # (only the two, by name)
 
 
 def test_the_pieces_changed_are_the_drafts_own_and_checked_again(drafts):
