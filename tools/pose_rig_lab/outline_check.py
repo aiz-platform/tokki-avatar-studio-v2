@@ -27,6 +27,7 @@ import base64
 import functools
 import json
 import math
+import os
 import re
 import subprocess
 import sys
@@ -92,7 +93,7 @@ SEAM_BAND = 1.2     # lab each side of a bottom's middle: a paint mostly in it (
 SEAM_SHARE = 0.6
 BACKDROP = re.compile(r'<path d="M0 20C[^"]*V260[^"]*"[^>]*?(?:/>|></path>)')  # the lab artboard's backdrop (rounded 200×280)
 
-DEFAULT_PAGE = ROOT / "catalog" / "rig_test" / "index.html"
+DEFAULT_PAGE = Path(os.environ.get("AVATAR_RIG_PAGE") or ROOT / "catalog" / "rig_test" / "index.html")
 OUT = ROOT / "build" / "outline_check"
 
 

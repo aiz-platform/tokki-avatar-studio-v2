@@ -5,13 +5,14 @@ usage: motion_check.py [--items top/top001 setup/setup016] [--shapes] [--page FI
 """
 import argparse
 import json
+import os
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-PAGE = ROOT / "catalog" / "rig_test" / "index.html"
+PAGE = Path(os.environ.get("AVATAR_RIG_PAGE") or ROOT / "catalog" / "rig_test" / "index.html")
 LEVELS = {"fix": "꼭 고칠 것", "look": "눈으로 볼 것"}
 
 

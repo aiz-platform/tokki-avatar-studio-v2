@@ -51,7 +51,7 @@ npm test           # lib.js · auth.js · gate.js의 시험 (node:test)
 |---|---|
 | `main.js` | 창 · 로그인 흐름 이어 붙이기 · 서버 실행과 감시 · 종료 · 메뉴(로그아웃 포함) · 내려받기 |
 | `lib.js` | Electron 없이 시험하는 순수 함수: `freePort`, `serverEnv`, `pythonCommand`, `isStudioUrl`, `isAppPage`, `isOpenableUrl`, `killTree` |
-| `page_script.js` | 시안 점검의 그림 그리기: 서버가 `<앱> --page-script outline_poses.js …`로 앱을 하나 더 띄우면 창 없이 그 스크립트를 돌리고 끝난다(Node · Chrome 대신). 정해 둔 세 스크립트만 이름으로 받는다 |
+| `page_script.js` | 점검의 그림 그리기: 서버가 `<앱> --page-script outline_poses.js …`로 앱을 하나 더 띄우면 창 없이 그 스크립트를 돌리고 끝난다(Node · Chrome 대신). 정해 둔 네 스크립트만 이름으로 받는다 |
 | `auth.js` | 구글 로그인의 순수 함수(Electron 없이 시험): 설정 파일 읽기(`loadConfig`), 로그인을 묻는 실행인지(`loginRequired`), ID 토큰 검사(`checkIdToken`), 브라우저 로그인(PKCE · 루프백, `loginWithBrowser`), 암호화해 저장하는 곳(`createStore`), 시작할 때의 확인(`startupCheck`, 오프라인 허용 `OFFLINE_GRACE_MS` 7일) |
 | `gate.js` | 로그인 흐름(`createGate`): 시작 · 로그인 · 로그아웃 · 다시 시작. 서버는 로그인을 통과한 뒤에만 켠다. 화면 · 서버 · 저장은 인자로 받는다 |
 | `preload.js` | 「다시 시작」 · 「구글로 로그인」 · 「다시 시도」 단추만 로컬 화면(`file:`)에 연다. 스튜디오 화면에는 아무것도 주지 않는다 |

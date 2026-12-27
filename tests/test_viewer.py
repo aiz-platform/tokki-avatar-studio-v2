@@ -329,8 +329,8 @@ def every_tab_opens(server):
 
 
 def test_the_app_page_leaves_out_the_tabs_and_the_check_button_of_the_features_the_app_lacks(store, tmp_path):  # noqa: F811
-    """The server run with AVATAR_APP=1 (the Mac app) tells the page so (app-mode.js): no 연기 group nor 점검, no 모아보기
-    tab, no 점검 button in the 아바타 tab nor a badge on its cards (태깅 stays: it needs no Node); setMode sends a left-out tab to 편집; no request of the
+    """The server run with AVATAR_APP=1 (the Mac app) tells the page so (app-mode.js): no 연기 group, no 액팅 among
+    the 점검 tab's checks, no 점검 button in the 아바타 tab nor a badge on its cards (태깅 stays: it needs no Node); setMode sends a left-out tab to 편집; no request of the
     page is answered 404 (tests/viewer_app_mode.js). The studio without the variable keeps every tab (the test of every
     tab's, above)."""
     (tmp_path / "drafts").mkdir()
@@ -344,17 +344,17 @@ def test_the_app_page_leaves_out_the_tabs_and_the_check_button_of_the_features_t
         out = json.loads(done.stdout)
     assert out["errors"] == [] and out["notFound"] == [], out
     assert out["app"] == {"version": "20261124-abc1234"}, out["app"]
-    assert out["modes"] == ["edit", "saved", "motion", "history", "package", "rig"], out["modes"]
-    # (no 「연기」; 「출시」 with 릴리즈 alone, its 엔진 빌드 hidden; 리깅's 파츠 v2 (the 리깅 테스트) is in the app)
+    assert out["modes"] == ["edit", "saved", "motion", "history", "lab", "check", "package", "rig"], out["modes"]
+    # (no 「연기」; 「출시」's 릴리즈 with its 엔진 빌드 hidden; 리깅's 파츠 v2 (the 리깅 테스트) is in the app)
     assert out["groups"] == ["아이템", "모션", "출시", "리깅"], out["groups"]
     assert all(panels == [f"panel-{m}"] for m, panels in out["tabs"].items()), out["tabs"]
-    assert out["sent"] == {m: ["edit", ["panel-edit"], ["edit"]] for m in ("acting", "chat", "check", "lab")}, out["sent"]
+    assert out["sent"] == {m: ["edit", ["panel-edit"], ["edit"]] for m in ("acting", "chat")}, out["sent"]
     flow = out["poses"].pop("flow")  # (a piece saved: no check after it, which needs Chrome)
     assert "앱에서는 자동으로 점검하지 않으니" in flow, flow
     assert out["poses"] == {"upload": True, "memos": "메모 1개 내보내기", "own": [True, True], "saved": ["이 상의에 저장됨", "저장됨"]}, out["poses"]
     kept = json.loads((tmp_path / "data" / "outfit_values.json").read_text())
     assert kept["top_fits"] == {"top/top001": {"length": "tuck"}} and list(kept["part_overrides"]) == ["top/top001"], kept
-    assert out["lab"] is None, out  # (the 모아보기 page is never asked for)
+    assert out["lab"] and out["checks"] == ["motions", "parts", "arm", "move", "outline", "combo", "same"], out
     motion = out["motion"]
     assert motion["button"] is None and motion["badges"] == 0 and motion["cards"] > 1, motion
     assert "btn-check-motions" not in motion["filterRow"] and "btn-pick-motions" in motion["filterRow"], motion

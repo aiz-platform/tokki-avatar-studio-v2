@@ -388,8 +388,7 @@ The 릴리즈 tab's 엔진 빌드 (GET/POST /api/engine-package) is hidden and r
 AVATAR_ENGINE_BUILD=1 (./studio.sh --engine-build, or the line in .env.local); never in the app (no Rust build there).
 
 The Mac app (AVATAR_APP=1, APP_MODE: read once, as the module is imported) leaves some features out: the 연기 group (액팅,
-채팅), the 출시 group's 점검 (its 릴리즈 stays, without the 엔진 빌드), and the 움직임 group's 모아보기 (they need Node and
-Chrome, the model servers or the Rust build). The page does not draw them (catalog/studio/main.js) and app_blocked answers their requests, whatever the method, 404
+채팅), the 점검 tab's 액팅 and the 릴리즈 tab's 엔진 빌드 (they need the model servers or the Rust build). The page does not draw them (catalog/studio/main.js) and app_blocked answers their requests, whatever the method, 404
 {"error": "앱에 없는 기능입니다"} before anything else is read (APP_LEFT_OUT):
   /api/acting*            액팅 (POST /api/acting, /api/acting/write)
   /api/chat*              채팅 (POST /api/chat, /api/chat/prepare, GET /api/chat/options)
@@ -400,12 +399,9 @@ Chrome, the model servers or the Rust build). The page does not draw them (catal
   POST /api/models/acting {"model", "adapter"?} -> 202: the acting model loading on a llama-server this studio starts
                               (액팅 · 채팅 「엔진 불러오기」, tools/model_loader.py; GET /api/models "load" says how it went);
                               400 for no such file, 409 while one loads or for a model the studio was started with
-  /api/checks             the 점검 of the 아바타 tab and of the 액팅 tab (POST)
-  /api/check-runs*, /api/check-kept, /api/check-ignores, /api/check-base, /check-runs/*   the 점검 tab and its pictures
+  /api/checks             the 점검 of the 액팅 tab (POST)
   /api/engine-package     the 릴리즈 tab's 엔진 빌드
-  /api/lab/*, /lab/*      모아보기 (POST /api/lab/joints/package, GET /lab/joints/)
-and a POST /api/jobs of a kind of job the page would queue only from them (APP_LEFT_OUT_ACTIONS: "check", "checkall",
-"package"). What the tabs that stay call is never refused: /api/jobs (generate, delete), /api/manifest, /api/sets,
+and a POST /api/jobs of a kind of job the page would queue only from them (APP_LEFT_OUT_ACTIONS: "check", "package"). What the tabs that stay call is never refused: /api/jobs (generate, delete), /api/manifest, /api/sets,
 /api/motion-types, /api/rig*, /api/motion-*, /api/item-*, /api/user-motions*, /api/export/*, /api/import/work*, /api/lottie-release*, /api/catalogs*, /api/timing
 and the pages and files. Without AVATAR_APP nothing here is refused: the studio is as it was.
 """
@@ -1870,10 +1866,10 @@ APP_MODE = os.environ.get("AVATAR_APP") == "1"
 ENGINE_BUILD = os.environ.get("AVATAR_ENGINE_BUILD") == "1" and not APP_MODE
 ENGINE_BUILD_OFF = "엔진 빌드가 꺼져 있습니다. ./studio.sh --engine-build로 켜거나 .env.local에 AVATAR_ENGINE_BUILD=1을 둡니다"
 APP_VERSION = os.environ.get("APP_VERSION", "")  # (the app's own, `<YYYYMMDD>-<git short hash>`; none from a checkout)
-APP_LEFT_OUT = ("/api/outfit-drafts/adopt", "/api/joint-rules", "/api/rig-test/build", "/api/rig/reflect", "/api/acting", "/api/chat", "/api/models", "/api/checks", "/api/check-runs", "/api/check-kept",
-                "/api/check-ignores", "/api/check-base", "/api/engine-package", "/api/lab", "/lab", "/check-runs")
+APP_LEFT_OUT = ("/api/outfit-drafts/adopt", "/api/joint-rules", "/api/rig-test/build", "/api/rig/reflect", "/api/acting", "/api/chat", "/api/models", "/api/checks",
+                "/api/engine-package")
 # (of the 시안's only 반영, which writes git files; its checks are drawn by the app itself: app/page_script.js)
-APP_LEFT_OUT_ACTIONS = ("check", "checkall", "package")  # the jobs of the 점검 and 패키지 tabs (new_job's action)
+APP_LEFT_OUT_ACTIONS = ("check", "package")  # the jobs of the 연기 tab's 점검 and the 패키지 tab (new_job's action)
 APP_REFUSAL = {"error": "앱에 없는 기능입니다"}
 
 
@@ -5361,6 +5357,20 @@ def run_check(job, progress):
     return result
 
 
+def own_rig_page():
+    """The 리깅 테스트's page with the app's own outfit values (outfit_values.json) in place of the bundle's, written in the
+    data folder: the checks open the page as a file, where it cannot ask the server for them."""
+    text = RIG_TEST_PAGE.read_text()
+    for var, values in (("HIP_WIDTHS", hip_widths()), ("TOP_FITS", top_fits()), ("ITEM_RULES", item_rules_v2()), ("PART_OVERRIDES", part_overrides())):
+        at = text.index(f"const {var} = ") + len(f"const {var} = ")
+        _, end = json.JSONDecoder().raw_decode(text, at)
+        text = text[:at] + json.dumps(values, ensure_ascii=False).replace("<", "\\u003c") + text[end:]
+    page = app_paths.data_path("build", "check_page.html")
+    page.parent.mkdir(parents=True, exist_ok=True)
+    page.write_text(text)
+    return page
+
+
 def run_check_all(job, progress):
     """tools/check_all.py in a fresh process: the run it made (its summary is in check_all.RUNS)."""
     request = job["check"]
@@ -5369,7 +5379,8 @@ def run_check_all(job, progress):
         cmd.append("--quick")
     if request.get("items"):
         cmd += ["--items", *request["items"]]
-    proc = subprocess.Popen(cmd, cwd=str(ROOT), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    env = {**os.environ, "AVATAR_RIG_PAGE": str(own_rig_page())} if app_paths.in_app_data() else None
+    proc = subprocess.Popen(cmd, cwd=str(ROOT), env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     result = None
     for line in proc.stdout:
         try:

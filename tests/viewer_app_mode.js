@@ -32,7 +32,7 @@ const openTab = require('./open_tab');
     // a tab sent to a left-out mode goes to 편집, its panel shown and its button pressed
     const sent = await page.evaluate(() => {
       const out = {};
-      for (const m of ['acting', 'chat', 'check', 'lab']) {
+      for (const m of ['acting', 'chat']) {
         setMode(m);
         out[m] = [mode, [...document.querySelectorAll('.panel')].filter((p) => !p.hidden).map((p) => p.id),
                   [...document.querySelectorAll('#modes button[aria-pressed="true"]')].map((b) => b.dataset.mode)];
@@ -51,6 +51,7 @@ const openTab = require('./open_tab');
                filterRow: [...document.querySelectorAll('.filter-row button')].map((b) => b.id).filter(Boolean) };
     });
     const lab = await page.evaluate(() => document.getElementById('lab-frame').getAttribute('src'));
+    const checks = await page.$$eval('.check-group', (bs) => bs.map((b) => b.value));
     // an outfit of the catalog in every pose with its memos, its 의상 조정 and 조각 수정 to look at; 「+ SVG 올리기」
     await openTab(page, 'edit');
     await page.evaluate(() => [...document.querySelectorAll('#tabs button')].find((b) => b.textContent === '의상').click());
@@ -82,7 +83,7 @@ const openTab = require('./open_tab');
     await frame.waitForFunction(() => document.getElementById('peFlow').textContent);
     poses.flow = await frame.$eval('#peFlow', (b) => b.textContent);
     poses.saved = await frame.evaluate(() => ['fitSaved', 'peSaved'].map((i) => document.getElementById(i).textContent));
-    process.stdout.write(JSON.stringify({ poses, app, modes, groups, tabs, sent, motion, lab, notFound, errors }));
+    process.stdout.write(JSON.stringify({ poses, app, modes, groups, tabs, sent, motion, lab, checks, notFound, errors }));
   } finally {
     await browser.close();
   }

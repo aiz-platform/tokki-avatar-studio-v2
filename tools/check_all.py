@@ -49,15 +49,16 @@ for _p in (ROOT / "pipeline", ROOT / "tools"):  # (the workers import this file 
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 import catalog_store  # noqa: E402
+from app_paths import data_path, in_app_data  # noqa: E402
 
 # env: a separate folder (tests); else the version in use keeps its own (a plain folder: where they were before)
-RUNS = Path(os.environ.get("AVATAR_CHECK_RUNS") or catalog_store.work_path("check_runs", ROOT / "build" / "check_runs"))
+RUNS = Path(os.environ.get("AVATAR_CHECK_RUNS") or catalog_store.work_path("check_runs", data_path("build", "check_runs")))
 KEPT = Path(os.environ.get("AVATAR_CHECK_KEPT")  # the runs picked to keep (the 점검 tab's 보관)
-            or catalog_store.work_path("check_kept", ROOT / "check_kept"))
-BASE = Path(os.environ.get("AVATAR_CHECK_BASE") or ROOT / "check_base")  # the v2 outfits' pictures kept as right (approve)
-STORE = Path(os.environ.get("AVATAR_CHECK_STORE") or catalog_store.work_path("check_store", ROOT / "build" / "check_store"))
+            or catalog_store.work_path("check_kept", data_path("check_kept")))
+BASE = Path(os.environ.get("AVATAR_CHECK_BASE") or data_path("check_base"))  # the v2 outfits' pictures kept as right (approve)
+STORE = Path(os.environ.get("AVATAR_CHECK_STORE") or catalog_store.work_path("check_store", data_path("build", "check_store")))
 COMBOS = ROOT / "catalog" / "check_combos.json"
-IGNORES = Path(os.environ.get("AVATAR_CHECK_IGNORES") or ROOT / "catalog" / "check_ignores.json")
+IGNORES = Path(os.environ.get("AVATAR_CHECK_IGNORES") or data_path("catalog", "check_ignores.json"))
 FIXED = Path(os.environ.get("AVATAR_CHECK_FIXED") or ROOT / "catalog" / "check_fixed.json")  # written as they are fixed
 CHECKLIST = Path(os.environ.get("AVATAR_CHECKLIST") or ROOT / "docs" / "check-checklist.md")  # made from the two
 SAMPLES = ROOT / "catalog" / "acting_samples.json"
@@ -171,7 +172,8 @@ def tally(summary):
 
 
 def load_ignores():
-    return json.loads(IGNORES.read_text()) if IGNORES.exists() else {}
+    path = IGNORES if IGNORES.exists() or not in_app_data() else ROOT / "catalog" / "check_ignores.json"  # (the app starts from git's)
+    return json.loads(path.read_text()) if path.exists() else {}
 
 
 def load_fixed():
@@ -202,7 +204,9 @@ def mark(issues, run_id, ignores=None, fixed=None):
 
 def write_checklist():
     """docs/check-checklist.md: the cases once fixed (catalog/check_fixed.json) and the ones hidden as no problem
-    (catalog/check_ignores.json), what to keep from coming back."""
+    (catalog/check_ignores.json), what to keep from coming back. A document of the repository's: not in the app."""
+    if in_app_data() and "AVATAR_CHECKLIST" not in os.environ:
+        return
     cell = lambda s: str(s or "").replace("|", "/").replace("\n", " ")  # noqa: E731
     from motion_names import LABELS  # (kind, Korean label) per motion
     motion = lambda m: LABELS.get(m, ("", m))[1] if m else ""  # noqa: E731

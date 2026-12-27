@@ -42,7 +42,7 @@ from app_paths import data_path, page_script  # noqa: E402
 ROOT = Path(__file__).resolve().parents[2]
 POSES_JS = Path(__file__).with_name("combo_poses.js")
 KEPT = 5000  # maps kept for an item: some 8 pages of a whole check
-PAGE = ROOT / "catalog" / "rig_test" / "index.html"
+PAGE = Path(os.environ.get("AVATAR_RIG_PAGE") or ROOT / "catalog" / "rig_test" / "index.html")
 SAMPLE_SHOES = "shoes/shoes002"  # the page's own, its select's ""
 SCALE = 4       # px per lab unit
 FROM = 130      # lab: from here down (under the armpits)

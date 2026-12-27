@@ -4,12 +4,13 @@
 "use strict";
 
   // ---------------------------------------------------------------- modes + toolbar
-  // The Mac app (window.AVATAR_APP, from app-mode.js: the server's AVATAR_APP=1) leaves out the 연기 group (액팅, 채팅),
-  // 점검 and 모아보기 (릴리즈 stays, without its 엔진 빌드: package.js): their buttons and a group left with none are not drawn, and setMode sends
+  // The Mac app (window.AVATAR_APP, from app-mode.js: the server's AVATAR_APP=1) leaves out the 연기 group (액팅, 채팅)
+  // and in 점검 its 액팅 (릴리즈 stays, without its 엔진 빌드: package.js): their buttons and a group left with none are not drawn, and setMode sends
   // a left-out mode to 편집 (the server answers their requests 404: tools/studio_server.py's app_blocked). (The 아바타 tab has
   // no 점검 of its own any more; its 태깅 stays in the app.)
-  const APP_LEFT_OUT_MODES = ["acting", "chat", "check", "lab"];
+  const APP_LEFT_OUT_MODES = ["acting", "chat"];
   if (window.AVATAR_APP) {
+    document.querySelector('.check-group[value="acting"]').closest("label").remove();
     APP_LEFT_OUT_MODES.forEach((m) => document.querySelector(`#modes button[data-mode="${m}"]`)?.remove());
     document.querySelectorAll("#modes .mode-group").forEach((g) => {
       if (g.querySelector("button")) return;

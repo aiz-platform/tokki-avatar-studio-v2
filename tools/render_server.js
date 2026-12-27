@@ -10,7 +10,7 @@ const readline = require('readline');
 const puppeteer = require('puppeteer-core');
 
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const LOTTIE_JS = require.resolve('lottie-web/build/player/lottie.min.js');
+const LOTTIE_JS = path.join(__dirname, '..', 'catalog', 'vendor', 'lottie.min.js');  // (lottie-web's, as the studio plays it; the Mac app has no node_modules)
 const GRID = 12, COLS = 4;
 
 (async () => {

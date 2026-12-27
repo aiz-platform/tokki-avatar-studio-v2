@@ -1,4 +1,4 @@
-"""The studio in the Mac app (AVATAR_APP=1): the features the app leaves out (연기: 액팅 · 채팅, 출시: 점검 · 패키지, 모아보기,
+"""The studio in the Mac app (AVATAR_APP=1): the features the app leaves out (연기: 액팅 · 채팅, 출시: 엔진 빌드,
 the 점검 of the 모션 tab) answer 404 and nothing else changes; without AVATAR_APP the studio is as it was. The app's server
 is a process of its own (the variable is read when the module is imported); the studio without it is the in-process
 server of test_motion_create_server. The page's side is tests/test_viewer.py's (tests/viewer_app_mode.js)."""
@@ -23,23 +23,18 @@ VERSION = "20261124-abc1234"
 REFUSAL = {"error": "앱에 없는 기능입니다"}
 # each is an endpoint of a left-out feature that answers something else (400, 200) outside the app
 BLOCKED = [("POST", "/api/acting"), ("POST", "/api/acting/write"), ("POST", "/api/chat"), ("POST", "/api/chat/prepare"),
-           ("GET", "/api/chat/options"), ("POST", "/api/checks"), ("POST", "/api/check-runs"), ("GET", "/api/check-runs"),
-           ("PUT", "/api/check-ignores"), ("GET", "/api/engine-package"), ("POST", "/api/engine-package"),
-           ("POST", "/api/lab/joints/package"), ("GET", "/lab/joints/")]
-# the same features' other calls (a run, a kept run, a picture, a model's address), which answer 404 or do harm outside
-# the app (a kept run removed), so the studio without the app mode is not asked them
-ALSO_BLOCKED = [("POST", "/api/check-ignores"), ("GET", "/api/models"), ("GET", "/api/check-runs/2026-11-24_01"),
-                ("PUT", "/api/check-runs/2026-11-24_01/keep"), ("DELETE", "/api/check-runs/2026-11-24_01/keep"),
-                ("DELETE", "/api/check-kept"), ("GET", "/check-runs/2026-11-24_01/images/1.png"),
-                ("GET", "/lab/joints"), ("GET", "/lab/joints/?embed"), ("GET", "/api/acting/write"),
+           ("GET", "/api/chat/options"), ("POST", "/api/checks"),
+           ("GET", "/api/engine-package"), ("POST", "/api/engine-package")]
+# the same features' other calls, which answer 404 outside the app, so the studio without the app mode is not asked them
+ALSO_BLOCKED = [("GET", "/api/models"), ("GET", "/api/acting/write"),
                 ("GET", "/api/chat?x=1"), ("POST", "/api/outfit-drafts/adopt")]
 # what the tabs that stay call (the page's fetchJson of 편집 · 세트 · 아바타 with 모션 만들기 · 헤어 · 악세사리 · 바디템 with the
 # item editor · 리깅 · 히스토리, the 카탈로그 menu and 설정): GETs answer 200, the POSTs are asked with nothing to do
 # (a refusal of 400 is an answer of the studio, 404 is the app's)
 KEPT_GETS = ["/app-mode.js", "/viewer.html", "/api/catalogs", "/api/manifest", "/api/sets", "/api/motion-types",
              "/api/rig/options", "/api/jobs", "/api/motion-ai/settings", "/api/motion-drafts", "/api/item-drafts",
-             "/api/rig-test/hips", "/api/outfit-drafts", "/api/outfit-drafts/items", "/api/outfit-drafts/top001", "/rig_test/index.html?draft=top001"]
-KEPT_POSTS = ["/api/rig", "/api/outfit-drafts", "/api/outfit-drafts/again", "/api/outfit-drafts/parts", "/api/outfit-drafts/confirm",
+             "/api/rig-test/hips", "/api/check-runs", "/lab/joints/?embed", "/api/outfit-drafts", "/api/outfit-drafts/items", "/api/outfit-drafts/top001", "/rig_test/index.html?draft=top001"]
+KEPT_POSTS = ["/api/rig", "/api/lab/joints/package", "/api/outfit-drafts", "/api/outfit-drafts/again", "/api/outfit-drafts/parts", "/api/outfit-drafts/confirm",
               "/api/outfit-drafts/trash", "/api/rig-test/parts/check", "/api/outfit-drafts/note", "/api/rig/package", "/api/timing", "/api/export/lottie", "/api/motion-create/preview",
               "/api/motion-create/face", "/api/motion-create/base-marks", "/api/motion-create/import",
               "/api/motion-create/revert", "/api/motion-create/export-gif", "/api/user-motions", "/api/export/reveal",
@@ -123,8 +118,8 @@ def test_without_a_data_folder_the_app_shows_the_outfits_values_and_saves_none(a
 
 
 def test_jobs_of_left_out_features_are_refused_in_the_app(app_server):
-    # (the kinds of job the 점검 · 패키지 tabs queue: studio_server.APP_LEFT_OUT_ACTIONS, as the worker names them)
-    for action in ("check", "checkall", "package"):
+    # (the kinds of job the 연기 · 패키지 tabs queue: studio_server.APP_LEFT_OUT_ACTIONS, as the worker names them)
+    for action in ("check", "package"):
         status, _, _, raw = app_server.call("POST", "/api/jobs", {"action": action})
         assert (status, json.loads(raw)) == (404, REFUSAL), action
     # the jobs that stay are asked as before: no 404 (a request with nothing to make is a 400, an unknown kind too)
@@ -224,3 +219,14 @@ def test_the_app_takes_its_saved_settings_from_the_data_folder_and_a_checkout_do
     assert local_settings.ai_settings()["keySet"] is True
     assert os.environ["AVATAR_ASSET_BASE_URL"] == "https://cdn.example.com"
     assert "ACTING_MODEL" not in os.environ and "AVATAR_SETS_DIR" not in os.environ
+
+
+def test_the_checks_read_a_page_with_the_apps_own_outfit_values(tmp_path, monkeypatch):
+    """The 점검 tab's scripts open the 리깅 테스트 page as a file: what the app saved of an outfit is written in a copy of it."""
+    monkeypatch.setenv("AVATAR_DATA_DIR", str(tmp_path))
+    own = {"top_fits": {"top/top001": {"length": "tuck"}}, "hip_widths": {"bottom/bottom001": "orig"}}
+    (tmp_path / "outfit_values.json").write_text(json.dumps(own))
+    text = studio_server.own_rig_page().read_text()
+    read = lambda var: json.JSONDecoder().raw_decode(text, text.index(f"const {var} = ") + len(f"const {var} = "))[0]  # noqa: E731
+    assert read("TOP_FITS")["top/top001"] == {"length": "tuck"} and read("HIP_WIDTHS")["bottom/bottom001"] == "orig"
+    assert read("PART_OVERRIDES") == studio_server.part_overrides()

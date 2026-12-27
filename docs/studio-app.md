@@ -83,7 +83,7 @@ xattr -dr com.apple.quarantine "/Applications/Avatar Studio.app"
 
 | 이름 | 내용 |
 |---|---|
-| `catalogs/` | 불러온 카탈로그 버전마다 폴더 하나. 그 버전의 아이템 모션 설정 · 모션 조각도 이 안에 있다(앱에는 점검이 없어서 점검 기록은 생기지 않는다) |
+| `catalogs/` | 불러온 카탈로그 버전마다 폴더 하나. 그 버전의 아이템 모션 설정 · 모션 조각도 이 안에 있다. 점검 기록(`check_runs/`, 보관한 것은 `check_kept/`)도 여기에 생긴다 |
 | `user_motions/` | 모션 만들기에서 저장한 내 모션(`u_….json`), 지운 모션은 `.trash/` |
 | `sets/` | 저장한 세트 |
 | `build/` | 시안 · 아이템 버전 기록 · 가져온 Lottie · 만든 그림 조각 · AI 사용 기록 · 걸린 시간 기록 |
@@ -169,10 +169,10 @@ Finder에서 보여 준다. 위치는 `~/Documents/Avatar Studio/Exports/work-<Y
 
 ### 9. 앱에 없는 것
 
-- 연기 메뉴, 출시 메뉴의 모아보기와 점검(파츠 v2의 모션은 앱에서도 모션 탭의 「모션 점검」으로 본다: 점검 탭의 「모션」과 같은 코드이고 지금 입은 옷으로 본다), 릴리즈 탭의 「엔진 빌드」. 이 기능들은 Node, Chrome, 모델 서버,
-  Rust 빌드가 필요해서 앱에 넣지 않았다. 저장소 스튜디오(`./studio.sh`)에는 모두 있다(엔진 빌드는 `--engine-build`로 켰을 때).
+- 연기 메뉴, 점검 탭의 「액팅」, v1 모션 탭의 `점검` 버튼(점검 탭의 「모션」으로 본다), 릴리즈 탭의 「엔진 빌드」. 저장소 스튜디오(`./studio.sh`)에는 모두 있다(엔진 빌드는 `--engine-build`로 켰을 때).
 - 시안의 「반영」(저장소의 파일을 바꾼다). 「+ SVG 올리기」부터 점검, 고치기, 「확정」까지는 앱에도 있다: 점검할 그림을 앱이 직접 그려서(`app/page_script.js`) Node와 Chrome이 없어도 결과가 스튜디오와 같다. 확정한 SVG는 내려받아 어드민에 올리고, 고친 조각과 메모는 「메모 N개 내보내기」로 개발자에게 준다.
 - 카탈로그 옷의 조각을 저장한 뒤의 자동 점검과 「Claude 검사」(시안에는 둘 다 있다). 「의상 조정」 · 「조각 수정」 저장은 앱에도 있다. 저장한 뒤에는 「포즈별 보기」에서 눈으로 확인한다.
+- 점검 탭의 「확인된 그림」은 기준 그림이 이 맥에만 저장된다(`check_base/`). 앱을 처음 쓰면 모든 옷이 「기준 없음」으로 나오고, 보고 「기준으로 저장」한 뒤부터 비교한다. 「문제 아님」으로 숨긴 것은 `catalog/check_ignores.json`에 담기고 작업 zip으로 전해지지 않는다.
 - 저장소 스튜디오에서 하던 작업을 앱으로 옮기는 기능(저장소 스튜디오에서 「작업 내보내기」를 하고 앱에서 「작업 가져오기…」를 하면 같은 카탈로그 버전의
   설정 · 모션 · 세트는 옮겨진다), 자동 업데이트.
 
@@ -242,7 +242,7 @@ Apple Silicon 맥에서 한다. 명령과 개발 실행(`npm start`)은 `app/REA
 
 | 들어간다 | 들어가지 않는다 |
 |---|---|
-| `pipeline/` 전체 | `tools/` 하위 폴더(`joint_split/` 등)와 `tools/*.js` · Node 패키지 파일 |
+| `pipeline/` 전체, `tools/pose_rig_lab/`, `tools/joint_split/`(모아보기 v1), `tools/render_server.js` | `tools/`의 다른 하위 폴더와 `*.js` · Node 패키지 파일 |
 | `tools/*.py`(최상위만) | `catalog/model_contract/`, `catalog/judge_eval/`(연기 모델 데이터) |
 | `catalog/`(스튜디오 화면 · 스크립트 · 설정) | `engine/`, `tests/`, `docs/`, `training/`, `parts/`, `reference/`, `sets/`, `app/`, 저장소의 스크립트와 문서 |
 
@@ -251,10 +251,10 @@ Apple Silicon 맥에서 한다. 명령과 개발 실행(`npm start`)은 `app/REA
   고칠 필요가 없다(릴리즈 보기 페이지가 복사하는 `catalog/vendor/lottie.min.js`도 같다). **이 파일들을 커밋하기 전에 만든 앱에는 없다.** `tools/studio_server.py`가 시작할 때 `lottie_release`를 import하고
   `catalog/studio/boot.js`가 `avatar-core.js`를 불러오므로, 두 파일이 빠진 앱은 서버가 켜지지 않거나 스튜디오 화면이 뜨지 않을 것이다(읽어서 짐작한 것이고 그렇게 만든 앱으로 확인하지는 않았다).
   `--dirty`로 빌드해도 같다(`git ls-files`만 담는다). 이 파일들을 서버 · 화면 변경과 한 번에 커밋한 뒤 빌드한다.
-- 서버가 `tools/` 하위 폴더의 파일을 부르게 되면 `build.sh`의 `keep`에 더해야 한다(지금은 `tools/pose_rig_lab/`의 `draft.py`와 `*.json`).
+- 서버가 `tools/` 하위 폴더의 파일을 부르게 되면 `build.sh`의 `keep`에 더해야 한다(지금은 `tools/pose_rig_lab/`과 `tools/joint_split/`).
 - Python과 패키지는 `requirements.txt`를 arm64 휠로만 설치한다. 휠이 없는 패키지가 있으면 빌드가 멈춘다.
 - 앱의 서버가 부를 수 있는 Node · Chrome(puppeteer) · `llama-server` · Rust 엔진은 앱에 없다. 앱에 남는 탭의 흐름은 이것을 부르지 않아야 한다. 창을 그리는
-  Electron 안에는 Chromium이 들어 있지만 서버의 도구가 쓸 수 있는 것이 아니다.
+  Electron의 Chromium은 정해 둔 점검 스크립트만 쓴다(`app_paths.page_script`, `app/page_script.js`의 `SCRIPTS`).
 
 ### 14. 앱 모드가 막는 것
 

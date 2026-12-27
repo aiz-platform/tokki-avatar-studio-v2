@@ -29,6 +29,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "pipeline"))
 import catalog_store  # noqa: E402
+from app_paths import data_path, page_script  # noqa: E402
 
 DIFF = 40            # channel difference that counts a pixel as changed
 POP_PX = 60          # px a frame must change to be a pop
@@ -53,7 +54,7 @@ _renderer = None  # tools/render_server.js, kept open for this process (one Chro
 def _render_server():
     global _renderer
     if _renderer is None or _renderer.poll() is not None:
-        _renderer = subprocess.Popen(["node", str(ROOT / "tools" / "render_server.js")], cwd=str(ROOT / "tools"),
+        _renderer = subprocess.Popen(page_script("../render_server.js"), cwd=str(ROOT / "tools"),
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                      text=True)
     return _renderer
@@ -222,7 +223,7 @@ def _through_end(lottie):
 # animation as it is played (its numbers to 6 places: an acted script's bone angles differ in their last bits from
 # one run to the next), what it is compared with (the rest picture's animation), and the check itself (this file
 # and the renderer: a new limit or rule looks at everything again). AVATAR_CHECK_CACHE=off looks at everything.
-CACHE = os.environ.get("AVATAR_CHECK_CACHE") or str(catalog_store.work_path("check_cache", ROOT / "build" / "check_cache"))
+CACHE = os.environ.get("AVATAR_CHECK_CACHE") or str(catalog_store.work_path("check_cache", data_path("build", "check_cache")))
 _stamp = None
 
 
@@ -232,7 +233,7 @@ def _check_stamp():
         import hashlib
         h = hashlib.sha1()
         for path in (Path(__file__), ROOT / "tools" / "render_server.js",
-                     ROOT / "tools" / "node_modules" / "lottie-web" / "package.json"):
+                     ROOT / "catalog" / "vendor" / "lottie.min.js"):
             h.update(path.read_bytes() if path.exists() else b"-")
         _stamp = h.hexdigest()
     return _stamp

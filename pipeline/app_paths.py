@@ -39,7 +39,8 @@ def page_script(name):
     """The start of the command that runs a script of tools/pose_rig_lab which opens the 리깅 테스트 page in Chrome: node, or
     in the Mac app the app itself (AVATAR_PAGE_RUNNER, app/page_script.js), where there is neither Node nor Chrome."""
     runner = os.environ.get("AVATAR_PAGE_RUNNER")
-    return [*json.loads(runner), "--page-script", name] if runner else ["node", str(ROOT / "tools" / "pose_rig_lab" / name)]
+    # (sRGB: a window draws in its screen's colors, headless Chrome does not; read from the command line only)
+    return [*json.loads(runner), "--force-color-profile=srgb", "--page-script", name] if runner else ["node", str(ROOT / "tools" / "pose_rig_lab" / name)]
 
 
 def writable_setting(rel):
