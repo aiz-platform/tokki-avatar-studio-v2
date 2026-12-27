@@ -25,7 +25,7 @@ const PAGE = path.join(__dirname, '..', 'catalog', 'rig_test', 'index.html');
     out.jumps = await page.evaluate(async () => {
       const wide = [], two = (n) => ({ top: 'top/top' + n, bottom: 'bottom/bottom' + n, shoes: '', socks: '' });
       for (const [w, motion, at] of [['setup045', 'wave', 0.01], ['setup043', 'wave', 0.01], [two('019'), 'wave', 0.01], ['setup033', 'march', 3.15],
-        ['setup016', 'lunge', 9.67], ['setup062', 'squat', 9.92], ['setup060', 'clap', 3.49], [two('001'), 'dance_combo', 22.87]]) {
+        ['setup016', 'lunge', 9.67], ['setup062', 'squat', 9.92], ['setup060', 'clap', 3.49], [two('001'), 'dance_combo', 22.87], ['setup054', 'hop', 7.17]]) {
         wear(typeof w === 'string' ? setupWorn(w) : w);
         const [a, b] = [at - 0.03, at + 0.03].map((f) => mcBody(motionAt(MOTIONS[motion], Math.max(0, f)))), { side } = mcSquare(await mcPixels(a), await mcPixels(b));
         if (side >= 1.5) wide.push([typeof w === 'string' ? w : w.top, motion, side]);

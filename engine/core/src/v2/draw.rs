@@ -1176,7 +1176,10 @@ impl<'a> Draw<'a> {
         let [a, e] = [upper(s), fore(s)].map(|o| ap(&into, ap(&w[o], self.k.rig.pivots[o])));
         let l = hyp(a, e);
         let y0 = top.shoulder[s][1];
-        let p = [cx + d * top.reach[s].at(y0), y0];
+        // (from the outermost piece there, where the torso as it bends has it)
+        let far = if top.edge[s].abs() < 1e3 { (top.edge[s] - cx) * d } else { 0.0 }; // (none of it that high: top033)
+        let p = [cx + d * top.reach[s].at(y0).max(far), y0];
+        let p = self.mv.as_ref().map_or(p, |m| ap(&into, m.go(p)));
         let q = on(e, [(e[1] - a[1]) / l, (a[0] - e[0]) / l], -d * ARM_HALF);
         if q[1] <= p[1] || (q[0] - cx) * d > top.reach[s].at(q[1]) { return vec![] }
         self.done.remove(&("sleeve", upper(s)));

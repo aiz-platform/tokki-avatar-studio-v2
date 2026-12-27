@@ -534,6 +534,8 @@ pub struct Top {
     pub belly: Option<Nodes>,
     pub shoulder: [P; 2],
     pub reach: [Reach; 2],
+    /// across the torso's pieces at the armpits, the outermost each side
+    pub edge: [f64; 2],
     pub fitted: bool,
     pub skirt_out: bool,
     /// as high as the sides' hem may go: its middle still over the waist (hemFit)
@@ -824,10 +826,12 @@ pub(super) fn put_on(rig: &Rig, arms: &[Arm; 2], top: &TopJson, legs: Option<&mu
         if (a[0] - cx) * (b[0] - cx) <= 0.0 && a[0] != b[0] { low = low.max(a[1] + (b[1] - a[1]) * (cx - a[0]) / (b[0] - a[0])) }
     } }
     let shoulder = top.joints.both().map(|j| j.map_or([0.0; 2], |j| j.shoulder));
+    let body = Markup::of(own.iter().filter(|p| p.bone == TORSO).map(|p| Path::new(p.d.clone(), p.paint.clone())).collect());
     let neck = match &top.neck { Some((hole, skin)) => Some((shared(hole)?, if skin.is_empty() { None } else { Some(shared(skin)?) })), None => None };
     Ok(Top {
         smalls: hem.as_ref().map_or(vec![], |h| small_drawings(&torso, h.hem - super::bend::SIT_KEEP)),
         reach: std::array::from_fn(|s| Reach::of(cx, &own, shoulder[s][1], way(s))),
+        edge: std::array::from_fn(|s| super::draw::hem_span(&body, shoulder[s][1])[s]),
         belly: match &top.belly { Some(b) => Some(nodes_or_none(b)?), None => None },
         placed, torso, hem, neck, shoulder, fitted: top.fit.width.is_empty(), skirt_out: out, low,
     })

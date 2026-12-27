@@ -1284,7 +1284,9 @@ function rigSvg(st) {
   // elbow, the arm's edge jumped there from the body's side to the sleeve's inside
   const upperOver = (sd) => { const top = (PARTS_V2 || []).find((it) => it.id === $("outfitV2").value), s = sd === "L" ? -1 : 1, cx = RIG.pivots.torso[0];
     const I = inv(W.torso), [a, e] = ["upper", "fore"].map((o) => apply(I, apply(W[o + sd], RIG.pivots[o + sd]))), l = Math.hypot(e[0] - a[0], e[1] - a[1]);
-    const y0 = top.joints[sd].shoulder[1], p = [cx + s * sideReach(top, y0, s)(y0), y0], n = [(e[1] - a[1]) / l, (a[0] - e[0]) / l].map((x) => x * -s * ARM_HALF), q = [e[0] + n[0], e[1] + n[1]];
+    // (from the outermost piece there, where the torso as it bends has it: from the shirt's side a vest's edge past it was covered at once, setup054)
+    const y0 = top.joints[sd].shoulder[1], edge = hemSpan(top.pieces.filter((x) => x.bone === "torso").map((x) => `<path d="${x.d}"/>`).join(""), y0)[sd === "L" ? 0 : 1], far = Math.abs(edge) < 1e3 ? (edge - cx) * s : 0;  // (none of it that high: top033)
+    const p0 = [cx + s * Math.max(sideReach(top, y0, s)(y0), far), y0], p = v2Torso.move ? apply(I, v2Torso.move(p0)) : p0, n = [(e[1] - a[1]) / l, (a[0] - e[0]) / l].map((x) => x * -s * ARM_HALF), q = [e[0] + n[0], e[1] + n[1]];
     if (q[1] <= p[1] || (q[0] - cx) * s > sideReach(top, y0, s)(q[1])) return "";  // (an arm out or up: its elbow not over the body)
     for (const k of ["", "skin:"]) done.delete(k + "upper" + sd);
     const id = `v2-upper-${sd}-${++clipCount}`, ring = [[cx + s * 200, p[1]], p, q, [q[0], 400], [cx + s * 200, 400]].map((x) => apply(W.torso, x).map(f3).join(" ")).join("L");
