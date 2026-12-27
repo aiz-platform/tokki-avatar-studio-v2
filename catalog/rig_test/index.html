@@ -1498,8 +1498,18 @@ function rigSvg(st) {
   // a front copy: those bones' parts again on top, faded in (a hand coming in front of the body)
   done.clear();
   inFront = true;
+  const raised = st.raised && st.raised.a > 0.001 && !sp ? st.raised : null;
   if (st.front && st.front.a > 0.001 && !sp)
-    s += `<g opacity="${f3(Math.min(1, st.front.a))}">${st.order.filter((id) => st.front.bones.includes(BONE_OF[id])).map(dressed).join("")}</g>`;
+    s += `<g opacity="${f3(Math.min(1, st.front.a))}">${st.order.filter((id) => st.front.bones.includes(BONE_OF[id]) && !(raised?.a >= 1 && raised.bones.includes(BONE_OF[id]))).map(dressed).join("")}</g>`;
+  // an arm raised beside the head: all of it over the head, a wide hat too (behind it the hand was gone, or the forearm
+  // alone in front was cut off from the body), but the shoulder where the body and the neck over it are, and a shoulder
+  // with a wing (it stood over the face): those stay under
+  if (raised) {
+    done.clear();
+    const wingRing = (sd) => v2 && torsoRing.wing($("outfitV2").value, sd) ? [torsoRing.wing($("outfitV2").value, sd).map((q) => apply(mul(W["upper" + sd], inv(worlds(down)["upper" + sd])), q))] : [];
+    const body = [torsoRing(v2 ? $("outfitV2").value : "base/body").map(v2 && v2Torso.move || ((q) => apply(W.torso, q)))].filter((r) => r.length);
+    s += `<g opacity="${f3(Math.min(1, raised.a))}">${["upper", "fore"].flatMap((h) => st.order.filter((id) => (BONE_OF[id] || "").startsWith(h) && raised.bones.includes(BONE_OF[id])).map((id) => h === "upper" ? without(body, without(wingRing(BONE_OF[id].slice(-1)), dressed(id))) : dressed(id))).join("")}</g>`;
+  }
   if (st.face && !bodyOnly) s += `<g transform="matrix(${W.head.map(f6).join(" ")})">${faceMarks(st.face)}</g>`;
   if ($("ghost").checked && shownPose && RIG.originals[shownPose]) s += `<g opacity="0.45">${inner(RIG.originals[shownPose])}</g>`;
   if ($("showBones").checked) s += bonesSvg(W);
@@ -3264,15 +3274,39 @@ const SAMPLE_SHOE_TOP = 226.5, HEM_CORNER = 0.8, SHOE_LEAN = 0.8, LONG_HEM = 226
 const SAMPLE_CALF = { L: "Union_7", R: "Union_6" };
 // a trousers' calf across at a height, in its bone's space
 const hemSpans = new Map();
+const spanAcross = (cuts, y) => {
+  const xs = cuts.flatMap(({ rings }) => rings.flatMap((r) => r.flatMap((a, i) => { const b = r[(i + 1) % r.length];
+    return (a[1] - y) * (b[1] - y) <= 0 && a[1] !== b[1] ? [a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1])] : []; })));
+  return xs.length ? [Math.min(...xs), Math.max(...xs)] : [-1e3, 1e3];
+};
 function hemSpan(markup, y) {
   const key = y + markup;
-  if (!hemSpans.has(key)) {
-    const xs = cutRings(markup || "", -1e9, 0.5, true).flatMap(({ rings }) => rings.flatMap((r) => r.flatMap((a, i) => { const b = r[(i + 1) % r.length];
-      return (a[1] - y) * (b[1] - y) <= 0 && a[1] !== b[1] ? [a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1])] : []; })));
-    hemSpans.set(key, xs.length ? [Math.min(...xs), Math.max(...xs)] : [-1e3, 1e3]);
-  }
+  if (!hemSpans.has(key)) hemSpans.set(key, spanAcross(cutRings(markup || "", -1e9, 0.5, true), y));
   return hemSpans.get(key);
 }
+// a top's body as one outline, across every half px down to RING_REACH px under the shoulders' joints; from RING_WIDE
+// px under them up as wide as it gets, and on up past the neck and the face (rigSvg: raised). The sample's shirt: the bare body's, as wide
+const RING_REACH = 60, RING_WIDE = 10, torsoRings = new Map();
+function torsoRing(id) {
+  if (!torsoRings.has(id)) {
+    const top = PARTS_V2.find((it) => it.id === id), cuts = cutRings(top.pieces.filter((x) => x.bone === "torso").map((x) => `<path d="${x.d}"/>`).join(""), -1e9, 0.5, true), y0 = top.joints.L.shoulder[1], L = [], R = [];
+    let wide = [1e3, -1e3];
+    for (let k = RING_REACH * 2; k >= -RING_REACH; k--) { const y = y0 + k / 2; let [a, b] = spanAcross(cuts, y);
+      if (b >= 1e3) continue;
+      if (k <= RING_WIDE * 2) [a, b] = wide = [Math.min(a, wide[0]), Math.max(b, wide[1])];
+      L.unshift([a, y]); R.push([b, y]); }
+    torsoRings.set(id, L.length ? [[wide[0], y0 - 100], ...L, ...R, [wide[1], y0 - 100]] : []);
+  }
+  return torsoRings.get(id);
+}
+// a shoulder with something standing out past its sleeve, as drawn at rest (setup002's wings, 24 px out; a wide sleeve,
+// 14): the arm down to WING_END px under the joint, or null
+const WING = 18, WING_END = 8;
+torsoRing.wing = (id, sd) => {
+  const top = PARTS_V2.find((it) => it.id === id), [x, y] = top.joints[sd].shoulder, k = sd === "L" ? -1 : 1;
+  const far = Math.max(...top.pieces.filter((p) => p.bone === "upper" + sd).flatMap((p) => (p.d.match(/-?\d*\.?\d+(?:e-?\d+)?/g) || []).filter((_, i) => i % 2 === 0).map((v) => (v - x) * k)));
+  return far > WING ? [[-50, -50], [100, -50], [100, WING_END], [-50, WING_END]].map(([a, b]) => [x + a * k, y + b]) : null;
+};
 // a shoe across, its widest, in its bone's space
 const shoeSpans = new Map();
 function shoeSpan(markup) {
@@ -3739,7 +3773,8 @@ POSE_NAMES.push("양반다리");
 // Channels: a bone's angle ("upperL"), the root ("rx", "ry", "ra"), a bone's offset ("thighR.ox", "thighR.oy").
 // A channel's keys [frame, value] are joined by smooth curves; a key that is a turning point (or an end) is a stop.
 // A channel left out stays at the rest. orders: [[frame, order]] from that frame on. front: bones drawn again on top,
-// faded in by the "front" channel (switching the order at once pops the elbow seam).
+// faded in by the "front" channel (switching the order at once pops the elbow seam). raised: arms drawn over the head
+// too, by the "raised" channel (RAISED).
 // Face channels: "face.turn", "face.pitch", "face.gx", "face.gy", "face.blink" (the face block above).
 // Signs: + raises an arm on the left (L) and lowers it on the right (R); a forearm folds in toward the chest with
 // − on L and + on R (as 동작04's ±152°).
@@ -3766,6 +3801,7 @@ function trackState(m, f) {
     if (ch === "rx") s.root.move[0] = v; else if (ch === "ry") s.root.move[1] = v; else if (ch === "ra") s.root.angle = v;
     else if (ch.startsWith("face.")) { s.face = s.face || noFace(); s.face[ch.slice(5)] = v; }
     else if (ch === "front") s.front = { bones: m.front, a: clampV(v, 0, 1) };
+    else if (ch === "raised") s.raised = { bones: m.raised, a: clampV(v, 0, 1) };
     else if (ch.endsWith(".ox") || ch.endsWith(".oy")) {
       const b = ch.slice(0, -3); s.offsets[b] = s.offsets[b] || [0, 0]; s.offsets[b][ch.endsWith(".ox") ? 0 : 1] = v;
     } else s.angles[ch] = v;
@@ -4154,6 +4190,15 @@ if (STUDIO_FACE) for (const [name, sf] of Object.entries(STUDIO_FACE.motions)) {
     orders: sf.behind ? [[0, down.order], [sf.behind[0], ARMS_BEHIND], [sf.behind[1], down.order]] : undefined,
     desc: `스튜디오 ${name}(${sf.frames}f): 얼굴은 인상 1 그대로, 몸은 스튜디오 값을 이 리그로 옮김.` +
       (sf.added.length ? ` 더한 것: ${sf.added.join(", ")}.` : "") };
+}
+// the arms up beside the head, from the frame their hand comes up past the chest to the one it goes back down: over the
+// head all the while, coming in over 4 frames, before the hand is at the widest hat. Not 머쓱: its hand is behind the head.
+// (A frame apart from the motion's own changes of order, 춤 이어 추기's hand and 축하's legs: 모션 점검 takes two together for one)
+const RAISED = { wave: ["R", 3, 77], surprise: ["LR", 5, 53], cheer: ["R", 3, 60], disco: ["LR", 0, 98], dance_combo: ["R", 0, DANCE_OUT - 2],
+  hi_step: ["R", 1, 78], auto_celebrate: ["LR", 6, 81], auto_hop: ["LR", 7, 52] };
+for (const [key, [arms, a, b]] of Object.entries(RAISED)) if (MOTIONS[key]) {
+  MOTIONS[key].raised = [...arms].flatMap((sd) => ["upper" + sd, "fore" + sd]);
+  MOTIONS[key].tracks.raised = [...(a ? [[0, 0]] : []), [a, 0], [a + 4, 1], [b - 4, 1], [b, 0]];
 }
 // a motion made by words (pipeline/motion_v2.py: channels 0 at rest, each side's + outward) as this page's tracks, a key a
 // frame. The body sits as low as its feet need to stay on the floor (`hop` px off it); a forearm in `over` is drawn over
@@ -5551,7 +5596,7 @@ function mcPoints(W) {
   return out;
 }
 const mcFar = (a, b) => Math.max(...a.map((p, i) => Math.hypot(p[0] - b[i][0], p[1] - b[i][1])));
-const mcOrder = (st) => (st.order || []).join() + (st.front?.a > 0.001 ? "+" + st.front.a.toFixed(3) : "");
+const mcOrder = (st) => (st.order || []).join() + ["front", "raised"].map((k) => st[k]?.a > 0.001 ? k + st[k].a.toFixed(3) : "").join();
 const mcDraws = (st) => worlds(ruled(st), $("useOffsets").checked);
 // what does not hang on the outfit worn (once a motion): speed, rest, foot
 function mcMoves(key) {
@@ -5591,11 +5636,11 @@ async function mcLayers(key) {
     if (mcOrder(st) !== mcOrder(was)) {
       // a change at once, or a fade of some frames: looked at in one frame of it, the one nearest half see-through (a
       // body drawn is what takes the time), in the order before it and the one after: what the order alone changes
-      const half = (q) => Math.abs((q.front?.a ?? 0) - 0.5);
+      const half = (q) => Math.min(...[q.front, q.raised].map((c) => Math.abs((c?.a ?? 0) - 0.5)));
       const from = f;
       let at = f, mid = st;
       for (let next; f < end && mcOrder(next = motionAt(m, f + 1)) !== mcOrder(st); f++) { st = next; if (half(st) < half(mid)) { mid = st; at = f + 1; } }
-      const { side, at: where } = mcSquare(await mcPixels(mcBody({ ...mid, order: was.order, front: was.front })), await mcPixels(mcBody({ ...mid, order: st.order, front: st.front })),
+      const { side, at: where } = mcSquare(await mcPixels(mcBody({ ...mid, order: was.order, front: was.front, raised: was.raised })), await mcPixels(mcBody({ ...mid, order: st.order, front: st.front, raised: st.raised })),
         // (at once: and as the frame before really was. The page draws a waist by the legs' order and their lift together: the old order alone is a picture never shown)
         f === from && await mcPixels(mcBody(was)));
       if (side > MC.SWAP && (!pop || side > pop.value)) pop = { kind: "swap", level: side >= MC.POP ? "fix" : "look", frame: at, value: +side.toFixed(1), at: where.map((v) => +v.toFixed(1)), message: `몸의 앞뒤가 바뀌면서 폭 ${side.toFixed(1)}의 조각이 비쳐 보이거나 갑자기 나타납니다` };

@@ -269,9 +269,27 @@ pub fn draw(k: &Kit, o: &Outfit, posed: &State) -> (Drawn, Worlds) {
     if o.special.as_ref().is_some_and(|s| s.over) { runs[2].extend(special(&d)) }
     d.done.clear();
     d.in_front = true;
+    let raised = d.st.raised.clone().filter(|f| f.1 > 0.001 && o.special.is_none());
     if let Some((bones, a)) = d.st.front.clone().filter(|f| f.1 > 0.001 && o.special.is_none()) {
-        let kids = order_of(&d.st.order, |i| k.rig.elements[*i].bone.is_some_and(|b| bones.contains(&b))).into_iter().flat_map(|i| d.dressed(i, &order)).collect();
+        let kids = order_of(&d.st.order, |i| k.rig.elements[*i].bone.is_some_and(|b| bones.contains(&b) && !raised.as_ref().is_some_and(|r| r.1 >= 1.0 && r.0.contains(&b)))).into_iter().flat_map(|i| d.dressed(i, &order)).collect();
         runs[2].push(faded((a.min(1.0) * 1e3).round() / 1e3, kids)); // (one all but in is in: shapes under one another stay whole)
+    }
+    // (an arm raised beside the head: all of it over the head, but the shoulder where the body and the neck are, and a wing)
+    if let Some((bones, a)) = raised {
+        d.done.clear();
+        let body: Vec<P> = o.top.as_ref().map_or(&k.sample_ring, |t| &t.ring).iter().map(|q| d.go(*q)).collect();
+        let mut kids = vec![];
+        for half in [is_upper as fn(usize) -> bool, is_fore] {
+            for i in order_of(&d.st.order, |i| k.rig.elements[*i].bone.is_some_and(|b| half(b) && bones.contains(&b))) {
+                let arm = d.dressed(i, &order);
+                kids.extend(if half(upper(0)) && !body.is_empty() && !arm.is_empty() {
+                    let b = k.rig.elements[i].bone.unwrap_or_default();
+                    let wing: Vec<Vec<P>> = o.top.iter().map(|t| &t.wing[side_of(b)]).filter(|r| !r.is_empty()).map(|r| r.iter().map(|q| ap(&mul(&d.w[b], &inv(&k.rig.rest_w[b])), *q)).collect()).collect();
+                    without(std::slice::from_ref(&body), without(&wing, arm))
+                } else { arm });
+            }
+        }
+        runs[2].push(faded((a.min(1.0) * 1e3).round() / 1e3, kids));
     }
     (Drawn { runs, names: d.names }, w)
 }

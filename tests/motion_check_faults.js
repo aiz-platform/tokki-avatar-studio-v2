@@ -32,6 +32,19 @@ const PAGE = path.join(__dirname, '..', 'catalog', 'rig_test', 'index.html');
       }
       return wide;
     });
+    // an arm raised over the head (RAISED): drawn last, gone at both ends, and nothing of the body changed by it
+    out.raised = await page.evaluate(async () => {
+      const bad = [];
+      for (const w of ['setup002', 'setup018']) for (const [key, [arms, a, b]] of Object.entries(RAISED)) {
+        wear(setupWorn(w));
+        const m = MOTIONS[key], st = motionAt(m, Math.round((a + b) / 2)), s = rigSvg(st), last = s.lastIndexOf('data-v2="head"') < 0 ? 0 : s.lastIndexOf('data-v2="head"');
+        if (![...arms].every((sd) => s.lastIndexOf(`data-v2="upper${sd}"`) > last && s.lastIndexOf(`data-v2="fore${sd}"`) > last)) bad.push([w, key, 'behind']);
+        if ([0, motionEnd(m)].some((f) => motionAt(m, f).raised.a > 0)) bad.push([w, key, 'ends']);
+        const { side } = mcSquare(await mcPixels(mcBody(st)), await mcPixels(mcBody({ ...st, raised: null })));
+        if (side >= 1.5) bad.push([w, key, side]);
+      }
+      return bad;
+    });
     // 모양이 튐: a square coming on in the middle of a frame, and another in the same frame; a knee kept as it is; a mended outfit
     out.shapes = await page.evaluate(async () => {
       const got = {}, says = (r) => Object.values(r).map((f) => [f.kind, f.level, f.frame, f.value]), drawn = rigSvg;

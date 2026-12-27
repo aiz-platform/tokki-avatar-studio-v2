@@ -536,10 +536,40 @@ pub struct Top {
     pub reach: [Reach; 2],
     /// across the torso's pieces at the armpits, the outermost each side
     pub edge: [f64; 2],
+    /// the body as one outline, on up past the neck and the face (torsoRing), and each shoulder with a wing on it,
+    /// as drawn at rest (torsoRing.wing)
+    pub ring: Vec<P>,
+    pub wing: [Vec<P>; 2],
     pub fitted: bool,
     pub skirt_out: bool,
     /// as high as the sides' hem may go: its middle still over the waist (hemFit)
     pub low: f64,
+}
+
+const RING_REACH: i32 = 60;
+const RING_WIDE: i32 = 10;
+/// the bare body's: the sample's shirt is as wide
+pub(super) fn body_ring(body: &TopJson, y0: f64) -> Result<Vec<P>, String> {
+    Ok(torso_ring(&Markup::of(pieces(&body.pieces)?.into_iter().filter(|p| p.bone == TORSO).map(|p| Path::new(p.d, p.paint)).collect()), y0))
+}
+fn torso_ring(body: &Markup, y0: f64) -> Vec<P> {
+    let mut wide = [1e3, -1e3];
+    let mut rows: Vec<(P, P)> = (-RING_REACH..=RING_REACH * 2).rev().filter_map(|k| {
+        let y = y0 + f64::from(k) / 2.0;
+        let [mut a, mut b] = super::draw::hem_span(body, y);
+        if b >= 1e3 { return None }
+        if k <= RING_WIDE * 2 { wide = [a.min(wide[0]), b.max(wide[1])]; [a, b] = wide }
+        Some(([a, y], [b, y]))
+    }).collect();
+    if !rows.is_empty() { rows.push(([wide[0], y0 - 100.0], [wide[1], y0 - 100.0])) }
+    rows.iter().rev().map(|r| r.0).chain(rows.iter().map(|r| r.1)).collect()
+}
+const WING: f64 = 18.0;
+const WING_END: f64 = 8.0;
+fn wing(pieces: &[Piece], s: usize, [x, y]: P) -> Vec<P> {
+    let k = way(s);
+    let far = pieces.iter().filter(|p| p.bone == upper(s)).flat_map(|p| points(&p.d)).map(|q| (q[0] - x) * k).fold(f64::MIN, f64::max);
+    if far > WING { [[-50.0, -50.0], [100.0, -50.0], [100.0, WING_END], [-50.0, WING_END]].iter().map(|q| [x + q[0] * k, y + q[1]]).collect() } else { vec![] }
 }
 
 /// sideReach: how far a top's side is from the middle at a height below the armpit
@@ -831,6 +861,8 @@ pub(super) fn put_on(rig: &Rig, arms: &[Arm; 2], top: &TopJson, legs: Option<&mu
     Ok(Top {
         smalls: hem.as_ref().map_or(vec![], |h| small_drawings(&torso, h.hem - super::bend::SIT_KEEP)),
         reach: std::array::from_fn(|s| Reach::of(cx, &own, shoulder[s][1], way(s))),
+        ring: torso_ring(&body, shoulder[0][1]),
+        wing: std::array::from_fn(|s| wing(&own, s, shoulder[s])),
         edge: std::array::from_fn(|s| super::draw::hem_span(&body, shoulder[s][1])[s]),
         belly: match &top.belly { Some(b) => Some(nodes_or_none(b)?), None => None },
         placed, torso, hem, neck, shoulder, fitted: top.fit.width.is_empty(), skirt_out: out, low,

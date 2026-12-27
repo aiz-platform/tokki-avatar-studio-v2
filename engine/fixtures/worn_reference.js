@@ -55,11 +55,11 @@ const puppeteer = require('../../tools/node_modules/puppeteer-core');
         return drawn(items, w, motion, Math.round(motionEnd(MOTIONS[motion]) * (0.15 + 0.7 * ((i * 7 + k * 3) % 11) / 11)));
       }));
       // (and every bottom over the sample's shoes, a knee up and the legs drawn in another order: the shoe stays over the leg)
-      for (const bottom of B) for (const [motion, frame] of [['march', 6], ['march', 30], ['dance_combo', 27], ['dance_combo', 70]]) pages.push(() => drawn([bottom], { top: '', bottom, shoes: '', socks: '' }, motion, frame));
+      for (const bottom of B) for (const [motion, frame] of [['march', 6], ['march', 30], ['surprise', 26], ['dance_combo', 27], ['dance_combo', 70]]) pages.push(() => drawn([bottom], { top: '', bottom, shoes: '', socks: '' }, motion, frame));
       // (and a long one-piece with its body down past KNEE_LIFT: no lifted leg under it)
       for (const id of ['setup016', 'setup033', 'setup062']) for (const [motion, frame] of [['squat', 22], ['lunge', 20], ['dance_combo', 27]]) pages.push(() => drawn([id], setupWorn(id), motion, frame));
       // (a stripe's end, a buckle and a bone by the hem, a short top's hem, a wide sleeve a little bent, a long one's march)
-      for (const [w, motion, frame] of [['setup045', 'wave', 2], ['setup002', 'hop', 30], ['setup054', 'hop', 8], ['setup043', 'stomp', 36], ['setup060', 'clap', 3], ['setup033', 'march', 4], ['setup062', 'march', 9]]) pages.push(() => drawn([w], setupWorn(w), motion, frame));
+      for (const [w, motion, frame] of [['setup045', 'wave', 2], ['setup002', 'hop', 30], ['setup054', 'hop', 8], ['setup002', 'surprise', 26], ['setup018', 'disco', 16], ['setup060', 'dance_combo', 2], ['setup033', 'hi_step', 76], ['setup043', 'stomp', 36], ['setup060', 'clap', 3], ['setup033', 'march', 4], ['setup062', 'march', 9]]) pages.push(() => drawn([w], setupWorn(w), motion, frame));
       for (const n of ['019', '033']) pages.push(() => drawn(['top/top' + n, 'bottom/bottom' + n], { top: 'top/top' + n, bottom: 'bottom/bottom' + n, shoes: '', socks: '' }, 'hop', 13));
       return pages.length;
     });

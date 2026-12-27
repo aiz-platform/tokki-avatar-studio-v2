@@ -38,7 +38,7 @@ struct ShoeJson {
 struct SpecialJson { feet: String, tail: String, body: String, foot: f64, #[serde(default)] over: bool, pivot: Option<P> }
 
 /// What every outfit of parts v2 is put on.
-pub struct Kit { rig: Rig, arms: [Arm; 2], joints: [Joints; 2], skin: Placed, legs: HashMap<String, LegsJson>, sample_calf: [Markup; 2], sample_span: [P; 2], pub(crate) fps: f64, /** what both hands hold that is open where the left one is */ pub(crate) grip_left: Vec<String> }
+pub struct Kit { rig: Rig, arms: [Arm; 2], joints: [Joints; 2], skin: Placed, legs: HashMap<String, LegsJson>, sample_calf: [Markup; 2], sample_span: [P; 2], sample_ring: Vec<P>, pub(crate) fps: f64, /** what both hands hold that is open where the left one is */ pub(crate) grip_left: Vec<String> }
 
 struct Legs { bottom: Leg, skin: Leg }
 #[derive(Clone)]
@@ -125,7 +125,8 @@ impl Kit {
         let calf = |s: usize| { let mut paths = vec![]; all_paths(&rig.elements[rig.sample_calf[s]].nodes, &ID, &mut |p, m| paths.push(Path { m: *m, ..p.clone() })); Markup::of(paths) };
         let span = |s: usize| rig.sample_shoe[s].iter().map(|i| across(&rig.elements[*i].nodes)).fold([f64::INFINITY, f64::NEG_INFINITY], |a, b| [a[0].min(b[0]), a[1].max(b[1])]);
         let [Some(l), Some(r)] = f.body.joints.both() else { return Err(bad("the body's joints")) };
-        Ok(Kit { arms, joints: [l, r], skin, legs: f.legs, sample_calf: [calf(0), calf(1)], sample_span: [span(0), span(1)], rig, fps: f.fps, grip_left: f.grip_left })
+        let sample_ring = item::body_ring(&f.body, l.shoulder[1]).map_err(|e| bad(&e))?;
+        Ok(Kit { sample_ring, arms, joints: [l, r], skin, legs: f.legs, sample_calf: [calf(0), calf(1)], sample_span: [span(0), span(1)], rig, fps: f.fps, grip_left: f.grip_left })
     }
     /// heldPlace: from the studio's drawing of what a hand holds to the forearm's space
     fn held(&self, s: usize) -> M {

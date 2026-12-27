@@ -37,6 +37,8 @@ pub struct State {
     pub order: Vec<usize>,
     /// the bones drawn again on top, and how much
     pub front: Option<(Vec<usize>, f64)>,
+    /// the arms up beside the head, over it
+    pub raised: Option<(Vec<usize>, f64)>,
     pub turn: f64,
     pub pitch: f64,
     /// seconds of the studio motion whose face goes with it
@@ -68,12 +70,13 @@ struct MotionJson {
     tracks: BTreeMap<String, Keys>,
     #[serde(default)] orders: Vec<(f64, Vec<String>)>,
     #[serde(default)] front: Option<Vec<String>>,
+    #[serde(default)] raised: Option<Vec<String>>,
 }
 #[derive(Deserialize)]
 pub(super) struct RigFile { rig: RigJson, rest: StateJson, #[serde(default)] rules: Option<HashMap<String, [f64; 2]>>, xform: M, eyes: P, motions: BTreeMap<String, MotionJson> }
 
-enum Track { Rx, Ry, Ra, Turn, Pitch, Face, Front, Offset(usize, usize), Angle(usize) }
-pub struct Motion { pub frames: usize, pub face: Option<(String, f64)>, tracks: Vec<(Track, Keys)>, orders: Vec<(f64, Vec<usize>)>, front: Vec<usize>, /** the frames an arm is off its hanging, first and last: left, right, either */ off: [Option<P>; 3] }
+enum Track { Rx, Ry, Ra, Turn, Pitch, Face, Front, Raised, Offset(usize, usize), Angle(usize) }
+pub struct Motion { pub frames: usize, pub face: Option<(String, f64)>, tracks: Vec<(Track, Keys)>, orders: Vec<(f64, Vec<usize>)>, front: Vec<usize>, raised: Vec<usize>, /** the frames an arm is off its hanging, first and last: left, right, either */ off: [Option<P>; 3] }
 /// An arm turned past this from its hanging lets go of what it holds; frames it takes to be gone.
 const ARM_OFF: f64 = 5.0;
 const HELD_FADE: f64 = 4.0;
@@ -164,7 +167,7 @@ impl Rig {
         let (mut angles, mut offsets) = ([0.0; 11], [None; 11]);
         for (n, v) in &f.rest.angles { angles[bone(n).ok_or_else(|| bad("rest"))?] = *v }
         for (n, v) in &f.rest.offsets { offsets[bone(n).ok_or_else(|| bad("rest"))?] = Some(*v) }
-        let rest = State { angles, offsets, root_angle: f.rest.root.angle, root_move: f.rest.root.go, order: order(&f.rest.order)?, front: None, turn: 0.0, pitch: 0.0, studio: None, moving: false };
+        let rest = State { angles, offsets, root_angle: f.rest.root.angle, root_move: f.rest.root.go, order: order(&f.rest.order)?, front: None, raised: None, turn: 0.0, pitch: 0.0, studio: None, moving: false };
         let mut motions = BTreeMap::new();
         for (name, m) in f.motions {
             let wrong = || format!("the motion {name:?}");
@@ -173,7 +176,7 @@ impl Rig {
             for (ch, keys) in m.tracks {
                 if keys.is_empty() || keys.windows(3).any(|w| w[2].0 <= w[0].0) || keys.iter().any(|k| !(k.0.abs() < 1e5 && k.1.abs() < 1e5)) { return Err(wrong()) }
                 let track = match ch.as_str() {
-                    "rx" => Track::Rx, "ry" => Track::Ry, "ra" => Track::Ra, "front" => Track::Front, "face.turn" => Track::Turn, "face.pitch" => Track::Pitch,
+                    "rx" => Track::Rx, "ry" => Track::Ry, "ra" => Track::Ra, "front" => Track::Front, "raised" => Track::Raised, "face.turn" => Track::Turn, "face.pitch" => Track::Pitch,
                     c if c.starts_with("face.") => Track::Face,
                     c => match (c.strip_suffix(".ox"), c.strip_suffix(".oy")) {
                         (Some(b), _) => Track::Offset(bone(b).ok_or_else(wrong)?, 0),
@@ -184,8 +187,9 @@ impl Rig {
                 if !matches!(track, Track::Face) { tracks.push((track, keys)) }
             }
             let orders = m.orders.iter().map(|(f, o)| Ok((*f, order(o)?))).collect::<Result<_, String>>()?;
-            let front = m.front.iter().flatten().map(|b| bone(b).ok_or_else(wrong)).collect::<Result<_, _>>()?;
-            motions.insert(name.clone(), Motion { frames: m.frames, face: m.face, tracks, orders, front, off: [None; 3] });
+            let bones = |v: &Option<Vec<String>>| v.iter().flatten().map(|b| bone(b).ok_or_else(wrong)).collect::<Result<Vec<_>, _>>();
+            let (front, raised) = (bones(&m.front)?, bones(&m.raised)?);
+            motions.insert(name.clone(), Motion { frames: m.frames, face: m.face, tracks, orders, front, raised, off: [None; 3] });
         }
         if motions.is_empty() { return Err(bad("motions")) }
         let rules = f.rules.iter().flatten().map(|(b, r)| Ok((bone(b).ok_or_else(|| bad("rules"))?, *r))).collect::<Result<_, String>>()?;
@@ -228,6 +232,7 @@ impl Rig {
                 Track::Turn => s.turn = v,
                 Track::Pitch => s.pitch = v,
                 Track::Front => s.front = Some((m.front.clone(), v.clamp(0.0, 1.0))),
+                Track::Raised => s.raised = Some((m.raised.clone(), v.clamp(0.0, 1.0))),
                 Track::Offset(b, k) => s.offsets[b].get_or_insert_default()[k] = v,
                 Track::Angle(b) => s.angles[b] = v,
                 Track::Face => {}
