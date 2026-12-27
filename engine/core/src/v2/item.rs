@@ -670,6 +670,8 @@ pub struct Leg {
     pub skirt: bool,
     pub no_skin: bool,
     pub dress: bool,
+    /// worn as, or under, a long one-piece: never lifted
+    pub long: bool,
     pub rows: Vec<P3>,
     pub pelvis_raw: Markup,
     pub pelvis_base: Markup,

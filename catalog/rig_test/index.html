@@ -2548,7 +2548,9 @@ function liftOfAt(W, L, sd) {
   // (nor in trousers over the knee till it is up by the waist: the calf laid over the thigh from the first lift on, their
   // sides stepped and their stripes broke at the knee)
   const low = L.sideOut && L.sideOut[sd].at(-1)[0] > L.sideKnee[sd] && lift < KNEE_HIGH;
-  return low || hipTurn(W, sd) >= LIFT_TURN ? Math.min(lift, KNEE_LIFT) : lift;
+  // (nor under a long one-piece: its body goes down past KNEE_LIFT (LONG_DIP), and its hem, no longer let out over the
+  // leg, drew in 9 px at once)
+  return low || isLong($("outfitV2Bottom").value) || hipTurn(W, sd) >= LIFT_TURN ? Math.min(lift, KNEE_LIFT) : lift;
 }
 // how wide a thigh going in behind its lifted calf is still drawn, of its width: 1, to 0.2 (THIGH_IN)
 function thighIn(W, skin, sd) {
@@ -3862,6 +3864,9 @@ const POSE_MOTIONS = {
     const m = poseMotion([[0, down], [10, P_("동작01"), 1, hit], [22, P_("동작01")], [32, P_("동작02"), 1, hit], [44, P_("동작02")],
       [54, P_("동작03"), 1, hit], [66, P_("동작03")], [80, P_("동작06")], [90, P_("동작06")], [104, down], [110, down]],  // (to 06 the forearm unfolds and folds again, 280 deg: slower)
       { ry: bounce(10, 89, 11, 1.8) });
+    // (the lifted leg comes down before it goes out to the side: straight from the one to the other its whole drawing changed in a frame)
+    const leg = poseMotion([[0, down], [10, P_("동작01"), 1, hit], [18, P_("동작01")], [25, down], [34, P_("동작02")], [44, P_("동작02")], [110, down]]).tracks;
+    for (const ch of ["thighR", "calfR", "thighR.ox", "thighR.oy", "calfR.ox", "calfR.oy"]) m.tracks[ch] = m.tracks[ch].map((k) => k[0] < 44 ? leg[ch][k[0]] : k);
     m.tracks["face.turn"] = T([[0, 0], [12, -0.25], [22, -0.25], [34, 0.2], [44, 0.2], [56, 0.3], [66, 0.3], [78, 0.35], [88, 0.35], [102, 0], [110, 0]]);
     m.tracks["face.gy"] = T([[0, 0], [22, 0], [34, 0.2], [44, 0.2], [56, -0.6], [66, -0.6], [78, -0.2], [88, -0.2], [102, 0], [110, 0]]);
     m.orders = [[0, down.order], [66, P_("동작06").order], [104, down.order]];  // (its hand on the hip behind the body, as in the pose)

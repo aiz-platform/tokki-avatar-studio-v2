@@ -43,7 +43,7 @@ pub fn lift_of(rig: &Rig, w: &Worlds, l: &Leg, s: usize) -> f64 {
     let now = ap(&inv(&mul(&w[t], &l.rest[t])), ap(&w[c], rig.pivots[c]));
     let lift = ap(&inv(&l.rest[c]), rig.pivots[c])[1] - now[1];
     let low = l.sides.as_ref().is_some_and(|r| r.out[s].last().is_some_and(|q| q.0 as f64 > r.knee[s])) && lift < KNEE_HIGH;
-    if low || hip_turn(w, s) >= LIFT_TURN { lift.min(KNEE_LIFT) } else { lift }
+    if low || l.long || hip_turn(w, s) >= LIFT_TURN { lift.min(KNEE_LIFT) } else { lift }
 }
 pub fn thigh_in(rig: &Rig, w: &Worlds, skin: &Leg, s: usize) -> f64 {
     let lift = lift_of(rig, w, skin, s);

@@ -56,6 +56,8 @@ const puppeteer = require('../../tools/node_modules/puppeteer-core');
       }));
       // (and every bottom over the sample's shoes, a knee up and the legs drawn in another order: the shoe stays over the leg)
       for (const bottom of B) for (const [motion, frame] of [['march', 6], ['march', 30], ['dance_combo', 27], ['dance_combo', 70]]) pages.push(() => drawn([bottom], { top: '', bottom, shoes: '', socks: '' }, motion, frame));
+      // (and a long one-piece with its body down past KNEE_LIFT: no lifted leg under it)
+      for (const id of ['setup016', 'setup033', 'setup062']) for (const [motion, frame] of [['squat', 22], ['lunge', 20], ['dance_combo', 27]]) pages.push(() => drawn([id], setupWorn(id), motion, frame));
       return pages.length;
     });
     const out = fs.openSync(path.join(folder, 'pages.jsonl'), 'w');
