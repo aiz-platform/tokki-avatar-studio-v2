@@ -520,13 +520,16 @@ function specialSvg(st, W, sp) {
   return g(tr(B[0] - C[0], B[1] - C[1]), sp.feet) + (sp.tail && g(mul(M, rotAt(t - lean * TAIL_LEAN, sp.pivot)), sp.tail)) + g(M, sp.body);
 }
 // a long one's arm hanging down (upper arm by 대기's angle) hangs in by the body as drawn, the sleeve along the skirt:
-// less and less as it is raised, none from HANG[1] on
-const HANG = [62, 44], HANG_IN = 6;  // degrees down from the T pose; degrees in
+// less and less as it is raised, none from HANG[1] on. A forearm folded over the body keeps the way it points (and a
+// little more: its elbow is further in): turned with the upper arm, the hand behind rose out over the arm in front (setup034 팔짱)
+const HANG = [62, 44], HANG_IN = 6, HANG_FOLD = [60, 110], HANG_BACK = 1.2;  // degrees down from the T pose; degrees in; an elbow's bend, none / all of the turn taken back; times that turn
 function hung(angles) {
   const out = { ...angles };
   for (const [b, s] of [["upperL", -1], ["upperR", 1]]) if (b in out) {
-    const w = Math.max(0, Math.min(1, (s * fromRest(b, out[b]) - HANG[1]) / (HANG[0] - HANG[1])));
-    out[b] += s * HANG_IN * w * w * (3 - 2 * w);
+    const ease = (x, [a, z]) => { const w = Math.max(0, Math.min(1, (x - a) / (z - a))); return w * w * (3 - 2 * w); };
+    const f = "fore" + b[5], by = s * HANG_IN * ease(s * fromRest(b, out[b]), [HANG[1], HANG[0]]);
+    out[b] += by;
+    if (f in out) out[f] -= by * HANG_BACK * ease(Math.abs(fromRest(f, out[f])), HANG_FOLD);
   }
   return out;
 }

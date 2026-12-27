@@ -133,6 +133,8 @@ const LONG_RULES: [(usize, f64); 4] = [(7, 1.5), (8, 3.0), (9, 1.5), (10, 3.0)];
 const LONG_LEAN: f64 = 4.0;
 const HANG: [f64; 2] = [62.0, 44.0];
 const HANG_IN: f64 = 6.0;
+const HANG_FOLD: [f64; 2] = [60.0, 110.0];
+const HANG_BACK: f64 = 1.2;
 const LONG_DIP: f64 = 3.0;
 const SOLE_Y: f64 = 235.0;
 const SHOE_BELOW: f64 = 9.0;
@@ -272,8 +274,11 @@ impl Rig {
         if long {
             for s in 0..2 {
                 let b = upper(s);
-                let w = ((way(s) * norm_ang(out.angles[b]) - HANG[1]) / (HANG[0] - HANG[1])).clamp(0.0, 1.0);
-                out.angles[b] += way(s) * HANG_IN * w * w * (3.0 - 2.0 * w);
+                let ease = |x: f64, a: f64, z: f64| { let w = ((x - a) / (z - a)).clamp(0.0, 1.0); w * w * (3.0 - 2.0 * w) };
+                let by = way(s) * HANG_IN * ease(way(s) * norm_ang(out.angles[b]), HANG[1], HANG[0]);
+                out.angles[b] += by;
+                // (a forearm folded over the body keeps the way it points)
+                out.angles[fore(s)] -= by * HANG_BACK * ease(norm_ang(out.angles[fore(s)]).abs(), HANG_FOLD[0], HANG_FOLD[1]);
             }
         }
         let out = if long { self.swayed(out) } else { self.under_skirt(out, hold) };
