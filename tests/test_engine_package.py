@@ -60,6 +60,7 @@ def built(tmp_path, monkeypatch):
             write(pkg / "Sources" / "AvatarEngine" / "avatar_ffi.swift")
             write(pkg / "Tests" / "AvatarEngineTests" / "EngineTests.swift")
             write(pkg / ".build" / "debug" / "junk")  # (what Xcode and swift leave beside the package)
+            write(pkg / "build" / "Release-iphonesimulator" / "junk")
             write(pkg / ".swiftpm" / "xcode" / "junk")
             write(pkg / ".gitignore", "AvatarFFI.xcframework/\n")  # (this repository's: the built files are not committed)
         if what == "build-llama-apple.sh":
@@ -104,7 +105,7 @@ def test_each_platform_is_collected_with_the_whole_bundle_and_listed(built):
     assert (ios / "Package.swift").exists() and (ios / "Sources" / "AvatarEngine" / "avatar_ffi.swift").exists()
     assert (ios / "AvatarFFI.xcframework" / "ios-arm64" / "libavatar_ffi.a").exists()
     assert (ios / "Tests" / "AvatarEngineTests" / "EngineTests.swift").exists()  # (Package.swift names the test target)
-    assert not (ios / ".build").exists() and not (ios / ".swiftpm").exists()
+    assert not any((ios / n).exists() for n in ("build", ".build", ".swiftpm"))
     assert not (ios / ".gitignore").exists()  # (it would keep the framework out of the app's repository)
     assert not (out / "ios" / "ActingModel").exists() and not (out / "ios" / "models").exists()  # the model: only when asked
     assert (out / "android" / "jniLibs" / "arm64-v8a" / "libavatar_ffi.so").exists()

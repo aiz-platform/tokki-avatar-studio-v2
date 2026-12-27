@@ -58,7 +58,7 @@ LISTED = {"ios": ["AvatarEngine", "ActingModel", "models/*.gguf", "bundle"],
           "android": ["jniLibs/*/libavatar_ffi.so", "java/uniffi/avatar_ffi/avatar_ffi.kt", "bundle"]}
 # not the app's: what Xcode and swift leave, and this repository's .gitignore (it names the built framework and the
 # bindings: taken along, it would keep them out of the app's repository)
-LEFT_OUT = shutil.ignore_patterns(".build", ".swiftpm", "xcuserdata", "DerivedData", ".DS_Store", ".gitignore")
+LEFT_OUT = shutil.ignore_patterns("build", ".build", ".swiftpm", "xcuserdata", "DerivedData", ".DS_Store", ".gitignore")
 BUNDLE_ITEM = re.compile(r"\s*(\d+)/(\d+) ")  # engine_bundle.py's line for an item: "  12/480 top/top003  3s"
 
 
