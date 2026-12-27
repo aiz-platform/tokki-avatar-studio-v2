@@ -506,13 +506,12 @@ def test_a_stripe_cut_with_the_shoulder_reaches_the_sleeves_edges(made):
 
 
 def test_a_side_line_down_to_the_hem_is_not_left_on_the_bodys_edge(made):
-    """top034's side line runs on round the ribbed hem's corner: only the sleeve's edge there, it stood on the body's
-    edge with the arms out. Its line ends over the corner, the body narrows to the rib with no step or spur past the hem.
+    """top034's side line runs on round the ribbed hem's corner: only the sleeve's edge. Left out whole (the page draws the
+    arm's edge itself: two lines lay by the armpit), the body narrows to the rib with no step or spur past the hem.
     top016's turns in as the waistband's line, and stays."""
     t = made("top/top034")
-    lines = [shape(p["d"]).bounds for p in t["pieces"] if p.get("outline")]
-    assert len(lines) == 2 and all(183 < b[3] < 184.2 for b in lines), lines
-    body = union([p for p in t["pieces"] if p["bone"] == "torso" and not p.get("outline")])
+    assert not t["outlineStrips"] and not [p for p in t["pieces"] if p["bone"] == "torso" and "fill-opacity" in p]
+    body = union([p for p in t["pieces"] if p["bone"] == "torso"])
     assert body.bounds[3] < 187.7, body.bounds  # (a spur down to 187.95)
     rows = [pv.row_xs(body, y) for y in np.arange(183.0, 187.5, 0.1)]
     for side in (np.array([r.min() for r in rows]), -np.array([r.max() for r in rows])):

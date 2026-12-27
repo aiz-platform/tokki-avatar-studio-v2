@@ -61,6 +61,8 @@ const puppeteer = require('../../tools/node_modules/puppeteer-core');
       // (a stripe's end, a buckle and a bone by the hem, a short top's hem, a wide sleeve a little bent, a long one's march)
       for (const [w, motion, frame] of [['setup045', 'wave', 2], ['setup002', 'hop', 30], ['setup054', 'hop', 8], ['setup002', 'surprise', 26], ['setup018', 'disco', 16], ['setup060', 'dance_combo', 2], ['setup033', 'hi_step', 76], ['setup043', 'stomp', 36], ['setup060', 'clap', 3], ['setup033', 'march', 4], ['setup062', 'march', 9]]) pages.push(() => drawn([w], setupWorn(w), motion, frame));
       for (const n of ['019', '033']) pages.push(() => drawn(['top/top' + n, 'bottom/bottom' + n], { top: 'top/top' + n, bottom: 'bottom/bottom' + n, shoes: '', socks: '' }, 'hop', 13));
+      // (a side line of the drawing's own, the upper arm's edge drawn on from where the arm covers it)
+      for (const [n, motion, frame] of [['034', 'idle', 36], ['034', 'think', 50], ['034', 'sulk', 50], ['016', 'hop', 30], ['016', 'auto_celebrate', 6]]) pages.push(() => drawn(['top/top' + n], { top: 'top/top' + n, bottom: '', shoes: '', socks: '' }, motion, frame));
       return pages.length;
     });
     const out = fs.openSync(path.join(folder, 'pages.jsonl'), 'w');

@@ -189,6 +189,8 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     const clip = (pose) => { const d = new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg">' + rigSvg(clone(POSES[pose])) + '</svg>', 'text/html');
       return d.querySelector('clipPath[id*="v2-outline-"]').children.length; };
     r.side = { out: clip('동작01'), down: clip('뒷짐') };
+    // the upper arm's edge by a drawn side line (top016) or by none (top034): [its lines, where the first starts]
+    r.edge = Object.fromEntries(['top016', 'top034'].map((p) => { set('outfitV2', 'top/' + p); const d = [...rigSvg(motionState(MOTIONS.sulk, 50)).matchAll(/clip-path="url\(#v2-upper-[LR][^>]* d="M([-\d.]+) ([-\d.]+)L/g)]; return [p, [d.length, d.length ? +d[0][2] : 0]]; }));
     // the elbow's cut painted under both halves, the arm straight too (top034's hairline)
     set('outfitV2', 'top/top034'); { const W = worlds(clone(POSES['베이직']), true); r.seam = ['L', 'R'].map((sd) => elbowFillet(W, outfitV2()['elbow' + sd]).fill.length); }
     // folded past a right angle, a half's corner past the other's outer edge cut off (and none on sleeves of one width)

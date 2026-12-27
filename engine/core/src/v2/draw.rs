@@ -1200,13 +1200,22 @@ impl<'a> Draw<'a> {
         let p = self.mv.as_ref().map_or(p, |m| ap(&into, m.go(p)));
         let q = on(e, [(e[1] - a[1]) / l, (a[0] - e[0]) / l], -d * ARM_HALF);
         if q[1] <= p[1] || (q[0] - cx) * d > top.reach[s].at(q[1]) { return vec![] }
+        // (by a side line of the drawing's own, the arm's edge only from where it covers that)
+        let from = match &top.own_line {
+            None => Some(p),
+            Some(own) => {
+                let [a, b] = own[s].map(|x| self.mv.as_ref().map_or(x, |m| ap(&into, m.go(x))));
+                let [u, v] = [p, q].map(|x| (x[0] - a[0] - (b[0] - a[0]) * (x[1] - a[1]) / (b[1] - a[1])) * d);
+                if v >= 0.0 { None } else if u > 0.0 { Some(on(p, sub(q, p), u / (u - v))) } else { Some(p) }
+            }
+        };
         self.done.remove(&("sleeve", upper(s)));
         self.done.remove(&("skinUpper", s));
         let ring = [[cx + d * 200.0, p[1]], p, q, [q[0], 400.0], [cx + d * 200.0, 400.0]].map(|x| ap(&w[TORSO], x));
         let kids = order_of(&self.st.order, |i| self.k.rig.elements[*i].bone == Some(upper(s))).into_iter().flat_map(|i| self.part_of(i)).collect();
         let mut out = vec![clipped(Clip::of(poly(&ring)), kids)];
-        if !self.sleeve(upper(s)).is_empty() && !v.line[fore(s)].is_empty() && !v.apart {
-            let line = drawn([p, q].iter().enumerate().map(|(i, x)| { let x = ap(&w[TORSO], *x); if i == 0 { Seg::M(x) } else { Seg::L(x) } }).collect(), black(BEHIND_LINE, v.behind));
+        if let Some(from) = from.filter(|_| !self.sleeve(upper(s)).is_empty() && !v.line[fore(s)].is_empty() && !v.apart) {
+            let line = drawn([from, q].iter().enumerate().map(|(i, x)| { let x = ap(&w[TORSO], *x); if i == 0 { Seg::M(x) } else { Seg::L(x) } }).collect(), black(BEHIND_LINE, v.behind));
             out.push(clipped(clip_of(shapes(self.sleeve(upper(s)), &w[upper(s)]).collect()), vec![line]));
         }
         out

@@ -523,6 +523,9 @@ fn small_drawings(markup: &Markup, low: f64) -> Vec<Option<P>> {
     own.into_iter().map(|b| b.map(|b| [(b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0])).collect()
 }
 
+/// OWN_LINE_AT: px under the armpit a drawn side line is read at, straight between and on
+const OWN_LINE_AT: P = [5.0, 18.0];
+
 /// A top as worn.
 pub struct Top {
     pub placed: Placed,
@@ -536,6 +539,8 @@ pub struct Top {
     pub reach: [Reach; 2],
     /// across the torso's pieces at the armpits, the outermost each side
     pub edge: [f64; 2],
+    /// the drawing's own side line each side, at two heights (OWN_LINE_AT)
+    pub own_line: Option<[[P; 2]; 2]>,
     /// the body as one outline, on up past the neck and the face (torsoRing), and each shoulder with a wing on it,
     /// as drawn at rest (torsoRing.wing)
     pub ring: Vec<P>,
@@ -857,6 +862,7 @@ pub(super) fn put_on(rig: &Rig, arms: &[Arm; 2], top: &TopJson, legs: Option<&mu
     } }
     let shoulder = top.joints.both().map(|j| j.map_or([0.0; 2], |j| j.shoulder));
     let body = Markup::of(own.iter().filter(|p| p.bone == TORSO).map(|p| Path::new(p.d.clone(), p.paint.clone())).collect());
+    let line = Markup::of(own.iter().filter(|p| p.bone == TORSO && p.tag.outline).map(|p| Path::new(p.d.clone(), p.paint.clone())).collect());
     let neck = match &top.neck { Some((hole, skin)) => Some((shared(hole)?, if skin.is_empty() { None } else { Some(shared(skin)?) })), None => None };
     Ok(Top {
         smalls: hem.as_ref().map_or(vec![], |h| small_drawings(&torso, h.hem - super::bend::SIT_KEEP)),
@@ -864,6 +870,7 @@ pub(super) fn put_on(rig: &Rig, arms: &[Arm; 2], top: &TopJson, legs: Option<&mu
         ring: torso_ring(&body, shoulder[0][1]),
         wing: std::array::from_fn(|s| wing(&own, s, shoulder[s])),
         edge: std::array::from_fn(|s| super::draw::hem_span(&body, shoulder[s][1])[s]),
+        own_line: (!line.is_empty()).then(|| std::array::from_fn(|s| OWN_LINE_AT.map(|y| { let y = shoulder[s][1] + y; [super::draw::hem_span(&line, y)[s], y] }))),
         belly: match &top.belly { Some(b) => Some(nodes_or_none(b)?), None => None },
         placed, torso, hem, neck, shoulder, fitted: top.fit.width.is_empty(), skirt_out: out, low,
     })

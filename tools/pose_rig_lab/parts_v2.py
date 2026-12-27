@@ -1766,7 +1766,7 @@ def convert(cat, head_box, slot, item):
     # each side's outline is the line where the sleeve lies under the body: the page shows it only over the arms
     # (outlineStrips: along each outline's straight run, the line's width and OUTLINE_STRIP more each way). With the
     # arms raised (베이직) it stood alone down the body's side; the hem's corner and line stay as drawn
-    strips = []
+    strips, left_out = [], set()
     body = max((p for p in pieces if p["bone"] == "torso" and not p.get("_line")), key=lambda p: abs(p["d"].area), default=None)
     for side, (a, b, y0, y1, _) in outlines.items():
         if side in body_edge:  # (the body's own outline: in every pose)
@@ -1779,7 +1779,8 @@ def convert(cat, head_box, slot, item):
         # the line left below it (the hem's corner) ends round there, as the drawing's lines do: cut level, it
         # ended square
         # a line going on down the side to the hem and nowhere else (top034's, round the ribbed hem; top016's turns in as
-        # the waistband's line): the sleeve's edge there too, no line of the body's: left out, and the body's side along it
+        # the waistband's line): the sleeve's edge, no line of the body's: left out whole, and the body's side along it. The
+        # page draws the arm's edge itself, as on any top: with both, two lines lay by the armpit (대기, 2026-12-27)
         low = op(lines, splitting._polygon([(xs[1] - inward * OUTLINE_STRIP, y1), (rig.geometry["torso_x"], y1), (rig.geometry["torso_x"], y1 + FAR),
                                             (xs[1] - inward * OUTLINE_STRIP, y1 + FAR)]), pathops.PathOp.INTERSECTION)
         lb = None if splitting._empty(low) else low.bounds
@@ -1801,8 +1802,8 @@ def convert(cat, head_box, slot, item):
             if alone:
                 for p in pieces:
                     if p["bone"] == "torso" and p.get("_line") == "line":
-                        p["d"] = op(p["d"], box, pathops.PathOp.DIFFERENCE)
-                strips.append(strip)
+                        p["d"] = op(op(p["d"], box, pathops.PathOp.DIFFERENCE), strip, pathops.PathOp.DIFFERENCE)
+                left_out.add(side)
                 continue
         strips.append(op(strip, circle((xs[1] + inward * LINE_HALF, y1), LINE_HALF), pathops.PathOp.DIFFERENCE))
         # and the body's paint under the corner's line: past the rows cut round it (side_outlines), the line's outer
@@ -1815,7 +1816,7 @@ def convert(cat, head_box, slot, item):
         if p["bone"] == "torso" and p.get("_line") == "line" and any(
                 not splitting._empty(op(p["d"], st, pathops.PathOp.INTERSECTION)) for st in strips):
             p["outline"] = True
-    creases = {} if strips or body_edge else armpit_creases(drawn, rig.geometry["torso_x"], float(rig.geometry["armpit_y"]))
+    creases = {} if strips or left_out or body_edge else armpit_creases(drawn, rig.geometry["torso_x"], float(rig.geometry["armpit_y"]))
     for sd, ((xa, ya), (xb, yb)) in creases.items():  # (what the cuts left of it out: drawn by the page, whole)
         near_ = splitting._polygon([(xa - 2, ya - 2), (xa + 2, ya - 2), (xb + 2, yb + 2), (xb - 2, yb + 2)])
         for p in pieces:

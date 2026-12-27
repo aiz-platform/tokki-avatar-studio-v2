@@ -389,6 +389,8 @@ def test_the_worn_top_fits_the_bottom():
     assert h["none"] == ["half", "#half", True] and h["now"] == ["", True] and h["replaced"] == "half" and h["back"] == "half" and h["half"] < h["wide"], h
     # a drawn side line shows over the arms only as they hang down; a straight elbow's cut is painted under
     assert c["side"]["out"] == 1 and c["side"]["down"] > 4, c
+    # by it the upper arm's edge is drawn only from where the arm covers it, else from the armpit: one line, not two
+    assert [v[0] for v in c["edge"].values()] == [2, 2] and c["edge"]["top016"][1] > c["edge"]["top034"][1] + 1, c["edge"]
     assert min(c["seam"]) >= 3, c
     assert min(c["teeth"]["top013"] + c["teeth"]["top034"]) > max(c["teeth"]["top001"]), c["teeth"]
     # a raglan's seam keeps its drawn slant (~36 from upright) whatever the arm does, turned on only by an arm raised high
