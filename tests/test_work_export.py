@@ -359,7 +359,7 @@ def test_the_export_list_names_the_motions_and_the_groups(work):
     (work["motions"] / "u_nod.json").write_text('{"name": "u_nod", "label": "끄덕"}')
     assert studio_server.work_export_list() == {
         "motions": [{"name": "u_hungry", "label": ""}, {"name": "u_nod", "label": "끄덕"}],
-        "groups": {"catalog": True, "types": True, "outfits": False, "sets": 2, "memos": 0}}
+        "groups": {"catalog": True, "types": True, "outfits": False, "sets": 2, "memos": 0, "kept": 0}}
 
 
 def test_the_page_picks_through_the_server(server, work):

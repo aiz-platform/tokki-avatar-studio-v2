@@ -17,6 +17,22 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     out.checked = await frame.$eval('#motionCheckState', (e) => e.textContent);
     out.ok = await frame.$$eval('#motionCheckList details .mc-row', (r) => r.length);
     out.stopped = await frame.evaluate(() => { document.querySelector('#motionCheckList .mc-row[data-m="disco"]').click(); return [picked, playing, frame > 0]; });
+    // a finding to a memo, then said fine as it is and back, and still fine at the next check
+    const click = (cls) => frame.evaluate((c) => document.querySelector('#motionCheckList ' + c).click(), cls), look = () => frame.evaluate(() => [document.querySelectorAll('#motionCheckList > .mc-line').length, document.querySelectorAll('#motionCheckList [data-of="kept"] .mc-line').length]);
+    out.finding = await frame.$eval('#motionCheckList > .mc-line .mc-row', (e) => e.textContent);
+    await click('> .mc-line .mc-memo');
+    await frame.waitForFunction(() => document.activeElement.id === 'motionMemoText');
+    out.drafted = await frame.$eval('#motionMemoText', (e) => e.value);
+    out.fine = [await look()];
+    for (const cls of ['> .mc-line .mc-keep', '[data-of="kept"] .mc-keep', '> .mc-line .mc-keep']) {
+      const [n] = await look();
+      await click(cls);
+      await frame.waitForFunction((k) => document.querySelectorAll('#motionCheckList > .mc-line').length !== k, {}, n);
+      out.fine.push(await look());
+    }
+    await frame.evaluate(() => document.getElementById('btnMotionCheck').click());
+    await frame.waitForFunction(() => document.querySelector('#motionCheckList .mc-line'));
+    out.fine.push(await look());
     await frame.evaluate(() => { showMotionAt('disco', 20); document.getElementById('btnMotionMemo').click(); });
     await frame.waitForFunction(() => document.activeElement.id === 'motionMemoText');
     await frame.evaluate(() => { document.getElementById('motionMemoText').value = '팔이 너무 빨라요 <b>'; document.getElementById('motionMemoSave').click(); });
@@ -31,8 +47,12 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     out.opened = await frame.evaluate(() => [picked, frame, document.getElementById('motionMemoText').value]);
     await page.evaluate(() => document.getElementById('btn-memos').click());
     await page.waitForFunction(() => !document.getElementById('memos').hidden);
+    await page.evaluate(() => { document.querySelector('.memo-row input').value = '느리게 했어요 <b>'; document.querySelector('.memo-row [type=submit]').click(); });
+    await page.waitForFunction(() => document.querySelector('.memo-answer'));
+    out.answer = await page.$eval('.memo-answer', (e) => e.textContent);
     await page.evaluate(() => document.querySelectorAll('.memo-row button')[1].click());
     await page.waitForFunction(() => document.querySelector('.memo-row.done'));
+    out.stays = await page.$eval('.memo-answer', (e) => e.textContent);
     out.done = await page.$eval('#memos-meta', (e) => e.textContent);
   } finally { await browser.close(); }
   process.stdout.write(JSON.stringify(out), () => process.exit(0));

@@ -78,3 +78,60 @@ def test_a_zips_memo_that_cannot_be_read_is_left_out(desks):
     good = {"kind": "motion", "target": "disco", "label": "디스코", "place": 3, "worn": [], "memo": "x", "done": False}
     said = memos.against([good, {**good, "target": "../../x"}, {**good, "kind": "outfit", "target": "../x", "place": "대기", "with": ""}, 3])
     assert [s for _, _, s, _, _ in said] == ["new", "skip", "skip", "skip"]
+
+
+def test_the_developers_answer_comes_back_and_goes_when_it_is_said_again(desks):
+    desks("designer")
+    here = lambda text: memos.save({"motion": "disco", "label": "디스코", "frame": 3, "worn": [], "memo": text})  # noqa: E731
+    here("팔이 빨라요")
+    outfit_drafts.note({"key": "top001", "pose": "동작01", "with": "", "memo": "소매", "worn": ""})
+    _, _, body = sent()
+    desks("developer")
+    studio_server.work_import_apply(body)
+    for m in memos.listed():
+        memos.set_done({"id": m["id"], "done": False, "answer": " 어느 팔인가요? "})
+    _, z, back = sent()
+    assert z.read("memos/메모.md").decode().count("- 개발자의 답: 어느 팔인가요?") == 2
+    with pytest.raises(ValueError):
+        memos.set_done({"id": "motion/disco/3", "done": True, "answer": "x" * 201})
+
+    desks("designer")
+    memos.set_done({"id": "motion/disco/3", "done": True})
+    assert {s for _, s in states(back)} == {"new"}
+    studio_server.work_import_apply(back)
+    assert {m["id"]: (m["done"], m["answer"]) for m in memos.listed()} == {
+        "motion/disco/3": (True, "어느 팔인가요?"), "outfit/top001/동작01/": (False, "어느 팔인가요?")}  # (what I marked stays)
+    assert {s for _, s in states(back)} == {"same"} and {s for _, s in states(body)} == {"same"}  # (an older zip takes no answer away)
+    memos.set_done({"id": "motion/disco/3", "done": True, "answer": "왼팔"})
+    assert dict(states(back))["디스코 3프레임: 팔이 빨라요 · 답: 어느 팔인가요?"] == "differs"
+    here("왼팔이요")
+    outfit_drafts.note({"key": "top001", "pose": "동작01", "with": "", "memo": "소매 끝", "worn": ""})
+    assert [(m["done"], m["answer"]) for m in memos.listed()] == [(False, "")] * 2
+
+
+FOUND = {"motion": "disco", "frame": 3, "kind": "swap", "says": "폭 2.6의 조각이 비쳐 보입니다", "worn": ["top/top001", "bottom/bottom002"]}
+
+
+def test_a_finding_said_fine_goes_in_the_zip_and_only_what_is_new_comes_in(desks):
+    desks("designer")
+    memos.keep({**FOUND, "on": True})
+    memos.keep({**FOUND, "kind": "speed", "on": True})
+    assert [f["worn"] for f in memos.kept()] == [["bottom/bottom002", "top/top001"], []]  # (a joint's speed: in any outfit)
+    files, _, body = sent()
+    assert files == ["manifest.json", "memos/kept.json"] and studio_server.work_export_list()["groups"]["kept"] == 2
+    desks("developer")
+    memos.keep({**FOUND, "on": True})
+    assert states(body) == [("모션 점검에서 괜찮다고 한 것 2개", "new")]
+    assert studio_server.work_import_apply(body)["added"]["kept"] == 1 and len(memos.kept()) == 2
+    assert states(body)[0][1] == "same"
+    memos.keep({**FOUND, "on": False})
+    assert [f["kind"] for f in memos.kept()] == ["speed"]
+
+
+@pytest.mark.parametrize("wrong", [{"motion": "../x"}, {"frame": True}, {"kind": "<b>"}, {"says": "<b>"}, {"says": "x" * 201}, {"worn": ["../x"]}, {"on": None}])
+def test_a_finding_of_the_wrong_form_is_refused(desks, wrong):
+    desks("me")
+    with pytest.raises(ValueError):
+        memos.keep({**FOUND, "on": True, **wrong})
+    assert memos.kept() == []
+    assert memos.kept_new([3, {**FOUND, **wrong}])[0] == (1 if "on" in wrong else 0)

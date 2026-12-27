@@ -561,7 +561,9 @@
   .memo-row { padding: 10px 12px; border: 1px solid var(--border, var(--line)); border-radius: 8px; font-size: 13px; }
   .memo-row p { margin: 6px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
   .memo-row.done { opacity: .55; }
-  .memo-acts { display: flex; gap: 6px; }
+  .memo-acts { display: flex; gap: 6px; flex-wrap: wrap; }
+  .memo-acts input { flex: 1 1 160px; min-width: 0; }
+  .memo-answer { font-weight: 600; }
   .work-export-body { display: grid; gap: 8px; }
   .work-export-body label { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text); }
   .work-export-quick { display: flex; gap: 6px; }

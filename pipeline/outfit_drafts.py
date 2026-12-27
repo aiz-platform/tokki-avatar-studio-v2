@@ -397,6 +397,7 @@ def note(body):
             one.update(ok=ok, says=[s for p in _spots(at) if (p["pose"], p["with"]) == (pose, other) for s in p["says"]])
         if memo is not None:
             one.update(memo=memo.strip(), worn=worn, done=False)  # (처리함: memos.py)
+            one.pop("answer", None)
         notes = [n for n in notes if n["ok"] or n["memo"]]
         if len(notes) > 200:
             raise ValueError("메모가 너무 많습니다")

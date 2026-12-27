@@ -40,4 +40,9 @@ def test_the_card_checks_and_a_memo_is_kept_listed_and_opened(tmp_path, app):
     assert "꼭 고칠 것 0" in got["checked"] and got["ok"] > 0
     assert got["stopped"] == ["disco", None, True] and got["saved"].startswith("저장했습니다")
     assert got["memos"] == [["모션 디스코 포인트 · 0.7초", "팔이 너무 빨라요 <b>"]]
+    kind = got["finding"].split(" · ", 1)[1]
+    assert got["drafted"].startswith("[") and got["drafted"].endswith(kind)
+    look = got["fine"][0][0]
+    assert look > 0 and got["fine"] == [[look, 0], [look - 1, 1], [look, 0], [look - 1, 1], [look - 1, 1]], got["fine"]
+    assert got["answer"] == got["stays"] == "답: 느리게 했어요 <b>"
     assert got["opened"] == ["disco", 20, "팔이 너무 빨라요 <b>"] and got["done"] == "할 것 0개 · 처리함 1개"

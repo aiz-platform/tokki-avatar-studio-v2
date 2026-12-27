@@ -137,6 +137,7 @@
   .motion-group { margin: 12px 0 6px; font-size: 12px; color: var(--muted); font-weight: 600; }
   .motion-group:first-child { margin-top: 0; }
   .mc-row { display: block; width: 100%; height: auto; text-align: left; white-space: normal; padding: 6px 10px; margin: 4px 0; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); font-size: 12.5px; }
+  .mc-line { display: flex; gap: 4px; align-items: center; } .mc-line .mc-row { flex: 1; min-width: 0; } .mc-memo, .mc-keep { flex: none; font-size: 12px; }
   .mc-kind { padding: 1px 6px; border-radius: 6px; background: var(--chip); }
   #motionCheck { margin: 0 0 10px; } #motionMemo { margin: 8px 0 0; } #motionMemo textarea { display: block; width: 100%; margin: 4px 0; } #motionCheck h4 { margin: 10px 0 4px; } .mc-fix { color: var(--danger, #c0392b); }
   .motion-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
@@ -5766,18 +5767,46 @@ async function motionShot(key, frame) {
   }
   return c.toDataURL("image/png").split(",")[1];
 }
-// the card over the motions (모션 menu): the outfit worn, every motion; a finding opens its motion at its frame
+// the card over the motions (모션 menu): the outfit worn, every motion; a finding opens its motion at its frame, goes to
+// the developer as a memo, or is said fine as it is (pipeline/memos.py kept: only for what it says here, in this outfit)
+const mcWorn = () => { const whole = $("outfitSetup").value; return (whole ? [`${/^spitem/.test(whole) ? "spitem" : "setup"}/${whole}`] : ["outfitV2", "outfitV2Bottom", "outfitShoes", "outfitSocks"].map((id) => $(id).value)).filter((v) => /^[a-z]+\/[a-z]+\d{3}$/.test(v)); };
+const mcSame = (f, k, worn) => k.motion === f.motion && k.frame === f.frame && k.kind === f.kind && k.says === f.message && (["speed", "rest"].includes(k.kind) || k.worn.join() === [...worn].sort().join());
+let mcShown = null;  // the last check's {found, worn, kept, says}
+function motionCheckShow() {
+  const { found, worn, kept, says } = mcShown, box = $("motionCheckList"), fine = (f) => f.level !== "ok" && kept.some((k) => mcSame(f, k, worn));
+  const of = (l) => found.filter((f) => (fine(f) ? "kept" : f.level) === l), n = Object.fromEntries(["fix", "look", "ok", "kept"].map((l) => [l, of(l).length]));
+  const row = (f) => { const at = `data-i="${found.indexOf(f)}"`;
+    return `<div class="mc-line"><button type="button" class="mc-row" ${at} data-m="${escText(f.motion)}" data-f="${f.frame}"><b>${escText(f.label)}</b> <span class="mc-kind">${MC_KINDS[f.kind]}</span> ${(f.frame / 30).toFixed(1)}초 · ${escText(f.message)}</button>` +
+      (f.level === "ok" ? "" : `<button type="button" class="mc-memo" ${at}>메모로 남기기</button><button type="button" class="mc-keep" ${at}>${fine(f) ? "다시 볼 것으로" : "이대로 괜찮음"}</button>`) + "</div>"; };
+  $("motionCheckState").textContent = `${says}: 꼭 고칠 것 ${n.fix} · 눈으로 볼 것 ${n.look}. 옷을 바꾸면 다시 누르세요.`;
+  const open = [...box.querySelectorAll("details")].filter((d) => d.open).map((d) => d.dataset.of), folded = (l, name) => n[l] ? `<details data-of="${l}"${open.includes(l) ? " open" : ""}><summary>${name.replace("#", n[l])}</summary>${of(l).map(row).join("")}</details>` : "";
+  box.innerHTML = [["fix", "꼭 고칠 것"], ["look", "눈으로 볼 것"]].filter(([l]) => n[l]).map(([l, name]) => `<h4 class="mc-${l}">${name} ${n[l]}</h4>${of(l).map(row).join("")}`).join("") +
+    folded("kept", "괜찮다고 한 것 #") + folded("ok", "문제 아님 # (이유)");
+  const each = (cls, act) => box.querySelectorAll(cls).forEach((b) => b.onclick = () => act(found[+b.dataset.i]));
+  each(".mc-row", (f) => showMotionAt(f.motion, f.frame));
+  each(".mc-memo", (f) => { showMotionAt(f.motion, f.frame); memoWrite(`[${MC_KINDS[f.kind]}] ${f.message}`, worn); });
+  each(".mc-keep", async (f) => {
+    try {
+      const on = !fine(f), same = on ? [{ motion: f.motion, frame: f.frame, kind: f.kind, says: f.message, worn }] : kept.filter((k) => mcSame(f, k, worn));
+      for (const k of same) mcShown.kept = await memoPost("/api/memos/keep", { ...k, on });
+      motionCheckShow();
+    } catch (e) { $("motionCheckState").textContent = `저장하지 못했습니다: ${e.message}`; }
+  });
+}
+async function memoPost(url, body) {
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }), got = await r.json();
+  if (!r.ok) throw new Error(got.error);
+  return got;
+}
 $("btnMotionCheck").onclick = async () => {
   const btn = $("btnMotionCheck"), box = $("motionCheckList"), t = performance.now();
   btn.disabled = true; box.innerHTML = "";
+  const worn = mcWorn();
   try {
     const found = await motionCheck(undefined, (i, n) => { $("motionCheckState").textContent = `${n}개 중 ${i + 1}번째 모션을 보는 중`; });
-    const of = (l) => found.filter((f) => f.level === l), n = Object.fromEntries(["fix", "look", "ok"].map((l) => [l, of(l).length]));
-    const row = (f) => `<button type="button" class="mc-row" data-m="${escText(f.motion)}" data-f="${f.frame}"><b>${escText(f.label)}</b> <span class="mc-kind">${MC_KINDS[f.kind]}</span> ${(f.frame / 30).toFixed(1)}초 · ${escText(f.message)}</button>`;
-    $("motionCheckState").textContent = `모션 ${mcKeys().length}개를 ${((performance.now() - t) / 1000).toFixed(0)}초에 봤습니다: 꼭 고칠 것 ${n.fix} · 눈으로 볼 것 ${n.look}. 옷을 바꾸면 다시 누르세요.`;
-    box.innerHTML = [["fix", "꼭 고칠 것"], ["look", "눈으로 볼 것"]].filter(([l]) => n[l]).map(([l, name]) => `<h4 class="mc-${l}">${name} ${n[l]}</h4>${of(l).map(row).join("")}`).join("") +
-      (n.ok ? `<details><summary>문제 아님 ${n.ok} (이유)</summary>${of("ok").map(row).join("")}</details>` : "");
-    box.querySelectorAll(".mc-row").forEach((b) => b.onclick = () => showMotionAt(b.dataset.m, +b.dataset.f));
+    const kept = await fetch("/api/memos/kept").then((r) => r.ok ? r.json() : []).catch(() => []);  // (the page opened as a file: none)
+    mcShown = { found, worn, kept, says: `모션 ${mcKeys().length}개를 ${((performance.now() - t) / 1000).toFixed(0)}초에 봤습니다` };
+    motionCheckShow();
   } catch (e) { $("motionCheckState").textContent = "점검하지 못했습니다: " + e.message; } finally { btn.disabled = false; }
 };
 // 메모: a word to the developer on the frame the motion is stopped at (the studio's 작업 ▾ → 메모 lists them: work.js)
@@ -5787,28 +5816,28 @@ function showMotionAt(key, at, memo) {
   if (memo != null) memoOpen(memo);
 }
 let memoAt = null;
-function memoOpen(text = "") {
+function memoOpen(text = "", worn) {
   pause(); frame = Math.round(frame); renderFrame();
-  memoAt = { motion: picked, label: cur.label, frame };
+  memoAt = { motion: picked, label: cur.label, frame, worn };
   $("motionMemo").hidden = false; $("motionMemoAt").textContent = `${cur.label} ${(frame / 30).toFixed(1)}초`;
   $("motionMemoText").value = text; $("motionMemoSays").textContent = "";
   $("motionMemo").scrollIntoView({ block: "nearest" });
 }
-$("btnMotionMemo").onclick = async () => {
-  memoOpen();
+// (what is written there already stays, `says` after it)
+async function memoWrite(says = "", worn) {
+  memoOpen(says, worn);
   const { motion, frame: f } = memoAt;
   try {
     const mine = (await (await fetch("/api/memos")).json()).find((m) => m.id === `motion/${motion}/${f}`);
-    if (mine && memoAt?.motion === motion && memoAt.frame === f && !$("motionMemoText").value) $("motionMemoText").value = mine.memo;
+    if (mine && memoAt?.motion === motion && memoAt.frame === f && $("motionMemoText").value === says) $("motionMemoText").value = mine.memo.includes(says) ? mine.memo : `${mine.memo}\n${says}`;
   } catch { /* (written anew) */ }
   $("motionMemoText").focus();
-};
+}
+$("btnMotionMemo").onclick = () => memoWrite();
 $("motionMemoSave").onclick = async () => {
-  const whole = $("outfitSetup").value, memo = $("motionMemoText").value.trim();
-  const worn = (whole ? [`${/^spitem/.test(whole) ? "spitem" : "setup"}/${whole}`] : ["outfitV2", "outfitV2Bottom", "outfitShoes", "outfitSocks"].map((id) => $(id).value)).filter((v) => /^[a-z]+\/[a-z]+\d{3}$/.test(v));
+  const memo = $("motionMemoText").value.trim();
   try {
-    const r = await fetch("/api/memos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...memoAt, worn, memo }) }), got = await r.json();
-    if (!r.ok) throw new Error(got.error);
+    await memoPost("/api/memos", { ...memoAt, worn: memoAt.worn ?? mcWorn(), memo });
     $("motionMemoSays").textContent = memo ? "저장했습니다. 상단 「작업 ▾ → 메모」에 모입니다" : "메모를 지웠습니다";
   } catch (e) { $("motionMemoSays").textContent = `저장하지 못했습니다: ${e.message}`; }
 };
