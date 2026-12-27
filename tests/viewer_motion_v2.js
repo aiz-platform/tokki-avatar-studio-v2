@@ -30,9 +30,10 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
       for (let f = 0; f <= m.frames; f++) { const st = trackState(m, f), W = worlds(st, true); for (const sd of ['L', 'R']) {
         tilt = Math.max(tilt, Math.abs(st.root.angle + st.angles['thigh' + sd] + st.angles['calf' + sd]));
         off = Math.max(off, Math.abs(apply(W['calf' + sd], apply(inv(W0['calf' + sd]), [RIG.pivots['calf' + sd][0], FLOOR_Y]))[1] - FLOOR_Y)); } } return tilt < 3.1 && off < 1.5; }); });
-    // two hands together: the line between two bare arms
-    out.hands = await page.evaluate(() => { const line = (st) => { const box = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); box.innerHTML = rigSvg(st); return box.querySelectorAll('g[clip-path*="v2-hand-"] path[stroke]').length; };
-      return { folded: line(clone(POSES['동작04'])) > 0 }; });
+    // two hands together: how far apart their middles are as a motion holds them, and the line between two bare arms
+    out.hands = await page.evaluate(() => { const near = ['love', 'touched', 'sorry', 'expect', 'nervous', 'disgust', 'nod'].filter((n) => { const m = MOTIONS['auto_' + n], [a, b] = Object.values(armLines(motionAt(m, m.frames / 2))).map((l) => l[2]); return Math.hypot(a[0] - b[0], a[1] - b[1]) < 6; });
+      const line = (st) => { const box = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); box.innerHTML = rigSvg(st); return box.querySelectorAll('g[clip-path*="v2-hand-"] path[stroke]').length; };
+      return { near, folded: line(clone(POSES['동작04'])) > 0 }; });
     out.worn = await page.evaluate(() => Object.keys(POSE_MOTIONS).map((k) => { const face = POSE_FACES[k], m = MOTIONS[k], n = motionEnd(m);
       return [k, m.studioFace === face, !!document.querySelector(`[data-m="auto_${face}"], [data-m="st_${face}"]`), Math.round(motionAt(m, 0).studio.t * 30),
               Math.round(motionAt(m, n).studio.t * 30) === STUDIO_FACE.motions[face].frames]; }));

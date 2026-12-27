@@ -62,7 +62,8 @@ def late(v, n):
 # screen-right arm mirrored). The poses are what the drawn parts allow: the hands reach the chin at most (the head is
 # wider than an arm), so nothing goes over the head or the face. Hands behind the back cannot be: the arms are
 # drawn over the legs, so the hands showed in front of the crotch.
-CLASP_CHEST = {"upperL": -40, "foreL": -132, "upperR": 40, "foreR": 132, "front": ["foreL", "foreR"]}   # 동작04's hands at the chest
+# the hands at the chest, the screen-right one a little higher, over the other (on one spot they were one square band, and bare arms one hose)
+CLASP_CHEST = {"upperL": -49, "foreL": -113, "upperR": 54, "foreR": 127, "front": ["foreL", "foreR"]}
 CLASP_LOW = {"upperL": -36, "foreL": -110, "upperR": 36, "foreR": 110, "front": ["foreL", "foreR"]}      # hands together low in front
 HIPS = {"upperL": -35, "foreL": -98, "upperR": 35, "foreR": 98}                                         # hands on the hips
 CROSSED = {"upperL": -58, "foreL": -118, "upperR": 62, "foreR": 128, "front": ["foreL", "foreR"]}        # arms crossed: the lab's pose 팔짱 (folded past ~140° the hands only rose to the chest)
@@ -127,7 +128,7 @@ POSES = {
     "hop": P(HOORAY, keep=["foreL", "foreR"], label="뛸 때 팔을 V로 벌림"),
     "cry": P(LIMP, label="팔이 축 늘어짐"),
     "tired": P(LIMP, dip=3, label="팔이 축 늘어지고 무릎이 풀림"),
-    "nervous": P({**CLASP_CHEST, "foreL": -118, "foreR": 118}, wig=[("foreL", 6, 6), ("foreR", -6, 6)], label="가슴 앞에서 손을 꼼지락"),
+    "nervous": P({**CLASP_CHEST, "upperL": -53, "foreL": -102, "foreR": 117}, wig=[("foreL", 6, 6), ("foreR", -6, 6)], label="가슴 앞에서 손을 꼼지락"),
     "scared": P(DEFEND, dip=6, wig=[("foreL", 2, 4), ("foreR", -2, 4)], label="손을 가슴 앞으로 올려 움츠리고 떪",
                 act=A(tin=8, tout=12, lead="R", lag=1, live=0,  # (no over: back_out goes nearly all the way in its first frames, 140 deg of an elbow in one)
                       body={"ry": 2.5, "head.oy": 2.5, "torso": -4, "head": -4, "face.turn": -0.35},
@@ -149,13 +150,13 @@ POSES = {
     "touched": P(CLASP_CHEST, wig=[("foreL", 2, 4), ("foreR", -2, 4)], label="가슴 앞에서 손을 맞잡고 떪"),
     "doubt": P(CHIN_L, PROP_R, label="턱을 괴고 다른 팔로 받침"),
     "unamused": P(HIPS, label="허리에 손"),
-    "disgust": P({**DEFEND, "foreL": -122, "foreR": 122, "upperL": -52, "upperR": 52}, label="손을 앞으로 내밀어 밀어냄"),
+    "disgust": P({**DEFEND, "foreL": -106, "foreR": 121, "upperL": -52, "upperR": 56}, label="손을 앞으로 내밀어 밀어냄"),
     "curious": P(BEHIND, label="뒷짐을 지고 갸웃", behind=True,
                  act=A(tin=10, tout=12, lead="L", lag=2, live=0.5, says="왼팔 먼저, 오른팔이 2프레임 뒤 따라 뒷짐")),
     "awkward": P(SCRATCH_R, wig=[("foreR", 8, 8)], label="뒷머리를 긁음"),
     "relief": P(CHEST_R, label="가슴에 손을 얹음"),
     "realize": P(IDEA_R, label="손을 번쩍 듦"),
-    "nod": P({**CLASP_LOW, "upperL": -50, "foreL": -96, "upperR": 50, "foreR": 96}, label="손을 앞에 모으고 끄덕임"),
+    "nod": P({**CLASP_LOW, "upperL": -57, "foreL": -89, "upperR": 57, "foreR": 101}, label="손을 앞에 모으고 끄덕임"),
     "shake": P({"upperR": 46, "foreR": 135, "front": ["foreR"]}, wig=[("foreR", 12, 8)], label="손을 가슴 앞에서 저음"),
     "expect": P(CLASP_CHEST, wig=[("ry", -1, 10)], label="가슴 앞에서 손을 맞잡고 들썩임"),
     "look_around": P({**HIP_L, "front": ["foreL"]}, label="한 손은 허리(손이 몸 앞)",
