@@ -63,6 +63,8 @@ const puppeteer = require('../../tools/node_modules/puppeteer-core');
       for (const n of ['019', '033']) pages.push(() => drawn(['top/top' + n, 'bottom/bottom' + n], { top: 'top/top' + n, bottom: 'bottom/bottom' + n, shoes: '', socks: '' }, 'hop', 13));
       // (a side line of the drawing's own, the upper arm's edge drawn on from where the arm covers it)
       for (const [n, motion, frame] of [['034', 'idle', 36], ['034', 'think', 50], ['034', 'sulk', 50], ['016', 'hop', 30], ['016', 'auto_celebrate', 6]]) pages.push(() => drawn(['top/top' + n], { top: 'top/top' + n, bottom: '', shoes: '', socks: '' }, motion, frame));
+      // (a long one's forearms folded over the body, one line by each armpit)
+      for (const id of ['setup017', 'setup034', 'setup059']) for (const [motion, frame] of [['auto_sulky', 20], ['auto_ponder', 13]]) pages.push(() => drawn([id], setupWorn(id), motion, frame));
       return pages.length;
     });
     const out = fs.openSync(path.join(folder, 'pages.jsonl'), 'w');

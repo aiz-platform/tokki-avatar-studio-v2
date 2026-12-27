@@ -586,6 +586,8 @@ impl<'a> Draw<'a> {
         for s in 0..2 {
             let Some(c) = v.crease[s].filter(|_| self.done.contains(&("torso", 0)) && self.done.contains(&("sleeve", upper(s)))) else { continue };
             if !self.done.insert(("crease", s)) { continue }
+            // (not where the arm's own edge comes over the body: upper_over draws that by it)
+            if !self.done.contains(&("sleeve", fore(s))) && self.arm_edge(s).is_some_and(|e| e.2.is_some()) { continue }
             let a = self.hangs(s);
             let [p, mut q] = c.map(|c| self.go(c));
             if a == 0.0 { continue }
@@ -1187,9 +1189,9 @@ impl<'a> Draw<'a> {
         out
     }
 
-    /// upperOver: an upper arm drawn again over the body, outside its side
-    fn upper_over(&mut self, s: usize) -> Nodes {
-        let (Some(top), w) = (self.o.top.as_ref(), self.w) else { return vec![] };
+    /// armEdge: an upper arm's edge over the body, from the armpit to the elbow, and where its line starts
+    fn arm_edge(&self, s: usize) -> Option<(P, P, Option<P>)> {
+        let (top, w) = (self.o.top.as_ref()?, &self.w);
         let (d, cx, into, v) = (way(s), self.cx(), inv(&w[TORSO]), &top.placed);
         let [a, e] = [upper(s), fore(s)].map(|o| ap(&into, ap(&w[o], self.k.rig.pivots[o])));
         let l = hyp(a, e);
@@ -1199,7 +1201,7 @@ impl<'a> Draw<'a> {
         let p = [cx + d * top.reach[s].at(y0).max(far), y0];
         let p = self.mv.as_ref().map_or(p, |m| ap(&into, m.go(p)));
         let q = on(e, [(e[1] - a[1]) / l, (a[0] - e[0]) / l], -d * ARM_HALF);
-        if q[1] <= p[1] || (q[0] - cx) * d > top.reach[s].at(q[1]) { return vec![] }
+        if q[1] <= p[1] || (q[0] - cx) * d > top.reach[s].at(q[1]) { return None }
         // (by a side line of the drawing's own, the arm's edge only from where it covers that)
         let from = match &top.own_line {
             None => Some(p),
@@ -1209,12 +1211,20 @@ impl<'a> Draw<'a> {
                 if v >= 0.0 { None } else if u > 0.0 { Some(on(p, sub(q, p), u / (u - v))) } else { Some(p) }
             }
         };
+        Some((p, q, from.filter(|_| !self.sleeve(upper(s)).is_empty() && !v.line[fore(s)].is_empty() && !v.apart)))
+    }
+
+    /// upperOver: an upper arm drawn again over the body, outside its side
+    fn upper_over(&mut self, s: usize) -> Nodes {
+        let (Some(top), w) = (self.o.top.as_ref(), self.w) else { return vec![] };
+        let (d, cx, v) = (way(s), self.cx(), &top.placed);
+        let Some((p, q, from)) = self.arm_edge(s) else { return vec![] };
         self.done.remove(&("sleeve", upper(s)));
         self.done.remove(&("skinUpper", s));
         let ring = [[cx + d * 200.0, p[1]], p, q, [q[0], 400.0], [cx + d * 200.0, 400.0]].map(|x| ap(&w[TORSO], x));
         let kids = order_of(&self.st.order, |i| self.k.rig.elements[*i].bone == Some(upper(s))).into_iter().flat_map(|i| self.part_of(i)).collect();
         let mut out = vec![clipped(Clip::of(poly(&ring)), kids)];
-        if let Some(from) = from.filter(|_| !self.sleeve(upper(s)).is_empty() && !v.line[fore(s)].is_empty() && !v.apart) {
+        if let Some(from) = from {
             let line = drawn([from, q].iter().enumerate().map(|(i, x)| { let x = ap(&w[TORSO], *x); if i == 0 { Seg::M(x) } else { Seg::L(x) } }).collect(), black(BEHIND_LINE, v.behind));
             out.push(clipped(clip_of(shapes(self.sleeve(upper(s)), &w[upper(s)]).collect()), vec![line]));
         }

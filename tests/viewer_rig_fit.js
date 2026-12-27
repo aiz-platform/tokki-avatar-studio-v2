@@ -191,6 +191,11 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     r.side = { out: clip('동작01'), down: clip('뒷짐') };
     // the upper arm's edge by a drawn side line (top016) or by none (top034): [its lines, where the first starts]
     r.edge = Object.fromEntries(['top016', 'top034'].map((p) => { set('outfitV2', 'top/' + p); const d = [...rigSvg(motionState(MOTIONS.sulk, 50)).matchAll(/clip-path="url\(#v2-upper-[LR][^>]* d="M([-\d.]+) ([-\d.]+)L/g)]; return [p, [d.length, d.length ? +d[0][2] : 0]]; }));
+    // a long one's arms crossed: one line by each armpit (the drawing's short one, or the arm's own edge); where its forearms point
+    { const was = $('outfitV2').value, low = $('outfitV2Bottom').value; set('outfitV2', 'top/setup034'); set('outfitV2Bottom', 'bottom/setup034');
+      const s = rigSvg(POSES['팔짱']), W = worlds(ruled(POSES['팔짱']), true);
+      r.crossed = [(s.match(/data-v2="crease"|<path clip-path="url\(#v2-upper-/g) || []).length, ...['foreL', 'foreR'].map((b) => Math.atan2(W[b][1], W[b][0]) * 180 / Math.PI)];
+      set('outfitV2Bottom', low); set('outfitV2', was); }
     // the elbow's cut painted under both halves, the arm straight too (top034's hairline)
     set('outfitV2', 'top/top034'); { const W = worlds(clone(POSES['베이직']), true); r.seam = ['L', 'R'].map((sd) => elbowFillet(W, outfitV2()['elbow' + sd]).fill.length); }
     // folded past a right angle, a half's corner past the other's outer edge cut off (and none on sleeves of one width)

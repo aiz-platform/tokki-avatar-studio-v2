@@ -391,6 +391,8 @@ def test_the_worn_top_fits_the_bottom():
     assert c["side"]["out"] == 1 and c["side"]["down"] > 4, c
     # by it the upper arm's edge is drawn only from where the arm covers it, else from the armpit: one line, not two
     assert [v[0] for v in c["edge"].values()] == [2, 2] and c["edge"]["top016"][1] > c["edge"]["top034"][1] + 1, c["edge"]
+    # a long one's crossed arms: a line each, and the forearms not turned up with the upper arms hung in (178.8, -164.0)
+    assert c["crossed"][0] == 2 and -176 < c["crossed"][1] < -174 and -172.5 < c["crossed"][2] < -170, c["crossed"]
     assert min(c["seam"]) >= 3, c
     assert min(c["teeth"]["top013"] + c["teeth"]["top034"]) > max(c["teeth"]["top001"]), c["teeth"]
     # a raglan's seam keeps its drawn slant (~36 from upright) whatever the arm does, turned on only by an arm raised high

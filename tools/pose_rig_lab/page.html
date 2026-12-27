@@ -891,8 +891,10 @@ function rigSvg(st) {
   };
   // the drawing's short line where the sleeve meets the body (convert: creases): over the arm hanging down, gone as it
   // is held out
+  // (not where the arm's own edge comes over the body: upperOver draws that by it, two lines side by side, setup034 팔짱)
   const creased = () => ["L", "R"].filter((sd) => v2["crease:" + sd] && !done.has("crease" + sd) && done.has("torso") && done.has("upper" + sd)).map((sd) => {
     done.add("crease" + sd);
+    if (!done.has("fore" + sd) && (armEdge(sd) || {}).from) return "";
     const a = hangs(sd);
     const [p, q] = v2["crease:" + sd].map(v2Torso.move || ((c) => apply(W.torso, c)));
     if (!a) return "";
@@ -1286,12 +1288,12 @@ function rigSvg(st) {
   // an arm by the body with its forearm in front of it: its upper arm in front too, from none at the armpit to all of it
   // at the elbow. The shoulder stays behind (over the body it lay on the neck and the chest); behind down to the
   // elbow, the arm's edge jumped there from the body's side to the sleeve's inside
-  const upperOver = (sd) => { const top = (PARTS_V2 || []).find((it) => it.id === $("outfitV2").value), s = sd === "L" ? -1 : 1, cx = RIG.pivots.torso[0];
+  const armEdge = (sd) => { const top = (PARTS_V2 || []).find((it) => it.id === $("outfitV2").value), s = sd === "L" ? -1 : 1, cx = RIG.pivots.torso[0];
     const I = inv(W.torso), [a, e] = ["upper", "fore"].map((o) => apply(I, apply(W[o + sd], RIG.pivots[o + sd]))), l = Math.hypot(e[0] - a[0], e[1] - a[1]);
     // (from the outermost piece there, where the torso as it bends has it: from the shirt's side a vest's edge past it was covered at once, setup054)
     const y0 = top.joints[sd].shoulder[1], edge = hemSpan(top.pieces.filter((x) => x.bone === "torso").map((x) => `<path d="${x.d}"/>`).join(""), y0)[sd === "L" ? 0 : 1], far = Math.abs(edge) < 1e3 ? (edge - cx) * s : 0;  // (none of it that high: top033)
     const p0 = [cx + s * Math.max(sideReach(top, y0, s)(y0), far), y0], p = v2Torso.move ? apply(I, v2Torso.move(p0)) : p0, n = [(e[1] - a[1]) / l, (a[0] - e[0]) / l].map((x) => x * -s * ARM_HALF), q = [e[0] + n[0], e[1] + n[1]];
-    if (q[1] <= p[1] || (q[0] - cx) * s > sideReach(top, y0, s)(q[1])) return "";  // (an arm out or up: its elbow not over the body)
+    if (q[1] <= p[1] || (q[0] - cx) * s > sideReach(top, y0, s)(q[1])) return null;  // (an arm out or up: its elbow not over the body)
     let from = p;
     const line = top.pieces.filter((x) => x.bone === "torso" && x.outline).map((x) => `<path d="${x.d}"/>`).join("");
     if (line) {
@@ -1299,12 +1301,16 @@ function rigSvg(st) {
       const [u, w] = [p, q].map((x) => (x[0] - a[0] - (b[0] - a[0]) * (x[1] - a[1]) / (b[1] - a[1])) * s);  // (how far out past it)
       if (w >= 0) from = null; else if (u > 0) from = [p[0] + (q[0] - p[0]) * u / (u - w), p[1] + (q[1] - p[1]) * u / (u - w)];
     }
+    // (and its edge over a body of its own colour, on up from the forearm's; by a side line of the drawing's own only
+    // from where the arm covers that: both drawn, two lines ran side by side, top034 팔짱)
+    return { p, q, from: v2["upper" + sd] && v2["line:fore" + sd] && !v2.apart ? from : null }; };
+  const upperOver = (sd) => { const e = armEdge(sd), s = sd === "L" ? -1 : 1, cx = RIG.pivots.torso[0];
+    if (!e) return "";
+    const { p, q, from } = e;
     for (const k of ["", "skin:"]) done.delete(k + "upper" + sd);
     const id = `v2-upper-${sd}-${++clipCount}`, ring = [[cx + s * 200, p[1]], p, q, [q[0], 400], [cx + s * 200, 400]].map((x) => apply(W.torso, x).map(f3).join(" ")).join("L");
     return `<defs><clipPath id="${id}"><path d="M${ring}Z"/></clipPath></defs><g clip-path="url(#${id})">${st.order.filter((o) => BONE_OF[o] === "upper" + sd).map(partOf).join("")}</g>` +
-      // (and its edge over a body of its own colour, on up from the forearm's; by a side line of the drawing's own only
-      // from where the arm covers that: both drawn, two lines ran side by side, top034 팔짱)
-      (v2["upper" + sd] && v2["line:fore" + sd] && !v2.apart && from ? `<defs><clipPath id="${id}-line">${v2["upper" + sd].replace(/transform="matrix\(/g, `transform="matrix(${W["upper" + sd].map(f6).join(" ")}) matrix(`)}</clipPath></defs>` +
+      (from ? `<defs><clipPath id="${id}-line">${v2["upper" + sd].replace(/transform="matrix\(/g, `transform="matrix(${W["upper" + sd].map(f6).join(" ")}) matrix(`)}</clipPath></defs>` +
         `<path clip-path="url(#${id}-line)" fill="none" stroke="#000" stroke-opacity="${v2.behindAlpha}" stroke-width="${BEHIND_LINE_WIDTH}" d="M${[from, q].map((x) => apply(W.torso, x).map(f3).join(" ")).join("L")}"/>` : ""); };
   // a shorter sock, straight on the shin and only as wide each side as the leg is there: on the shin as drawn, its top
   // stood out beside a leg bent deep (010 동작02); bent as a long one, its dots and bands were squashed (동작04)
