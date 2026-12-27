@@ -3,7 +3,8 @@
     .venv/bin/python tools/pose_rig_lab/draft.py top/top901 <drawing.svg> <out folder>
 
 writes items.json (the outfit converted as parts_v2.py's main converts one of the catalog) and then found.json: what the
-outline check and the combination check find in the page's poses, [{"kind", "pose", "at": [x, y], "bottom", ...}]. Prints
+outline check and the combination check find in the page's poses and 모션 점검 in its motions (pose: "<motion's label>@<frame>"),
+[{"kind", "pose", "at": [x, y], "bottom", ...}]. Prints
 "converted" between the two. The page with the draft put in is page_with's.
 """
 import importlib.util
@@ -20,6 +21,8 @@ MARK = "/*DRAFT*/null"  # (page.html: the draft shown, none in the page as built
 TOP_WITH = ["bottom/bottom001", "bottom/bottom005"]  # a draft top is checked with these bottoms...
 FEET_WITH = ["bottom/bottom001", "bottom/bottom002", "bottom/bottom019", "bottom/bottom005"]  # ...shoes and socks with short, long and ankle trousers and a skirt...
 BOTTOM_WITH = ["top/top001", "shoes/shoes002"]       # ...a draft bottom with this top and the sample's shoes
+# 모션 점검's findings that hang on the outfit (motion_check.js MC_KINDS; the others are the motion's own, the same in any outfit)
+MOVE_KINDS = {"swap": "앞뒤가 튐", "hand": "숨은 손이 보임", "ankle": "발목 길이가 바뀜"}
 
 
 def lab_build():
@@ -96,6 +99,13 @@ def combos(key, page):
     return [{**f, "kind": cc.KINDS[f["kind"]], "bottom": key, "with": w} for w in BOTTOM_WITH for f in cc.check_item(w, [key], page)]
 
 
+def moves(key, page):
+    import motion_check
+    other = "top/top001" if key.startswith("bottom/") else "bottom/bottom001"
+    return [{"kind": MOVE_KINDS[f["kind"]], "pose": f"{f['label']}@{f['frame']}", "at": f["at"], "with": other}
+            for _, found in motion_check.check([f"{key}+{other}"], page) for f in found if f["kind"] in MOVE_KINDS]
+
+
 def main(key, svg, out):
     out = Path(out).resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -113,9 +123,8 @@ def main(key, svg, out):
         print("converted", flush=True)
         page = Path(tmp) / "index.html"
         page.write_text(page_with({"id": key, "name": key, "items": items, "parts": parts}))
-        with ThreadPoolExecutor(2) as pool:
-            a, b = pool.submit(outline, key, page), pool.submit(combos, key, page)
-            found = a.result() + b.result()
+        with ThreadPoolExecutor(3) as pool:
+            found = [f for job in [pool.submit(check, key, page) for check in (outline, combos, moves)] for f in job.result()]
     (out / "found.json").write_text(json.dumps(found, ensure_ascii=False))
 
 

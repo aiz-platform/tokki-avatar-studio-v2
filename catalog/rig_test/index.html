@@ -5953,7 +5953,7 @@ function drawDraft() {
     const [x, y] = cells[at].at?.[n] || [];
     $("gridZoomSvg").setAttribute("viewBox", n < 0 ? "0 0 200 280" : `${x - SPOT / 2} ${y - SPOT * .7} ${SPOT} ${SPOT * 1.4}`);
     $("gridZoomSvg").classList.toggle("near", n >= 0);
-    [...$("gridZoomSpots").children].forEach((b, i) => b.setAttribute("aria-pressed", i === n + 1));
+    [...$("gridZoomSpots").children].forEach((b, i) => b.dataset.was === undefined && b.setAttribute("aria-pressed", i === n + 1));
   };
   const large = (i) => {
     at = (i + cells.length) % cells.length;
@@ -5964,6 +5964,14 @@ function drawDraft() {
     $("gridZoomSetNote").textContent = (c.says || []).join(" · ");
     $("gridZoomSpots").innerHTML = c.at?.length ? ["전체", ...c.at.map((_, n) => (c.at.length > 1 ? `확대 ${n + 1}` : "확대"))].map((t) => `<button type="button">${t}</button>`).join("") : "";
     [...$("gridZoomSpots").children].forEach((b, n) => { b.onclick = () => spot(n - 1); });
+    // (found in a motion: what changed at once is seen by the frame before it)
+    const [label, f] = c.says ? c.pose.split("@") : [];
+    if (f > 0) {
+      const b = Object.assign(document.createElement("button"), { type: "button", textContent: "앞 프레임" });
+      b.dataset.was = ""; b.setAttribute("aria-pressed", "false");
+      b.onclick = () => { const was = b.getAttribute("aria-pressed") !== "true"; b.setAttribute("aria-pressed", String(was)); $("gridZoomSvg").innerHTML = markup(was ? { ...c, pose: `${label}@${f - 1}` } : c); };
+      $("gridZoomSpots").append(b);
+    }
     spot(-1);
     $("draftNote").hidden = false; $("draftOk").hidden = !c.says || !!DRAFT.confirmed;  // (확정: memos alone)
     $("draftFix").hidden = parent === window || !!DRAFT.confirmed || DRAFT_WHOLE; $("draftAi").hidden = $("draftFix").hidden || !c.at?.length || !!noteOf(c).ok;

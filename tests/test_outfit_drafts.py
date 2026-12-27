@@ -6,6 +6,7 @@ import re
 import subprocess
 import sys
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -190,7 +191,30 @@ def test_the_app_draws_the_checks_itself_as_node_and_chrome_do(monkeypatch, tmp_
         now = run(*a, PATH="/usr/bin:/bin")
         assert now.returncode == was.returncode == 0 and len(now.stdout) > 1000 and now.stdout == was.stdout, now.stderr[-2000:]
     assert run("outline_poses.js", page, "top/top777").returncode == 1
-    assert run("../../tests/open_tab.js").returncode == 2  # (only the two, by name)
+    assert run("../../tests/open_tab.js").returncode == 2  # (only those, by name)
+
+
+@pytest.mark.skipif(not ELECTRON.exists(), reason="app/node_modules (cd app && npm install)")
+def test_an_upload_is_checked_in_the_motions_too_in_the_app_as_well(monkeypatch, tmp_path):
+    """draft.py moves(): bottom001 as a draft, on the page as it was before the sample's shoe was kept over its leg (as
+    motion_check_faults.js): its ankles are found, as places to look at in a motion's frame; the page as it is has none."""
+    sys.path.insert(0, str(ROOT / "tools" / "pose_rig_lab"))
+    import draft
+    html = draft.PAGE.read_text()
+    items = [{**i, "id": i["id"].replace("bottom001", "bottom901")} for i in json.loads(re.search(r"^const PARTS_V2 = (.*);", html, re.M)[1])
+             if i["id"].split("#")[0] == "bottom/bottom001"]
+    html = draft.page_with({"id": "bottom/bottom901", "name": "바지", "items": items, "parts": {}})
+    now, old = tmp_path / "now.html", tmp_path / "old.html"
+    now.write_text(html)
+    old.write_text(html.replace("+ HEM_LOW > SAMPLE_SHOE_TOP) continue", "+ HEM_LOW > -1e9) continue"))
+    assert old.read_text() != html, "the rule has moved"
+    with ThreadPoolExecutor(2) as pool:
+        none, found = pool.map(lambda page: draft.moves("bottom/bottom901", page), [now, old])
+    assert none == [] and {(f["kind"], f["with"]) for f in found} == {("발목 길이가 바뀜", "top/top001")}, (none, found)
+    spots = od.places(found)
+    assert any(p["pose"].startswith("제자리 걷기@") for p in spots) and spots[0]["says"] == ["움직이다가 신발 위 발목이 길어지거나 짧아집니다"], spots
+    monkeypatch.setenv("AVATAR_PAGE_RUNNER", json.dumps([str(ELECTRON), str(ROOT / "app")]))
+    assert draft.moves("bottom/bottom901", old) == found
 
 
 def test_the_pieces_changed_are_the_drafts_own_and_checked_again(drafts):
@@ -435,6 +459,7 @@ def test_a_draft_is_looked_at_in_every_pose(store, tmp_path, drafts):  # noqa: F
     assert "상의와 하의 사이로 배경이 보입니다" in out["look"] and "하의 bottom001" in out["look"], out["look"]
     assert out["large"] == {"open": True, "name": "동작02 · 하의 bottom001", "next": "베이직", "closed": True, "whole": ["0 0 200 280", ["전체*", "확대"]],
                             "near": ["80 152 40 56", ["전체", "확대*"]], "then": ["0 0 200 280", []]}, out["large"]
+    assert out["motion"] == {"look": 2, "name": "제자리 걷기 · 하의 bottom001", "spots": ["전체*", "확대", "앞 프레임"], "before": True, "back": True, "zoomed": ["전체", "확대*", "앞 프레임*"]}, out["motion"]
     assert out["memo"] == {"arrow": "동작02 · 하의 bottom001", "caption": True, "link": "메모 1개 내보내기", "zip": "PK", "kept": "<i>허리</i>가 벌어져요"}, out["memo"]
     assert out["fine"] == {"heads": ["괜찮음 11"], "circles": 0, "cell": True}, out["fine"]
     # AI에게 맡기기: in that pose with that bottom, the piece by the place picked, the answer applied but not saved

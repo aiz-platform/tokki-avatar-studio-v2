@@ -11,14 +11,15 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-RUN_JS = Path(__file__).with_name("motion_check_run.js")
 PAGE = ROOT / "catalog" / "rig_test" / "index.html"
 LEVELS = {"fix": "꼭 고칠 것", "look": "눈으로 볼 것"}
 
 
 def check(items, page=PAGE):
     """Each outfit in every motion: yields (outfit, its findings)."""
-    p = subprocess.Popen(["node", str(RUN_JS), str(page), json.dumps(items)], cwd=ROOT / "tools", stdout=subprocess.PIPE, text=True)
+    sys.path.insert(0, str(ROOT / "pipeline"))
+    from app_paths import page_script
+    p = subprocess.Popen([*page_script("motion_check_run.js"), str(page), json.dumps(items)], cwd=ROOT / "tools", stdout=subprocess.PIPE, text=True)
     for line in p.stdout:
         r = json.loads(line)
         yield r["item"], r["found"]

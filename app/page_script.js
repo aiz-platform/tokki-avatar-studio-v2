@@ -3,14 +3,14 @@
 // script of tools/pose_rig_lab as `node` does in a checkout, its Chrome being this app's own Chromium in a hidden window
 // (the little of puppeteer-core those scripts use). The studio server asks for it (AVATAR_PAGE_RUNNER, app_paths.page_script):
 // a Mac with the app needs neither Node nor Chrome, and the drawings are read by the same code. No window, no sign-in, no
-// studio server, and nothing kept: only these two scripts, by name.
+// studio server, and nothing kept: only these scripts, by name.
 const { app, BrowserWindow } = require('electron');
 const Module = require('module');
 const os = require('os');
 const path = require('path');
 
 const FLAG = '--page-script';
-const SCRIPTS = ['outline_poses.js', 'combo_poses.js'];
+const SCRIPTS = ['outline_poses.js', 'combo_poses.js', 'motion_check_run.js'];
 
 /** [the script's name, its arguments] when the app was started to run one, else null. */
 function asked(argv) {
@@ -29,6 +29,7 @@ function browser(end) {
         on(what, tell) {  // ('pageerror')
           win.webContents.on('console-message', (e) => { if (e.level === 'error' && /^Uncaught/.test(e.message)) tell(new Error(e.message)); });
         },
+        setDefaultTimeout() { /* (nothing here times out) */ },
         goto: (url) => win.loadURL(url),
         evaluate: (f, ...args) => win.webContents.executeJavaScript(`(${f})(...${JSON.stringify(args)})`),
       };

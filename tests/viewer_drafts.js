@@ -33,6 +33,19 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     await page.keyboard.press('Escape');
     large.closed = await frame.$eval('#gridZoom', (e) => e.hidden);
     out.large = large;
+    // a place found in a motion: the frame before it, to see what changed at once
+    out.motion = await frame.evaluate(() => {
+      const again = () => document.getElementById('draftWith').dispatchEvent(new Event('change')), spots = document.getElementById('gridZoomSpots');
+      const drawn = () => document.getElementById('gridZoomSvg').innerHTML, names = () => [...spots.children].map((b) => b.textContent + (b.ariaPressed === 'true' ? '*' : ''));
+      DRAFT.places.push({ pose: '제자리 걷기@28', with: 'bottom/bottom001', at: [[91, 220.9]], says: ['x'] }); again();
+      document.querySelector('[data-cell="1"]').click();
+      const got = { look: document.querySelectorAll('figure.look').length, name: document.getElementById('gridZoomName').textContent, spots: names() }, was = drawn();
+      spots.lastChild.click(); got.before = drawn() !== was;
+      spots.children[1].click(); got.zoomed = names();
+      spots.lastChild.click(); got.back = drawn() === was;
+      document.getElementById('gridZoomClose').click(); DRAFT.places.pop(); again();
+      return got;
+    });
     // a memo written (its arrows move the caret, not the picture), left by ›, read again; then the place said fine
     await frame.click('[data-cell="0"]');
     await frame.type('#draftMemo', '<i>허리</i>가 벌어져요');

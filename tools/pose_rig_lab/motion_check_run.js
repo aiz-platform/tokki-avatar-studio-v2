@@ -1,6 +1,7 @@
 // 모션 점검 (motion_check.js, in the page) in Chrome, for motion_check.py.
 //
-// usage: node motion_check_run.js <page .html> <outfits, JSON>  ("top/top001", "bottom/…", "setup/…", "shoes/…", "socks/…")
+// usage: node motion_check_run.js <page .html> <outfits, JSON>  ("top/top001", "bottom/…", "setup/…", "shoes/…", "socks/…";
+//   "shoes/…+bottom/…": worn with that)
 //   -> a line an outfit: {item, found: [{motion, label, kind, level, frame, value, message, at?, png?}]}
 const puppeteer = require('puppeteer-core');
 
@@ -13,9 +14,11 @@ async function main() {
     await page.goto('file://' + file, { waitUntil: 'load' });
     for (const item of JSON.parse(items)) {
       const found = await page.evaluate(async (item) => {
-        const [slot, id] = item.split('/'), whole = slot === 'setup';
-        for (const [sel, v] of Object.entries({ outfitSetup: whole ? id : '', ...(whole ? {} : { outfitV2: slot === 'top' ? item : '', outfitV2Bottom: slot === 'bottom' ? item : '',
-          outfitShoes: slot === 'shoes' ? item : '', outfitSocks: slot === 'socks' ? item : '' }) })) {
+        const worn = item.split('+'), [slot, id] = worn[0].split('/'), on = { outfitSetup: '' };
+        if (slot === 'setup') on.outfitSetup = id;
+        else Object.assign(on, { outfitV2: '', outfitV2Bottom: '', outfitShoes: slot === 'socks' && worn[1] ? 'none' : '', outfitSocks: '' },
+          Object.fromEntries(worn.map((w) => [{ top: 'outfitV2', bottom: 'outfitV2Bottom', shoes: 'outfitShoes', socks: 'outfitSocks' }[w.split('/')[0]], w])));
+        for (const [sel, v] of Object.entries(on)) {
           const s = document.getElementById(sel);
           if (v && ![...s.options].some((o) => o.value === v)) throw new Error('no such outfit: ' + v);
           s.value = v; s.dispatchEvent(new Event('input'));
