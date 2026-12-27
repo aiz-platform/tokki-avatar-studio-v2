@@ -385,6 +385,8 @@ pub struct TorsoMove { cx: f64, torso: M, pelvis: M, pub y0: f64, pub held: f64,
 pub struct Fitted<'a> { pub waist: f64, pub crotch: f64, pub sides: &'a [Rows; 2], pub go: &'a dyn Fn(P, usize) -> P }
 
 impl TorsoMove {
+    /// (not a top whose hem is over the band)
+    pub fn bends(&self) -> bool { self.bends }
     pub fn plain(&self, q: P) -> P {
         let [x, y] = q;
         if y <= self.y0 || !self.bends { return ap(&self.torso, q) }

@@ -109,13 +109,13 @@ fn fillet(rig: &Rig, w: &Worlds, edges: Option<&Elbow>) -> Fillet {
         let g = sub(u0, f0);
         let (a, b) = (cross(f, g) / den, cross(u, g) / den);
         let wide = bend(u, f) <= std::f64::consts::PI * (1.0 - ELBOW_ROUND_DEG / 180.0);
-        if !(a > 0.0 && b > 0.0) && !(wide && a.abs().max(b.abs()) <= ELBOW_ROUND) { continue }
+        let (mu, mf) = (mix(u0, c, 0.5), mix(f0, ap(f_, other.f0), 0.5));
+        if !(a > 0.0 && b > 0.0) && !(wide && a.abs().max(b.abs()) <= ELBOW_ROUND) { d.push(poly(&[mu, u0, f0, mf])); continue }
         let x = on(u0, u, -a);
         let len = if wide { ELBOW_ROUND.max(a.min(b)) } else { a.min(b) };
         let (tu, tf) = (on(x, u, len), on(x, f, len));
         let r = len * (bend(u, f) / 2.0).tan();
         let sweep = cross(sub(tu, x), sub(tf, x)) <= 0.0;
-        let (mu, mf) = (mix(u0, c, 0.5), mix(f0, ap(f_, other.f0), 0.5));
         let mut p = vec![Seg::M(mu)];
         if a >= len { p.push(Seg::L(u0)) }
         p.push(Seg::L(tu));
@@ -392,7 +392,7 @@ impl<'a> Draw<'a> {
         let Some((top, _)) = &self.top else { return vec![] };
         let (Some(h), Some(mv)) = (&top.hem, &self.mv) else { return self.at(TORSO, top.placed.bone[TORSO].clone()) };
         let t = |q: P| ap(&self.w[TORSO], q);
-        let ([l, r], mid, [ul, ur]) = (h.ends.map(|q| mv.go(q)), mv.go([self.cx(), h.hem]), h.seams.map(|s| s[0]));
+        let ([l, r], mid, [ul, ur]) = (h.ends.map(|q| mv.go(q)), mv.go([self.cx(), if mv.bends() { h.hem } else { h.ends[0][1] }]), h.seams.map(|s| s[0]));
         let bends = |p: &[P]| {
             let mut q = p[1..p.len() - 1].to_vec();
             if self.tucked_into().is_some() && mv.held < h.hem { let i = q.iter().position(|r| r[1] > mv.held).unwrap_or(q.len()); q.insert(i, [side_at(p, mv.held), mv.held]) }

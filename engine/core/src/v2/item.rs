@@ -478,17 +478,23 @@ impl HemPieces {
             }
         }
         let rows = edges(&pieces);
-        for r in pieces.iter_mut().flat_map(|c| &mut c.rings) {
-            let pushed: Vec<P> = r.pts.iter().map(|&[x, y]| {
+        for c in &mut pieces { let low = c.rings.iter().flat_map(|r| &r.pts).map(|p| p[1]).fold(f64::MIN, f64::max); for r in &mut c.rings {
+            let n = r.pts.len();
+            let pushed: Vec<P> = r.pts.iter().enumerate().map(|(k, &[x, y])| {
                 let i = usize::from(x >= cx);
                 let (s, seam) = (way(i), seams[i]);
-                let mut x1 = x;
-                if y > seam[0][1] && edge_in(&rows, y, s).is_some_and(|e| (x - e).abs() < 0.3) { x1 += s * SEAM_EXT * ((y - seam[0][1]) / SEAM_RAMP).min(1.0) }
-                [x1, if y >= hem - 1.0 { y + HEM_EXT } else { y }]
+                let (mut x1, mut y) = (x, y);
+                if y > seam[0][1] && edge_in(&rows, y, s).is_some_and(|e| (x - e).abs() < 0.3) {
+                    let by = SEAM_EXT * ((y - seam[0][1]) / SEAM_RAMP).min(1.0);
+                    let next = [r.pts[(k + n - 1) % n], r.pts[(k + 1) % n]].into_iter().find(|n| s * (x - n[0]) > (y - n[1]).abs().max(0.3));
+                    if let Some(n) = next.filter(|_| y < hem - 1.0) { y += (y - n[1]) / (x - n[0]).abs() * by }
+                    x1 += s * by;
+                }
+                [x1, if y >= hem - 1.0 && low >= hem - 0.5 { y + HEM_EXT } else { y }]
             }).collect();
             for c in &mut r.curves { c.kept = (c.at..c.at + c.n).all(|k| pushed.get(k) == r.pts.get(k)) }
             r.pts = pushed;
-        }
+        } }
         HemPieces { pieces, hem, ends, seams, profiles }
     }
 }

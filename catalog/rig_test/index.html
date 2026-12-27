@@ -574,7 +574,7 @@ function swayed(st) {
   let go = 0;
   for (const [sd, s] of [["L", 1], ["R", -1]]) {
     const t = offsets["thigh" + sd], c = offsets["calf" + sd], up = t && c ? -(t[1] + c[1]) : 0;
-    if (!t || !c || -c[1] <= KNEE_LIFT) continue;
+    if (!t || !c || up <= KNEE_LIFT) continue;  // (what `less` is reckoned from: by the calf alone, both legs jumped 1-2 px as it went over)
     const less = KNEE_LIFT / up, w = Math.min(1, (up - KNEE_LIFT) / SWAY_LIFT);
     for (const b of ["thigh" + sd, "calf" + sd]) offsets[b] = offsets[b].map((v) => v * less);
     go += s * w * w * (3 - 2 * w);
@@ -752,13 +752,14 @@ function elbowFillet(W, edges) {
     const wide = Math.acos(Math.max(-1, Math.min(1, dot(u, f)))) <= Math.PI * (1 - ELBOW_ROUND_DEG / 180);
     // (a cut corner past where they meet: the halves overlap there, or the other's corner pokes out a hair, only by
     // the elbow; met far off, the edges run side by side: no corner here)
-    if (!(a > 0 && b > 0) && !(wide && Math.max(Math.abs(a), Math.abs(b)) <= ELBOW_ROUND)) continue;
+    // (the gap between the two cuts is closed all the same: a wide sleeve had a notch there till they met, setup060)
+    const mu = at(u0, sub(c, u0), 0.5), cf = apply(F, other.f0), mf = at(f0, sub(cf, f0), 0.5);
+    if (!(a > 0 && b > 0) && !(wide && Math.max(Math.abs(a), Math.abs(b)) <= ELBOW_ROUND)) { d.push(`M${[mu, u0, f0, mf].map(P).join("L")}Z`); continue; }
     // touching both as far from their meeting as the nearer cut corner: on to the farther along its edge
     const x = at(u0, u, -a), len = wide ? Math.max(ELBOW_ROUND, Math.min(a, b)) : Math.min(a, b), tu = at(x, u, len), tf = at(x, f, len);
     const half = Math.acos(Math.max(-1, Math.min(1, dot(u, f)))) / 2, r = len * Math.tan(half);
     const sweep = cross(sub(tu, x), sub(tf, x)) > 0 ? 0 : 1;
     // from the middle of the upper arm's cut to the middle of the forearm's: closed at one, a sliver between the two showed
-    const mu = at(u0, sub(c, u0), 0.5), cf = apply(F, other.f0), mf = at(f0, sub(cf, f0), 0.5);
     d.push(`M${P(mu)}${a >= len ? `L${P(u0)}` : ""}L${P(tu)}A${f6(r)} ${f6(r)} 0 0 ${sweep} ${P(tf)}${b >= len ? `L${P(f0)}` : ""}L${P(mf)}Z`);
     // the halves' corner past the round cut off them: between the round and the edges, and out past the edges a
     // round's length (where a cut corner pokes out)
@@ -2168,13 +2169,19 @@ function v2HemPieces(markup, top) {
   });
   // pushed past the drawn outline (HEM_EXT px down at the hem, SEAM_EXT px out below each seam's top), so the bent shirt
   // always reaches past the straight seams and the hem's curve that cut it to its shape
-  const pushed = pieces.map((q) => q.rings.map((r) => r.map(([x, y]) => {
+  // (a stripe's end out along the stripe: straight out, it tilted as a motion began, setup045. Down only what reaches the
+  // hem: a buckle or a bone ending a hair over it grew a stump there, setup002, 043)
+  const pushed = pieces.map((q) => { const low = Math.max(...q.rings.flat().map((p) => p[1])); return q.rings.map((r) => r.map(([x, y], k) => {
     const s = x < cx ? -1 : 1, seam = seams[s < 0 ? 0 : 1], e = edge(y, s);
     // (from nothing at the seam's top over SEAM_RAMP px: pushed all at once, the edge to the last point not pushed
     // stuck out a hairline above the seam's top, where nothing is cut)
-    if (y > seam[0][1] && e !== null && Math.abs(x - e) < 0.3) x += s * SEAM_EXT * Math.min(1, (y - seam[0][1]) / SEAM_RAMP);
-    return [x, y >= hem - 1 ? y + HEM_EXT : y];
-  })));
+    if (y > seam[0][1] && e !== null && Math.abs(x - e) < 0.3) {
+      const by = SEAM_EXT * Math.min(1, (y - seam[0][1]) / SEAM_RAMP), n = [r[(k + r.length - 1) % r.length], r[(k + 1) % r.length]].find((n) => s * (x - n[0]) > Math.max(0.3, Math.abs(y - n[1])));
+      if (n && y < hem - 1) y += (y - n[1]) / Math.abs(x - n[0]) * by;
+      x += s * by;
+    }
+    return [x, y >= hem - 1 && low >= hem - 0.5 ? y + HEM_EXT : y];
+  })); });
   // a curve none of whose points was pushed is drawn as the curve it is (kept)
   pieces.forEach((q, i) => {
     q.rings.forEach((r, j) => q.curves[j].forEach((c) => {
@@ -2355,7 +2362,7 @@ function v2Torso(st, W, markup) {
   // the shirt's shape below the armpits, as drawn: each side seam from its top (with the torso) to the hem's corner,
   // and the hem one curve through its two corners and its middle, where the map puts them. Outside it the shirt is cut
   // away; above the seams' tops, nothing is
-  const [L, R] = ends.map(move), mid = move([cx, hem]), T = (q) => apply(W.torso, q);
+  const [L, R] = ends.map(move), mid = move([cx, hem > top + 1 ? hem : ends[0][1]]), T = (q) => apply(W.torso, q);
   const [UL, UR] = seams.map(([u]) => u);
   const ctl = [0, 1].map((k) => 2 * mid[k] - (L[k] + R[k]) / 2), P = (q) => q.map(f3).join(" ");
   // each side's drawn shape moved as the pieces are (the same map: the cut and the edges of the pieces it does not

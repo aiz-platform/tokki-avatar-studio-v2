@@ -58,6 +58,9 @@ const puppeteer = require('../../tools/node_modules/puppeteer-core');
       for (const bottom of B) for (const [motion, frame] of [['march', 6], ['march', 30], ['dance_combo', 27], ['dance_combo', 70]]) pages.push(() => drawn([bottom], { top: '', bottom, shoes: '', socks: '' }, motion, frame));
       // (and a long one-piece with its body down past KNEE_LIFT: no lifted leg under it)
       for (const id of ['setup016', 'setup033', 'setup062']) for (const [motion, frame] of [['squat', 22], ['lunge', 20], ['dance_combo', 27]]) pages.push(() => drawn([id], setupWorn(id), motion, frame));
+      // (a stripe's end, a buckle and a bone by the hem, a short top's hem, a wide sleeve a little bent, a long one's march)
+      for (const [w, motion, frame] of [['setup045', 'wave', 2], ['setup002', 'hop', 30], ['setup043', 'stomp', 36], ['setup060', 'clap', 3], ['setup033', 'march', 4], ['setup062', 'march', 9]]) pages.push(() => drawn([w], setupWorn(w), motion, frame));
+      for (const n of ['019', '033']) pages.push(() => drawn(['top/top' + n, 'bottom/bottom' + n], { top: 'top/top' + n, bottom: 'bottom/bottom' + n, shoes: '', socks: '' }, 'hop', 13));
       return pages.length;
     });
     const out = fs.openSync(path.join(folder, 'pages.jsonl'), 'w');

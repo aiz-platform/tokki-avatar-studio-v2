@@ -294,8 +294,8 @@ impl Rig {
         let mut go = 0.0;
         for s in 0..2 {
             let (Some(t), Some(c)) = (st.offsets[thigh(s)], st.offsets[calf(s)]) else { continue };
-            if -c[1] <= KNEE_LIFT { continue }
             let up = -(t[1] + c[1]);
+            if up <= KNEE_LIFT { continue }
             let less = KNEE_LIFT / up;
             let w = ((up - KNEE_LIFT) / SWAY_LIFT).min(1.0);
             for b in [thigh(s), calf(s)] { st.offsets[b] = st.offsets[b].map(|o| o.map(|v| v * less)) }
