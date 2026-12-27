@@ -60,7 +60,8 @@ function mcPoints(W) {
   return out;
 }
 const mcFar = (a, b) => Math.max(...a.map((p, i) => Math.hypot(p[0] - b[i][0], p[1] - b[i][1])));
-const mcOrder = (st) => (st.order || []).join() + ["front", "raised"].map((k) => st[k]?.a > 0.001 ? k + st[k].a.toFixed(3) : "").join();
+const mcOrder = (st) => (st.order || []).join() + (st.front?.a > 0.001 ? "+" + st.front.a.toFixed(3) : "");
+const mcRaised = (st) => (st.raised?.a ?? 0).toFixed(3);
 const mcDraws = (st) => worlds(ruled(st), $("useOffsets").checked);
 // what does not hang on the outfit worn (once a motion): speed, rest, foot
 function mcMoves(key) {
@@ -94,17 +95,18 @@ function mcMoves(key) {
 // what hangs on the outfit worn: the parts' order changing, the hands behind the body. Only the frames they are at are drawn
 async function mcLayers(key) {
   const m = MOTIONS[key], end = Math.floor(motionEnd(m)), out = [];
-  let was = motionAt(m, 0), pop = null;
-  for (let f = 1; f <= end; f++) {
+  let pop = null;
+  // (an arm coming over the head apart from the rest: a knee lifted in the same frames was taken with it for one change)
+  for (const [told, of, held] of [[mcOrder, (q) => ({ order: q.order, front: q.front }), (q) => q.front], [mcRaised, (q) => ({ raised: q.raised }), (q) => q.raised]]) for (let f = 1, was = motionAt(m, 0); f <= end; f++) {
     let st = motionAt(m, f);
-    if (mcOrder(st) !== mcOrder(was)) {
+    if (told(st) !== told(was)) {
       // a change at once, or a fade of some frames: looked at in one frame of it, the one nearest half see-through (a
       // body drawn is what takes the time), in the order before it and the one after: what the order alone changes
-      const half = (q) => Math.min(...[q.front, q.raised].map((c) => Math.abs((c?.a ?? 0) - 0.5)));
+      const half = (q) => Math.abs((held(q)?.a ?? 0) - 0.5);
       const from = f;
       let at = f, mid = st;
-      for (let next; f < end && mcOrder(next = motionAt(m, f + 1)) !== mcOrder(st); f++) { st = next; if (half(st) < half(mid)) { mid = st; at = f + 1; } }
-      const { side, at: where } = mcSquare(await mcPixels(mcBody({ ...mid, order: was.order, front: was.front, raised: was.raised })), await mcPixels(mcBody({ ...mid, order: st.order, front: st.front, raised: st.raised })),
+      for (let next; f < end && told(next = motionAt(m, f + 1)) !== told(st); f++) { st = next; if (half(st) < half(mid)) { mid = st; at = f + 1; } }
+      const { side, at: where } = mcSquare(await mcPixels(mcBody({ ...mid, ...of(was) })), await mcPixels(mcBody({ ...mid, ...of(st) })),
         // (at once: and as the frame before really was. The page draws a waist by the legs' order and their lift together: the old order alone is a picture never shown)
         f === from && await mcPixels(mcBody(was)));
       if (side > MC.SWAP && (!pop || side > pop.value)) pop = { kind: "swap", level: side >= MC.POP ? "fix" : "look", frame: at, value: +side.toFixed(1), at: where.map((v) => +v.toFixed(1)), message: `몸의 앞뒤가 바뀌면서 폭 ${side.toFixed(1)}의 조각이 비쳐 보이거나 갑자기 나타납니다` };
