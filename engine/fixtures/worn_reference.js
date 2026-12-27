@@ -45,12 +45,17 @@ const puppeteer = require('../../tools/node_modules/puppeteer-core');
           const w = { top: T[i % T.length], bottom: B[(i * 3 + 1) % B.length], shoes: i < n || i % 3 === 0 ? S[i % S.length] : 'none', socks: i >= n ? K[i % K.length] : '' };
           return [Object.values(w).filter((v) => v && v !== 'none'), w]; })];
       const names = Object.keys(MOTIONS).filter((k) => MOTIONS[k].tracks && MOTIONS[k].group !== 'made'), put = (...ms) => ms.reduce(mul), X = STUDIO_FACE.xform;
-      window.pages = list.flatMap(([items, w], i) => [0, 1].map((k) => () => {
+      const drawn = (items, w, motion, frame) => {
         if (typeof w === 'string') { wear({ top: '', bottom: '', shoes: '', socks: '' }); $('outfitSetup').value = w; } else { $('outfitSetup').value = ''; wear(w); }
-        const motion = names[(i * 2 + k) % names.length], m = MOTIONS[motion], frame = Math.round(motionEnd(m) * (0.15 + 0.7 * ((i * 7 + k * 3) % 11) / 11));
-        const st = motionAt(m, frame), W = worlds(ruled(st), true), fc = st.face;
+        const st = motionAt(MOTIONS[motion], frame), W = worlds(ruled(st), true), fc = st.face;
         return { items, motion, frame, svg: rigSvg(st), at: [put(W.head, tr((fc?.turn || 0) * FACE_K.headPx, (fc?.pitch || 0) * FACE_K.headPx), X), put(W.head, studioTurn(fc), X), put(W.torso, X)] };
+      };
+      window.pages = list.flatMap(([items, w], i) => [0, 1].map((k) => () => {
+        const motion = names[(i * 2 + k) % names.length];
+        return drawn(items, w, motion, Math.round(motionEnd(MOTIONS[motion]) * (0.15 + 0.7 * ((i * 7 + k * 3) % 11) / 11)));
       }));
+      // (and every bottom over the sample's shoes, a knee up and the legs drawn in another order: the shoe stays over the leg)
+      for (const bottom of B) for (const [motion, frame] of [['march', 6], ['march', 30], ['dance_combo', 27], ['dance_combo', 70]]) pages.push(() => drawn([bottom], { top: '', bottom, shoes: '', socks: '' }, motion, frame));
       return pages.length;
     });
     const out = fs.openSync(path.join(folder, 'pages.jsonl'), 'w');

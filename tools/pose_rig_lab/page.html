@@ -1118,6 +1118,16 @@ function rigSvg(st) {
     const k = rest.map((id) => SAMPLE_PANTS.includes(id) && !liftedCalf(BONE_OF[id])).lastIndexOf(true) + 1;
     st = { ...st, order: [...rest.slice(0, k), ...["L", "R"].flatMap((s) => calves.filter((id) => side(id) === s)), ...rest.slice(k)] };
   }
+  // (the sample's shoe over its own leg in every order: under it in some, the ankle went 2px down over the shoe and back)
+  if (legs) for (const sd of ["L", "R"]) {
+    if (legs.bottom.noSkin || (legs.bottom.hem[sd] ?? -1000) + HEM_LOW > SAMPLE_SHOE_TOP) continue;  // (under long trousers: it stays under their hem)
+    // (the bare leg is drawn with its first trousers part, a lifted knee's with its calf: right after that)
+    const mine = st.order.filter((id) => SHOE_SIDE[id] === sd), up = liftedCalf("calf" + sd);
+    const leg = st.order.findIndex((id) => (up ? id === SAMPLE_CALF[sd] : SAMPLE_PANTS.includes(id) && BONE_OF[id].endsWith(sd)));
+    if (!mine.length || st.order.indexOf(mine[0]) > leg) continue;
+    const rest = st.order.filter((id) => !mine.includes(id));
+    st = { ...st, order: rest.toSpliced(rest.indexOf(st.order[leg]) + 1, 0, ...mine) };
+  }
   const lastPants = legs && [...st.order].reverse().find((id) => SAMPLE_PANTS.includes(id) && !liftedCalf(BONE_OF[id]) && !frontCalf(id));
   // a layer of the legs on bone b: the bottom's (mark: for the outline check), or the skin's below the bottom's hem
   // (hem: the rest's height it shows from; its knee only if the hem is over it)
@@ -3208,7 +3218,7 @@ const SOCK_OVER = 0.8, SOCK_UNDER = 1.5, SOCK_SKIN = 4, SOCK_SHIN = [5, 17], SOC
 const SOCK_IN = 229;  // px: a sock under a shoe goes down to here, inside the shoe's opening
 const SHOE_SIDE = { Intersect_5: "L", "Rectangle 43457_2": "L", Intersect_4: "R", "Rectangle 43457": "R" };  // the sample's shoes and soles
 const TROUSERS_HEM = 227, HEM_LOW = 4.9, HAND_R = 10, HAND_LOW = 194;  // px: the sample's trousers' hem on a boot; a v2 bottom's hem as drawn ends 5 under its `hem`: up to there, a hair under the trousers
-const HEM_CORNER = 0.8, SHOE_LEAN = 0.8, LONG_HEM = 226, FOOT_SKIN = /<path[^>]*fill="#F39F8D"[^>]*>/g;  // px: the hem's ends read this far over it (its corners are round); a shoe under it out with the leg's lean; a hem lower than this is long trousers'
+const SAMPLE_SHOE_TOP = 226.5, HEM_CORNER = 0.8, SHOE_LEAN = 0.8, LONG_HEM = 226, FOOT_SKIN = /<path[^>]*fill="#F39F8D"[^>]*>/g;  // px: the hem's ends read this far over it (its corners are round); a shoe under it out with the leg's lean; a hem lower than this is long trousers'
 const SAMPLE_CALF = { L: "Union_7", R: "Union_6" };
 // a trousers' calf across at a height, in its bone's space
 const hemSpans = new Map();

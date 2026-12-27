@@ -54,6 +54,7 @@ const HEM_LOW: f64 = 4.9;
 const HAND_R: f64 = 10.0;
 const HAND_LOW: f64 = 194.0;
 const HEM_CORNER: f64 = 0.8;
+const SAMPLE_SHOE_TOP: f64 = 226.5;
 const SHOE_LEAN: f64 = 0.8;
 const LONG_HEM: f64 = 226.0;
 const KNEE_FOLDED: f64 = 130.0;
@@ -344,6 +345,18 @@ impl<'a> Draw<'a> {
             let k = rest.iter().rposition(|i| { let (r, b) = el(i); *r == Role::Pants && !self.lifted(b) }).map_or(0, |i| i + 1);
             let of = |s: usize| order_of(&calves, |i| side_of(el(i).1) == s);
             order = [&rest[..k], &of(0), &of(1), &rest[k..]].concat();
+        }
+        // (the sample's shoe over its own leg in every order: right after the part its bare leg is drawn with)
+        for s in 0..2 {
+            if legs.bottom.no_skin || self.hem_of(s) + HEM_LOW > SAMPLE_SHOE_TOP { continue }
+            let up = self.lifted(calf(s));
+            let mine = order_of(&order, |i| { let (r, b) = el(i); *r == Role::Shoe && side_of(b) == s });
+            let leg = order.iter().position(|i| { let (r, b) = el(i); *r == Role::Pants && if up { b == calf(s) } else { b != PELVIS && side_of(b) == s } });
+            let Some((leg, _)) = leg.zip(order.iter().position(|i| mine.contains(i))).filter(|(leg, shoe)| shoe < leg) else { continue };
+            let after = order[leg];
+            order.retain(|i| !mine.contains(i));
+            let at = order.iter().position(|i| *i == after).map_or(0, |i| i + 1);
+            order.splice(at..at, mine);
         }
         let last = order.iter().rev().copied().find(|i| { let (r, b) = el(i); *r == Role::Pants && !self.lifted(b) && !front(i) });
         (self.last_pants, self.st.order) = (last, order);
