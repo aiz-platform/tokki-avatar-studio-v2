@@ -101,6 +101,28 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     await page.evaluate(() => { document.querySelectorAll('#makeHistory button')[1].click(); $('makeState').textContent = ''; $('btnMadeSave').click(); });
     await said('저장했습니다');
     out.ownSaved = await page.evaluate(() => { const r = Object.values(kept2).find((x) => x.base); return [r.base, r.label, Object.keys(r.tracks).sort(), !!MOTIONS.auto_celebrate, picked === r.name, cards()]; });
+    // 연출안: read, a choice picked, a comment answered by 다시 다듬기 (what has none stays as left), an item out, made as it stands
+    await page.evaluate(() => { $('btnNewMotion').click(); $('makeState').textContent = ''; $('makeRequest').value = '<i>인사</i>'; $('btnPlan').click(); });
+    await said('연출안을 확인');
+    const card = () => page.evaluate(() => ({ items: [...document.querySelectorAll('.plan-item')].map((e) => [e.querySelector('b').textContent, e.classList.contains('removed'), [...e.querySelectorAll('.plan-badge')].map((b) => b.textContent).join()]),
+      picked: $('planCard').querySelector('.plan-rd.on b')?.textContent, off: ['refine', 'make'].map((d) => $('planCard').querySelector(`[data-do="${d}"]`).disabled), tags: $('planCard').querySelectorAll('i').length }));
+    out.plan = await card();
+    await page.evaluate(() => { const at = (i, s) => document.querySelector(`.plan-item[data-i="${i}"] ${s}`); at(1, 'input[value="1"]').click(); at(2, '[data-do="comment"]').click();
+      const t = at(2, 'textarea'); t.value = '더 높이'; t.dispatchEvent(new Event('input')); $('makeState').textContent = ''; $('planCard').querySelector('[data-do="refine"]').click(); });
+    await said('연출안을 확인');
+    out.refined = await card();
+    out.arms = await page.evaluate(() => document.querySelector('.plan-item[data-i="2"] > div:nth-child(2)').textContent);
+    await page.evaluate(() => document.querySelector('.plan-item[data-i="1"] [data-do="remove"]').click());
+    await page.reload();
+    await page.waitForFunction(() => $('btnDraftOpen').offsetHeight, { timeout: 30000 });
+    await page.evaluate(() => { $('btnDraftOpen').click(); });
+    out.keptPlan = await card();
+    await page.evaluate(() => { $('makeState').textContent = ''; $('planCard').querySelector('[data-do="make"]').click(); });
+    await said('시안을 재생');
+    out.planMade = await page.evaluate(() => [picked, made.versions.length, !$('planCard').hidden]);
+    // 베이스 picked there: the same screen on that motion, the request kept
+    out.base = await page.evaluate(() => { window.confirm = () => true; $('makeBase').value = 'auto_celebrate'; $('makeBase').dispatchEvent(new Event('change'));
+      return [$('makeTitle').textContent, $('makeRequest').value, picked, $('planCard').hidden, $('makeBase').value]; });
     console.log(JSON.stringify(out));
   } finally { await browser.close(); }
 })().catch((e) => { console.error(e); process.exit(1); });

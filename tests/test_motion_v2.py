@@ -105,6 +105,11 @@ def test_the_page_makes_plays_and_saves_one(server):  # noqa: F811
     assert got["laid"] == [9, True, True, True, True], got["laid"]
     assert got["ownBefore"] == {"title": "「축하 · 만세」 편집", "save": ["새 모션으로 저장", True, True], "picked": "auto_celebrate"}, got["ownBefore"]
     assert got["ownOrigin"] == ["auto_celebrate", True], got["ownOrigin"]
+    assert got["plan"] == {"items": [["흐름", False, ""], ["얼굴", False, ""], ["팔과 손", False, "핵심"]], "picked": "미소", "off": [True, False], "tags": 0}, got["plan"]
+    assert got["refined"]["items"][2] == ["팔과 손", False, "핵심,코멘트 반영"] and got["refined"]["picked"] == "윙크", got["refined"]
+    assert got["arms"] == "더 높이: 반영했습니다" and got["keptPlan"]["items"][1] == ["얼굴", True, ""], got  # (kept over a reload: it was paid for)
+    assert got["planMade"] == ["draft", 1, True], got["planMade"]
+    assert got["base"] == ["「축하 · 만세」 편집", "<i>인사</i>", "auto_celebrate", True, "auto_celebrate"], got["base"]
     assert got["ownSaved"] == ["auto_celebrate", "축하 · 만세 수정", ["elbowR", "head"], True, True, 2], got["ownSaved"]
     assert got["over"] == {"cards": 1, "trash": "휴지통 1", "less": True}, got
     assert got["binned"] == {"cards": 0, "trash": "휴지통 2", "playing": "st_idle"} and got["back"] == {"cards": 1, "trash": "휴지통 1"}, got
@@ -128,3 +133,24 @@ def test_what_is_laid_over_a_motion_of_the_pages_own():
     for bad in ("m2_01234567", "../x", 3):
         with pytest.raises(ValueError, match="모르는 원본"):
             motion_v2.clean_request({"request": "덜", "base": bad, "previous": like})
+
+
+def test_a_plan_is_refined_and_told_to_the_maker(monkeypatch):
+    item = lambda kind, **more: {"kind": kind, "summary": f"{kind} 문장", "details": [], "options": [], "key": False, **more}  # noqa: E731
+    two = [{"label": "낮게", "about": "가"}, {"label": "높게", "about": "나"}]
+    left = {"read": "인사", "frames": 60, "cannot": "", "items": [item("flow", removed=True, options=two), item("arms", options=two, picked=1), item("head", comment="덜"), item("body", removed=True)]}
+    plan = motion_v2.clean_plan(left)
+    assert [x["kind"] for x in plan["items"]] == ["flow", "head", "arms", "body"] and not plan["items"][0]["removed"] and not plan["items"][0]["options"]
+    for bad in ({}, {**left, "items": [item("arms")]}, {**left, "items": [item("wing")]}):
+        with pytest.raises(ValueError):
+            motion_v2.clean_plan(bad)
+    asked = []
+    monkeypatch.setenv("MOTION_AI", "claude-code")
+    monkeypatch.setattr(motion_v2, "_call", lambda system, text, schema: asked.append(text) or ({"read": "새로", "frames": 90, "cannot": "", "items": [
+        item("flow"), item("head", summary="고침"), item("arms", summary="딴소리")]}, {}))
+    got = motion_v2.ask_plan("인사", plan=plan, planRequest="인사")["plan"]
+    head, arms = got["items"][1], got["items"][2]
+    assert head["summary"] == "고침" and head["revised"] and arms["summary"] == "arms 문장" and arms["picked"] == 1 and got["items"][3]["removed"]
+    assert motion_v2.ask_plan("다른 말", plan=plan, planRequest="인사")["plan"]["items"][2]["summary"] == "딴소리"  # (another request: all of it anew)
+    motion_v2.ask("인사", plan=plan)
+    assert "높게" in asked[-1] and "덜" in asked[-1] and "body: TAKEN OUT" in asked[-1] and "does not move" in asked[-1]

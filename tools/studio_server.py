@@ -115,7 +115,8 @@ API (JSON)
                               GET /kept, POST /keep {"motion", "frame", "kind", "says", "worn", "on"}: 모션 점검's findings fine as they are
                               (the app: 404; GET /rig_test/index.html?draft=<key>&v=<version>: the page with it in)
   GET  /api/motion-v2         [the 파츠 v2 motions made by words (motion_v2.saved)]
-  POST /api/motion-v2/create  {"request", "previous"?: the motion on show, "base"?: the page's own motion changed} -> 202 a job (the AI's queue): its "result" is
+  POST /api/motion-v2/plan    as create, "plan"?: the one to refine, "planRequest" -> 202 a job: {"plan", "usage", "mode"}
+  POST /api/motion-v2/create  {"plan"?, "request", "previous"?: the motion on show, "base"?: the page's own motion changed} -> 202 a job (the AI's queue): its "result" is
                               {"motion", "fixes", "usage", "mode"}
   POST /api/motion-v2/save    {"motion", "label", "request", "name"?: over that one} -> its record, kept in user_motions/v2/
   GET  /api/motion-v2/trash   [{"id", "label", "trashed"}]
@@ -1916,10 +1917,10 @@ MOTION_POSTS = ("/api/motion-ai/settings", "/api/motion-create", "/api/motion-cr
                 "/api/catalogs/switch", "/api/catalogs/delete", "/api/lottie-release/check", "/api/lottie-release", "/api/export/data", "/api/import/work/check",
                 "/api/import/work", "/api/motion-reimport/check", "/api/motion-reimport/save", "/api/models/acting",
                 "/api/joint-rules", "/api/rig-test/parts/check", "/api/rig-test/build", "/api/rig-test/export", "/api/rig-test/export-data", "/api/rig-test/avatar",
-                "/api/motion-v2/create", "/api/motion-v2/save", "/api/motion-v2/trash",
+                "/api/motion-v2/create", "/api/motion-v2/plan", "/api/motion-v2/save", "/api/motion-v2/trash",
                 "/api/outfit-drafts", "/api/outfit-drafts/again", "/api/outfit-drafts/note", "/api/outfit-drafts/parts",
                 "/api/outfit-drafts/trash", "/api/outfit-drafts/confirm", "/api/outfit-drafts/adopt", "/api/memos", "/api/memos/done", "/api/memos/keep")
-CREATE_ACTIONS = ("create", "plan", "itemplan", "partcheck", "motionv2")  # the jobs that ask the AI: a queue of their own, one at a time
+CREATE_ACTIONS = ("create", "plan", "itemplan", "partcheck", "motionv2", "motionv2plan")  # the jobs that ask the AI: a queue of their own, one at a time
 CATALOG_POSTS = ("/api/catalogs/load", "/api/catalogs/refetch", "/api/catalogs/switch", "/api/catalogs/delete")
 # the Mac app (see the head's last section): the features it leaves out, answered 404 (app_blocked) and not drawn by the page
 APP_MODE = os.environ.get("AVATAR_APP") == "1"
@@ -3862,7 +3863,7 @@ def run_motion_v2(job, progress):
         raise JobFailed("요청 내용을 찾지 못했습니다. 다시 해 주세요")
     progress(0, 2, "Claude가 모션을 만드는 중")
     try:
-        got = motion_v2.ask(inputs["request"], inputs["previous"], inputs["base"])
+        got = motion_v2.ask(inputs["request"], inputs["previous"], inputs["base"], inputs["plan"])
     except motion_ai.MotionAIError as e:
         raise JobFailed(f"Claude에게 모션을 받지 못했습니다: {e}") from None
     job["usage"] = got["usage"]
@@ -3873,6 +3874,23 @@ def run_motion_v2(job, progress):
         raise JobFailed(f"AI가 준 모션을 쓸 수 없습니다({e}). 다시 해 주세요") from None
     progress(2, 2, "시안 완료")
     return {"motion": motion, "fixes": fixes, "usage": got["usage"], "mode": got["mode"]}
+
+
+def run_motion_v2_plan(job, progress):
+    """The 연출안 of a 파츠 v2 motion (motion_v2.ask_plan) -> {"plan", "usage", "mode"}. JobFailed (Korean) as run_motion_v2."""
+    inputs = create_inputs.pop(job["id"], None)
+    if inputs is None:
+        raise JobFailed("요청 내용을 찾지 못했습니다. 다시 해 주세요")
+    progress(0, 1, "Claude가 연출안을 쓰는 중")
+    try:
+        got = motion_v2.ask_plan(**inputs)
+    except motion_ai.MotionAIError as e:
+        raise JobFailed(f"Claude에게 연출안을 받지 못했습니다: {e}") from None
+    except ValueError as e:
+        raise JobFailed(f"AI가 준 연출안을 쓸 수 없습니다({e}). 다시 해 주세요") from None
+    job["usage"] = got["usage"]
+    progress(1, 1, "연출안 완료")
+    return got
 
 
 def save_motion_v2(body):
@@ -5300,7 +5318,7 @@ def worker(source=None):
             continue
         job.update(state="running", started=time.time(), message="시작")
         action = {"delete": "삭제", "create": "모션 만들기", "plan": "모션 연출안",
-                  "itemplan": "아이템 연출안", "partcheck": "조각 검사", "motionv2": "v2 모션 만들기", "catalog": "카탈로그 불러오기",
+                  "itemplan": "아이템 연출안", "partcheck": "조각 검사", "motionv2": "v2 모션 만들기", "motionv2plan": "v2 모션 연출안", "catalog": "카탈로그 불러오기",
                   "release": "Lottie 내보내기", "outfitdraft": "시안 점검"}.get(job["action"], "생성")
         print(f"[job {job_id}] {action} 시작: {job['label']} ({len(job['items'])}개 아이템)", flush=True)
 
@@ -5329,6 +5347,11 @@ def worker(source=None):
                 job["result"] = run_motion_v2(job, progress)
                 job.update(state="done", finished=time.time(), message="시안 완료")
                 print(f"[job {job_id}] v2 모션 만들기 완료 ({time.time() - job['started']:.1f}s)", flush=True)
+                continue
+            if job["action"] == "motionv2plan":
+                job["result"] = run_motion_v2_plan(job, progress)
+                job.update(state="done", finished=time.time(), message="연출안 완료")
+                print(f"[job {job_id}] v2 모션 연출안 완료 ({time.time() - job['started']:.1f}s)", flush=True)
                 continue
             if job["action"] == "itemplan":
                 job["result"] = run_item_plan(job, progress)
@@ -6263,11 +6286,11 @@ class Handler(SimpleHTTPRequestHandler):
                 except model_loader.Busy as e:
                     return self.send_json({"error": str(e)}, HTTPStatus.CONFLICT)
             if self.path in ("/api/motion-create", "/api/motion-plan", "/api/item-motion/plan", "/api/rig-test/parts/check",
-                             "/api/motion-v2/create"):
+                             "/api/motion-v2/create", "/api/motion-v2/plan"):
                 with create_lock:  # (the check and the queuing as one: two at once never both go)
                     going = create_going()
                     if going:
-                        busy = {"plan": "이미 연출안을 받고 있습니다", "itemplan": "이미 아이템 연출안을 받고 있습니다",
+                        busy = {"plan": "이미 연출안을 받고 있습니다", "motionv2plan": "이미 연출안을 받고 있습니다", "itemplan": "이미 아이템 연출안을 받고 있습니다",
                                 "partcheck": "이미 조각을 검사하고 있습니다"}.get(
                             going["action"], "이미 모션을 만들고 있습니다")
                         return self.send_json({"error": f"{busy}. 끝난 뒤에 다시 해 주세요."}, HTTPStatus.CONFLICT)
@@ -6275,9 +6298,10 @@ class Handler(SimpleHTTPRequestHandler):
                         inputs = clean_part_check(body)
                         job = new_job([], None, False, f"조각 검사: {inputs['facts'].get('item', '')}", "partcheck",
                                       inputs=inputs)
-                    elif self.path == "/api/motion-v2/create":
-                        inputs = motion_v2.clean_request(body)
-                        job = new_job([], None, False, create_label(inputs["request"], "v2 모션"), "motionv2", inputs=inputs)
+                    elif self.path in ("/api/motion-v2/create", "/api/motion-v2/plan"):
+                        inputs, plan = motion_v2.clean_request(body), self.path.endswith("plan")
+                        job = new_job([], None, False, create_label(inputs["request"], "v2 연출안" if plan else "v2 모션"),
+                                      "motionv2plan" if plan else "motionv2", inputs=inputs)
                     elif self.path == "/api/item-motion/plan":
                         inputs = clean_item_plan_request(body)
                         job = new_job([], None, False, create_label(inputs["request"], "아이템 연출안"), "itemplan",

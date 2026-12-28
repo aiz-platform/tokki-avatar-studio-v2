@@ -265,9 +265,109 @@ def clean_motion(raw, like=None):
             "over": raw["over"] if raw.get("over") in OVER else "", "tracks": tracks, **({"base": base} if base else {})}, fixes
 
 
+# ---------------------------------------------------------------- the plan (연출안): told to the designer before the motion is made
+PLAN_ITEMS = {"flow": "흐름", "face": "얼굴", "head": "고개와 시선", "arms": "팔과 손", "body": "몸과 다리"}  # one card each at most
+PLAN_TEXT = 160
+COMMENT_MAX = 300
+PLAN_INTRO = """You write the plan of one motion for a 2D avatar from a Korean designer's words: what the designer reads, picks from, \
+takes out and comments on before the motion is made. You answer only the plan, in the schema: no keys.
+
+- "read": how you read the request, one or two sentences.
+- "frames": the length (30 a second).
+- "items": one of each kind the motion uses, "flow" always and first. flow: what happens in order, a line of "details" for each \
+stage with its seconds ("0~0.4초: 두 팔을 들어 올립니다"). face: which of the faces below it wears and what is seen in it. head: the head \
+and the face turned. arms: the arms and hands. body: the lean, the chest, the legs, a hop.
+- "summary": one sentence; "details": up to 4 lines of what moves, how and when.
+- "options": only where there is a real choice (which face, how high the arms, how large or lively), 2 or 3 of them, the first the one \
+you recommend and the summary tells; else none. Each a short name and one line of what it looks like. None in flow.
+- "key": true for the one or two items that carry the request.
+- "cannot": what was asked that this rig cannot show and what the plan does instead, or "".
+Fill in what the designer did not say but a good motion has: the head and the knees helping the arms, the way back to rest.
+
+Write plain Korean sentences a designer reads at once. No channel or face names, no degrees, no English; times in seconds.
+
+The motion is made afterwards by these rules (told to its maker; plan only what they can do):
+
+"""
+
+
+def _plan_schema():
+    text = {"type": "string"}
+
+    def obj(props):
+        return {"type": "object", "additionalProperties": False, "required": list(props), "properties": props}
+    item = obj({"kind": {"type": "string", "enum": list(PLAN_ITEMS)}, "summary": text, "details": {"type": "array", "items": text},
+                "options": {"type": "array", "items": obj({"label": text, "about": text})}, "key": {"type": "boolean"}})
+    return obj({"read": text, "frames": {"type": "integer"}, "items": {"type": "array", "items": item}, "cannot": text})
+
+
+def clean_plan(raw):
+    """A plan as answered, or as the designer left it (each item's "picked": the option on, "comment", "removed", "revised"), held
+    to its form; ValueError (Korean) when it is none."""
+    if not isinstance(raw, dict) or not _number(raw.get("frames")) or not isinstance(raw.get("items"), list):
+        raise ValueError("연출안이 아닙니다")
+    items = {}
+    for x in raw["items"]:
+        if not isinstance(x, dict) or x.get("kind") not in PLAN_ITEMS or not isinstance(x.get("details", []), list) or not isinstance(x.get("options", []), list):
+            raise ValueError("모르는 연출안 항목입니다")
+        if x["kind"] in items or not _cut(x.get("summary")):
+            continue
+        options = [{"label": _cut(o.get("label"), 30), "about": _cut(o.get("about"), PLAN_TEXT)} for o in x.get("options", [])[:4]
+                   if isinstance(o, dict) and _cut(o.get("label"))]
+        options = options if len(options) > 1 and x["kind"] != "flow" else []
+        picked = x.get("picked")
+        items[x["kind"]] = {"kind": x["kind"], "summary": _cut(x["summary"], PLAN_TEXT), "details": [d for d in (_cut(d, PLAN_TEXT) for d in x.get("details", [])[:8]) if d],
+                            "options": options, "picked": picked if type(picked) is int and 0 <= picked < len(options) else 0,
+                            "key": x.get("key") is True, "comment": _cut(x.get("comment"), COMMENT_MAX),
+                            "removed": x.get("removed") is True and x["kind"] != "flow", "revised": x.get("revised") is True}
+    if "flow" not in items:
+        raise ValueError("연출안에 흐름이 없습니다")
+    return {"read": _cut(raw.get("read")), "frames": max(FRAMES[0], min(FRAMES[1], round(raw["frames"]))),
+            "items": [items[k] for k in PLAN_ITEMS if k in items], "cannot": _cut(raw.get("cannot"))}
+
+
+def refined(old, new):
+    """다시 다듬기 with the same request: what the designer did not comment on stays as they left it, what they did is marked."""
+    was, now = {x["kind"]: x for x in old["items"]}, {x["kind"]: x for x in new["items"]}
+    for kind, x in was.items():
+        if not x["comment"]:
+            now[kind] = {**x, "revised": False}
+        elif kind in now:
+            now[kind]["revised"] = True
+    return {**new, "items": [now[k] for k in PLAN_ITEMS if k in now]}
+
+
+def plan_text(plan, over):
+    """The plan as its maker, or its refiner, reads it. over: there is a motion it changes (what is taken out stays as that has it)."""
+    lines = [f"How the request was read: {plan['read']}", f"Length: {plan['frames']} frames"]
+    for x in plan["items"]:
+        if x["removed"]:
+            lines.append(f"- {x['kind']}: TAKEN OUT by the designer: " + ("leave it as the motion has it" if over else "it does not move"))
+            continue
+        lines.append(f"- {x['kind']}: {x['summary']}" + "".join(f"\n    · {d}" for d in x["details"]))
+        if x["options"]:
+            o = x["options"][x["picked"]]
+            lines.append(f"    the designer picked: {o['label']} ({o['about']}); it goes before the lines above")
+        if x["comment"]:
+            lines.append(f"    the designer's comment, which goes before all of it: {x['comment']}")
+    return "\n".join(lines)
+
+
+def fake_plan(request, plan):
+    """The fake connection's plan (tests, no AI); refined, what was commented on answers it."""
+    said = {x["kind"]: x["comment"] for x in (plan or {"items": []})["items"]}
+    item = lambda kind, summary, details, options=(), key=False: {  # noqa: E731
+        "kind": kind, "summary": f"{said[kind]}: 반영했습니다" if said.get(kind) else summary, "details": details, "options": list(options), "key": key}
+    return {"read": f"{request[:60]} (가짜 연결)", "frames": 60, "cannot": "", "items": [
+        item("flow", "팔을 들어 흔들고 내립니다.", ["0~0.4초: 팔을 듭니다", "0.4~1.6초: 흔듭니다", "1.6~2초: 내립니다"]),
+        item("face", "웃는 얼굴입니다.", [], [{"label": "미소", "about": "살짝 웃습니다"}, {"label": "윙크", "about": "한쪽 눈을 감습니다"}]),
+        item("arms", "화면 오른쪽 팔을 흔듭니다.", ["손이 머리 옆까지 올라갑니다"], key=True)]}
+
+
 def clean_request(body):
     """POST /api/motion-v2/create {"request", "previous"?: the motion on show, to go on from, "base"?: the page's own motion
-    changed (previous: what is on show, whole, as its channels)} checked."""
+    changed (previous: what is on show, whole, as its channels), "plan"?: the 연출안 made as the designer left it}
+    checked; POST /api/motion-v2/plan the same, "plan" the one to refine and "planRequest" the words it was asked with."""
     if not isinstance(body, dict) or not isinstance(body.get("request"), str) or not body["request"].strip():
         raise ValueError("어떤 모션인지 적어 주세요")
     if len(body["request"]) > REQUEST_MAX:
@@ -276,7 +376,10 @@ def clean_request(body):
     base = body.get("base")
     if base is not None and not (isinstance(base, str) and BASE.fullmatch(base)):
         raise ValueError("모르는 원본 모션입니다")
-    return {"request": body["request"].strip(), "base": base,
+    if base is not None and not previous:
+        raise ValueError("모션 데이터가 아닙니다")
+    plan = clean_plan(body["plan"]) if body.get("plan") is not None else None
+    return {"request": body["request"].strip(), "base": base, "plan": plan, "planRequest": str(body.get("planRequest") or "").strip()[:REQUEST_MAX],
             "previous": _shown(previous) if base else clean_motion(previous)[0] if previous else None}
 
 
@@ -288,10 +391,37 @@ def fake_motion(request, previous, base=None):
                        {"channel": "head", "keys": [{"f": 0, "v": 0}, {"f": 12, "v": -4}, {"f": 48, "v": -4}, {"f": 60, "v": 0}]}]}
 
 
-def ask(request, previous=None, base=None):
+def _call(system, text, schema):
+    """(the AI's answer, its usage) by the studio's connection (설정)."""
+    import local_settings
+    mode = local_settings.mode()
+    ask_ai = motion_ai._ask_api if mode == "api" else motion_ai._ask_claude_code
+    return ask_ai(system, [{"type": "text", "text": text}], local_settings.model(), EFFORT, schema, *((MAX_TOKENS,) if mode == "api" else ()))
+
+
+def ask_plan(request, previous=None, base=None, plan=None, planRequest=""):
+    """{"plan" (cleaned; refined when `plan` is given), "usage", "mode"}; motion_ai.MotionAIError, ValueError as ask."""
+    import local_settings
+    mode, same = local_settings.mode(), plan and planRequest == request
+    if mode == "fake":
+        got, usage = fake_plan(request, plan), motion_ai._usage(0, 0, cost=0.0)
+    else:
+        text = f"The designer asks (Korean):\n{request}"
+        if previous:
+            text = ("It changes a motion the designer has on screen: plan the changed motion, an item only for what changes (and the flow). As its data:\n" +
+                    json.dumps(previous, ensure_ascii=False) + "\n\n" + text)
+        if plan:
+            text += ("\n\nThe plan so far, as the designer left it. Rewrite it" + (" to their comments; an item with none stays as it is" if same else
+                     f": the request was changed since (it was: {planRequest})") + ":\n" + plan_text(plan, bool(previous)))
+        got, usage = _call(PLAN_INTRO + system_text(), text, _plan_schema())
+    new = clean_plan(got)
+    return {"plan": refined(plan, new) if same else new, "usage": usage, "mode": mode}
+
+
+def ask(request, previous=None, base=None, plan=None):
     """{"motion" (as answered: clean_motion it), "usage", "mode"}; motion_ai.MotionAIError (Korean) when it cannot ask."""
     import local_settings
-    mode, model = local_settings.mode(), local_settings.model()
+    mode = local_settings.mode()
     if mode == "fake":
         return {"motion": fake_motion(request, previous, base), "usage": motion_ai._usage(0, 0, cost=0.0), "mode": mode}
     text = f"The designer asks (Korean):\n{request}"
@@ -304,10 +434,9 @@ def ask(request, previous=None, base=None):
     elif previous:
         text = ("The motion made so far, which the designer has on screen:\n" + json.dumps(previous, ensure_ascii=False) +
                 "\n\nChange it as they ask now and answer the whole motion; what they do not mention stays as it is.\n\n" + text)
-    content = [{"type": "text", "text": text}]
-    ask_ai = motion_ai._ask_api if mode == "api" else motion_ai._ask_claude_code
-    more = (MAX_TOKENS,) if mode == "api" else ()
-    motion, usage = ask_ai(system_text(), content, model, EFFORT, _schema(), *more)
+    if plan:
+        text += "\n\nThe plan of it the designer agreed to. Make this, all of it and nothing against it:\n" + plan_text(plan, bool(previous))
+    motion, usage = _call(system_text(), text, _schema())
     return {"motion": motion, "usage": usage, "mode": mode}
 
 

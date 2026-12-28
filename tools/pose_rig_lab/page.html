@@ -205,8 +205,30 @@
   #makeBox { margin: 0 0 14px; }
   #makeBox[hidden], body.making section[data-pane="motion"] > :not(#maker), body.making #avatarNote { display: none !important; }
   .maker-cols { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 14px; align-items: start; margin-top: 12px; }
-  .maker-cols > :last-child { display: grid; gap: 8px; }
-  .maker-cols input { width: 100%; box-sizing: border-box; }
+  .maker-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .maker-col p { margin: 0; }
+  .maker-col p:empty, .maker-col .note:empty { display: none; }
+  .maker-label { font-size: 13px; color: var(--muted); margin-left: 4px; }
+  .maker-col :is(input:not([type="radio"]), select, textarea) { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: 10px; background-color: var(--panel); color: inherit; }
+  .maker-col select { padding-right: 24px; }
+  .maker-col textarea { line-height: 1.6; resize: vertical; }
+  .maker-col .make-acts .primary { flex: 1; }
+  .maker-col [hidden] { display: none; }
+  /* 연출안: v1's card (viewer.html .create-plan, .plan-*) */
+  .plan-card { display: flex; flex-direction: column; gap: 6px; background: var(--panel); border: 1.5px solid var(--accent); border-radius: 10px; padding: 12px; font-size: 13px; line-height: 1.5; }
+  .plan-item { display: flex; flex-direction: column; gap: 4px; border-top: 1px dashed var(--line); padding: 8px 4px; }
+  .plan-item.key { background: color-mix(in srgb, #e0a100 9%, var(--panel)); border-radius: 6px; }
+  .plan-item.removed > :not(.plan-item-head) { opacity: .55; }
+  .plan-item.removed .plan-item-head b { color: var(--muted); text-decoration: line-through; }
+  .plan-item-head { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+  .plan-item-head > :last-child { margin-left: auto; display: inline-flex; gap: 10px; }
+  .plan-item-head button { border: 0; background: none; padding: 0; margin: 0; font-size: 12px; color: var(--accent); }
+  .plan-badge { font-size: 11px; color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 0 7px; }
+  .plan-card ul { margin: 0; padding-left: 18px; }
+  .plan-rd { display: flex; gap: 8px; align-items: flex-start; border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; cursor: pointer; }
+  .plan-rd.on { border-color: var(--accent); background: var(--accent-soft); }
+  .plan-card textarea { font-size: 13px; padding: 4px 6px; }
+  .plan-warn { background: color-mix(in srgb, #e0a100 14%, var(--panel)); border-radius: 6px; padding: 5px 8px; }
   @media (max-width: 900px) { .maker-cols { grid-template-columns: minmax(0, 1fr); } }
   #makeHistory { display: grid; gap: 4px; max-height: 260px; overflow: auto; }
   #makeHistory button { text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -362,13 +384,17 @@
         <div id="maker" hidden>
           <div class="make-acts"><button type="button" id="btnMakeBack">← 모션 목록</button><b id="makeTitle"></b></div>
           <div class="maker-cols">
-            <div class="make-box"><label for="makeRequest"><b>요청</b></label>
+            <div class="maker-col"><label class="maker-label" for="makeRequest">요청</label>
               <textarea id="makeRequest" rows="6" maxlength="4000"></textarea>
-              <div class="make-acts"><button type="button" class="primary" id="btnMake">만들기</button>
-                <button type="button" class="primary" id="btnMakeAgain">이 시안에서 고치기</button><span class="note" id="makeState" role="status"></span></div>
-              <p class="note" id="madeAbout"></p></div>
-            <div class="make-box"><b>이력</b><div id="makeHistory"></div>
-              <label for="madeName"><b>모션 이름</b></label><input id="madeName" maxlength="40">
+              <div class="make-acts"><button type="button" class="primary" id="btnPlan" title="만들기 전에 AI가 어떻게 만들지 문장으로 먼저 보여 줍니다. 고르고, 빼고, 코멘트한 뒤 만듭니다">연출안 받기</button>
+                <button type="button" id="btnMake">바로 만들기</button><button type="button" id="btnMakeAgain">이 시안에서 고치기</button></div>
+              <span class="note" id="makeState" role="status"></span>
+              <p class="note" id="madeAbout"></p>
+              <div class="plan-card" id="planCard" hidden></div></div>
+            <div class="maker-col"><label class="maker-label" for="makeBase">베이스</label>
+              <select id="makeBase" title="고른 모션의 움직임을 남기고 요청한 점만 바꿉니다. 고르지 않으면 처음부터 만듭니다"></select>
+              <span class="maker-label">이력</span><div id="makeHistory"></div>
+              <label class="maker-label" for="madeName">모션 이름</label><input id="madeName" maxlength="40">
               <button type="button" class="primary" id="btnMadeSave">저장</button><button type="button" id="btnMadeSaveNew">새 모션으로 저장</button>
               <button type="button" id="btnMadeDrop">시안 버리기</button></div></div></div>
         <div class="make-acts" id="makeBox" hidden><button type="button" class="primary" id="btnNewMotion">+ 새 모션 만들기</button>
@@ -4505,7 +4531,8 @@ $("motionSize").addEventListener("dblclick", () => { $("motionSize").value = "1"
 // 말로 모션 만들기 and 편집 (모션's view), on a screen of their own (#maker): the request asked as a job of the studio's AI
 // (POST /api/motion-v2/create), each answer a draft played and listed (kept in this browser till one is saved: they were paid for)
 const DRAFT_KEY = "pose-rig-lab.motion-draft", DRAFTS_MAX = 12;
-// {base?: the page's own motion changed, name?: the kept one changed, label: its name, request, versions: [{motion, fixes, request}],
+const PLAN_TITLES = { flow: "흐름", face: "얼굴", head: "고개와 시선", arms: "팔과 손", body: "몸과 다리" };  // (motion_v2.PLAN_ITEMS)
+// {card?: the 연출안 on show {plan, request, was: the motion it changes, or null}, base?: the page's own motion changed, name?: the kept one changed, label: its name, request, versions: [{motion, fixes, request}],
 //  at: the one on show (-1: 원본, or none yet)}
 let made = null, making = false;
 const makeSay = (text) => { $("makeState").textContent = $("listSays").textContent = text; };
@@ -4518,24 +4545,68 @@ async function api(path, body) {
 }
 function drawMade() {
   const edit = !!(made?.base || made?.name), n = made?.versions.length || 0;
-  for (const id of ["btnMake", "btnMakeAgain", "btnMadeSaveNew", "btnMadeDrop", "btnMadeEdit", "btnMadeTrash", "btnNewMotion"]) $(id).disabled = making;
+  for (const id of ["btnPlan", "makeBase", "btnMake", "btnMakeAgain", "btnMadeSaveNew", "btnMadeDrop", "btnMadeEdit", "btnMadeTrash", "btnNewMotion"]) $(id).disabled = making;
   $("btnMadeSave").disabled = making || !madeNow();
   $("makeTitle").textContent = edit ? `「${made.label}」 편집` : "새 모션 만들기";
   $("makeRequest").placeholder = edit ? "바꿀 점만 적습니다. 예: 팔을 더 높이 들고, 고개는 덜 움직여요" : "예: 두 손을 허리에 얹고 뿌듯해하며 고개를 두 번 끄덕여요";
-  $("btnMake").hidden = edit; $("btnMake").textContent = n ? "처음부터 새로 만들기" : "만들기"; $("btnMake").classList.toggle("primary", !n);
-  $("btnMakeAgain").hidden = !edit && !(made?.at >= 0); $("btnMakeAgain").textContent = edit ? "수정하기" : "이 시안에서 고치기";
+  $("btnMake").hidden = edit; $("btnMake").textContent = n ? "처음부터 새로 만들기" : "바로 만들기"; $("btnPlan").textContent = made?.card ? "연출안 새로 받기" : "연출안 받기";
+  $("btnMakeAgain").hidden = !edit && !(made?.at >= 0); $("btnMakeAgain").textContent = edit ? "바로 수정하기" : "이 시안에서 고치기";
   $("btnMakeAgain").title = "이력에서 고른 것을 두고 적은 내용만 고칩니다";
   $("btnMadeSave").textContent = made?.name ? "이 모션에 저장" : made?.base ? "새 모션으로 저장" : "저장";
   $("btnMadeSave").title = made?.name ? "이전 모션은 휴지통에 남습니다" : "";
   $("btnMadeSaveNew").hidden = !made?.name; $("btnMadeDrop").hidden = !n;
-  $("btnDraftOpen").hidden = !n; $("btnDraftOpen").textContent = n ? `만들던 시안 이어서 하기 (${edit ? `「${made.label}」 편집` : "새 모션"})` : "";
+  $("btnDraftOpen").hidden = !unsaved(); $("btnDraftOpen").textContent = unsaved() ? `만들던 시안 이어서 하기 (${edit ? `「${made.label}」 편집` : "새 모션"})` : "";
   const v = made?.versions[made.at];
   $("madeAbout").textContent = v ? [v.motion.about, v.motion.cannot && `못 한 것: ${v.motion.cannot}`, v.fixes?.length && `맞춘 것: ${v.fixes.join(" · ")}`].filter(Boolean).join("\n") : "";
   const row = (at, text) => { const b = document.createElement("button"); b.type = "button"; b.textContent = b.title = text; b.disabled = making;
     b.setAttribute("aria-pressed", String(made.at === at)); b.onclick = () => { made.at = at; keepDraft(); showMade(); }; return b; };
   $("makeHistory").replaceChildren(...(edit ? [row(-1, "원본")] : []), ...(made?.versions || []).map((d, i) => row(i, `시안 ${i + 1} · ${d.request}`)));
   if (!edit && !n) $("makeHistory").textContent = "아직 시안이 없습니다";
+  if (made) drawBases();
+  drawPlan();
 }
+function drawBases() {
+  const groups = Map.groupBy(Object.entries(MOTIONS).filter(([k, m]) => m.tracks && k !== "draft"), ([k, m]) => motionGroupOf(k, m));
+  $("makeBase").innerHTML = `<option value="">없음 (처음부터 만들기)</option>` + [...groups].map(([g, list]) => `<optgroup label="${g}">${
+    list.map(([k, m]) => `<option value="${k}">${escText(m.label)}</option>`).join("")}</optgroup>`).join("");
+  $("makeBase").value = made.name || made.base || "";
+}
+// the 연출안: each item's words, the choice of it, a comment, ✕; 다시 다듬기 asks again with the comments, 이대로 만들기 makes it
+function drawPlan() {
+  const card = made?.card, box = $("planCard"), off = making ? " disabled" : "";
+  box.hidden = !card;
+  if (!card) { box.innerHTML = ""; return; }
+  const p = card.plan, left = p.items.filter((x) => !x.removed && x.kind !== "flow").length, said = p.items.some((x) => x.comment.trim()) || $("makeRequest").value.trim() !== card.request;
+  box.innerHTML = `<b>연출안 · ${(p.frames / 30).toFixed(1)}초</b><div>${escText(p.read)}</div>` + (p.cannot ? `<div class="plan-warn">그대로 만들 수 없는 것: ${escText(p.cannot)}</div>` : "") +
+    p.items.map((x, i) => `<div class="plan-item${x.key ? " key" : ""}${x.removed ? " removed" : ""}" data-i="${i}"><div class="plan-item-head"><b>${PLAN_TITLES[x.kind]}</b>${
+      x.key ? `<span class="plan-badge" title="AI가 이 요청의 핵심으로 고른 항목입니다. 먼저 확인해 보세요">핵심</span>` : ""}${x.revised ? `<span class="plan-badge">코멘트 반영</span>` : ""}<span>
+      <button type="button" data-do="comment" aria-expanded="${!!x.open}"${off}>💬 코멘트${x.comment.trim() ? " 1" : ""}</button>${
+      x.kind === "flow" ? "" : `<button type="button" data-do="remove" aria-label="${PLAN_TITLES[x.kind]} ${x.removed ? "되돌리기" : "빼기"}"${off}>${x.removed ? "되돌리기" : "✕"}</button>`}</span></div>
+      <div>${escText(x.summary)}</div>${x.removed ? `<div class="note">${card.was || made.base ? "이 부분은 원래 모션 그대로 둡니다" : "이 부분은 움직이지 않습니다"}</div>` : `${
+      x.details.length ? `<ul>${x.details.map((d) => `<li>${escText(d)}</li>`).join("")}</ul>` : ""}${
+      x.options.map((o, k) => `<label class="plan-rd${k === x.picked ? " on" : ""}"><input type="radio" name="plan-${x.kind}" value="${k}"${k === x.picked ? " checked" : ""}${off}><span><b>${escText(o.label)}</b> ${escText(o.about)}</span></label>`).join("")}`}${
+      x.open ? `<textarea rows="2" maxlength="300" aria-label="${PLAN_TITLES[x.kind]} 코멘트" placeholder="이 항목을 어떻게 바꾸면 좋을지 적습니다"${off}>${escText(x.comment)}</textarea>` : ""}</div>`).join("") +
+    `<div class="note">코멘트를 적고 「다시 다듬기」를 누르면 그 항목만 고쳐 씁니다. 「이대로 만들기」에도 함께 반영됩니다.</div>
+     <div class="make-acts"><button type="button" data-do="close"${off}>연출안 닫기</button><button type="button" data-do="refine"${said ? off : " disabled"}>다시 다듬기</button>
+     <button type="button" class="primary" data-do="make"${left ? off : ` disabled title="만들 항목이 없습니다. 뺀 항목을 되돌려 주세요"`}>이대로 만들기</button></div>`;
+  box.querySelectorAll(".plan-item").forEach((el) => {
+    const x = p.items[el.dataset.i], set = (change) => { Object.assign(x, change); keepDraft(); drawPlan(); };
+    el.querySelector('[data-do="comment"]').onclick = () => { set({ open: !x.open }); box.querySelector(`[data-i="${el.dataset.i}"] textarea`)?.focus(); };
+    const cross = el.querySelector('[data-do="remove"]'); if (cross) cross.onclick = () => set({ removed: !x.removed });
+    el.querySelectorAll("input").forEach((r) => { r.onchange = () => { set({ picked: Number(r.value) }); box.querySelector(`[data-i="${el.dataset.i}"] input:checked`).focus(); }; });
+    const text = el.querySelector("textarea");
+    if (text) text.oninput = () => { x.comment = text.value; keepDraft(); refineReady(); };
+  });
+  box.querySelector('[data-do="close"]').onclick = () => { made.card = null; keepDraft(); drawMade(); };
+  box.querySelector('[data-do="refine"]').onclick = () => askPlan(card);
+  box.querySelector('[data-do="make"]').onclick = () => make(true, card);
+}
+// (다시 다듬기 has something to go by: a comment, or the request changed; without drawing the card a comment is being typed in)
+function refineReady() {
+  const card = made?.card, b = $("planCard").querySelector('[data-do="refine"]');
+  if (b) b.disabled = making || !(card.plan.items.some((x) => x.comment.trim()) || $("makeRequest").value.trim() !== card.request);
+}
+$("makeRequest").addEventListener("input", refineReady);
 // the draft picked in 이력 played (원본: the motion as it is)
 function showMade() {
   const v = made.versions[made.at];
@@ -4543,7 +4614,8 @@ function showMade() {
   if (v) MOTIONS.draft = madeMotion(v.motion);
   play(v ? "draft" : MOTIONS[made.name] ? made.name : MOTIONS[made.base] ? made.base : "st_idle"); drawMade();
 }
-function keepDraft() { try { made?.versions.length ? localStorage.setItem(DRAFT_KEY, JSON.stringify(made)) : localStorage.removeItem(DRAFT_KEY); } catch { /* (this page only) */ } }
+const unsaved = () => !!(made?.versions.length || made?.card);
+function keepDraft() { try { unsaved() ? localStorage.setItem(DRAFT_KEY, JSON.stringify(made)) : localStorage.removeItem(DRAFT_KEY); } catch { /* (this page only) */ } }
 const nameFor = () => (made.name ? made.label : made.base ? `${made.label} 수정`.slice(0, 40) : madeNow()?.label || "");
 const makerOpen = () => document.body.classList.contains("making");
 function openMaker(next) {
@@ -4559,28 +4631,52 @@ function openMaker(next) {
 function closeMaker() {
   if (!makerOpen()) return;
   document.body.classList.remove("making"); $("maker").hidden = true;
-  if (!making && !made?.versions.length) made = null;
+  if (!making && !unsaved()) made = null;
   if (picked === "draft") play(MOTIONS[made?.name] ? made.name : MOTIONS[made?.base] ? made.base : "st_idle");
   drawMade();
 }
 $("btnMakeBack").onclick = closeMaker;
 $("btnDraftOpen").onclick = () => openMaker();
 $("btnNewMotion").onclick = () => { if (mayDrop()) openMaker({ label: "", request: "", versions: [], at: -1 }); };
-async function make(again) {
-  const request = $("makeRequest").value.trim();
-  if (!request) { makeSay("어떤 모션인지 적어 주세요."); $("makeRequest").focus(); return; }
-  const was = madeNow(), base = made.base;
+const makerFor = (key, request = "") => { const m = kept2[key]; return { ...(m ? { name: key, base: m.base } : key && { base: key }), label: MOTIONS[key]?.label || "", request, versions: [], at: -1 }; };
+$("makeBase").onchange = () => { if (mayDrop()) openMaker(makerFor($("makeBase").value, $("makeRequest").value)); else drawBases(); };
+// a job of the studio's AI asked and waited for, how long said meanwhile -> its result; `done` gets it before the buttons are back
+async function askAI(path, body, doing, failed, done) {
   making = true; drawMade();
-  const began = Date.now(), tick = setInterval(() => makeSay(`만드는 중… ${Math.round((Date.now() - began) / 1000)}초`), 500);
+  const began = Date.now(), tick = setInterval(() => makeSay(`${doing}… ${Math.round((Date.now() - began) / 1000)}초`), 500);
   try {
-    const previous = base ? channelsOf(was ? madeMotion(was) : MOTIONS[base]) : again ? was : null;
-    let job = await api("/api/motion-v2/create", { request, ...(previous && { previous }), ...(base && { base }) });
+    let job = await api(path, body);
     while (job.state !== "done" && job.state !== "failed") {
       await new Promise((ok) => setTimeout(ok, 800));
       job = await api(`/api/jobs/${job.id}`);
     }
     if (job.state === "failed") throw new Error(job.failures?.[0]?.error || job.message);
-    const { motion, fixes } = job.result;
+    done(job.result);
+  } catch (e) { makeSay(`${failed}: ${e.message}`); }
+  clearInterval(tick); making = false; drawMade();
+}
+function requestNow() {
+  const request = $("makeRequest").value.trim();
+  if (!request) { makeSay("어떤 모션인지 적어 주세요."); $("makeRequest").focus(); }
+  return request;
+}
+// what the AI goes on from: a motion of the page's own told as its channels, with what is changed over it
+const toldOf = (was) => (made.base ? { base: made.base, previous: channelsOf(was ? madeMotion(was) : MOTIONS[made.base]) } : was ? { previous: was } : {});
+// 연출안 받기, of the request over the motion on show; `card`: 다시 다듬기, that plan over the motion it was for
+async function askPlan(card) {
+  const request = requestNow(), was = card ? card.was : madeNow();
+  if (!request) return;
+  await askAI("/api/motion-v2/plan", { request, ...toldOf(was), ...(card && { plan: card.plan, planRequest: card.request }) }, "연출안을 쓰는 중", "연출안을 받지 못했습니다", ({ plan }) => {
+    made.card = { plan, request, was }; made.request = request; keepDraft();
+    makeSay(makerOpen() ? "연출안을 확인하고 「이대로 만들기」를 누릅니다." : "연출안이 완성됐습니다.");
+  });
+}
+$("btnPlan").onclick = () => { if (!made.card || confirm("지금 연출안을 버리고 새로 받을까요?")) askPlan(); };
+// `again`: from the draft on show; `card`: as that plan tells, over the motion it was for
+async function make(again, card) {
+  const request = card ? card.request : requestNow(), base = made.base, was = card ? card.was : base || again ? madeNow() : null;
+  if (!request) return;
+  await askAI("/api/motion-v2/create", { request, ...toldOf(was), ...(card && { plan: card.plan }) }, "만드는 중", "만들지 못했습니다", ({ motion, fixes }) => {
     if (base && was) {  // (the channels changed before, stretched with the rest, under the ones changed now)
       const k = motion.frames / was.frames;
       motion.tracks = { ...Object.fromEntries(Object.entries(was.tracks).map(([ch, keys]) => [ch, keys.map(([f, v]) => [Math.round(f * k), v])])), ...motion.tracks };
@@ -4591,8 +4687,7 @@ async function make(again) {
     keepDraft();
     if (makerOpen()) showMade();
     makeSay(makerOpen() ? "시안을 재생합니다. 저장해야 목록에 남습니다." : "시안이 완성됐습니다.");
-  } catch (e) { makeSay(`만들지 못했습니다: ${e.message}`); }
-  clearInterval(tick); making = false; drawMade();
+  });
 }
 $("btnMake").onclick = () => make(false);
 $("btnMakeAgain").onclick = () => make(true);
@@ -4606,7 +4701,7 @@ async function saveMade(name) {
 $("btnMadeSave").onclick = () => saveMade(made.name);
 $("btnMadeSaveNew").onclick = () => saveMade(null);
 function dropMade() { if (picked === "draft") stopMotion(); delete MOTIONS.draft; made = null; keepDraft(); drawMade(); }
-const mayDrop = () => !made?.versions.length || confirm("저장하지 않은 시안이 있습니다. 버릴까요?");
+const mayDrop = () => !unsaved() || confirm("저장하지 않은 시안이나 연출안이 있습니다. 버릴까요?");
 $("btnMadeDrop").onclick = () => { if (!mayDrop()) return; Object.assign(made, { versions: [], at: -1 }); keepDraft(); makeSay(""); showMade(); };
 // the kept motions as the studio has them now, in place of the ones listed
 let kept2 = {};
@@ -4619,9 +4714,9 @@ function putMade(list) {
 }
 $("btnMadeEdit").onclick = () => {
   const m = kept2[picked], key = picked;
-  if (made?.versions.length && (m ? made.name === key : made.base === key && !made.name)) return openMaker();  // (its drafts, gone on with)
+  if (unsaved() && (m ? made.name === key : made.base === key && !made.name)) return openMaker();  // (its drafts, gone on with)
   if (!mayDrop()) return;
-  openMaker({ ...(m ? { name: key, base: m.base } : { base: key }), label: MOTIONS[key].label, request: "", versions: [], at: -1 });
+  openMaker(makerFor(key));
 };
 async function trashDo(body, say) {
   try {
@@ -4665,8 +4760,9 @@ async function loadMade() {
     const was = JSON.parse(localStorage.getItem(DRAFT_KEY));
     made = was?.motion ? { name: was.name, label: was.label || "", request: was.request, versions: [was], at: 0 } : was;  // (one draft alone, as it was kept before)
     if (made) {
+      if (made.base && !MOTIONS[made.base]) throw new Error("its motion is gone");
       made.versions.forEach((v) => madeMotion(v.motion));  // (one that does not play: let go)
-      if (made.name && !kept2[made.name]) { delete made.name; made.at = Math.max(0, made.at); }
+      if (made.name && !kept2[made.name]) { delete made.name; if (made.versions.length) made.at = Math.max(0, made.at); }
       $("makeRequest").value = made.request; $("madeName").value = nameFor();
     }
   } catch { made = null; keepDraft(); }
