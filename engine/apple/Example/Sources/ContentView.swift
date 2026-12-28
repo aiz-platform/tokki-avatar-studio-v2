@@ -1,173 +1,108 @@
-import AvatarEngine
 import SwiftUI
 
+/// One avatar, the studio's motions to play on it, and what it wears.
 struct ContentView: View {
-    @StateObject var stage = Stage()
+    @StateObject private var stage = Stage()
     @Environment(\.scenePhase) private var scenePhase
-    // The text is read only when a send button is pressed, never on each change (a Korean IME is still composing).
-    @State private var draft = ""
-    @FocusState private var typing: Bool
+    @State private var dressing = false
+    @State private var slot = "top"
 
-    /// Send buttons: the keyboard closes first (a Korean syllable still being composed is committed then), and the text
-    /// is read and sent on the next run loop turn; the field is cleared when the message got into the chat (it stays
-    /// when `say` did not take it). Return only closes the keyboard (it does not say who sends).
-    private func send(mine: Bool) {
-        typing = false
-        DispatchQueue.main.async {
-            if stage.send(mine: mine, text: draft) { draft = "" }
+    var body: some View {
+        VStack(spacing: 0) {
+            AvatarView(stage: stage, screen: stage.screen)
+                .background(stage.background.ignoresSafeArea(edges: [.top, .horizontal]))
+            controls
         }
+        .onAppear { WardrobeCheck.runIfAsked(stage) }
+        .onChange(of: scenePhase) { if $0 == .active { stage.resume() } else { stage.pause() } }
     }
 
-    // While typing, the avatars keep the height: only the avatars, the line being said, the field, the buttons and the
-    // status line stay (about 216 pt of fixed height incl. spacing and padding; an iPhone 6.1" portrait with the keyboard
-    // up has about 427 pt left, so the avatars get about 210 pt, near 50%).
-    var body: some View {
-        if let error = stage.loadError {
-            Text("아바타를 불러오지 못했다: \(error)").padding()
-        } else {
-            VStack(spacing: 8) {
-                AvatarsView(stage: stage, screen: stage.screen)
-                    .contentShape(Rectangle())
-                    .onTapGesture { typing = false }
-                BubbleView(screen: stage.screen)
-                if !typing { MessagesView(messages: stage.messages, replaying: stage.replaying, playAgain: stage.playAgain) }
-                TextField("메시지", text: $draft)
-                    .textFieldStyle(.roundedBorder)
-                    .submitLabel(.done)
-                    .focused($typing)
-                    .onSubmit { typing = false }
-                HStack {
-                    Button("상대로 보내기") { send(mine: false) }
-                    Spacer()
-                    Button("나로 보내기") { send(mine: true) }
-                }
-                .buttonStyle(.bordered)
-                if !typing {
-                    HStack {
-                        Picker("샘플", selection: Binding(get: { stage.sampleId }, set: { stage.choose($0) })) {
-                            Text("샘플 고르기").tag("")
-                            ForEach(stage.samples, id: \.id) { Text($0.title).tag($0.id) }
-                        }
-                        .pickerStyle(.menu)
-                        Button("다시") { stage.replay() }
-                            .buttonStyle(.bordered)
-                            .disabled(stage.sampleId.isEmpty)
-                        Spacer()
-                        Toggle("한꺼번에 표시", isOn: Binding(get: { stage.atOnce }, set: { stage.setAtOnce($0) }))
-                            .fixedSize()
-                    }
-                    HStack {
-                        Toggle("모델로 판정", isOn: $stage.useModel)
-                            .disabled(!stage.modelReady)
-                        Button("측정") { stage.measure() }
-                            .buttonStyle(.bordered)
-                            .disabled(!stage.modelReady || stage.measureRunning)
-                    }
-                    Toggle("CPU로 그리기", isOn: $stage.preferCPU)
-                        .disabled(!stage.gpuReady)
-                    // without the model nothing is held back (the word rules act every message)
-                    Text("끄면 유해 표현을 거르지 않음").font(.caption2).foregroundColor(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                if let error = stage.sendError {
-                    Text(error).foregroundColor(.red).font(.caption).frame(maxWidth: .infinity, alignment: .leading)
-                }
-                StatusView(stage: stage, screen: stage.screen)
+    private var controls: some View {
+        VStack(spacing: 8) {
+            StatusView(stage: stage, screen: stage.screen)
+            HStack {
+                Picker("파츠", selection: $stage.v2) { Text("v1").tag(false); Text("v2").tag(true) }
+                    .pickerStyle(.segmented).frame(width: 100)
+                Spacer()
+                Toggle("모두 이어서", isOn: $stage.all).fixedSize()
+                Toggle("CPU", isOn: $stage.preferCPU).fixedSize().disabled(!stage.gpuReady)
             }
-            .padding()
-            .onAppear {
-                stage.frame()
-                stage.startAutodemoIfAsked()
-            }
-            .onChange(of: scenePhase) { if $0 == .active { stage.resume() } else { stage.pause() } }
+            .font(.caption)
+            Picker("목록", selection: $dressing) { Text("모션").tag(false); Text("아이템").tag(true) }.pickerStyle(.segmented)
+            if dressing { items } else { motions }
         }
+        .padding()
+    }
+
+    private var motions: some View {
+        ScrollView {
+            LazyVGrid(columns: Self.columns, alignment: .leading, spacing: 6) {
+                ForEach(stage.groups, id: \.name) { group in
+                    Section {
+                        ForEach(group.motions, id: \.id) { motion in
+                            chip(motion.label, on: motion.id == stage.motion.id) { stage.play(motion) }
+                        }
+                    } header: {
+                        Text("\(group.name) \(group.motions.count)").font(.caption).foregroundColor(.secondary)
+                    }
+                }
+            }
+        }
+        .frame(height: 250)
+    }
+
+    private var items: some View {
+        VStack(spacing: 6) {
+            HStack {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack { ForEach(stage.wardrobe?.tabs ?? [], id: \.slot) { tab in chip(tab.name, on: tab.slot == slot) { slot = tab.slot } } }
+                }
+                Button("랜덤") { stage.shuffle() }.buttonStyle(.bordered).font(.caption)
+            }
+            .frame(height: 34)
+            ScrollView {
+                LazyVGrid(columns: Self.columns, spacing: 6) {
+                    ForEach(stage.wardrobe?.catalog.slots[slot]?.items ?? [], id: \.id) { item in
+                        chip(item.id, on: stage.wardrobe?.worn(slot, in: stage.selection) == item.id) { stage.pick(item.id, for: slot) }
+                    }
+                }
+            }
+        }
+        .frame(height: 250)
+    }
+
+    private static let columns = [GridItem(.adaptive(minimum: 104))]
+
+    private func chip(_ name: String, on: Bool, pick: @escaping () -> Void) -> some View {
+        Button(action: pick) {
+            Text(name).font(.caption).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 8).padding(.vertical, 8)
+                .frame(maxWidth: .infinity)
+                .background(on ? Color.accentColor.opacity(0.25) : Color.gray.opacity(0.12)).cornerRadius(6)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 
-/// The two avatars (other left, me right); the clock ticks with every frame of the display. On the GPU each is a
-/// Metal layer the engine draws on; on the CPU a picture of the engine's frame.
-struct AvatarsView: View {
-    let stage: Stage
+/// The avatar; the clock ticks with every frame of the display.
+struct AvatarView: View {
+    @ObservedObject var stage: Stage
     @ObservedObject var screen: FrameState
 
     var body: some View {
         TimelineView(.animation) { context in
-            HStack(spacing: 0) {
-                avatarView(.other, screen.otherImage)
-                avatarView(.me, screen.meImage)
+            Group {
+                if stage.onGPU {
+                    MetalAvatarView(onSize: { layer, size in stage.attach(layer, size: size) }, onGone: { layer in stage.detach(layer) })
+                } else if let picture = screen.picture {
+                    Image(decorative: picture, scale: 1).resizable().scaledToFit()
+                } else {
+                    Color.clear
+                }
             }
             .onChange(of: context.date) { _ in stage.frame() }
         }
-        .aspectRatio(CGFloat(545 * 2) / 763, contentMode: .fit)
-    }
-
-    @ViewBuilder func avatarView(_ who: Who, _ image: CGImage?) -> some View {
-        Group {
-            if screen.onGPU {
-                ZStack {
-                    MetalAvatarView(onSize: { layer, size in stage.attach(who, layer: layer, size: size) },
-                                    onGone: { layer in stage.detach(who, layer: layer) })
-                    // while the acting model runs on the GPU: the CPU's picture over the layer
-                    if screen.cpuOver, let image { Image(decorative: image, scale: 1).resizable().scaledToFit() }
-                }
-                .aspectRatio(CGFloat(545) / 763, contentMode: .fit)
-            } else if let image {
-                Image(decorative: image, scale: 1).resizable().scaledToFit()
-            } else {
-                Color.white
-            }
-        }
-        .frame(maxWidth: .infinity)
-    }
-}
-
-/// the line being said
-struct BubbleView: View {
-    @ObservedObject var screen: FrameState
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(screen.speaker).font(.caption).foregroundColor(.secondary)
-            Text(screen.said).font(.body).frame(maxWidth: .infinity, minHeight: 44, alignment: .topLeading)
-            Text(screen.labels).font(.caption2).foregroundColor(.secondary).lineLimit(2)
-        }
-    }
-}
-
-/// the last few messages; ▶︎ plays a message's acting again once it is kept
-struct MessagesView: View {
-    let messages: [ChatMessage]
-    let replaying: UInt64?
-    let playAgain: (UInt64) -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            ForEach(messages.suffix(4)) { message in
-                HStack(spacing: 4) {
-                    if message.mine { Spacer(minLength: 0) }
-                    if message.kept {
-                        Button("▶︎") { playAgain(message.id) }
-                            .font(.caption)
-                            .disabled(replaying == message.id)
-                    }
-                    Text("\(message.mine ? "나" : "상대"): \(label(message))")
-                        .font(.caption)
-                        .lineLimit(2)
-                        .opacity(message.status == .waiting ? 0.4 : 1)
-                    if !message.mine { Spacer(minLength: 0) }
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, minHeight: 60, alignment: .topLeading)
-    }
-
-    /// a held-back message is not shown; one whose answer could not be examined has an error mark
-    private func label(_ message: ChatMessage) -> String {
-        switch message.status {
-        case .blocked: return "가려진 메시지"
-        case .failed: return "⚠︎ \(message.text)"
-        case .waiting, .said: return message.text
-        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -176,32 +111,12 @@ struct StatusView: View {
     @ObservedObject var screen: FrameState
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(line).font(.caption)
-            if let note { Text(note).font(.caption2).foregroundColor(.secondary) }
-            if let measuring = stage.measuring { Text(measuring).font(.caption2).foregroundColor(.secondary).lineLimit(3) }
+        VStack(alignment: .leading, spacing: 2) {
+            Text("\(stage.motion.label) (\(stage.motion.id)) · \(screen.frame) / \(stage.frames) 프레임").monospacedDigit()
+            Text(String(format: "카탈로그 %@ · %@ 그리기 %.1f ms", stage.wardrobe?.catalog.version ?? "-", stage.onGPU ? "GPU" : "CPU", screen.frameMs))
+                .foregroundColor(.secondary)
+            Text(stage.error ?? stage.notes.joined(separator: " · ")).foregroundColor(stage.error == nil ? .orange : .red).lineLimit(2)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var line: String {
-        let plan = String(format: "계획 %.1f ms · %@ 그리기 %.1f ms (두 명)", stage.planMs ?? 0, screen.onGPU ? "GPU" : "CPU", screen.frameMs)
-        if case .loading = stage.modelState { return "모델 읽는 중 · " + plan }
-        if stage.modelReady && stage.useModel {
-            return String(format: "모델 · 판정 %.0f ms · ", stage.judgeMs ?? 0) + plan
-        }
-        return "규칙 · " + plan
-    }
-
-    private var note: String? {
-        let model: String? = {
-            switch stage.modelState {
-            case .none: return "모델 없음 (유해 표현을 거르지 않음)"
-            case .failed(let kind): return "모델을 읽지 못함 (\(kind)): 유해 표현을 거르지 않음"
-            default: return nil
-            }
-        }()
-        let notes = [model, stage.gpuNote].compactMap { $0 }
-        return notes.isEmpty ? nil : notes.joined(separator: " · ")
+        .font(.caption).frame(maxWidth: .infinity, minHeight: 50, alignment: .topLeading)
     }
 }
