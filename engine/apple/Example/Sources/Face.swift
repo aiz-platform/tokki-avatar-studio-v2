@@ -4,10 +4,10 @@ import SwiftUI
 
 /// One avatar: its engine, drawn on the GPU (a `GpuSurface` on its view's CAMetalLayer) or on the CPU (straight into
 /// frame memory, shown as a CGImage). The CPU's memory is always there: a GPU that fails hands over to it at the next
-/// frame, and the CPU draws while the acting model has the GPU. On a GPU screen the CPU draws at the layer's size, so
-/// that the two pictures are as sharp as each other when one takes over from the other.
+/// frame. On a GPU screen it has the layer's size, so that the two pictures are as sharp as each other.
 final class Face {
-    let engine: AvatarEngine
+    /// (another one when the avatar is dressed anew: the surface and the memory stay)
+    var engine: AvatarEngine
     private(set) var width: UInt32 = 545, height: UInt32 = 763
     private var pixels: UnsafeMutableRawPointer
     private var canvas: CGContext?
@@ -103,8 +103,8 @@ struct MetalAvatarView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> LayerView {
         let view = LayerView()
-        view.isOpaque = true
-        view.backgroundColor = .white
+        view.isOpaque = false
+        view.backgroundColor = .clear
         view.onSize = onSize
         return view
     }

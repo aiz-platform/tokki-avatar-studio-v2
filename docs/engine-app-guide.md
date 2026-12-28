@@ -224,7 +224,7 @@ if !rendering, let surface = view.surface {
 - **연기 모델(`ActingModel`)이 GPU에서 도는 동안은 CPU(`renderInto`)로 그린다.** iPhone 14 Pro에서 판정 중 GPU로 그리면 프레임이 최대
   28 ms로 늘어 빠지고 판정도 5~20% 느려졌다. CPU는 최대 5.3 ms였다. CPU 그림을 레이어 위에 덮었다가, 모델이 끝난 뒤 GPU 프레임이
   두 번 보이면 걷는다. 그동안 CPU는 레이어와 같은 픽셀 크기로 그린다(바뀔 때 선명도가 같게).
-- 예제(`engine/apple/Example`의 `Face.swift`, `Stage.swift`)가 이 방식이다. 「CPU로 그리기」 스위치로 두 방식을 번갈아 볼 수 있다.
+- GPU와 CPU를 바꿔 그리는 예제는 `engine/apple/Example`의 `Face.swift`, `Stage.swift`다(「CPU」 스위치). 모델이 도는 동안 CPU로 넘기는 부분은 저장소 커밋 `7836c1e`의 같은 파일에 있다.
 - GPU를 넣은 엔진은 앱 실행 파일을 약 5.2 MB 키운다. Android는 아직 GPU로 그리지 않는다(`GpuContext()`가 언제나 던진다).
 
 대화가 없는 화면(꾸미기 등)에서는 재생할 계획이 없으므로 `seek` 대신 다이얼을 쓴다.
@@ -240,8 +240,8 @@ engine.snap()                                    // 넣은 값으로 바로. 부
 ### 3.3 입은 아이템을 바꿨을 때
 
 엔진의 조합은 만들 때 정해지고 바꾸는 함수는 없다. **새 `AvatarEngine`을 만들어 바꿔 끼운다.** 조립은 맥에서 아바타 하나에 1 ms 안쪽이었다.
-대화 중이었다면 새 엔진에 `chat.plans(now:)`로 받은 계획을 `play`하고 `seek(seconds: now)`를 한다(예제 앱에는 없는 흐름이라 직접 돌려 보지는
-않았다).
+대화 중이었다면 새 엔진에 `chat.plans(now:)`로 받은 계획을 `play`하고 `seek(seconds: now)`를 한다(대화 중에 바꾸는 흐름은 예제 앱에 없다.
+모션을 재생하는 중에 바꾸는 예제는 `engine/apple/Example`의 `Stage.swift`의 `dress`다).
 
 **파츠 v2 옷 입히기.** v2 옷은 `selection`에 넣지 않고 엔진에 입힌다. 얼굴 · 헤어 · 모자 · 안경 · 등과 손의 아이템은 `selection`의 것을 그대로 쓰고, 옷과 몸만 바뀐다.
 
@@ -302,7 +302,7 @@ func replan() throws {
 - 계획 만들기는 메시지당 몇 ms이지만 쉬지 않고 오가는 긴 대화에서는 맥에서도 100 ms 가까이 걸렸다(Android 에뮬레이터에서 312 ms).
   **`say`·`plans`는 메인 스레드가 아닌 계획 스레드 하나에서 차례로 부르고, 받은 계획을 메인 스레드에서 두 엔진에 `playBlended`로 준다.**
   `at`과 `now`는 메인 스레드의 시계에서 읽어 넘긴다. 계획을 기다리는 사이 새 대화를 열었으면 늦게 온 계획은 버린다(Kotlin은 `destroy()`).
-  예제(`engine/apple/Example`의 `Stage.swift`, `engine/android`의 `MainActivity.kt`)가 이 방식이다.
+  예제(저장소 커밋 `7836c1e`의 `engine/apple/Example/Sources/Stage.swift`, `engine/android`의 `MainActivity.kt`)가 이 방식이다.
 - 계획을 만드는 동안에도 메인 스레드의 `lines()`, `said(now:)`, `startMargin()`, `interruptBlend()`는 기다리지 않는다. `lines()`와 `said`는
   마지막으로 바뀐 때(`say`, `plans`, `interrupt`, `direct`, `release`)의 내용을 준다.
 - `Chat`과 `AvatarEngine`은 안에 잠금이 있어 다른 스레드에서 불러도 된다. Swift 6의 엄격한 동시성 검사에서는 앱이 `@unchecked Sendable`을
@@ -537,7 +537,7 @@ func act(text: String, mine: Bool, earlier: [(mine: Bool, text: String)], arrive
   기기에서 Debug 1.01~1.23초).
 - 쉬지 않고 60개를 판정하면 Release에서 발열이 fair까지 오른다(Debug에서는 serious, 끝 무렵 2초 안팎).
 - 모델 파일이 2 GB이지만 아이폰 14 Pro에서 문제없이 읽혔다(앱의 메모리 최대 256 MB. 모델 파일이 차지하는 메모리는 이 값에 다 잡히지
-  않을 수 있다). 다른 기기에 넣기 전에는 iOS 예제의 「측정」 버튼이 스튜디오가 답한 메시지 60개를 기기에서
+  않을 수 있다). 다른 기기에 넣기 전에는 저장소 커밋 `7836c1e`의 iOS 예제에 있는 「측정」 버튼이 스튜디오가 답한 메시지 60개를 기기에서
   판정해 시간·메모리·발열·배터리와 답이 같은지를 `Documents/measure-<시각>.json`에 남긴다(파일 앱에서 꺼낸다). 앱에 넣기 전에 대상
   기기에서 한 번 돌려 본다.
 
@@ -578,7 +578,7 @@ try otherEngine.playBlended(performance: others, blend: 0.2)
   옷을 바꾼 뒤에도 같은 연기를 새 옷으로 다시 보여 준다.
 - **묶음이 바뀌면** 예전 조각은 버린다. 조각은 같은 묶음의 엔진만 읽는다(3.1의 「엔진과 묶음은 같은 패키지의 것」). 예제는 `shared.json`의
   해시로 폴더를 나누고 다른 폴더를 지운다.
-- **디스크와 용량**: 저장은 앱이 맡는다. 예제(`engine/apple/Example/Sources/ReplayStore.swift`)는 `Library/Caches/replays/<묶음 해시>/`에
+- **디스크와 용량**: 저장은 앱이 맡는다. 예제(저장소 커밋 `7836c1e`의 `engine/apple/Example/Sources/ReplayStore.swift`)는 `Library/Caches/replays/<묶음 해시>/`에
   메시지 하나에 파일 하나를 두고, 20 MB를 넘으면 가장 오래 쓰지 않은 것부터 지운다. Caches는 공간이 모자라면 시스템이 비울 수 있으니,
   읽지 못하면 다시 보기 버튼을 거둔다.
 - **다시 보는 중에 메시지가 오면** 예제는 다시 보기를 끝내고 새 계획으로 섞어 넘어간다. 30초마다 받는 계획(새로 말한 것이 없음)은 다시 보기를

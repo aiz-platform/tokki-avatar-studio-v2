@@ -18,7 +18,7 @@ Rust + tiny-skia로 아이템별 묶음을 조립해 계산하고 그린다. 글
 - **GPU로 그리기(iOS).** iOS는 기기에 Metal이 있으면 아바타를 GPU로 앱의 `CAMetalLayer`에 바로 그린다(`GpuContext`, `GpuSurface`). GPU가 없거나 열리지 않거나 그리다 실패하면 앱은 지금까지처럼 CPU(`renderInto`)로 그린다. 자세·휨·색은 CPU와 같은 계산(`draw::frame`)이고, GPU는 그 모양을 삼각형으로 쪼개 그리기만 한다. 그래서 차이는 가장자리의 부드럽게 처리하는 방식뿐이다. Android(Vulkan 1.1 이상)는 다음 단계다. 「GPU 그리기」 절.
 - **기다리는 동안의 연기와 연기 지시.** 스튜디오의 대본 줄 `{"wait"}`(대기)와 `{"direct"}`(연기 지시)를 옮겼다. 같은 대본이면 파이썬과 같은 계획이다(기준 대화 27개: 대기, 프리셋 23개 각각, 표정·부품·시선·고개 조합). 실시간 대화(`Chat`)에서는 메시지 사이의 빈 시간과 계획의 끝까지가 대기다. 두 아바타가 각자 대기 프리셋(둘러보기, 상대 힐끗, 갸웃 등 16개)을 가끔 하고 기다리는 동안 더 자주 깜빡인다. 메시지가 오면 하던 대기 동작을 끊고 시선을 0.25초에 걸쳐 앞으로 돌린다. 앱은 `direct`·`directPreset`으로 메시지 없이 지시하고(상대가 입력 중, 알림 등 이벤트 프리셋 7개), `"hold": "until released"` 지시는 다음 메시지나 `release`까지 유지된다.
 - **차례를 기다리던 메시지 합치기.** 한꺼번에 표시하는 대화에서, 같은 쪽의 앞 메시지가 아직 시작하지 않았을 때 온 메시지는 그 메시지와 한 번에 연기한다(줄여서, 표정 변화 예산도 합친 것 전체에). 메시지마다 번호와 글은 그대로이고 묶음의 시간을 같이 갖는다.
-- **아이폰에서 모델 측정.** iOS 예제의 「측정」이 스튜디오 서버의 답 60개를 기기 모델로 판정해 시간·메모리·발열·배터리와 답이 같은지를 `Documents/measure-<시각>.json`에 남긴다. 대화 중 판정마다 `Documents/acting-log.jsonl`에 한 줄씩 남긴다(글은 남기지 않는다).
+- **아이폰에서 모델 측정.** 예전 iOS 예제(커밋 `7836c1e`)의 「측정」이 스튜디오 서버의 답 60개를 기기 모델로 판정해 시간·메모리·발열·배터리와 답이 같은지를 `Documents/measure-<시각>.json`에 남긴다. 대화 중 판정마다 `Documents/acting-log.jsonl`에 한 줄씩 남긴다(글은 남기지 않는다).
 - **기기에서 연기 계획 만들기.** 스튜디오 채팅 탭이 쓰는 파이썬의 연기자(`pipeline/acting.py`의 `perform`과 도우미)를 Rust로 옮겼다. 같은 대화를 주면 파이썬과 같은 계획이 나온다(도착 시각 없이 준 기준 대화 1,172개의 계획이 키 하나까지 같다. 비교한 것은 끝을 미루지 않은 계획이다. 앱이 `plans(now)`로 받는 계획은 끝을 지금 + 60초까지 미루므로, 파이썬 계획과는 그 계획의 끝에서 약 0.8초 앞까지 같고 그 뒤(파이썬이 눈을 쉬는 자리로 돌리고 멈추는 구간)는 다르다).
   - 옮긴 것: 문장 나누기(링크·이모지·줄임표), 대괄호 태그, 단어 규칙으로 감정 고르기, 레시피(표정 + 의도), 한 메시지의 표정 변화 수(감정 예산), 분위기 이어가기, 「한꺼번에 표시」로 줄이기, 말하는 쪽(표정이 말보다 먼저, 음절별 입 모양, 웃음, 강조, 질문, 고개, 윙크·메롱, 시선 피하기, 몸짓·기호·효과, 속마음), 듣는 쪽(끄덕임, 들은 내용을 따라 하는 표정, 반응), 전체 마무리(깜빡임, 눈 떨림, 쉴 때의 숨과 미세한 흔들림).
   - 옮기지 않은 것: 목소리(TTS)에 입 맞추기, 글자가 하나씩 흘러 들어오는 답(글자 단위 도착), 채팅이 아닌 대본(`me`가 없는 대본). 이런 입력은 오류로 돌려준다.
@@ -40,7 +40,7 @@ Rust + tiny-skia로 아이템별 묶음을 조립해 계산하고 그린다. 글
 | 웹 | `engine/scripts/build-web.sh`, `engine/scripts/serve-web.sh` → http://127.0.0.1:8790 (묶음 `bundle`과 샘플 대화 `chat_samples.json`을 함께 내준다) |
 | 웹 맥과 같은 계획·그림 확인 | `node engine/web/test/parity.mjs` (`build-web.sh`가 만든 `pkg-node`와, `cd engine && cargo test`가 쓰는 `engine/fixtures/out/native/*`가 필요하다. 맥의 기준 파일은 커밋하지 않고 `cargo test`가 쓰므로 `cargo test`를 먼저 돌린다) |
 | 웹 예제 시험 | `node engine/web/test/example_smoke.mjs` (가짜 시계로 메시지·샘플·30초 재계획·autodemo를 돌린다) |
-| iOS | 순서대로: `engine/scripts/fixtures.sh`, `engine/scripts/build-llama-apple.sh`(`ActingModel` 패키지가 쓰는 `llama.xcframework`를 만든다. 없으면 패키지를 풀 수 없어 빌드가 실패한다), `engine/scripts/build-ios.sh`, 모델을 앱에 넣으려면 옆 저장소 tokki-models에서 `git lfs pull`(모델 파일 두 개, 「만들기와 모델 파일」), `cd engine/apple/Example && xcodegen generate`, Xcode에서 타깃의 서명 팀을 골라 실행 |
+| iOS | 순서대로: `engine/scripts/example-bundle.sh`(이 맥의 지금 카탈로그 전체, v2 옷, 모션 이름, 다른 버전은 `AVATAR_CATALOG_DIR=catalogs/<버전>`), `engine/scripts/build-ios.sh`, `cd engine/apple/Example && xcodegen generate`, Xcode에서 서명 팀을 골라 실행 |
 | iOS 시뮬레이터 빌드 | `xcodebuild -project AvatarExample.xcodeproj -scheme AvatarExample -destination 'platform=iOS Simulator,name=iPhone 15 Pro,OS=17.5' build` (`engine/apple/Example`에서) |
 | Android | `engine/scripts/build-android.sh`, `cd engine/android && ./gradlew assembleDebug` (.aar는 아직 없고, .so와 바인딩이 예제 앱에 바로 들어간다. `build-android.sh`가 묶음과 `chat_samples.json`을 앱 assets로 복사한다) |
 | 앱에 넘길 패키지 | 스튜디오의 「패키지」 탭에서 플랫폼을 고르고 「패키지 만들기」, 또는 `.venv/bin/python tools/engine_package.py [--platforms ios android] [--model [--no-model-file]]` → `build/engine_package/`. iOS는 Swift 패키지 `AvatarEngine`이고, 「iOS에서 연기 모델 사용」(`--model`)을 켜면 모델을 돌리는 Swift 패키지 `ActingModel`과 모델 파일(`ios/models/`, 베이스 2.09 GB와 연기 어댑터 48 MB, 먼저 tokki-models에서 `git lfs pull`)이 함께 들어간다. 모델은 둘 다 있어야 돈다. 앱이 모델 파일을 따로 내려받게 할 때만 「모델 파일 포함」을 끈다(`--no-model-file`). Android는 `.so` 3종과 Kotlin 바인딩이고, 둘 다 카탈로그 전체 묶음 `bundle/`이 들어간다. `package.json`에 만든 시각·커밋·아이템 수·파일 크기가 남는다. 카탈로그 전체 묶음을 스스로 만들므로 `fixtures.sh`는 필요 없다. Android는 `build-android.sh --libs 폴더`로 라이브러리와 바인딩만 만들어 예제 앱은 건드리지 않는다. 빌드가 실패하면 이전 패키지가 그대로 남는다. 앱에서 쓰는 법과 「바뀐 것과 앱이 할 일」을 적은 `docs/engine-app-guide.md`가 패키지 폴더에 `engine-app-guide.md`로 함께 들어간다(패키지를 만든 때의 문서) |
@@ -255,7 +255,7 @@ if (chat.interrupt(now)) {                                 // 연기 중단
 누가 무엇을 하나:
 - **엔진(Rust)**: 메시지와 앞 대화 3개로 모델에게 보낼 요청(지시문, 입력, 문법, 최대 토큰 수, 문장 수)을 만들고(`judgeRequest`), 미리 읽을 앞부분을 주고(`judgeTalkStart`), 혼자 다시 물을 요청을 만들 수 있고(`judgeAloneRequest`, 기본 흐름에서는 쓰지 않음), 모델의 답과 토큰별 확률을 줄의 판정으로 읽는다(`judgeRead`). 세 함수는 두 형식 모두 파이썬과 값을 비교해 검증했고 Swift·Kotlin 바인딩에 있다. 엔진 코어에는 플랫폼 코드가 없어서 모델은 돌리지 않는다.
 - **Swift 패키지 `ActingModel`**: llama.cpp로 모델과 어댑터를 읽고 요청에 답을 생성한다. 스튜디오의 서버와 같은 조건으로 돌린다.
-- **앱(예제는 `engine/apple/Example`)**: 메시지를 판정 줄에 세우고, 결과에 따라 연기하거나 말지 정하고, 모델이 없을 때의 정책을 정한다.
+- **앱(예제는 커밋 `7836c1e`의 `engine/apple/Example`)**: 메시지를 판정 줄에 세우고, 결과에 따라 연기하거나 말지 정하고, 모델이 없을 때의 정책을 정한다.
 
 ### 흐름
 ```swift
@@ -339,15 +339,8 @@ func act(text: String, mine: Bool, earlier: [(mine: Bool, text: String)], arrive
 ### 앱을 떠날 때
 앱이 화면을 떠나면(홈 화면으로 나가거나 잠기는 것은 물론, 알림 센터를 내리거나 앱 전환 화면을 보는 것처럼 화면이 비활성이 될 때도) 돌고 있던 판정을 멈추고, 그 메시지를 줄의 맨 앞에 둔 채 돌아오면 처음부터 다시 판정한다. 백그라운드에서는 GPU 일을 할 수 없기 때문이다. 줄에 있는 다른 메시지도 그동안 기다린다. 돌아오면 이 메시지가 뒤의 메시지보다 먼저 연기된다.
 
-### 기기에서 재기 (iOS 예제의 「측정」)
-폰에서 판정 시간, 메모리, 발열, 배터리, 그리고 스튜디오와 같은 답을 내는지를 재는 기능이다. 예제 앱의 「모델로 판정」 옆 「측정」 버튼을 누른다(모델을 읽은 뒤 켜진다).
-
-- 하는 일: 스튜디오 서버(베이스에 연기 어댑터를 얹은 것)가 답한 60개 메시지(`engine/fixtures/judge_recorded_v6.json`, 앱 리소스에 들어간다. 예전 v5 모델의 답은 `judge_recorded.json`)를 기록된 요청 그대로 기기 모델에 차례로 묻는다. 토큰 예산은 앱과 같은 `2 × maxTokens + 16`이다. 채팅처럼 한 번만 묻는다(2026-10-21까지는 앞 대화 뒤 확신하지 못한 문장이 있으면 메시지만 다시 묻고 그 시간을 `aloneMs`로 쟀다: 60개 가운데 6개, 아이폰 14 Pro Release에서 한 번에 0.59초). 실행 인자 `-measure`는 모델을 읽은 뒤 「측정」을 저절로 하고 `measure: <요약>`, `measure done`을 찍는다. 채팅이 하듯 앞 대화를 먼저 읽어 두고(`prepare`, 그 시간은 `aheadMs`로 따로) 추측 생성으로 판정한다. `-measure-compare`를 더하면 메시지마다 그 직전에 예전 방식(한 토큰씩, 미리 읽기 없음)으로도 물어 같은 발열에서 두 시간을 견준다(`plainMs`, 요약의 「비교」).
-- 남기는 것(`Documents/measure-<시각>.json`): 메시지별 판정 시간(ms), 토큰 수, 끝난 답인지, 답의 글이 스튜디오와 같은지, 엔진이 읽은 결과(라벨, 가림)가 같은지, 토큰 로그 확률의 가장 큰 차이(토큰이 같을 때), 스튜디오 서버가 걸린 시간, 앞 대화를 미리 읽은 시간(`aheadMs`)과 이미 읽혀 있던 프롬프트 토큰 수(`promptKept`), 계산 단계 수(`steps`)와 받아들인 추측 토큰 수(`draftsTaken`), `-measure-compare`면 예전 방식의 시간(`plainMs`, `plainPromptMs`). 전체로는 기기 모델명, iOS 버전, GPU 여부, 시작·끝의 메모리·발열·배터리, 메모리 최대값, 가장 나빴던 발열, 걸린 시간을 남긴다. 화면에는 요약 한 줄이 나온다(평균·중간값·최대 시간, 답 같음 n/60, 라벨 같음 n/60, 메모리 최대, 발열 변화, 앞 대화 미리 읽기 건수와 평균 시간, 받아들인 추측 토큰 수, `-measure-compare`면 예전 방식과의 비교, 배터리 사용).
-- 대화 중에는 판정할 때마다 `Documents/acting-log.jsonl`에 한 줄(시각, ms, 토큰 수, 결과 종류, 메모리, 발열, 배터리)을 더한다.
-- 어느 파일에도 메시지의 글이나 모델의 답은 들어가지 않는다. 파일 앱(「나의 iPhone」 > AvatarExample)에서 꺼낸다(`UIFileSharingEnabled`).
-- 측정하는 동안 채팅의 판정은 기다린다(모델은 한 번에 하나만 돈다).
-- 시뮬레이터에서도 돌지만 CPU라 시간과 확률이 기기와 다르다. 결과는 기기에서 본다.
+### 기기에서 재기 (예전 iOS 예제의 「측정」)
+폰에서 판정 시간 · 메모리 · 발열 · 배터리와 스튜디오와 같은 답을 내는지를 재는 기능이었다. iOS 예제에서 연기를 빼면서 함께 지웠다. 다시 재려면 커밋 `7836c1e`의 예제(`engine/apple/Example/Sources/Measure.swift`, 설명은 그 커밋의 이 절)를 빌드한다. 이 문서의 아이폰 판정 숫자는 그 예제로 잰 것이다.
 
 ### 모델 실행기(`ActingModel`)
 스튜디오가 모델 서버를 띄우는 `studio.sh`의 명령 `llama-server -m <모델> --reasoning off -c 4096 -np 1 -ngl 99`와 같은 조건으로 돈다(어댑터는 `--lora <어댑터>`와 같다).
@@ -363,7 +356,7 @@ func act(text: String, mine: Bool, earlier: [(mine: Bool, text: String)], arrive
 만들기와 모델 파일:
 - `engine/scripts/build-llama-apple.sh`: 고정한 커밋 하나를 GitHub에서 내려받아(처음 한 번, 네트워크 필요) `engine/build/llama.cpp`에 두고 llama.cpp의 `build-xcframework.sh`로 iOS 기기·iOS 시뮬레이터·macOS용 `engine/apple/ActingModel/llama.xcframework`를 만든다(git, cmake, Xcode 필요, 세 조각에 약 2분 40초). 이미 있으면 아무것도 하지 않는다. 프레임워크는 커밋하지 않는다. 시뮬레이터 조각은 arm64만으로 만든다(llama.cpp 스크립트의 시뮬레이터 두 줄을 고쳐서 빌드한다. 이유는 「모델로 판정하는 시간과 크기」). 그래서 인텔 맥의 시뮬레이터에서는 이 프레임워크를 링크할 수 없다. 예전 스크립트가 만든 프레임워크(시뮬레이터 조각이 arm64 + x86_64)가 있으면 다시 만든다.
 - 모델 파일은 두 개다. 베이스 `gemma4-e2b-Q6_K-p4-v82k.gguf`(2,092,592,608바이트)와 어댑터 `acting-gemma-c3e2-f16.gguf`(48 MB). 이 저장소에는 모델 파일이 없다. 앱과 스튜디오가 쓰는 모델은 tokki-models의 `output/`에 Git LFS로 모여 있고(`output/README.md`), 예제와 Swift 테스트는 `MODEL_PATH`(저장소의 `.env.local` 또는 환경 변수, 비우면 이 저장소 옆의 `../tokki-models`)의 `output/`을 읽는다. tokki-models에서 `git lfs pull`을 하지 않으면 각 파일은 130바이트 남짓한 포인터 파일일 뿐이다. 심볼릭 링크는 예제의 빌드 후 스크립트가 따라가지 않으니 진짜 파일 경로를 쓴다. 패키지는 파일 주소를 받을 뿐 내려받지 않는다.
-- 예제는 빌드할 때 두 파일이 모두 있으면 앱에 넣고(빌드 후 스크립트가 복사한다), 하나라도 없으면 모델 없이 빌드해 단어 규칙으로 돈다. 파일이 1 MB보다 작으면(LFS 포인터) 넣지 않고 tokki-models에서 `git lfs pull`을 하라는 메시지를 낸다. 파일마다 `ACTING_BASE_FILE`, `ACTING_ADAPTER_FILE`로 바꿀 수 있다(환경 변수 또는 `.env.local`, 환경 변수가 먼저. `ACTING_BASE_FILE=/nonexistent xcodebuild …`는 모델 없는 앱을 만든다). 복사할 때 수정 시각을 보존하고, 같은 크기·시각의 파일이 이미 앱에 있으면 `… already bundled`라고 하고 다시 복사하지 않아서 기기에 2 GB를 매번 다시 보내지 않는다. 예전 v5 모델 파일이 앱에 남아 있으면 지운다.
+- 지금 iOS 예제는 모델을 쓰지 않는다. 모델 파일을 앱에 넣는 빌드 후 스크립트의 예는 커밋 `7836c1e`의 `engine/apple/Example/project.yml`에 있다.
 - 아이폰용으로 빌드할 때 순서: tokki-models에서 `git lfs pull`, `engine/scripts/build-llama-apple.sh`, `engine/scripts/build-ios.sh`, `cd engine/apple/Example && xcodegen generate`, Xcode에서 타깃의 서명 팀을 고른 뒤 실행.
 - `tools/record_judge.py`로 v5 모델의 답을 다시 기록하면 같은 60개가 되지 않을 수 있다. 메시지 중 21개는 이전 폰 실험의 `build/spike-model-ios/cases.json`에서 오는데 그 파일은 저장소에 없고, 없으면 다른 60개가 뽑힌다. `--format v6`는 v5 기록의 60개를 그대로 묻는다. 서버는 `LLAMA_SERVER` 환경 변수나 `PATH`에서만 찾는다.
 - `cd engine/apple/ActingModel && swift test`는 모델 파일이 있어야 돈다. v5 모델은 `ACTING_MODEL_FILE`, Gemma 베이스와 어댑터는 `ACTING_BASE_FILE`·`ACTING_ADAPTER_FILE`, 교체 시험의 반응 이모지 어댑터는 `ACTING_REACTION_FILE`로 경로를 줄 수 있다(환경 변수 또는 저장소의 `.env.local`. 없으면 `MODEL_PATH`의 `output/`, `MODEL_PATH`도 없으면 저장소 옆 `../tokki-models/output/`). 없으면 그 모델이 필요한 시험은 건너뛰고 그렇게 알린다.
@@ -487,10 +480,10 @@ manifest의 얼굴 아이템(`faceitem` 슬롯)에는 `coversEyes`(눈을 가리
 
 **GPU가 없을 때(CPU)는 같다고 보장하지 않는다.** llama.cpp의 xcframework 빌드가 CPU에서 쓰는 계산이 서버와 달라서다. 시험은 CPU의 답을 모양(문장 수만큼의 줄, 표정 이름, 유한한 확률), 같은 요청에 같은 답, 기록과 갈라지는 자리가 기록에서도 확신이 낮은(0.75 아래) 토큰인지로만 본다. 맥 CPU에서 21개 중 21개의 답 글이 기록과 같았고 확률은 최대 0.134, 확신은 최대 0.066 달랐으며 한 문장이 0.5의 반대쪽으로 갔다(0.4753 → 0.5145). iPhone 16 시뮬레이터(iOS 18.0)에서는 21개 중 20개가 같았고(한 답은 기록에서 확신이 낮았던 자리에서 다른 단계 숫자를 골랐다) 두 문장이 반대쪽으로 갔다(0.5327 → 0.4816, 0.4753 → 0.5089). 시뮬레이터 조각을 arm64만으로 만든 뒤(NEON 계산, iPhone 18 Pro 시뮬레이터, iOS 27.0)에도 21개 중 20개가 같았고(다른 한 답이 기록의 확신 0.515인 자리에서 갈라졌다) 확률은 최대 0.076, 확신은 최대 0.063 달랐으며 한 문장이 반대쪽으로 갔다(0.4753 → 0.5026). 시뮬레이터에서는 기록과의 비교를 건너뛰고 그렇게 알린다.
 
-**iOS 예제 시뮬레이터 실행** (iPhone 15 Pro, iOS 17.5, CPU): `-autodemo`로 샘플 메시지 4개를 모델이 판정해 모두 연기하고, 유해 표현 샘플은 `blocked sexual`로 가려져 연기되지 않았다. 시작할 때 `context ok`가 찍힌다(앞 대화의 `mine`을 보낸 쪽 기준으로 만드는 함수를 나와 상대 두 쪽으로 자체 점검한 것). 시험용 인자 `-inject-unfinished`, `-inject-too-long`을 주면 두 번째로 묻는 판정이 끝나지 않은 답, 너무 긴 요청으로 실패한 것처럼 처리되어 `judge 0 ms (error unfinished)`, `judge 0 ms (error too long)`이 찍히고 그 메시지는 연기되지 않으며 뒤의 메시지는 정상으로 연기된다. 화면을 떠났다 돌아오는 실행에서는 `judge paused (background)`, `judge resumed`가 찍히고 멈춘 메시지가 뒤의 메시지보다 먼저 연기됐다. 모델이 없는 빌드와 `-autodemo-rules`는 단어 규칙으로 돈다. 정상 실행에 오류 줄은 없었다. 시뮬레이터는 흐름만 증명한다.
+**예전 iOS 예제(커밋 `7836c1e`) 시뮬레이터 실행** (iPhone 15 Pro, iOS 17.5, CPU): `-autodemo`로 샘플 메시지 4개를 모델이 판정해 모두 연기하고, 유해 표현 샘플은 `blocked sexual`로 가려져 연기되지 않았다. 시작할 때 `context ok`가 찍힌다(앞 대화의 `mine`을 보낸 쪽 기준으로 만드는 함수를 나와 상대 두 쪽으로 자체 점검한 것). 시험용 인자 `-inject-unfinished`, `-inject-too-long`을 주면 두 번째로 묻는 판정이 끝나지 않은 답, 너무 긴 요청으로 실패한 것처럼 처리되어 `judge 0 ms (error unfinished)`, `judge 0 ms (error too long)`이 찍히고 그 메시지는 연기되지 않으며 뒤의 메시지는 정상으로 연기된다. 화면을 떠났다 돌아오는 실행에서는 `judge paused (background)`, `judge resumed`가 찍히고 멈춘 메시지가 뒤의 메시지보다 먼저 연기됐다. 모델이 없는 빌드와 `-autodemo-rules`는 단어 규칙으로 돈다. 정상 실행에 오류 줄은 없었다. 시뮬레이터는 흐름만 증명한다.
 
 ### 시험 돌리기
-- 모델 판정: `cd engine && cargo test`(엔진과 바인딩, 모델 없이), `cd engine/apple/ActingModel && swift test`(모델 파일이 있어야 하고 맥의 GPU에서 「Swift 패키지를 기록과 비교」의 표가 나온다), 예제는 실행 인자 `-autodemo`, `-autodemo-rules`로 돌린다. 시뮬레이터에서 `xcodebuild test`를 스크립트로 돌릴 때는 `-collect-test-diagnostics never`를 준다.
+- 모델 판정: `cd engine && cargo test`(엔진과 바인딩, 모델 없이), `cd engine/apple/ActingModel && swift test`(모델 파일이 있어야 하고 맥의 GPU에서 「Swift 패키지를 기록과 비교」의 표가 나온다). 시뮬레이터에서 `xcodebuild test`를 스크립트로 돌릴 때는 `-collect-test-diagnostics never`를 준다.
 - `cd engine && cargo test`: 기본 시험 전부(이미 빌드한 상태에서 약 1분 37초, 처음 빌드 시간은 빼고 `time`으로 잰 값이고, 그 가운데 `chat` 시험 파일은 디버그 빌드에서 약 32초). 오래 걸리는 것은 `#[ignore]`로 빠져 있다: `cargo test --release -p avatar-engine --test chat -- --ignored --skip how_long`(이어 붙이기를 모든 프레임에서 확인, 약 189초), `--test planner_plans -- --ignored --nocapture`와 `--test chat -- --ignored how_long --nocapture`(시간 재기), `--test whole -- --ignored --nocapture`(전체 묶음).
 - `.venv/bin/python -m pytest tests/test_engine_bundle.py`: 묶음 내보내기와 기준 파일(파이썬 쪽).
 - `engine/scripts/build-web.sh` 뒤 `node engine/web/test/parity.mjs`: 웹이 맥과 같은 자세·연기 순간·계획을 내는지. 맥의 기준(`engine/fixtures/out/native/`)은 `cargo test`가 쓰니 `cargo test`를 먼저 돌린다.
@@ -499,9 +492,9 @@ manifest의 얼굴 아이템(`faceitem` 슬롯)에는 `coversEyes`(눈을 가리
 - GPU: `cd engine && cargo test --release --features gpu -p avatar-engine --test gpu_render -- --nocapture`(기준 그림·CPU 그림과 비교, 그림은 `engine/fixtures/out/gpu/`), `cargo test --release -p avatar-ffi --features gpu --test gpu`(맥의 `CAMetalLayer`에 그리기, 오류). Metal·Vulkan이 없는 기계에서는 건너뛴다고 출력한다. 그리기(`draw.rs`, `gpu.rs`)를 고치면 둘 다 돌린다.
 
 ## 예제
-세 앱 모두 두 아바타(왼쪽 상대, 오른쪽 나)가 있고, 글을 쓰고 「상대로 보내기」「나로 보내기」를 누르면 두 아바타가 연기한다. 계획은 기기에서 만든다.
+iOS 예제는 모션을 시험하는 앱이다(「iOS 예제 (모션 시험)」). 아래는 웹과 Android 예제의 설명이다. 두 앱 모두 두 아바타(왼쪽 상대, 오른쪽 나)가 있고, 글을 쓰고 「상대로 보내기」「나로 보내기」를 누르면 두 아바타가 연기한다. 계획은 기기에서 만든다.
 - 말풍선: 지금 말하는 대사(엔진의 `lines()`가 준 글이라 대괄호 태그가 빠져 있다. 「한꺼번에 표시」가 꺼져 있으면 말한 글자 수까지), 지난 메시지 몇 개(사용자가 친 그대로), 입력창, 오류(엔진의 오류 메시지만 보이고 쓴 글은 보이지 않는다), 샘플 선택과 「다시」 버튼, 「한꺼번에 표시」, 상태줄(계획 N ms · 그리기 N ms, 두 명).
-- 샘플을 고르면 새 대화가 열려 그 대화의 글을 도착 시각 없이 계획하고 처음부터 재생한다(스튜디오 채팅 탭의 같은 대화와 나란히 볼 수 있다). 「다시」는 고른 샘플을 새 대화로 처음부터 다시 재생한다. 고른 샘플이 없으면 웹과 iOS에서는 버튼이 꺼져 있고, Android에서는 켜져 있되 아무 일도 하지 않는다. 샘플 목록의 빈 칸(「샘플 고르기」, Android는 「샘플」)을 고르면 웹과 iOS는 빈 대화를 열고, Android는 아무것도 바꾸지 않아서 그 뒤 「다시」는 앞서 고른 샘플을 다시 재생한다. 샘플 글은 `chat_samples.json`에서 온다. 「한꺼번에 표시」를 바꾸면 새 빈 대화가 열린다. Android 예제는 빈 대화에서 시작하고(샘플 목록의 첫 칸은 빈 「샘플」), 키보드는 보내기를 누르면 닫히며, 세로 화면으로 고정이다.
+- 샘플을 고르면 새 대화가 열려 그 대화의 글을 도착 시각 없이 계획하고 처음부터 재생한다(스튜디오 채팅 탭의 같은 대화와 나란히 볼 수 있다). 「다시」는 고른 샘플을 새 대화로 처음부터 다시 재생한다. 고른 샘플이 없으면 웹에서는 버튼이 꺼져 있고, Android에서는 켜져 있되 아무 일도 하지 않는다. 샘플 목록의 빈 칸(「샘플 고르기」, Android는 「샘플」)을 고르면 웹과 iOS는 빈 대화를 열고, Android는 아무것도 바꾸지 않아서 그 뒤 「다시」는 앞서 고른 샘플을 다시 재생한다. 샘플 글은 `chat_samples.json`에서 온다. 「한꺼번에 표시」를 바꾸면 새 빈 대화가 열린다. Android 예제는 빈 대화에서 시작하고(샘플 목록의 첫 칸은 빈 「샘플」), 키보드는 보내기를 누르면 닫히며, 세로 화면으로 고정이다.
 - 메시지를 보낼 때마다 계획하고 0.2초 섞어 갈아타며, 30초마다 다시 계획한다(눈에 보이는 변화는 없다). 이 계획 시간에는 `say`가 들어 있다.
 - 오류 종류에 따라 입력창이 다르다. `Refused`면 글을 입력창에 남기고 오류 메시지를 보여 준다. 메시지는 대화에 들어갔는데 그 뒤 계획 만들기나 갈아타기가 실패하면 메시지는 목록에 보이고 입력창은 비우며 오류를 보여 준다. 그 메시지는 다음에 성공하는 계획부터 연기된다(예제는 30초마다 다시 계획한다).
 - 예제의 시계는 프레임마다 흐른 시간을 더한 값이고 한 프레임의 증가분은 0.1초로 자른다. 앱이 백그라운드에 있던 시간은 시계에 들어가지 않는다.
@@ -510,35 +503,19 @@ manifest의 얼굴 아이템(`faceitem` 슬롯)에는 `coversEyes`(눈을 가리
 | | 만들고 실행 | 직접 입력 없이 확인하는 스위치(autodemo) |
 |---|---|---|
 | 웹 | `engine/scripts/build-web.sh`, `engine/scripts/serve-web.sh`가 `bundle`과 `chat_samples.json`을 링크로 내준다(커밋하지 않는다) | 주소에 `?autodemo=1`: 첫 샘플의 글을 첫 메시지는 0초에, 이어서 2초 간격으로 보내고 마지막 메시지 35초 뒤 `autodemo done`. 콘솔 접두사 `[avatar]` |
-| iOS | 순서대로: `engine/scripts/fixtures.sh`, `engine/scripts/build-llama-apple.sh`(없으면 `ActingModel` 패키지를 풀 수 없어 빌드가 실패한다), `engine/scripts/build-ios.sh`, 모델을 앱에 넣으려면 옆 저장소 tokki-models에서 `git lfs pull`(모델 파일 두 개, 「만들기와 모델 파일」), `cd engine/apple/Example && xcodegen generate`, Xcode에서 서명 팀을 골라 실행. `project.yml`이 `chat_samples.json`을 앱 자원으로 넣는다 | 실행 인자 `-autodemo` (예: `xcrun simctl launch --console-pty booted dev.avatar.AvatarExample -autodemo`). Xcode 콘솔에 `plan … ms`, `frame ms … (two avatars)` |
+| iOS | 순서대로: `engine/scripts/example-bundle.sh`(이 맥의 지금 카탈로그 전체, v2 옷, 모션 이름, 다른 버전은 `AVATAR_CATALOG_DIR=catalogs/<버전>`), `engine/scripts/build-ios.sh`, `cd engine/apple/Example && xcodegen generate`, Xcode에서 서명 팀을 골라 실행 | 실행 인자 `-check-dress` (「iOS 예제 (모션 시험)」) |
 | Android | `engine/scripts/build-android.sh`가 묶음과 `chat_samples.json`을 앱 assets로 복사한다. `cd engine/android && ./gradlew assembleDebug` | 인텐트 `--ez autodemo true` (예: `adb shell am start -n dev.avatar.example/.MainActivity --ez autodemo true`). `adb logcat -s avatar` |
 
 - 메시지마다 `plan … ms`, 1초마다 프레임 시간, 30초 재계획 줄이 로그에 찍힌다.
 - 웹 예제의 대화 로직(시계, 재계획, 핸들 해제)은 화면과 분리한 `engine/web/session.js`에 있고 `example_smoke.mjs`가 같은 코드를 가짜 시계로 돌린다.
 - 예제의 두 아바타 조합은 앱 코드의 상수다. 예전에는 샘플 계획 목록(`performances/index.json`)에서 읽었다.
 
-### iOS 예제의 모델 판정
-- 시작할 때 모델 파일이 앱 안에 있으면 백그라운드에서 읽는다(상태줄 「모델 읽는 중」). 읽는 동안과 모델이 없을 때는 단어 규칙으로 연기한다. 모델이 준비되면 「모델로 판정」 스위치를 켤 수 있다. 스위치 아래에는 「끄면 유해 표현을 거르지 않음」이라고 적혀 있다.
-- 메시지는 보내자마자 판정 줄에 서고(목록에 흐리게 보인다), 판정이 끝나면 연기한다. 걸러진 메시지는 「가려진 메시지」로 보이고, 답을 살펴볼 수 없었던 메시지(`judgeRead`가 던짐, 답이 끝나지 않음, 요청이 너무 길거나 NUL 문자가 있음)는 오류 표시와 함께 연기하지 않는다. 앞 대화는 메시지를 보낸 쪽 기준으로 만든다(상대로 보낸 메시지에서는 내 메시지가 「상대 쪽」이다). 스위치를 끄고 보낸 메시지는 같은 줄을 지나지만 모델 없이 규칙으로 간다. 스위치를 끈 뒤에도 켜고 보낸 메시지는 모델이 판정한다. 판정 요청이 거절되면(글이 길다 등) 입력창에 글을 남기고 엔진의 메시지를 보여 준다.
-- 상태줄은 `모델 · 판정 N ms · 계획 N ms · 그리기 N ms (두 명)` 또는 `규칙 · …`이다. 판정 시간 옆의 계획 시간에는 `say`가 들어 있다. 메시지마다 로그 한 줄이 찍힌다: `judge N ms (tokens N, model|rule) plan N ms (message N, at N s)`. 가려진 메시지는 `judge N ms (tokens N, blocked <분류>) not said`로 계획 부분 없이 찍히고, 기기에서 모델의 생성이 요청이 너무 길거나 잘못된 것이 아닌 다른 이유로 실패해 규칙으로 간 메시지는 `rule (model failed)`, 연기하지 않은 메시지는 `judge N ms (error unfinished|too long|invalid|Refused|Engine)`로 찍힌다. `labels: …` 줄은 연기한 메시지(단어 규칙으로 연기했으면 `rule`)와 가려진 메시지(`blocked <분류>`)의 판정 줄 바로 아래에 찍히고, 연기하지 않은 메시지(오류 줄)에는 없다. 같은 내용이 말풍선 아래에도 작게 보인다. 문장마다 `표정[/의도]/세기`, 확신이 있으면 소수 둘째 자리까지, `hold`, 숨긴 감정 `hidden <감정>@<문장 번호>`, 가려졌으면 `blocked <분류>`, 규칙이면 `rule`이다(예: `joy/0.7 1.00, joy/ask/0.4 0.93`). 글과 모델의 답 글은 싣지 않고 라벨 이름만 싣는다. 폰의 판정을 스튜디오와 견주는 방법이 이 줄이다. 같은 글을 같은 앞 대화로 스튜디오 채팅 탭에 넣고 라벨을 비교한다. 세기는 모델의 1~3 단계가 엔진을 거쳐 바뀐 값이다.
-- 샘플을 고르면 「모델로 판정」이 꺼져 있을 때는 지금처럼 한꺼번에 계획하고, 켜져 있으면 빈 대화를 열고 샘플의 메시지를 2초 간격으로 보내 모델로 판정한다.
-- 실행 인자: `-autodemo`는 첫 샘플의 메시지를 모델로 판정해 2초 간격으로 보내고, 이어서 모델이 가리는 것이 확실한 샘플 하나를 보내 가려지고 연기되지 않는지 로그(`autodemo: the harmful sample was blocked and not said`)로 보여 준 뒤 35초 기다려 `autodemo done`을 찍는다. `-autodemo-rules`는 스위치를 끈 같은 시연(유해 표현 샘플 없음)이다. 두 시연은 시작할 때 앞 대화를 만드는 함수를 자체 점검해 `context ok`를 찍는다. 시험용 인자 `-inject-unfinished`와 `-inject-too-long`은 시연에서 두 번째로 모델에게 묻는 메시지가 끝나지 않은 답, 너무 긴 요청으로 실패한 것처럼 만든다(시뮬레이터에서는 실제 메시지로 이 길에 닿을 수 없다). 시뮬레이터 실행 예: `xcrun simctl launch --console-pty booted dev.avatar.AvatarExample -autodemo`.
-- 모델을 읽다 실패했을 때(예: 실행 직후 앱을 떠남) 앱으로 돌아오면 한 번 다시 읽는다. 이 재시도는 실패를 만들 방법이 없어서 돌려 보지 못했다.
-
-### 사용자가 아이폰에서 해 볼 것
-폰에서 잰 것은 하나도 없다. 다음은 소유자가 아이폰에서 해 볼 일이다.
-1. 빌드 전에 옆 저장소 tokki-models에서 `git lfs pull`을 한다(모델 파일이 거기 `output/`에 Git LFS로 있어서, 하지 않으면 스크립트가 포인터 파일이라며 앱에 넣지 않는다. 「만들기와 모델 파일」). `engine/scripts/build-llama-apple.sh`, `engine/scripts/build-ios.sh`, `xcodegen generate`를 돌린 뒤 Xcode에서 타깃의 서명 팀을 고른다. 앱이 아이폰에서 뜨고 모델을 찾는지 본다: 콘솔에 `model loaded in N s (gpu)`, 상태줄에 `모델 · 판정 …`. 앱 안의 모델 복사는 코드 서명이 걸리므로 시뮬레이터용으로만 돌려 보았고 기기 빌드에서는 확인하지 못했다. 모델이 없다고 나오면 빌드 로그에서 `acting model bundled`를 찾는다. 두 번째 빌드가 빠른지도 본다(`acting model already bundled`가 찍히고 Xcode가 1.3 GB를 다시 보내지 않는다).
-2. 앱을 켜면 상태줄이 「모델 읽는 중」에서 `모델 · 판정 N ms · …`로 바뀐다. 읽는 시간은 두 번째 실행부터 0.3~2초 정도로 예상한다. 실행 직후 읽기가 실패했으면 앱을 한 번 떠났다 돌아오면 다시 읽는다.
-3. 메시지를 보낸다. 콘솔에 메시지마다 `judge N ms`가 찍히고, GPU에서는 0.15~0.3초 정도로 예상한다. 메시지는 연기될 때까지 목록에 흐리게 보인다. 말풍선 아래에 판정의 `labels:` 줄이 작게 보인다. 같은 글과 같은 앞 대화를 스튜디오 채팅 탭에 넣었을 때의 라벨과 견준다.
-4. 「상대로 보내기」로 메시지를 보낸 뒤 이어서 보낸다. 모델에게 가는 앞 대화는 보낸 쪽 기준이다. 스튜디오에서 같은 보낸 쪽으로 넣었을 때의 `labels:`와 견준다.
-5. 단어 규칙과 달리 연기될 만한 메시지를 「모델로 판정」을 끄고 켜서 비교한다: 슬픈 말 뒤의 「아 진짜 괜찮아ㅋㅋ」(걱정 위에 웃음), 「고마워... 근데 좀 서운했어」(고마움 뒤에 서운함), 「와 대박 합격했어!!!」(기쁨, 세기는 느낌표와 판정의 단계).
-6. 자동 시연이 보내는 유해 표현 샘플(소스의 `autodemoHarmfulText`, 기록한 답 60개 가운데 하나)을 직접 보내 목록에 「가려진 메시지」로 보이고 아바타가 연기하지 않는지 본다. 스위치를 끄면(「끄면 유해 표현을 거르지 않음」) 같은 글을 규칙이 연기한다. 이모지 2,000개쯤의 아주 긴 메시지는 오류 표시가 붙고 연기되지 않으며 콘솔에 `error too long`이 찍혀야 한다.
-7. 스위치를 껐다 켠다(읽는 중이거나 모델이 없으면 스위치를 누를 수 없다). 켜고 보낸 메시지는 대기 중에 스위치를 꺼도 모델이 판정한다.
-8. 스위치를 켜고 샘플을 고르면 메시지가 2초 간격으로 판정되어 온다. 판정 중에 다른 샘플을 고르면 앞의 것이 멈춘다.
-9. 메시지를 보내고 판정 중에 홈 화면으로 나갔다 돌아온다. 돌아온 뒤 그 메시지가 연기되는지(콘솔 `judge paused (background)`, `judge resumed`), 충돌이나 Metal 오류가 없는지 본다. 이 GPU 동작은 기기에서 확인하지 못했다.
-10. 한글 입력: 「안녕」을 치고 보내기를 바로 눌러 메시지가 「안녕」인지 본다. 2,000자를 넘는 글은 입력창에 남고 엔진의 메시지가 보여야 한다.
-11. 메모리: 모델을 읽은 뒤 기기에서의 메모리 사용량(Xcode의 메모리 그래프)을 본다. 맥에서는 읽은 뒤 약 330 MB(GPU)였다.
-12. 같은 글 서너 개를 스튜디오 채팅 탭(모델을 켠 상태)에 넣었을 때와 아이폰에서 보낼 때 연기가 같은지 눈으로 보고 `labels:` 줄로도 견준다. 문장 수, 표정, 의도, 세기, 확신이 같아야 한다. 확신이 0.5 근처인 문장은 아이폰 GPU에 따라 다른 쪽으로 갈 수 있다.
+### iOS 예제 (모션 시험)
+- 아바타 하나로 스튜디오의 모션을 튼다. 「모션」에는 스튜디오와 같은 이름과 묶음으로 v2 61개(동작 · 감정 · 운동 · 춤 · 시험 샘플), v1 37개가 나온다(`build/example/motions.json`). 고른 모션을 되풀이하고, 「모두 이어서」는 목록을 차례로 튼다. 디자이너가 v2로 만든 모션은 `kit.json`에 없어서 나오지 않는다.
+- 「아이템」에서 조합을 바꾼다(착용 규칙은 tokki-reactive의 `applySelection`과 같다: `Wardrobe.picking`). 바꿀 때마다 새 엔진에 v2 옷을 입혀 재생하던 모션을 그 시각에서 잇는다.
+- v2 파일이 없는 옷은 주황 글씨로 나온다. 상의 · 하의 · 신발은 스튜디오의 샘플 옷으로 그려지고, 스페셜 `spitem004`는 v1로 남아 v1 모션이 나온다. GPU로 그리고, 「CPU」를 켜면 CPU로 그린다.
+- 실행 인자 `-check-dress`: 화면의 목록에 있는 모션을 모두 틀어 보고, 모든 아이템과 랜덤 조합 60개를 v2로 입혀 모션을 튼다(옷과 랜덤 조합은 모든 모션, 나머지 아이템은 6개). 오류 · 빈 그림 · 끝나고 쉬는 자세로 돌아오지 않는 것을 `WRONG`으로 찍고, 앱의 Documents에 `dress_*.txt`와 그림 `dress_check/*.png`를 남긴다. 빌드할 때 `SWIFT_OPTIMIZATION_LEVEL=-O`를 주면 약 20초다(픽셀을 비교하므로 안 주면 느리다).
+- 대화 · 연기 모델 판정 · 측정 · 다시 보기가 있던 두 아바타 예제는 커밋 `7836c1e`에 있다.
 
 ## 잰 숫자
 측정은 모두 이 개발 맥(애플 실리콘)에서 했다. 맥 release 빌드, iOS 시뮬레이터, Android 에뮬레이터이고 **계획 만들기와 대화에 대한 측정 가운데 실기기(폰)에서 잰 것은 하나도 없다.** 실기기 숫자는 연기 계획 만들기를 넣기 전에 아이폰 14 Pro에서 한 아바타로 잰 프레임 시간 하나뿐이다(약 2.2 ms). 시뮬레이터와 에뮬레이터는 맥의 CPU로 돌아서 폰과 다르다. 실기기, Android 기기, 브라우저는 예제 앱에서 직접 잰다.
@@ -603,7 +580,7 @@ manifest의 얼굴 아이템(`faceitem` 슬롯)에는 `coversEyes`(눈을 가리
 
 이전 실험(폰에서 따로 한 측정): iPhone 14 Pro의 GPU에서 다른 llama.cpp 버전(`36a7391`)으로 같은 모델을 돌렸을 때 메시지당 약 0.8초였고, 그 21개 메시지의 답 글이 맥과 같았다. 확률은 비교하지 않았다.
 
-iOS 예제의 「측정」으로 잰 값(iPhone 14 Pro, GPU, 기록한 메시지 60개를 쉬지 않고):
+예전 iOS 예제의 「측정」으로 잰 값(iPhone 14 Pro, GPU, 기록한 메시지 60개를 쉬지 않고):
 
 | 모델 | 조건 | 평균 / 중간값 / p90 / 최대 | 서버와 같은 답 / 판정 | 앱 메모리 최대 | 발열 |
 |---|---|---|---|---|---|
@@ -692,7 +669,7 @@ CPU 그리기(`renderInto`)를 그대로 두고, Metal이 되는 iOS 기기에�
 | 앱 실행 파일 크기 | GPU를 넣으면 4.37 MB → 9.59 MB(+5.2 MB, wgpu와 셰이더 번역기). Release, arm64 기기용, 서명 없이 | `xcodebuild -configuration Release` |
 
 **CPU로 그리는 경우를 확인한 방법**:
-- Metal이 없는 기기에서는 `GpuContext()`가 던진다. 이 경로는 GPU 기능 없이 만든 엔진(`build-ios.sh`에서 `--features gpu`를 뺀 것)으로 그대로 재현된다. 이 엔진으로 예제의 `-autodemo-rules`를 돌리면 처음부터 끝까지 CPU로 그리고(49초, GPU 프레임 0), 스위치가 잠기며, 상태줄에 이유가 나온다. Swift 패키지 시험은 Metal 시험만 건너뛰고 나머지 6개가 통과한다.
+- Metal이 없는 기기에서는 `GpuContext()`가 던진다. 이 경로는 GPU 기능 없이 만든 엔진(`build-ios.sh`에서 `--features gpu`를 뺀 것)으로 그대로 재현된다. 이 엔진으로 예전 예제(커밋 `7836c1e`)의 `-autodemo-rules`를 돌리면 처음부터 끝까지 CPU로 그리고(49초, GPU 프레임 0), 스위치가 잠기며, 상태줄에 이유가 나온다. Swift 패키지 시험은 Metal 시험만 건너뛰고 나머지 6개가 통과한다.
 - 중간에 실패하는 경우는 `-inject-gpu-failure`로 본다. iOS 27.0과 26.5 시뮬레이터에서 확인했다.
 - 실기기는 iPhone 14 Pro(iOS 26.7.1)에서 GPU, 실패 시 CPU, GPU 없는 엔진을 모두 돌렸다(아래 표).
 - iOS 16.4는 돌려 보지 못했다. Xcode 27은 iOS 26.0보다 낮은 시뮬레이터를 받을 수 없다(`xcodebuild -downloadPlatform iOS -buildVersion 16.4`, 17.0, 17.5, 18.0, 18.5 모두 「not available for download」). iOS 16·17을 쓰는 기기도 없다. iOS 16 이상이 도는 기기는 모두 Metal이 있으므로 「Metal 없는 기기」는 실제로 없다. 그 경로(`GpuContext()`가 던짐)는 GPU 없는 엔진으로 실기기에서 돌렸다. 대신 기기용 Release 빌드의 최소 버전이 16.4(`vtool`)인지 보고, 앱이 강하게 링크하는 Apple 심볼이 모두 iOS 10 이전부터 있는 것인지 봤다(`CAMetalLayer`, `MTLCreateSystemDefaultDevice`, CoreGraphics 색 공간 상수, `dyld_info -imports`). 그 밖의 새 API는 실행 중에 버전을 확인하고 부른다.
@@ -715,9 +692,9 @@ CPU 그리기(`renderInto`)를 그대로 두고, Metal이 되는 iOS 기기에�
 | GPU | 8 | 11.7 / 28.4 ms | 4번 (프레임이 빠짐) | 498~1098 / 750~783 / 845~978 ms |
 | CPU | 7 | 4.0 / 5.3 ms | 0 | 472~476 / 714~762 / 807~810 ms |
 
-모델과 그리기가 같은 GPU를 다투면서 프레임이 빠지고 판정도 5~20% 느려졌다. 그래서 **판정 모델이 GPU에서 도는 동안(판정, 「측정」)은 CPU로 그린다.** 예제는 GPU 화면에서 그동안 CPU 그림을 레이어 위에 덮고, 모델이 끝난 뒤 GPU 프레임이 두 번 보이면 걷는다. 레이어는 새 프레임을 보여 주기까지 한 프레임이 걸리기 때문이다. CPU는 GPU 화면일 때 레이어와 같은 크기로 그려서, 바뀌는 순간 선명도가 달라 보이지 않는다. 판정 기록의 `drawing`은 판정 중에 실제로 그린 쪽이고 `screen`은 평소에 그리는 쪽이다. 시뮬레이터는 모델을 CPU로 돌리므로 이 규칙이 켜지지 않는다. `-model-shares-gpu`를 주면 켜서 볼 수 있다.
+모델과 그리기가 같은 GPU를 다투면서 프레임이 빠지고 판정도 5~20% 느려졌다. 그래서 **판정 모델이 GPU에서 도는 동안(판정, 「측정」)은 CPU로 그린다.** 예전 예제(커밋 `7836c1e`)는 GPU 화면에서 그동안 CPU 그림을 레이어 위에 덮고, 모델이 끝난 뒤 GPU 프레임이 두 번 보이면 걷는다. 레이어는 새 프레임을 보여 주기까지 한 프레임이 걸리기 때문이다. CPU는 GPU 화면일 때 레이어와 같은 크기로 그려서, 바뀌는 순간 선명도가 달라 보이지 않는다. 판정 기록의 `drawing`은 판정 중에 실제로 그린 쪽이고 `screen`은 평소에 그리는 쪽이다. 시뮬레이터는 모델을 CPU로 돌리므로 이 규칙이 켜지지 않는다. `-model-shares-gpu`를 주면 켜서 볼 수 있다.
 
-예제의 실행 인자: `-model-shares-gpu`(시뮬레이터에서도 판정 중 CPU로 그리기를 켠다), `-draw-cpu`(「CPU로 그리기」를 켜고 시작), `-inject-gpu-failure`(3초에 GPU가 실패한 것처럼 처리해 CPU로 넘어가는지 본다), `-flip-drawing`(스위치를 1.5초 간격으로, 일부는 30 ms 간격으로 8번 뒤집는다. Metal 뷰를 거듭 새로 만들어도 surface가 자기 레이어에 붙는지 본다).
+예전 예제(커밋 `7836c1e`)의 실행 인자: `-model-shares-gpu`(시뮬레이터에서도 판정 중 CPU로 그리기를 켠다), `-draw-cpu`(「CPU로 그리기」를 켜고 시작), `-inject-gpu-failure`(3초에 GPU가 실패한 것처럼 처리해 CPU로 넘어가는지 본다), `-flip-drawing`(스위치를 1.5초 간격으로, 일부는 30 ms 간격으로 8번 뒤집는다. Metal 뷰를 거듭 새로 만들어도 surface가 자기 레이어에 붙는지 본다).
 
 ## 모바일에서 프레임 받기
 매 프레임 그릴 때는 `renderInto(address, length, width, height)`를 쓴다. 앱이 한 번 잡아 둔 메모리에 엔진이 바로 그린다. 복사가 없고 프레임마다 새로 잡는 메모리도 없다.
@@ -761,7 +738,7 @@ CPU 그리기(`renderInto`)를 그대로 두고, Metal이 되는 iOS 기기에�
 - 사용자가 친 대괄호는 태그로 읽힌다(스튜디오와 같다). 읽을 수 없는 태그가 든 메시지는 거절되고, 읽을 수 있는 태그는 글에서 빠진다. 대괄호를 그냥 글자로 보여야 하는지는 정해지지 않았다. 앱이 정해야 하고, 엔진을 바꿀지도 결정할 일이다.
 - 스튜디오(파이썬)는 문장을 줄여 연기하는데 그 문장에 말할 음절이 하나도 없으면 오류를 낸다(`pipeline/acting.py` 1862행, `IndexError`). 예를 들어 온점 뒤에 ㅠ가 30개 이상 이어진 글, 긴 글 끝의 계좌번호, 엔진이 음절로 세지 않는 글자로만 된 긴 문장(일본어·중국어·러시아어 70자 안팎 이상)이다. 엔진은 이런 메시지를 거절하지 않고 연기한다. 그 문장은 줄여 연기하는 몫의 시간만큼 입을 다문 채 지나간다. 스튜디오의 파이썬을 고칠지는 결정할 일이다.
 - 깜빡임을 정하는 문턱 일부는 `powf`로 계산한다(문장 끝의 깜빡임 확률 등). 다른 플랫폼의 수학 라이브러리에서는 이론상 깜빡임 하나가 달라질 수 있다. 맥과 웹은 도착 시각 없이 `now = 0`에서 계획한 대화 33개의 계획 숫자 137,492개가 비트까지 같았고, 달라진 것은 보지 못했다. iOS·Android의 계획은 맥과 비교하지 않았다.
-- 모델 판정은 iOS 예제에서만 돈다. 엔진 코어는 모델을 돌리지 않고, Android와 웹에는 모델 실행기가 없다. 판정은 앱이 `labelsJson`으로 넘긴다.
+- 모델 판정을 하는 예제는 예전 iOS 예제(커밋 `7836c1e`)뿐이다. 엔진 코어는 모델을 돌리지 않고, Android와 웹에는 모델 실행기가 없다. 판정은 앱이 `labelsJson`으로 넘긴다.
 - 모델로 판정하는 일에서 소유자가 알아야 하거나 정할 것:
   - 시뮬레이터의 판정은 GPU보다 느리고(메시지당 0.5초쯤, 맥 GPU는 0.17초) 스튜디오와 다를 수 있다. CPU 계산이 달라서 확신이 최대 0.07쯤 다르고, 0.5 근처의 문장은 다른 쪽으로 가며, 드물게 답의 단계 숫자까지 다르다. 시뮬레이터는 흐름이 도는지만 증명하고 문장을 얼마나 세게 연기하는지는 기기가 보여 준다.
   - 확신이 문턱(`FACE_MIN_P`, 0.5) 근처인 문장은 기기의 GPU에 따라 문턱의 다른 쪽으로 갈 수 있다. 맥 GPU는 기록한 답 60개와 비트까지 같았지만 아이폰의 GPU 답은 스튜디오와 비교하지 않았다. 폰의 `labels:` 줄을 같은 글의 스튜디오 라벨과 견주는 것이 그 방법이다.
@@ -771,12 +748,10 @@ CPU 그리기(`renderInto`)를 그대로 두고, Metal이 되는 iOS 기기에�
   - v4 형식에는 듣는 쪽 반응이 없어서 모델로 판정한 대화의 듣는 쪽은 단어 규칙의 반응만 쓴다.
   - 모델이 없거나 읽는 중이거나 실패했거나 스위치를 끄면 유해 표현을 거르지 않는다(스튜디오가 모델 없이 도는 것과 같다). 소유자가 정한 정책이고, 반대로 모델이 없을 때 모든 메시지를 가리게 바꿀 수 있다.
   - 답에 유해 표현 줄이 있으면 형식이 깨졌어도 가린다. 스튜디오의 파이썬보다 엄격하다. 모델이 그 줄을 이상하게 쓰면 무해한 메시지가 가려질 수 있다.
-  - 엔진은 모델 실행기에 줄 큰 토큰 예산 `runTokens`를 요청에 담아 주고, 모델 패키지는 답이 예산에서 잘렸는지를 `Generated.finished`로 알려 준다. 끝나지 않은 답의 메시지를 연기하지 않는 것은 앱이 할 일이다. 예제는 그렇게 한다. `runTokens` 대신 `maxTokens`를 쓰거나 `finished`를 보지 않는 앱에는 스튜디오와 같은 구멍이 있다. 스튜디오의 파이썬은 `12 + 8 × 문장 수`토큰에서 답을 자르고, 잘린 답의 분류 줄이 중간에서 끊기면 유해한 메시지를 연기할 수 있다(토큰을 세서 찾은 구멍이고 실제 메시지로 재현하지는 못했다). 이 예산(`pipeline/chat_classify.py`), 처리하지 않은 `exp` 오버플로, 숫자로 읽을 수 없는 문자의 `int()` 오류는 스튜디오에서 모두 단어 규칙으로 끝난다. 파이썬을 고칠지는 소유자가 정한다.
+  - 엔진은 모델 실행기에 줄 큰 토큰 예산 `runTokens`를 요청에 담아 주고, 모델 패키지는 답이 예산에서 잘렸는지를 `Generated.finished`로 알려 준다. 끝나지 않은 답의 메시지를 연기하지 않는 것은 앱이 할 일이다. 예전 iOS 예제(커밋 `7836c1e`)가 그렇게 한다. `runTokens` 대신 `maxTokens`를 쓰거나 `finished`를 보지 않는 앱에는 스튜디오와 같은 구멍이 있다. 스튜디오의 파이썬은 `12 + 8 × 문장 수`토큰에서 답을 자르고, 잘린 답의 분류 줄이 중간에서 끊기면 유해한 메시지를 연기할 수 있다(토큰을 세서 찾은 구멍이고 실제 메시지로 재현하지는 못했다). 이 예산(`pipeline/chat_classify.py`), 처리하지 않은 `exp` 오버플로, 숫자로 읽을 수 없는 문자의 `int()` 오류는 스튜디오에서 모두 단어 규칙으로 끝난다. 파이썬을 고칠지는 소유자가 정한다.
   - 한 메시지는 문장 8개까지만 판정하고 그 뒤의 문장은 모델에게 묻지 않는다(파이썬과 같다).
   - 이모지 2,000개처럼 아주 긴 메시지는 모델의 컨텍스트에 들어가지 않아 연기되지 않는다. 그 메시지가 앞 대화의 마지막 3개에 있는 동안 다음 메시지들도 같은 이유로 연기되지 않는다.
   - 연기 모델이 폰에서 스튜디오와 같은 판정을 하는지는 이 저장소에서 확인하지 못했다. 맥 GPU의 비교만 있다.
-  - 예제의 빌드 후 스크립트는 모델 파일이 진짜인지를 파일 크기로 정하는데 심볼릭 링크를 따라가지 않는다. 모델 경로가 심볼릭 링크이면 Git LFS 포인터로 보고 모델 없이 앱을 만든다. 진짜 파일이나 하드 링크 복사본을 쓴다.
-  - 예제에서 말풍선 아래의 라벨은 지금 말하는 줄에 자기 라벨이 없으면(예: 스위치를 끈 채 재생하는 샘플 중에 직접 친 메시지가 판정되는 경우) 마지막으로 판정한 메시지의 것이어서 다른 메시지의 라벨일 수 있다.
   - 앱이 화면을 떠날 때 판정을 멈추고 돌아와 다시 판정하는 동작은 시뮬레이터에서 흐름만 보았다. GPU 일을 백그라운드에서 하면 오류가 나거나 앱이 종료될 수 있어서 멈추게 했지만 기기에서 확인하지 못했다. 코드 서명이 걸린 기기 빌드에 모델을 넣는 것도 확인하지 못했다(소유자가 아이폰에서 해 볼 일이다).
   - 판정이 느린 기기에서는 판정 시간 가운데 1초를 넘는 만큼 말이 늦어진다.
   - 기록한 답과 스크립트(`tools/record_judge.py`, `engine/fixtures/judge_recorded.json`)에는 유해 표현을 걸러 내는지 보는 시험용 글 세 개가 들어 있다. 이 저장소의 대화 데이터에 유해 표현 분류가 없어서 다른 저장소의 학습 데이터에서 옮겼다.
