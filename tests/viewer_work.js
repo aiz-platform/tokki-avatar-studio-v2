@@ -1,7 +1,7 @@
 // The header's 작업 ▾ (catalog/studio/work.js): the menu opens with 작업 내보내기, 작업 불러오기 and the newest exports;
 // 작업 내보내기 writes a zip of all of it, that the list then shows; a work zip picked opens 작업 불러오기 with what it would
 // bring in (a group a box, the counts, the catalog's warning), and 불러오기 takes all of it, then the sets are read again.
-// usage: node tests/viewer_work.js <viewer url> <a work zip to pick>
+// usage: node tests/viewer_work.js <viewer url> <a work zip to pick> <a memo zip to pick>
 const puppeteer = require('../tools/node_modules/puppeteer-core');
 
 (async () => {
@@ -57,7 +57,13 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     v2.push(await made());
     const sets = await page.evaluate(async () => (await (await fetch('api/sets')).json()).sets.map((s) => [s.id, s.name]));
     const types = await page.evaluate(async () => (await (await fetch('api/motion-types')).json()).assigned);
-    process.stdout.write(JSON.stringify({ first, afterExport, second, shut, dialog,
+    await page.click('#btn-memo-menu');
+    const memoItems = await page.evaluate(() => [...document.querySelectorAll('#memo-list > button')].map((b) => b.textContent));
+    await (await page.$('#memo-import-file')).uploadFile(process.argv[4]);
+    await page.waitForFunction(() => !document.getElementById('memos').hidden, { timeout: 20000 });
+    const memo = await page.evaluate(() => ({ rows: [...document.querySelectorAll('.memo-row')].map((r) => [r.querySelector('b').textContent, !!r.closest('details')]),
+      count: document.getElementById('btn-memo-menu').textContent, meta: document.getElementById('memos-meta').textContent, done: document.querySelector('.memo-done > summary').textContent }));
+    process.stdout.write(JSON.stringify({ memoItems, memo, first, afterExport, second, shut, dialog,
                                           toasts, v2, sets, types, errors }));
   } finally {
     await browser.close();

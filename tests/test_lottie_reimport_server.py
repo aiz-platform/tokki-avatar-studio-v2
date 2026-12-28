@@ -289,7 +289,7 @@ def test_the_work_menu_takes_an_edited_lottie_back_in_the_page(tmp_path, monkeyp
         assert done.returncode == 0, done.stderr[-3000:]
         got = json.loads(done.stdout)
     assert got["errors"] == [], got["errors"]
-    assert got["items"] == ["작업 내보내기", "메모…", "작업 불러오기…", "Lottie 다시 가져오기…"]
+    assert got["items"] == ["작업 내보내기", "작업 불러오기…", "Lottie 다시 가져오기…"]
     first = got["first"]
     assert first["meta"] == "edited.json · AE 고개 · 30프레임" and first["read"] == "읽은 것: 뼈 1개"
     assert first["lists"] == {"skipped": ["표식이 없는 파일이라 뼈만 읽었습니다"]} and first["unchanged"] is False

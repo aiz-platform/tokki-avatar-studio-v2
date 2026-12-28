@@ -1,6 +1,6 @@
 """메모: what a designer says to the developer, all in one list: the memos on an outfit's pose pictures (outfit_drafts.note,
 the catalog's outfits) and those on a frame of a 파츠 v2 motion (kept here). They go between studios in the work zip
-(「작업 내보내기」: memos/memos.json, and 메모.md to read or to give Claude), and the developer's 처리함 and answer come back the
+(「메모 내보내기」 and 「작업 내보내기」: memos/memos.json, and 메모.md to read or to give Claude), and the developer's 처리함 and answer come back the
 same way. With them go the findings of 모션 점검 said fine as they are (kept, memos/kept.json).
 
 A memo: {"id", "kind": "outfit" | "motion", "target": an outfit's key or a motion's, "label", "place": the pose or the
@@ -145,7 +145,7 @@ def for_zip():
 
 def _memo_files(memos):
     out = ["# 디자이너 메모", "", "디자이너가 Avatar Studio의 파츠 v2 화면에서 남긴 메모다. 처리한 메모는 여기 없다.",
-           "스튜디오에서는 「작업 ▾ → 작업 불러오기…」로 이 zip을 고른 뒤 「작업 ▾ → 메모」에서 열어 보고 「처리함」을 누른다.",
+           "스튜디오에서는 「메모 ▾ → 메모 불러오기」로 이 zip을 고르고, 열린 창에서 하나씩 보고 「처리함」을 누른다.",
            "모션은 `tools/pose_rig_lab/`(운동·춤: `page.html`, 감정: `studio_motions.py`), 옷 조각은 `tools/pose_rig_lab/part_overrides.json`에 있다. 설명은 `docs/parts-v2.md`에 있다."]
     for m in memos:
         if not m["done"]:

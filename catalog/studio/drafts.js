@@ -129,7 +129,7 @@
     if (e.origin !== location.origin || e.source !== $("draft-frame").contentWindow || !draftOpen) return;
     if (e.data?.type === "draft:fix") { Object.assign(draftOpen, { view: "moves", fix: e.data.fix }); showDraft(); }
     else if (e.data?.type === "joint-lab:height" && e.data.height > 0 && draftOpen.view === "poses") $("draft-frame").style.height = `${Math.ceil(e.data.height)}px`;
-    else if (e.data?.type === "draft:noted" && mode === "draft") showDraft();
+    else if (e.data?.type === "draft:noted") { countMemos(); if (mode === "draft") showDraft(); }
   });
   $("btn-draft-back").onclick = () => setMode("edit");
   $("btn-draft-upload").onclick = async () => {

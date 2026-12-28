@@ -257,7 +257,7 @@ API (JSON)
                               the catalog has not got
   POST /api/motion-create/base-marks {"base"} -> {"marks": [mark, ...]}: the marks of motion_brief.IMPORTABLE the base
                               plays (in that order), for 편집 to pick one in the 기호 box; 400 for a base that is none
-  POST /api/export/work       {} -> {"path": "output/work-<YYYY-MM-DD_NN>.zip", "files": [the names in the zip]}: all of this
+  POST /api/export/work       {} or {"only": "memos"} (memo-<YYYY-MM-DD_NN>.zip) -> {"path": "output/work-<YYYY-MM-DD_NN>.zip", "files": [the names in the zip]}: all of this
                               studio's settings and work in one zip (「작업 내보내기」, the app and the repository's studio
                               alike; the day's next number, taken by creating the file so two at once take two):
                               manifest.json {"app": $APP_VERSION, else the repository's short commit hash, "" with none,
@@ -274,7 +274,7 @@ API (JSON)
                               new|same|differs|copy|skip, "note"}], "skipped": [names no work has]}: what 작업 불러오기
                               would take (work_import_plan), nothing written. Item settings only from a zip made on the
                               catalog version in use; 400 in Korean for a file that is no work zip
-  POST /api/import/work       {"zip"} -> {"backup": the work zip this studio's work went to first, or null, "added":
+  POST /api/import/work       {"zip", "only"?: "memos"} -> {"backup": the work zip this studio's work went to first, or null, "added":
                               {group: n}, "renamed": [{"group", "from", "to"}], "replaced": [{"name", "trashId"}], "job": the
                               items rigged again or null, "deleteJob": the replaced motions' pieces deleted or null,
                               "plan"}: all of it taken, the zip's in place of what both have (a motion or a draft of mine to
@@ -931,7 +931,7 @@ def export_gif(body):
 
 
 # ---------------------------------------------------------------- 작업 내보내기: the designer's work in one zip
-WORK_ZIP = re.compile(r"work-\d{4}-\d{2}-\d{2}_\d{2,3}\.zip")  # work-2026-11-24_01.zip: a day's work exports numbered
+WORK_ZIP = re.compile(r"(?:work|memo)-\d{4}-\d{2}-\d{2}_\d{2,3}\.zip")  # work-2026-11-24_01.zip: a day's work exports numbered; memo-...: the memos alone
 
 
 def repository_commit():
@@ -985,14 +985,14 @@ def version_number(version):
     return number if isinstance(number, str) else ""
 
 
-def work_zip_file(today=None):
-    """(name, the file open for writing) of the day's next work zip: work-<YYYY-MM-DD>_01.zip, _02... Created, not
+def work_zip_file(today=None, kind="work"):
+    """(name, the file open for writing) of the day's next work zip: <kind>-<YYYY-MM-DD>_01.zip, _02... Created, not
     checked for (export_folder's rule): two exports at once take two numbers. ValueError, Korean, when the day has 999,
     and for a folder the zip cannot be made in (export_denied when the Mac does not let the studio write there)."""
     day = (today or datetime.date.today()).isoformat()
     make_output_dir()
     for n in range(1, 1000):
-        name = f"work-{day}_{n:02d}.zip"
+        name = f"{kind}-{day}_{n:02d}.zip"
         try:
             return name, open(OUTPUT_DIR / name, "xb")
         except FileExistsError:
@@ -1011,32 +1011,34 @@ def work_version():
     return version if version is not None and catalog_store.is_version(version) else None
 
 
-def export_work(today=None):
-    """POST /api/export/work: all of the designer's work and settings (work_files, the outfits' values, the memos, the
+def export_work(today=None, only_memos=False):
+    """POST /api/export/work {} or {"only": "memos"} (「메모 내보내기」: the memos alone, in memo-<YYYY-MM-DD_NN>.zip): all of the designer's work and settings (work_files, the outfits' values, the memos, the
     drawings uploaded) in OUTPUT_DIR/work-<YYYY-MM-DD_NN>.zip with a manifest.json that says which app (APP_VERSION, else the
     repository's commit), when, which catalog version and what files.
     -> {"path": "<OUTPUT_DIR's name>/work-<YYYY-MM-DD_NN>.zip", "files": [the names in the zip]}. Every file is read before
     the zip is made, and one that cannot be written leaves no zip: ValueError, Korean, for any."""
     version = work_version()
-    contents = {}
-    for name, path in work_files(version):
+    contents = memos.for_zip()
+    if only_memos and not contents:
+        raise ValueError("내보낼 메모가 없습니다")
+    for name, path in [] if only_memos else work_files(version):
         try:
             contents[name] = path.read_bytes()
         except FileNotFoundError:  # (taken away since the list was made: no longer part of the work)
             continue
         except OSError:
             raise ValueError(f"{name}을(를) 읽지 못했습니다") from None
-    outfits = outfit_values_all()
-    if outfits:
-        contents["outfits/outfit_values.json"] = json.dumps(outfits, indent=1, ensure_ascii=False).encode()
-    contents.update(memos.for_zip())
-    contents.update(outfit_drafts.for_zip())
+    if not only_memos:
+        outfits = outfit_values_all()
+        if outfits:
+            contents["outfits/outfit_values.json"] = json.dumps(outfits, indent=1, ensure_ascii=False).encode()
+        contents.update(outfit_drafts.for_zip())
     catalog = None if version is None else {"name": version.name, "version": version_number(version)}
     names = ["manifest.json", *contents]
     manifest = {"app": os.environ.get("APP_VERSION") or repository_commit(),
                 "made": datetime.datetime.now().astimezone().isoformat(timespec="seconds"), "catalog": catalog,
                 "files": names}
-    zip_name, out = work_zip_file(today)
+    zip_name, out = work_zip_file(today, "memo" if only_memos else "work")
     try:
         with out, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
             z.writestr("manifest.json", json.dumps(manifest, indent=1, ensure_ascii=False) + "\n")
@@ -1440,16 +1442,18 @@ def replace_user_motion(name, record):
 
 
 def work_import_apply(body):
-    """POST /api/import/work {"zip": base64} -> {"backup": the work zip this studio's work went to first (None: nothing to
+    """POST /api/import/work {"zip": base64, "only"?: "memos" (「메모 불러오기」: the memos in it alone)} -> {"backup": the work zip this studio's work went to first (None: nothing to
     take), "added": {group: count}, "renamed": [{"group", "from", "to"}], "replaced": [{"name", "trashId"}], "job" (the items
     whose settings came in rigged again, a generate job as a save's; None for none), "deleteJob" (the pieces of the motions
     replaced, deleted as 모션 탭's 삭제 does; None for none), "plan" (work_import_plan's answer, read again now)}. All that is
     new here, differs or can only be a copy comes in; "same" and "skip" do not."""
     work = read_work_zip(work_zip_of(body))
     plan = work_import_plan(work)
-    taken = [e for e in plan["entries"] if e["state"] in ("new", "differs", "copy")]
+    only_memos = body.get("only") == "memos"
+    taken = [e for e in plan["entries"] if e["state"] in ("new", "differs", "copy") and (not only_memos or e["group"] in ("memo", "kept"))]
     released = release_changes(work, plan["entries"])
-    backup = export_work()["path"] if taken else None  # (one that cannot be written refuses it all: nothing is lost)
+    saves = any(e["state"] == "differs" for e in taken) if only_memos else taken  # (memos: only when words of mine give way)
+    backup = export_work(only_memos=only_memos)["path"] if saves else None  # (one that cannot be written refuses it all: nothing is lost)
     # (the replacements first: the one step that may find this studio changed since the plan, so it fails before any
     # other piece is written)
     replace = {e["key"] for e in taken if e["group"] == "motion" and e["state"] == "differs"}
@@ -1575,7 +1579,7 @@ def recent_exports():
 
 # 내보내기's notice pressed: what was exported shown in the Finder (POST /api/export/reveal). Only what the exports write:
 # output/<YYYY-MM-DD_NN> (the 모션 tab's 내보내기, many files), a <motion>.json / .gif in it (the maker's) or a
-# work-<YYYY-MM-DD_NN>.zip of output/ itself (작업 내보내기)
+# work- or memo-<YYYY-MM-DD_NN>.zip of output/ itself (작업 내보내기, 메모 내보내기)
 REVEAL_FILE = re.compile(r"[A-Za-z0-9_-]{1,64}\.(json|gif)")
 REVEAL_REFUSED = "path: 내보낸 파일이나 폴더(output/날짜_번호)의 경로가 아닙니다"
 CAN_REVEAL = sys.platform == "darwin"  # (the Finder is the Mac's: elsewhere the notice only goes away)
@@ -6299,7 +6303,7 @@ class Handler(SimpleHTTPRequestHandler):
                        "/api/outfit-drafts/confirm": outfit_drafts.confirm,
                        "/api/memos": memos.save, "/api/memos/done": memos.set_done, "/api/memos/keep": memos.keep,
                        "/api/motion-v2/save": save_motion_v2, "/api/motion-v2/trash": trash_motion_v2,
-                       "/api/export/work": lambda body: export_work(),
+                       "/api/export/work": lambda body: export_work(only_memos=isinstance(body, dict) and body.get("only") == "memos"),
                        "/api/import/work/check": work_import_check, "/api/import/work": work_import_apply,
                        "/api/motion-reimport/check": reimport_check, "/api/motion-reimport/save": reimport_save,
                        "/api/item-motion/item": item_motion_info, "/api/item-motion/preview": item_motion_preview,

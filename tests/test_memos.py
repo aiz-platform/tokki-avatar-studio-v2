@@ -135,3 +135,24 @@ def test_a_finding_of_the_wrong_form_is_refused(desks, wrong):
         memos.keep({**FOUND, "on": True, **wrong})
     assert memos.kept() == []
     assert memos.kept_new([3, {**FOUND, **wrong}])[0] == (1 if "on" in wrong else 0)
+
+
+def test_the_memos_alone_go_out_and_come_in(desks):
+    desks("designer")
+    with pytest.raises(ValueError, match="내보낼 메모가 없습니다"):
+        studio_server.export_work(only_memos=True)
+    say = lambda text: memos.save({"motion": "disco", "label": "디스코", "frame": 3, "worn": [], "memo": text})  # noqa: E731
+    say("팔이 빨라요")
+    studio_server.save_top_fit({"item": "top/top001", "fit": {"length": "tuck"}})
+    made = studio_server.export_work(only_memos=True)
+    assert made["path"].split("/")[1].startswith("memo-") and made["files"] == ["manifest.json", "memos/memos.json", "memos/메모.md"]
+    whole = sent()[2]  # (all of the designer's work: its memos alone are taken)
+
+    desks("developer")
+    studio_server.save_top_fit({"item": "top/top001", "fit": {}})
+    got = studio_server.work_import_apply({**whole, "only": "memos"})
+    assert {g: n for g, n in got["added"].items() if n} == {"memo": 1} and got["backup"] is None
+    assert studio_server.top_fits() == {} and [m["memo"] for m in memos.listed()] == ["팔이 빨라요"]
+    say("다른 말")
+    got = studio_server.work_import_apply({**whole, "only": "memos"})  # (mine gives way: saved first)
+    assert got["backup"].split("/")[1].startswith("memo-") and [m["memo"] for m in memos.listed()] == ["팔이 빨라요"]

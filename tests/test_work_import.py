@@ -413,17 +413,23 @@ def test_the_work_menu_exports_lists_and_imports_in_the_page(tmp_path, monkeypat
         "sets/couple.json": {**SET, "name": "다른 커플"}, "sets/solo.json": {**SET, "id": "solo", "name": "혼자"},
         "user_motions/u_hungry.json": theirs, "user_motions/u_nod.json": nod,
         "user_motions/v2/m2_0000000a.json": hello})))
+    said = {"kind": "outfit", "target": "top001", "place": "동작01", "with": "", "worn": [], "memo": "소매", "done": False}
+    memo_path = tmp_path / "memo-2026-12-28_01.zip"
+    memo_path.write_bytes(base64.b64decode(work_zip({"memos/memos.json": [said, {**said, "target": "top002", "done": True}], "sets/no.json": {**SET, "id": "no"}})))
     for url in run_server(tmp_path / "rigged", {"AVATAR_SETS_DIR": str(sets), "AVATAR_OUTPUT_DIR": str(out),
                                                 "AVATAR_MOTION_TYPES": str(types),
                                                 "AVATAR_USER_MOTIONS_DIR": str(motions),
                                                 "AVATAR_MOTION_DRAFTS_DIR": str(tmp_path / "drafts"), "AVATAR_ITEM_DRAFTS_DIR": str(tmp_path / "items"),
                                                 "AVATAR_OUTFIT_DRAFTS_DIR": str(tmp_path / "outfit_drafts"), "AVATAR_CHECK_IGNORES": str(tmp_path / "ignores.json")}):
-        done = subprocess.run(["node", str(ROOT / "tests" / "viewer_work.js"), url, str(zip_path)],
+        done = subprocess.run(["node", str(ROOT / "tests" / "viewer_work.js"), url, str(zip_path), str(memo_path)],
                               capture_output=True, text=True, cwd=ROOT)
         assert done.returncode == 0, done.stderr[-3000:]
         got = json.loads(done.stdout)
     assert got["errors"] == [], got["errors"]
-    assert got["first"] == {"open": True, "items": ["작업 내보내기", "메모…", "작업 불러오기…", "Lottie 다시 가져오기…"], "recent": ["아직 내보낸 것이 없습니다"]}
+    assert got["first"] == {"open": True, "items": ["작업 내보내기", "작업 불러오기…", "Lottie 다시 가져오기…"], "recent": ["아직 내보낸 것이 없습니다"]}
+    assert got["memoItems"] == ["메모 보기", "메모 내보내기", "메모 불러오기"]
+    assert got["memo"] == {"rows": [["상의 top001 · 한 다리 들기", False], ["상의 top002 · 한 다리 들기", True]], "count": "메모 1", "meta": "불러온 메모 2개 · 할 것 1개 · 처리함 1개", "done": "처리함 1개"}, got["memo"]
+    assert "메모 2개를 불러왔습니다" in got["toasts"] and not (sets / "no.json").exists()
     assert got["afterExport"]["open"] is False
     first, saved = sorted(out.glob("work-*.zip"))  # (the export, then what was here before the zip came in)
     import zipfile as zf

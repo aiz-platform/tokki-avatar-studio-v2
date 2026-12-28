@@ -8,6 +8,7 @@
 //                   taken (each with why). 불러오기 takes all of it (POST api/import/work; my work as it was goes to a zip of
 //                   its own first), then the sets, the manifest and the tab are read again and the items whose settings came
 //                   in are followed as they are made again, and the replaced motions' pieces as they are deleted (pollJob)
+//   메모 ▾           the memos listed (each copied, or all), the memos alone out in a zip ({only: "memos"}) and in from one, then listed
 //   Lottie 다시 가져오기…  a motion Lottie the studio exported, edited in After Effects, picked: what it gives asked
 //                   first (POST api/motion-reimport/check: nothing written) and shown in #reimport: what was read (bones,
 //                   face shapes, opacity, colours), what was left and why, what was fitted to the rules; then kept as a
@@ -54,7 +55,7 @@
     list.replaceChildren(...exports.map((e) => {
       const name = e.path.split("/").pop();
       const button = workEl("button", "catalog-pick work-recent-item", null, { type: "button", title: "Finder에서 엽니다" });
-      button.append(workEl("span", "", e.kind === "work" ? `작업 · ${name}` : `폴더 · ${name}`),
+      button.append(workEl("span", "", e.kind === "work" ? `${name.startsWith("memo-") ? "메모" : "작업"} · ${name}` : `폴더 · ${name}`),
                     workEl("span", "catalog-when", catalogDate(e.at)));
       button.onclick = async () => {
         workMenuShut();
@@ -71,18 +72,76 @@
 
   // ---------------------------------------------------------------- 메모 (pipeline/memos.py): the designer's words to the
   // developer, an outfit's pose or a motion's frame each, in one list: opened where it was written, marked 처리함
-  async function openMemos() {
+  function memoMenuShow(open) {
+    $("memo-list").hidden = !open;
+    $("btn-memo-menu").setAttribute("aria-expanded", String(open));
+  }
+  $("memo-menu").hidden = !SERVER;
+  $("btn-memo-menu").onclick = () => memoMenuShow($("memo-list").hidden);
+  document.addEventListener("click", (e) => { if (!$("memo-menu").contains(e.target)) memoMenuShow(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") memoMenuShow(false); });
+  // the button's count: those to do (also called by the 파츠 v2 motions' page as it saves one: motion_check.js)
+  const showMemoCount = (list) => { const n = list.filter((m) => !m.done).length; $("btn-memo-menu").textContent = n ? `메모 ${n}` : "메모"; };
+  async function countMemos() {
+    if (!SERVER) return;
+    try { showMemoCount(await fetchJson("api/memos")); } catch { /* the count as it was */ }
+  }
+  countMemos();
+  $("btn-memo-export").onclick = () => { memoMenuShow(false); workExport({ only: "memos" }, "메모를"); };
+  $("btn-memo-import").onclick = () => {
+    if (workBusy) return;
+    memoMenuShow(false);
+    $("memo-import-file").value = "";
+    $("memo-import-file").click();
+  };
+  $("memo-import-file").onchange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file || workBusy) return;
+    if (file.size > WORK_ZIP_MAX) return toast(`파일이 너무 큽니다 (${WORK_ZIP_MAX >> 20} MB까지)`);
+    workBusy = true;
+    let got;
+    try { got = await fetchJson("api/import/work", workPost({ zip: await workBase64(file), only: "memos" })); }
+    catch (err) { toast(`메모를 불러오지 못했습니다: ${err.message}`); return; }
+    finally { workBusy = false; }
+    const of = got.plan.entries.filter((x) => x.group === "memo"), skips = of.filter((x) => x.state === "skip").length;
+    toast(!of.length ? "이 파일에는 메모가 없습니다" : (got.added.memo ? `메모 ${got.added.memo}개를 불러왔습니다` : "새로 들어온 메모가 없습니다") +
+      (skips ? ` · 읽지 못한 메모 ${skips}개` : "") + (got.backup ? `. 바뀌기 전 메모는 ${got.backup.split("/").pop()}에 저장했습니다` : ""));
+    readDrafts();
+    if (of.length) openMemos(got.added.memo);
+  };
+  // a memo's place and what it was worn with, in words: 「상의 top001 · 한 다리 들기」; copied, with the name the files use
+  const memoOutfit = (id) => `${POSE_SLOTS[id.slice(0, -3)] || "옷"} ${id}`;
+  const memoWorn = (m) => m.worn.map((w) => memoOutfit(w.split("/").pop())).join(", ") || "샘플";
+  const memoTitle = (m) => (m.kind === "motion" ? `모션 ${m.label} · ${(m.place / 30).toFixed(1)}초` : `${memoOutfit(m.target)} · ${poseLabel(m.place)}`);
+  const memoText = (m) => [
+    m.kind === "motion" ? `[모션 ${m.label} (${m.target})] ${(m.place / 30).toFixed(1)}초 (${m.place}프레임)`
+      : `[${memoOutfit(m.target)}] ${poseLabel(m.place)}${poseLabel(m.place) === m.place ? "" : ` (${m.place})`}`,
+    `입은 것: ${memoWorn(m)}`, `메모: ${m.memo}`, ...(m.answer ? [`답: ${m.answer}`] : []), ...(m.done ? ["상태: 처리함"] : [])].join("\n");
+  async function memoCopy(list) {
+    try { await navigator.clipboard.writeText(list.map(memoText).join("\n\n")); toast(`메모 ${list.length}개를 복사했습니다`); }
+    catch { toast("복사하지 못했습니다"); }
+  }
+  let memosBrought = null;  // how many the file just loaded brought in: said in the window it opens, until opened again
+  async function openMemos(brought = null) {
+    memosBrought = brought;
     workMenuShut();
+    memoMenuShow(false);
     try { renderMemos(await fetchJson("api/memos")); $("memos").hidden = false; }
     catch (e) { toast(`메모를 읽지 못했습니다: ${e.message}`); }
   }
   function renderMemos(list) {
-    const open = list.filter((m) => !m.done).length;
-    $("memos-meta").textContent = list.length ? `할 것 ${open}개 · 처리함 ${list.length - open}개` : "아직 메모가 없습니다. 아이템의 「포즈별 보기 · 메모」나 모션(파츠 v2)의 「메모」에서 남깁니다.";
+    const open = list.filter((m) => !m.done).length, shown = $("memos-body").querySelector(".memo-done")?.open;
+    showMemoCount(list);
+    $("memos-copy").hidden = !list.length;
+    $("memos-copy").onclick = () => memoCopy(list);
+    $("memos-meta").textContent = list.length ? (memosBrought === null ? "" : `불러온 메모 ${memosBrought}개 · `) + `할 것 ${open}개 · 처리함 ${list.length - open}개` : "아직 메모가 없습니다. 아이템의 「포즈별 보기 · 메모」나 모션(파츠 v2)의 「메모」에서 남깁니다.";
     const typed = new Map([...$("memos-body").querySelectorAll("input")].filter((i) => i.value !== i.defaultValue).map((i) => [i.dataset.id, i.value]));  // (answers not saved yet)
-    $("memos-body").replaceChildren(...list.map((m) => {
+    const rows = list.map((m) => {
       const row = workEl("div", "memo-row" + (m.done ? " done" : ""), null, { "data-id": m.id }), acts = workEl("form", "memo-acts");
       const go = workEl("button", "", "열기", { type: "button" }), done = workEl("button", "", m.done ? "다시 할 것으로" : "처리함", { type: "button" });
+      const head = workEl("div", "memo-head"), copy = workEl("button", "memo-copy", "복사하기", { type: "button" });
+      copy.onclick = () => memoCopy([m]);
+      head.append(workEl("b", "", memoTitle(m)), copy);
       go.onclick = () => { if (mode === "itemedit" && !itemEditLeaveOk()) return; $("memos").hidden = true; if (m.kind === "motion") openMotionMemo(m); else openDraft(m.target, null, "poses"); };
       const answer = workEl("input", "", null, { type: "text", maxlength: 200, value: m.answer, placeholder: "개발자의 답 한 줄", "aria-label": "개발자의 답", "data-id": m.id });
       if (typed.has(m.id)) answer.value = typed.get(m.id);
@@ -94,10 +153,13 @@
       done.onclick = () => keep(!m.done);
       acts.onsubmit = (e) => { e.preventDefault(); keep(m.done); };
       acts.append(go, done, answer, workEl("button", "", "답 저장", { type: "submit" }));
-      row.append(workEl("b", "", m.kind === "motion" ? `모션 ${m.label} · ${(m.place / 30).toFixed(1)}초` : `옷 ${m.target} · ${poseLabel(m.place)}`),
-                 workEl("div", "note", `입은 것: ${m.worn.join(", ") || "샘플"}`), workEl("p", "", m.memo), ...(m.answer ? [workEl("p", "memo-answer", `답: ${m.answer}`)] : []), acts);
+      row.append(head, workEl("div", "note", `입은 것: ${memoWorn(m)}`), workEl("p", "", m.memo), ...(m.answer ? [workEl("p", "memo-answer", `답: ${m.answer}`)] : []), acts);
       return row;
-    }));
+    });
+    const done = workEl("details", "memo-done");  // (those done folded away, after those to do: the server's order)
+    done.open = !!shown;
+    done.append(workEl("summary", "", `처리함 ${list.length - open}개`), ...rows.slice(open));
+    $("memos-body").replaceChildren(...rows.slice(0, open), ...(open < list.length ? [done] : []));
   }
   // (the page of the 파츠 v2 motions may not be loaded yet: shown once it is)
   function openMotionMemo(m) {
@@ -106,25 +168,25 @@
     const frame = $("motionv2-frame"), show = () => frame.contentWindow.showMotionAt?.(m.target, m.place, m.memo);
     if (frame.contentWindow?.showMotionAt) show(); else frame.addEventListener("load", show, { once: true });
   }
-  $("btn-memos").onclick = openMemos;
+  $("btn-memos").onclick = () => openMemos();
   $("memos-close").onclick = () => { $("memos").hidden = true; };
   $("memos").addEventListener("keydown", (e) => { if (e.key === "Escape") $("memos").hidden = true; });
 
   // ---------------------------------------------------------------- 작업 내보내기
-  $("btn-export-work").onclick = async () => {
+  $("btn-export-work").onclick = () => { workMenuShut(); workExport({}, "작업을"); };
+  async function workExport(body, what) {
     if (workBusy) return;
-    workMenuShut();
     workBusy = true;
     try {
-      const { path } = await fetchJson("api/export/work", workPost({}));
+      const { path } = await fetchJson("api/export/work", workPost(body));
       try {
         await fetchJson("api/export/reveal", workPost({ path }));
-        toast(`작업을 내보냈습니다: ${path}`);
+        toast(`${what} 내보냈습니다: ${path}`);
       } catch (e) {
-        toast(`작업을 ${path}에 내보냈지만 Finder를 열지 못했습니다: ${e.message}`);
+        toast(`${what} ${path}에 내보냈지만 Finder를 열지 못했습니다: ${e.message}`);
       }
     } catch (e) {
-      toast(`작업을 내보내지 못했습니다: ${e.message}`);
+      toast(`${what} 내보내지 못했습니다: ${e.message}`);
     } finally {
       workBusy = false;
     }
@@ -255,7 +317,7 @@
     try { await refreshManifest(); } catch { /* the lists show it next time */ }
     if (mode === "motion") renderMotion();
     if (got.added.memo || got.added.draft) readDrafts();
-    if (got.added.memo) openMemos();
+    if (got.added.memo) openMemos(got.added.memo);
     if (got.added.motion) $("motionv2-frame").contentWindow?.refreshMade?.();  // (the 파츠 v2 list, when it was opened)
     if (mode === "edit") renderEdit();
     if (mode === "history") renderHistoryTab();

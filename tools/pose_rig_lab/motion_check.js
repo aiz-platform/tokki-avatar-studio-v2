@@ -320,7 +320,7 @@ $("btnMotionCheck").onclick = async () => {
     motionCheckShow();
   } catch (e) { $("motionCheckState").textContent = "점검하지 못했습니다: " + e.message; } finally { btn.disabled = false; }
 };
-// 메모: a word to the developer on the frame the motion is stopped at (the studio's 작업 ▾ → 메모 lists them: work.js)
+// 메모: a word to the developer on the frame the motion is stopped at (the studio's 메모 ▾ lists them: work.js)
 function showMotionAt(key, at, memo) {
   if (!MOTIONS[key]) return;  // (a memo of a motion this studio has not)
   play(key); pause(); frame = Math.min(at, motionEnd(cur)); renderFrame();
@@ -349,6 +349,7 @@ $("motionMemoSave").onclick = async () => {
   const memo = $("motionMemoText").value.trim();
   try {
     await memoPost("/api/memos", { ...memoAt, worn: memoAt.worn ?? mcWorn(), memo });
-    $("motionMemoSays").textContent = memo ? "저장했습니다. 상단 「작업 ▾ → 메모」에 모입니다" : "메모를 지웠습니다";
+    parent.countMemos?.();  // (the studio's 메모 button)
+    $("motionMemoSays").textContent = memo ? "저장했습니다. 상단 「메모 ▾」에 모입니다" : "메모를 지웠습니다";
   } catch (e) { $("motionMemoSays").textContent = `저장하지 못했습니다: ${e.message}`; }
 };
