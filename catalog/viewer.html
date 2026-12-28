@@ -577,7 +577,7 @@
   .memo-acts { display: flex; gap: 6px; flex-wrap: wrap; }
   .memo-acts input { flex: 1 1 160px; min-width: 0; }
   .memo-answer { font-weight: 600; }
-  #ask-yes { z-index: 1600; }  /* (asked over another dialog, as Lottie 다시 가져오기's 대체) */
+  #ask-yes { z-index: 1600; }  /* (asked over another dialog) */
   /* 설정 (settings.js): the AI connection of 모션 만들기 */
   .ask > .settings-form { width: min(480px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto; }
   .settings-form h2 { font-size: 16px; margin: 0; }
@@ -1004,13 +1004,11 @@
       <div class="catalog-list work-list" id="work-list" hidden>
         <button type="button" class="catalog-pick" id="btn-export-work" title="이 맥의 설정과 내가 만든 것(모션, 아이템 움직임, 의상 조정, 세트, 올린 SVG 시안, 메모, 작업 기록)을 파일 하나에 모두 저장하고 Finder에서 보여 줍니다. API 키는 담지 않습니다">작업 내보내기<span class="catalog-when">설정과 만든 것을 파일 하나로 저장합니다</span></button>
         <button type="button" class="catalog-pick" id="btn-import-work" title="「작업 내보내기」로 저장한 파일의 내용을 모두 불러옵니다. 같은 것은 파일의 내용으로 바뀌고, 여기에만 있는 것은 그대로 남습니다. 불러오기 전에 지금 작업을 자동으로 저장합니다">작업 불러오기…<span class="catalog-when">저장한 파일의 내용을 모두 넣습니다</span></button>
-        <button type="button" class="catalog-pick" id="btn-reimport" title="스튜디오에서 내보낸 모션 Lottie를 After Effects에서 고친 것을 골라, 고친 키프레임(뼈 · 얼굴 모양 · 불투명도 · 색)을 읽어 새 모션으로 등록하거나 내 모션을 대체합니다. 읽지 못한 것은 이유와 함께 보여 줍니다">Lottie 다시 가져오기…<span class="catalog-when">After Effects에서 고친 모션을 넣습니다</span></button>
         <hr>
         <div class="work-recent-title">최근 내보낸 것</div>
         <div class="work-recent" id="work-recent"></div>
       </div>
       <input type="file" id="work-import-file" accept=".zip,application/zip" hidden>
-      <input type="file" id="reimport-file" accept=".json,application/json" hidden>
     </div>
     <button type="button" id="btn-settings" title="모션 만들기가 AI를 부르는 방식(API 키 / 이 맥의 Claude Code), 모델, 최대 토큰">설정</button></div></header>
 <main class="layout">
@@ -1697,22 +1695,6 @@
     <div class="note">파일의 내용을 모두 불러옵니다. 둘 다 있고 내용이 다른 것은 파일의 내용으로 바뀌고, 여기에만 있는 것은 그대로 남습니다. 불러오기 전에 지금 작업을 자동으로 저장하니, 바뀐 것을 되돌리려면 그 파일을 다시 불러오세요.</div>
     <div class="warn need-note" id="work-import-fail" hidden><span class="need-text"></span></div>
     <div class="row"><button type="button" id="work-import-cancel">취소</button><button type="submit" class="primary" id="work-import-ok">불러오기</button></div>
-  </form>
-</div>
-<!-- Lottie 다시 가져오기 (work.js): what an edited Lottie gives, then kept as a new motion or in place of mine -->
-<div class="ask" id="reimport" role="dialog" aria-modal="true" aria-labelledby="reimport-title" hidden>
-  <form class="settings-form work-import-form" id="reimport-form">
-    <h2 id="reimport-title">Lottie 다시 가져오기</h2>
-    <div class="note" id="reimport-meta"></div>
-    <div class="work-import-body" id="reimport-body"></div>
-    <div class="field">
-      <label for="reimport-as">저장</label>
-      <select id="reimport-as"><option value="new">새 모션으로 등록</option><option value="replace">내 모션 대체</option></select>
-      <select id="reimport-target" hidden></select>
-    </div>
-    <div class="note">저장한 뒤 모션 탭에서 생성하면 재생해 볼 수 있습니다. 대체한 내 모션은 휴지통에서 복구할 수 있습니다.</div>
-    <div class="warn need-note" id="reimport-fail" hidden><span class="need-text"></span></div>
-    <div class="row"><button type="button" id="reimport-cancel">취소</button><button type="submit" class="primary" id="reimport-ok">저장</button></div>
   </form>
 </div>
 <!-- 설정 (settings.js): the AI connection of 모션 만들기, kept by the server in .env.local; the key never comes back -->

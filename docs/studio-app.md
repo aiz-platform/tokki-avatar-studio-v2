@@ -107,7 +107,7 @@ xattr -dr com.apple.quarantine "/Applications/Avatar Studio.app"
 ### 8. 작업 내보내기 · 불러오기
 
 이 맥의 설정과 내가 만든 것을 파일 하나에 모두 저장하고, 그 파일을 다른 맥이나 앱에서 한 번에 불러온다. 스튜디오와 맥 앱의 파일은 서로 통한다.
-상단 「설정」 옆의 「작업 ▾」 메뉴에 「작업 내보내기」, 「작업 불러오기…」, 「Lottie 다시 가져오기…」, 「최근 내보낸 것」(최근 10개, 누르면 Finder에서 연다)이 있다.
+상단 「설정」 옆의 「작업 ▾」 메뉴에 「작업 내보내기」, 「작업 불러오기…」, 「최근 내보낸 것」(최근 10개, 누르면 Finder에서 연다)이 있다.
 
 「작업 내보내기」를 누르면 묻지 않고 모두 담아 `~/Documents/Avatar Studio/Exports/work-<YYYY-MM-DD_NN>.zip`(저장소 스튜디오는 `output/`)을 만들고 Finder에서 보여 준다.
 같은 날 다시 누르면 번호가 `_02`, `_03`으로 올라간다.
@@ -150,10 +150,6 @@ xattr -dr com.apple.quarantine "/Applications/Avatar Studio.app"
 「이대로 괜찮음」은 점검이 그때 한 말과 입은 옷이 같을 때만 통한다(`pipeline/memos.py` `kept`): 모션이나 옷이 바뀌어 말이 달라지면 다시 나온다. 「관절이 튐」과 「시작·끝 자세」는 옷과 상관없어 모든 옷에 통한다. 불러오면 내 것에 더해지고, 「다시 볼 것으로」 되돌린 것은 zip으로 전해지지 않는다. 점검 탭의 숨기기(`catalog/check_ignores.json`)와는 따로다.
 
 같은 자리의 메모나 답이 서로 다르면 파일의 것으로 바뀐다. 올린 시안의 메모는 「메모 보기」에 없고 시안에 담겨 간다. 시안 화면에서 그 시안 것만 내보낼 수도 있다.
-
-「Lottie 다시 가져오기…」는 모션 탭에서 내보낸 Lottie를 After Effects에서 고친 것을 고른다. 창에 읽은 것(뼈 · 얼굴 모양 · 불투명도 · 색의 수), 반영하지 않은 것과
-이유, 규칙에 맞춰 고친 곳이 나온다. 「새 모션으로 등록」하거나 「내 모션 대체」(확인 후 내 것은 휴지통)로 저장한다. 고친 것이 없으면 저장할 수 없다.
-자세한 규칙은 `docs/motion-creator.md`의 「Lottie 다시 가져오기」.
 
 ### 9. 앱에 없는 것
 
@@ -276,7 +272,7 @@ Apple Silicon 맥에서 한다. 명령과 개발 실행(`npm start`)은 `app/REA
 | `tests/test_app_mode.py` · `tests/viewer_app_mode.js` | 앱 모드에서 빠지는 탭 · 단추와 404, 앱 모드가 아니면 그대로인 것 |
 | `tests/test_app_like_run.py` | 쓸 수 없는 소스 복사본과 `node`가 없는 `PATH`로 서버를 돌려, 남는 탭의 주요 흐름(카탈로그 불러오기 · 아이템 설정 저장 · 모션 만들기 · 세트 저장 · 내보내기 · 설정 저장)이 통하고 쓴 것이 데이터 · 내보내기 폴더에만 있는지, 서버를 다시 켜도 저장한 설정이 남는지 |
 | `tests/test_work_export.py` | 작업 zip의 파일 목록(모두 담김) · `manifest.json` · API 키가 없음 · 휴지통 모션과 링크 파일이 빠짐 · 내보내기 폴더에 쓸 수 없을 때의 문구 |
-| `tests/test_lottie_reimport.py` · `tests/test_lottie_reimport_server.py` | Lottie 다시 가져오기: 고치지 않은 파일은 같은 모션 · AE가 다르게 쓴 키 · 뼈 사본 정책 · 흐림 · 휜 경로 · 새 레이어는 반영 안 함 · 얼굴 모양 근사 · 색 역산 · 고친 트랙만 규칙 맞춤 · 예전 파일과 표식 없는 파일 · 저장(새로 · 대체) · 화면(`tests/viewer_reimport.js`) |
+| `tests/test_export_avatar.py` | 모션 탭에서 내보낸 Lottie의 표식에 든 아바타 조합과 조각 도장 |
 | `tests/test_work_import.py` | 작업 불러오기: 들어올 것을 먼저 보이고 아무것도 쓰지 않음 · 모두 들어오고 그 전에 지금 작업을 저장함(그 파일로 되돌아감) · 바뀐 내 모션과 시안은 휴지통 · 시안·작업 기록·숨긴 점검·릴리즈 표시의 왕복 · 이상한 SVG와 기록은 빠짐 · 다른 카탈로그 버전의 아이템 설정은 빠짐 · 깨진 zip은 통째로 거절 · zip 안의 이름이 경로가 되지 않음 · 「작업 ▾」 화면(`tests/viewer_work.js`) |
 | `tests/test_memos.py` · `tests/test_motion_check.py` | 메모가 작업 zip으로 오가고 「처리함」이 돌아오는지, 모션 점검이 망가진 모션을 찾는지, 스튜디오와 앱 모드에서 「모션 점검」·「메모」를 눌러 본 결과 |
 | `tests/test_local_settings.py` · `tests/test_motion_ai.py` | 「이 맥의 Claude Code」 찾기와 `claude` 하위 프로세스의 `PATH` |

@@ -742,8 +742,7 @@ def compose(catalog, selection, motion_name, manifest=None, fade=True):
 def compose_stamp(catalog, selection, motion_name, manifest=None):
     """A stamp of what compose(catalog, selection, motion_name) stacks: the bone tracks of the selection's motion type
     (their motionHash), the accessories' stored tracks, and each item's static piece and its piece of the motion (when
-    and from what it was made). The same stamp later means compose makes the same Lottie again (Lottie 다시 가져오기
-    compares an edited one with it). None when the motion's tracks or any item's piece is not current."""
+    and from what it was made). The same stamp later means compose makes the same Lottie again. None when the motion's tracks or any item's piece is not current."""
     manifest = manifest or load_manifest()
     motion_type, _, _ = motion_types.type_of_selection(catalog, selection)
     path = variant_tracks_path(motion_name, motion_type)
