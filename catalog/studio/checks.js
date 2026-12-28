@@ -83,6 +83,8 @@
   const CHECK_GROUPS = { motions: "모션", acting: "액팅", parts: "의상 영역", arm: "몸 앞 팔", move: "모션 v2", outline: "외곽선", combo: "조합", same: "확인된 그림" };
   const CHECK_ORDER = Object.keys(CHECK_GROUPS);  // (공통, 파츠 v1, 파츠 v2: as the rows; an older run's in this order too)
   const ALL_KINDS = { ...CHECK_KIND, parts: "의상 영역", speed: "관절이 튐", swap: "앞뒤가 튐", hand: "숨은 손이 보임", foot: "발이 들뜸", ankle: "발목 길이가 바뀜", shape: "모양이 튐", kink: "꺾임", step: "턱", gap: "틈", speck: "조각", facet: "각진 곡선", apart: "끊김", seam: "맨살 선", inner: "안쪽 꺾임", lost: "무늬 빠짐", skin: "피부 비침", legslit: "맨다리 틈", waist_gap: "허리 틈", shoe_gap: "신발 틈", top_out: "상의 조각", bottom_out: "하의 조각", shoe_out: "신발 조각", skin_out: "살 조각", belly_out: "배 위 하의", arm_out: "팔 비침", side_step: "옆선 턱", changed: "기준과 다름", nobase: "기준 없음" };
+  const FOLD_SHOWN = 20;  // a group's cards at first and with each 더 보기; a group of more starts folded
+  let checkFolds = { run: null };  // {run, <group>: {open, shown}}: as left, until another run is shown
   const ALSO_SHOWN = 12;  // (a combination's: hundreds)
   let checkRuns = [], checkRun = null, checkFilter = { group: null, show: "open", slots: new Set(), items: new Set() };
   async function renderCheckTab() {
@@ -220,7 +222,8 @@
     renderPartFilter(base);
     const shown = partFilter(base).sort((a, b) => rank(a) - rank(b));
     const day = (t) => new Date(t * 1000).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" });
-    $("check-issues").innerHTML = shown.length ? shown.map((it) => {
+    if (checkFolds.run !== run.id) checkFolds = { run: run.id };
+    const card = (it) => {
       const where = it.mode === "move" ? `${it.label} · ${it.frame}프레임 (왼쪽이 바로 앞 프레임)` : it.mode === "acting" ? `${it.t.toFixed(1)}초` : it.mode === "pose" ? `리깅 테스트 · ${it.pose} 포즈` : it.motion ? `${motionLabel(it.motion)}${it.frame != null ? ` · ${it.frame}프레임` : ""}` : "";
       // the part at fault: parts, the arm and the outline check one item (the target); a motion or an acting, a
       // combination: its items
@@ -250,7 +253,22 @@
           it.approved ? `<span class="note" style="margin:0">기준으로 저장함</span>` : run.finished ? `<button type="button" class="keep-base">기준으로 저장</button>` : "") + `</div></div>` +
         (it.image ? `<a class="shot" href="check-runs/${esc(run.id)}/${esc(it.image)}" target="_blank" title="크게 보기">` +
           `<img src="check-runs/${esc(run.id)}/${esc(it.image)}" alt="" loading="lazy"></a>` : "") + `</div>`;
+    };
+    $("check-issues").innerHTML = shown.length ? CHECK_ORDER.map((g) => {
+      const list = shown.filter((it) => it.group === g);
+      if (!list.length) return "";
+      // (one that came back after it was fixed is not left folded away)
+      const fold = checkFolds[g] ||= { open: list.length <= FOLD_SHOWN || list.some((it) => it.fixedBefore), shown: FOLD_SHOWN };
+      const left = list.length - fold.shown;
+      return `<details class="check-fold" data-group="${g}"${fold.open || checkFilter.group === g ? " open" : ""}><summary>${CHECK_GROUPS[g]} <span class="n">${list.length}</span></summary><div>` +
+        list.slice(0, fold.shown).map(card).join("") +
+        (left > 0 ? `<button type="button" class="more">더 보기 (남은 ${left}개)</button>` : "") + `</div></details>`;
     }).join("") : `<p class="note">${checkFilter.slots.size || checkFilter.items.size ? "고른 부위·의상에 문제가 없습니다" : checkFilter.show === "ignored" ? "숨긴 문제가 없습니다" : "문제가 없습니다"}</p>`;
+    $("check-issues").querySelectorAll(".check-fold").forEach((el) => {
+      const fold = checkFolds[el.dataset.group];
+      el.querySelector("summary").onclick = () => { fold.open = !el.open; };
+      if (el.querySelector(".more")) el.querySelector(".more").onclick = () => { fold.open = true; fold.shown += FOLD_SHOWN; renderCheckIssues(); };
+    });
     $("check-issues").querySelectorAll(".check-issue").forEach((card) => {
       const it = run.issues.find((i) => i.id === card.dataset.id);
       card.querySelector(".open")?.addEventListener("click", () => openIssue(it));

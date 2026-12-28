@@ -311,11 +311,13 @@ def every_tab_opens(server):
     assert got["panels"] == ["panel-motionv2"] and got["tab"] == "motion" and "v1과 따로" in got["note"], got
     assert got["cards"] == got["motions"] >= 62 and got["first"] == "st_idle" and got["hidden"] and not got["sample"], got
     assert got["playing"] == "st_wave" and got["pressed"] == ["st_wave"] and got["frame"] > 0 and got["canExport"], got
+    assert got["name"] == "손 흔들기" and "샘플 셔츠" in got["note2"], got  # (the bar names it; an avatar in its inner wear: said)
     assert rig["itemsV2"] == {"헤어": False, "헤드웨어": False, "백아이템": False}, rig["itemsV2"]
     lab = rig["labV2"]  # (모아보기 with v2: the v2 outfits in every pose of the 리깅 테스트)
     assert lab["src"] == "rig_test/index.html?view=grid" and "팔짱" in lab["poses"] and len(lab["poses"]) >= 7, lab
     assert {"top/top001", "bottom/bottom001"} <= {r[0] for r in lab["rows"]}, lab
     assert all(n == len(lab["poses"]) for _, n in lab["rows"]), lab
+    assert len(lab["shown"]) == 9 < len(lab["rows"]), lab["shown"]  # (three of each kind till more are picked)
     # 크게 보기's 세트에 추가: a set of the avatar on show with that top on
     assert rig["addSet"]["note"] == "'시험 조합' 세트에 추가했습니다." and rig["addSet"]["set"]["top"] == "top011", rig["addSet"]
     z = rig["addSet"]["zoomOnScreen"]  # (크게 보기 in the middle of the window, not below it)

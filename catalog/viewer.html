@@ -29,7 +29,7 @@
 -->
 <style>
   :root {
-    --bg: #f5f5f3; --panel: #ffffff; --fg: #1f1f22; --muted: #74747c; --line: #e4e4e0;
+    --bg: #f5f5f3; --panel: #ffffff; --fg: #1f1f22; --muted: #696971; --line: #e4e4e0;
     --accent: #3b6ff5; --accent-soft: #e6edff; --chip: #efefec; --lock: rgba(245, 245, 243, .72);
     --free: #2e8b57; --event: #c2410c; --buy: #3b6ff5; --danger: #c93636;
     --key: #7a4fd6;  /* the plan's 핵심 items */
@@ -453,7 +453,10 @@
   #check-outfits { max-height: 120px; overflow-y: auto; }
   .check-line[hidden], .check-line:has(> .check-sum:empty), .check-line:has(> .chips:empty) { display: none; }
   /* a list: the part's thumbnail, what is wrong, the check's picture */
-  .check-issues { display: flex; flex-direction: column; gap: 8px; }
+  .check-issues, .check-fold > div { display: flex; flex-direction: column; gap: 8px; }
+  .check-fold > summary { padding: 8px 2px; font-size: 14px; font-weight: 700; cursor: pointer; }
+  .check-fold > summary .n { color: var(--muted); font-weight: 400; }
+  .check-fold .more { align-self: center; }
   .check-issue { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px; display: flex;
                  gap: 12px; align-items: flex-start; font-size: 13px; }
   .check-issue.ignored { opacity: .55; }
@@ -896,7 +899,7 @@
   .badge.look { background: var(--event); color: #fff; }
   /* 리깅 테스트: the pose rig lab's page (catalog/rig_test/index.html, a page of its own: no data from the studio) */
   .rigtest-frame { height: 1250px; }
-  .motionv2-frame { height: max(560px, calc(100vh - 205px)); }  /* (scrolled in itself: its preview and bar stay in sight) */
+  .motionv2-frame { height: max(560px, calc(100vh - 135px)); }  /* (scrolled in itself: its preview and bar stay in sight) */
   /* 히스토리: a row a work (when, the base, the first request, v1~vN, its tags), its versions under it when unfolded */
   .history-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
   .history-work { background: var(--panel); border: 1.5px solid var(--line); border-radius: 10px; font-size: 13px; }
@@ -1507,10 +1510,10 @@
           <label title="상의와 신발을 하의마다 입혀 리깅 테스트의 포즈마다 그리고, 만나는 곳에서 바탕이 보이는 틈과 옆으로 가늘게 나온 옷·신발·살을 찾습니다"><input type="checkbox" class="check-group" value="combo" checked> 조합 <span class="note" style="margin:0">(상의·신발 × 하의 전체 × 리깅 테스트 포즈, 처음 약 8분)</span></label>
           <label title="v2로 바꾼 옷을 포즈마다 그려, 보고 「기준으로 저장」한 그림과 달라진 곳을 찾습니다. 빠른 점검에서도 모두 봅니다"><input type="checkbox" class="check-group" value="same" checked> 확인된 그림 <span class="note" style="margin:0">(기준과 비교)</span></label></div>
         <span class="spacer"></span>
-        <label title="전에 고친 아이템, 빠른 대표 조합 3개, 짧은 대본 3개 × 인상 1, v2 상의·하의 한 벌씩, 확인된 그림 전체(약 2분)"><input type="checkbox" id="check-quick"> 빠른 점검</label>
+        <label title="전에 고친 아이템, 빠른 대표 조합 3개, 짧은 대본 3개 × 인상 1, v2 상의·하의 한 벌씩, 확인된 그림 전체(약 7분)"><input type="checkbox" id="check-quick"> 빠른 점검</label>
         <button type="button" class="primary" id="btn-check-all">점검 실행</button>
       </div>
-      <details class="note" id="check-note"><summary>결과 보는 법</summary>전체는 약 5분 걸립니다(처음 한 번, 저장소 형식이 바뀐 뒤에는 대표 조합을 만드느라 더). 지난번과 같은 모션은 다시 그리지 않아 다음부터는 더 짧습니다. 묶음이 하나 끝날 때마다 결과가 먼저 나옵니다. 서버 작업으로 돌고, 끝나면 여기에 나옵니다. 모션·액팅 문제의 <b>열기</b>는 그 조합을 편집기로 가져와 그 프레임에서 멈춥니다(스튜디오에 아직 생성하지 않았으면 모션 탭에서 생성). 외곽선 문제의 그림은 파란 선이 다시 그린 외곽선, 분홍 원이 문제 자리입니다. 같은 옷의 같은 자리가 여러 포즈에 나오면 하나로 묶습니다. 확인된 그림은 왼쪽이 저장한 기준, 오른쪽이 지금입니다. 보고 맞으면 <b>기준으로 저장</b>을 누르세요.</details>
+      <details class="note" id="check-note"><summary>결과 보는 법</summary>전체는 약 30~40분, 빠른 점검은 약 7분 걸립니다. 대부분은 v2 옷의 「모션」과 「외곽선」이라, 필요한 것만 체크하면 짧아집니다. 지난번과 같은 v1 모션은 다시 그리지 않습니다. 묶음이 하나 끝날 때마다 결과가 먼저 나옵니다. 서버 작업으로 돌고, 끝나면 여기에 나옵니다. 모션·액팅 문제의 <b>열기</b>는 그 조합을 편집기로 가져와 그 프레임에서 멈춥니다(스튜디오에 아직 생성하지 않았으면 모션 탭에서 생성). 외곽선 문제의 그림은 파란 선이 다시 그린 외곽선, 분홍 원이 문제 자리입니다. 같은 옷의 같은 자리가 여러 포즈에 나오면 하나로 묶습니다. 확인된 그림은 왼쪽이 저장한 기준, 오른쪽이 지금입니다. 보고 맞으면 <b>기준으로 저장</b>을 누르세요.</details>
       <div class="progress warn" id="check-progress" hidden><div class="bar"><i id="check-bar"></i></div><div class="msg" id="check-msg"></div>
         <pre class="check-log" id="check-log"></pre></div>
       <!-- a run's results (기록: the latest, or one picked: the runs and the ones kept), what to show of it (보기)
@@ -1533,8 +1536,8 @@
       <!-- 모션 릴리즈 (package.js renderReleaseCards, jobs.js releasePicked): the motions tagged 릴리즈 on the 아바타 tab, each
            of every face and every item, as Lottie or as the engine's data -->
       <section class="release-section" id="release-motions">
-        <h3>모션 릴리즈</h3>
-        <div class="note info">모션 탭의 「태깅」에서 릴리즈로 표시한 모션입니다. 고른 모션을 모든 인상과 모든 아이템(파츠)으로 내보냅니다.
+        <h3>모션 릴리즈 · 파츠 v1</h3>
+        <div class="note info"><b>파츠 v1 모션만 나옵니다</b>(v2 모션은 모션 탭에서 하나씩 내보냅니다). 모션 탭의 「태깅」에서 릴리즈로 표시한 모션입니다. 고른 모션을 모든 인상과 모든 아이템(파츠)으로 내보냅니다.
           카드는 지금 편집 중인 아바타로 보입니다.</div>
         <div class="edit-bar" id="release-bar">
           <label class="select-all"><input type="checkbox" id="release-all"> 전체 선택</label>

@@ -11,7 +11,7 @@ const CELLS = [['top/top001', '동작04'], ['top/top001', '동작05'], ['top/top
   p.on('pageerror', (e) => errors.push(e.message));
   await p.setViewport({ width: 1400, height: 900 });
   await p.goto(process.argv[2] + '?view=grid');
-  await p.evaluate(() => localStorage.removeItem('pose-rig-lab.grid'));
+  await p.evaluate(() => localStorage.setItem('pose-rig-lab.grid', '{}'));
   await p.reload();
   await p.waitForFunction(() => document.getElementById('gridRows').dataset.done === '1', { timeout: 120000 });
   const out = { errors };

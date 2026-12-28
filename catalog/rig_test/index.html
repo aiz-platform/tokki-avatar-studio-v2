@@ -5,7 +5,7 @@
 <title>포즈 리깅 실험</title>
 <style>
   /* the studio's light colours and controls (catalog/viewer.html): the page sits in its 리깅 tab with 파츠 v2 */
-  :root { --bg: #f5f5f3; --panel: #ffffff; --fg: #1f1f22; --muted: #74747c; --line: #e4e4e0; --accent: #3b6ff5; --accent-soft: #e6edff; --chip: #efefec;
+  :root { --bg: #f5f5f3; --panel: #ffffff; --fg: #1f1f22; --muted: #696971; --line: #e4e4e0; --accent: #3b6ff5; --accent-soft: #e6edff; --chip: #efefec;
           --free: #2e8b57; --event: #c2410c; --danger: #c93636; }
   @media (prefers-color-scheme: dark) {
     :root { --bg: #17171a; --panel: #212125; --fg: #ececf0; --muted: #9a9aa3; --line: #34343a; --accent: #7c9cff; --accent-soft: #28324d; --chip: #2c2c31;
@@ -173,6 +173,7 @@
   /* 모션 (?view=motions, the studio's 모션 tab with 파츠 v2): the preview, a card a motion, the picked one's bar; the frame as
      tall as the window and scrolled in itself, so the preview and the bar stay in sight */
   body.motions-view :is(.rig-target, .lab-nav, .lab-pane h3, #motionDesc, .fine, .size-note) { display: none; }
+  body.motions-view #avatarNote { margin-top: 0 !important; }
   body.motions-view .lab-menu { display: block; border: 0; padding: 0; background: none; }
   body.motions-view .lab-stage { top: 0; }
   body.motions-view .motion-tiles { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
@@ -185,7 +186,9 @@
   .motion-tiles small { font-size: 11.5px; color: var(--muted); }
   body.motions-view .export-bar { position: sticky; bottom: 16px; display: flex; gap: 10px; align-items: center; margin: 12px 0 !important; padding: 8px 12px;
                                   background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 12px; box-shadow: 0 4px 16px rgba(0, 0, 0, .08); }
+  body.motions-view .export-bar :is(b, .note) { order: -1; }  /* (the motion's name first, as v1's bar) */
   body.motions-view .export-bar .note { flex: 1; }
+  body:not(.motions-view) #motionName { display: none; }
   .make-box { border: 1.5px dashed var(--line); border-radius: 12px; background: var(--panel); padding: 12px 14px; margin: 0 0 14px; }
   .make-box textarea { display: block; width: 100%; box-sizing: border-box; margin: 6px 0; padding: 8px 10px; font: inherit; border: 1px solid var(--line); border-radius: 8px; resize: vertical; }
   .make-box input { font: inherit; font-size: 13px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 8px; width: 220px; }
@@ -350,7 +353,7 @@
         <details class="fine" open><summary>세부 조정</summary>
           <label class="size-row" id="motionSizeRow"><b>모션 크기</b><input type="range" id="motionSize" min="0.5" max="1.5" step="0.01" value="1">
             <output id="motionSizeOut">1배</output></label></details>
-        <p class="export-bar" style="margin:10px 0 0"><button type="button" id="btnExport" disabled>Lottie 내보내기</button>
+        <p class="export-bar" style="margin:10px 0 0"><b id="motionName"></b><button type="button" id="btnExport" disabled>Lottie 내보내기</button>
           <button type="button" id="btnExportData" disabled>데이터 내보내기</button>
           <button type="button" id="btnMotionMemo" title="지금 멈춘 자리에 개발자에게 전할 말을 남깁니다. 상단 「작업 ▾ → 메모」에 모입니다" hidden>메모</button>
           <button type="button" id="btnMadeEdit" hidden>고치기</button><button type="button" id="btnMadeTrash" hidden>삭제</button>
@@ -4382,6 +4385,7 @@ function drawMotionBtns() {
   }
   $("motionBtns").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(picked === b.dataset.m)));
   $("motionSizeRow").classList.toggle("off", !picked);
+  $("motionName").textContent = MOTIONS[picked]?.label || "모션을 고르세요";
   exportReady();
   $("btnMotionMemo").hidden = !motionsView || !picked || picked === "draft" || location.protocol === "file:";
   if (!picked) $("motionMemo").hidden = true;
@@ -4726,8 +4730,8 @@ function wearAvatar() {
     else if (editAvatar.setup) notes.push(`세트 ${editAvatar.setup}는 아직 v2가 없어 샘플 의상으로 봅니다.`);
     else {
       const t = editAvatar.top && "top/" + editAvatar.top, b = editAvatar.bottom && "bottom/" + editAvatar.bottom;
-      if (t && V2_PLACED[t]) top = t; else if (t) notes.push(`상의 ${editAvatar.top}는 아직 v2가 없어 샘플 셔츠로 봅니다.`);
-      if (b && LEGS_PLACED[b]) bottom = b; else if (b) notes.push(`하의 ${editAvatar.bottom}는 아직 v2가 없어 샘플 바지로 봅니다.`);
+      if (t && V2_PLACED[t]) top = t; else notes.push(t ? `상의 ${editAvatar.top}는 아직 v2가 없어 샘플 셔츠로 봅니다.` : "입은 상의가 없어 샘플 셔츠로 봅니다.");
+      if (b && LEGS_PLACED[b]) bottom = b; else notes.push(b ? `하의 ${editAvatar.bottom}는 아직 v2가 없어 샘플 바지로 봅니다.` : "입은 하의가 없어 샘플 바지로 봅니다.");
     }
   }
   const sp = !on && (SPITEMS_V2 || {})[editAvatar.spitem] ? editAvatar.spitem : "";  // (over the whole body: nothing else is seen)
@@ -5916,7 +5920,10 @@ const GRID_KEY = "pose-rig-lab.grid";
 const gridOutfits = (PARTS_V2 || []).filter((it) => !isSetup(it.id)).filter((it) => !it.kind || (it.kind === "bottom" && !it.id.includes("#")))
   .map((it) => ({ id: it.id, name: it.kind ? "하의" : "상의", worn: { ...setupWorn(""), [it.kind || "top"]: it.id } }))
   .concat((PARTS_V2 || []).filter((it) => !it.kind && isSetup(it.id)).map((it) => it.id.slice(4)).map((id) => ({ id: "setup/" + id, name: "일체형", worn: setupWorn(id) })));
-let gridPick = (() => { try { return JSON.parse(localStorage.getItem(GRID_KEY)) || {}; } catch { return {}; } })();
+// (nothing picked in this browser yet: the first GRID_FIRST of each kind, not all 130 outfits in every pose)
+const GRID_FIRST = 3;
+const gridFirst = () => ({ outfit: gridOutfits.filter((o) => gridOutfits.filter((q) => q.name === o.name).indexOf(o) >= GRID_FIRST).map((o) => o.id) });
+let gridPick = (() => { try { return JSON.parse(localStorage.getItem(GRID_KEY)) || gridFirst(); } catch { return gridFirst(); } })();
 const gridOn = (kind, k) => !(gridPick[kind] || []).includes(k);  // (what is left out is kept: a new pose or outfit shows)
 function gridToggle(kind, k) {
   const off = new Set(gridPick[kind] || []);

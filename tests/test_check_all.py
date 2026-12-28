@@ -216,6 +216,7 @@ def test_the_check_tab_lists_dismisses_and_opens(runs, catalog, tmp_path):
     assert shown["picks"]["parts"][:1] == ["전체"] and "상의 2" in shown["picks"]["parts"], shown["picks"]
     assert shown["picks"]["outfits"] == ["전체", "top003 1", "top004 1"], shown["picks"]  # (상의 picked: its outfits only)
     assert shown["picks"]["top"] == 2 and shown["picks"]["one"] == 1 and shown["picks"]["two"] == 2 and shown["picks"]["all"] == 2, shown["picks"]
+    assert shown["folds"] == [False, 20, True, 25, False], shown["folds"]
     assert json.loads(check_all.IGNORES.read_text()) == {}  # dismissed, then shown again
     # 기록: the latest shown first of the two; the older one picked shows its own issue, and is kept under a name
     assert shown["runs"] == 2 and shown["older"] == 1 and shown["keptButton"] == "보관 해제"
