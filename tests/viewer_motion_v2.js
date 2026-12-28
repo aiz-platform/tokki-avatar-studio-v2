@@ -123,6 +123,41 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     // 베이스 picked there: the same screen on that motion, the request kept
     out.base = await page.evaluate(() => { window.confirm = () => true; $('makeBase').value = 'auto_celebrate'; $('makeBase').dispatchEvent(new Event('change'));
       return [$('makeTitle').textContent, $('makeRequest').value, picked, $('planCard').hidden, $('makeBase').value]; });
+    // 첨부: a picture, a Lottie and a moving GIF dropped, what is none refused; said in the request, sent, kept with the version and over a reload
+    await page.evaluate(async () => {
+      const c = Object.assign(document.createElement('canvas'), { width: 3000, height: 1500 }); c.getContext('2d').fillRect(0, 0, 900, 900);
+      const png = await new Promise((ok) => c.toBlob(ok));
+      const rect = { ty: 4, ip: 0, op: 30, st: 0, ks: { p: { a: 1, k: [{ t: 0, s: [10, 50], i: { x: 1, y: 1 }, o: { x: 0, y: 0 } }, { t: 30, s: [90, 50] }] } },
+        shapes: [{ ty: 'gr', it: [{ ty: 'rc', p: { a: 0, k: [0, 0] }, s: { a: 0, k: [20, 20] }, r: { a: 0, k: 0 } }, { ty: 'fl', c: { a: 0, k: [1, 0, 0, 1] }, o: { a: 0, k: 100 } }, { ty: 'tr', p: { a: 0, k: [0, 0] }, a: { a: 0, k: [0, 0] }, s: { a: 0, k: [100, 100] }, r: { a: 0, k: 0 }, o: { a: 0, k: 100 } }] }] };
+      const gif = Uint8Array.from(atob('R0lGODlhAQABAPAAAP8AAAAAACH5BAAKAAAALAAAAAABAAEAAAICRAEAIfkEAAoAAAAsAAAAAAEAAQAAAgJEAQA7'), (x) => x.charCodeAt(0));
+      const dt = new DataTransfer();
+      for (const [b, n, t] of [[png, '<b>포즈</b>.png', 'image/png'], [JSON.stringify({ v: '5', w: 100, h: 100, ip: 0, op: 30, fr: 30, layers: [rect] }), '걷기.json', 'application/json'], [gif, 'g.gif', 'image/gif'], ['{}', '빈.json', 'application/json'], ['x', 'a.mp4', 'video/mp4']]) dt.items.add(new File([b], n, { type: t }));
+      for (const type of ['dragover', 'drop']) { const e = new DragEvent(type, { dataTransfer: dt, bubbles: true, cancelable: true }); $('makeHistory').dispatchEvent(e);
+        if (type === 'dragover') window.over = [e.defaultPrevented, document.body.classList.contains('ref-over')]; }
+    });
+    await page.waitForFunction(() => /a.mp4/.test($('refSays').textContent), { timeout: 30000 });
+    out.refs = await page.evaluate(async () => { const size = async (x) => { const i = new Image(); i.src = `data:${x.mediaType};base64,${x.data}`; await i.decode(); return [i.width, i.height]; };
+      const red = async (x, w, h) => { const i = new Image(); i.src = `data:${x.mediaType};base64,${x.data}`; await i.decode(); const c = Object.assign(document.createElement('canvas'), { width: i.width, height: i.height }), g = c.getContext('2d'); g.drawImage(i, 0, 0);
+        return [0, 1, 2].map((k) => { const d = g.getImageData(k * 512, 24, 512, 512).data; let sum = 0, n = 0; for (let p = 0; p < d.length; p += 4) if (d[p] > 200 && d[p + 1] < 80) { sum += (p / 4) % 512; n++; } return n ? sum / n : -1; }); };
+      const xs = await red(made.refs[1]);
+      return { over, names: made.refs.map((x) => x.name), sizes: await Promise.all(made.refs.map(size)), moves: xs[0] >= 0 && xs[0] < xs[1] && xs[1] < xs[2], text: made.refs[1].text, says: $('refSays').textContent.split('\n').length, tags: $('refChips').querySelectorAll('b').length, off: document.body.classList.contains('ref-over') }; });
+    await page.evaluate(() => { $('makeRequest').value = '손 흔들기 @이미지9'; $('btnMakeAgain').click(); });
+    out.gone = await page.evaluate(() => [$('makeState').textContent, making]);
+    await page.evaluate(() => { const t = $('makeRequest'); t.value = '이렇게'; t.setSelectionRange(3, 3); $('refChips').querySelector('button').click();
+      const real = window.fetch; window.fetch = async (u, o) => { if (/create/.test(u)) await new Promise((ok) => setTimeout(ok, 700)); return real(u, o); }; window.made0 = made.versions.length; $('btnMakeAgain').click(); });
+    out.going = await page.evaluate(() => [$('makeRequest').value, !!$('makeProgress').offsetHeight, $('makeDoing').textContent, /초$/.test($('makeSecs').textContent), $('makeHistory').querySelector('.now')?.textContent]);
+    out.goingList = await page.evaluate(() => { $('btnMakeBack').click(); return [!!$('maker').offsetHeight, !!$('makeProgress').offsetHeight]; });
+    await said('시안이 완성');
+    await page.reload();
+    await page.waitForFunction(() => $('btnDraftOpen').offsetHeight, { timeout: 30000 });
+    // (a second from the first, then one more from the first again: each says which it goes on from, the way to the one picked marked)
+    for (let i = 0; i < 2; i++) { await page.evaluate(() => { if (!makerOpen()) $('btnDraftOpen').click(); made.at = 0; showMade(); $('makeState').textContent = ''; $('makeRequest').value = '덜'; $('btnMakeAgain').click(); }); await said('시안을 재생'); }
+    out.linked = await page.evaluate(() => ({ done: !$('makeProgress').offsetHeight, about: made.versions[0].motion.about, refs: made.refs.length, from: $('makeFrom').textContent,
+      rows: [...document.querySelectorAll('#makeHistory .was')].map((b) => [b.querySelector('.from')?.textContent || '', b.classList.contains('linked'), b.classList.contains('way')]) }));
+    // a link: what the studio says is there, attached; one it cannot read said
+    out.link = await page.evaluate(async () => { const real = window.fetch; window.fetch = async (u, o) => (/link/.test(u) ? new Response(JSON.stringify({ kind: 'page', title: '<i>걷기</i>', text: '느리게' })) : real(u, o));
+      $('refUrl').value = 'https://example.com/a'; await $('btnRefUrl').onclick(); window.fetch = real; const x = made.refs.at(-1), got = [x.name, x.title, x.text, $('refUrl').value, $('refChips').querySelectorAll('i').length];
+      $('refUrl').value = 'http://127.0.0.1/a'; await $('btnRefUrl').onclick(); return [...got, $('refSays').textContent, $('refUrl').value]; });
     console.log(JSON.stringify(out));
   } finally { await browser.close(); }
 })().catch((e) => { console.error(e); process.exit(1); });

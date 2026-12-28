@@ -118,6 +118,8 @@ API (JSON)
   POST /api/motion-v2/plan    as create, "plan"?: the one to refine, "planRequest" -> 202 a job: {"plan", "usage", "mode"}
   POST /api/motion-v2/create  {"plan"?, "request", "previous"?: the motion on show, "base"?: the page's own motion changed} -> 202 a job (the AI's queue): its "result" is
                               {"motion", "fixes", "usage", "mode"}
+                              ("refs"?: what the AI is to look at (motion_v2.clean_refs), of either)
+  POST /api/motion-v2/link    {"url"} -> what is at a link, to be attached: a picture, a Lottie or a page's words and picture (ref_link)
   POST /api/motion-v2/save    {"motion", "label", "request", "name"?: over that one} -> its record, kept in user_motions/v2/
   GET  /api/motion-v2/trash   [{"id", "label", "trashed"}]
   POST /api/motion-v2/trash   {"do": "trash", "name"} | {"do": "restore" | "purge", "id"} -> {"motions", "trash"}
@@ -1892,7 +1894,7 @@ MOTION_POSTS = ("/api/motion-ai/settings", "/api/motion-create", "/api/motion-cr
                 "/api/catalogs/switch", "/api/catalogs/delete", "/api/lottie-release/check", "/api/lottie-release", "/api/export/data", "/api/import/work/check",
                 "/api/import/work", "/api/models/acting",
                 "/api/joint-rules", "/api/rig-test/parts/check", "/api/rig-test/build", "/api/rig-test/export", "/api/rig-test/export-data", "/api/rig-test/avatar",
-                "/api/motion-v2/create", "/api/motion-v2/plan", "/api/motion-v2/save", "/api/motion-v2/trash",
+                "/api/motion-v2/create", "/api/motion-v2/plan", "/api/motion-v2/save", "/api/motion-v2/trash", "/api/motion-v2/link",
                 "/api/outfit-drafts", "/api/outfit-drafts/again", "/api/outfit-drafts/note", "/api/outfit-drafts/parts",
                 "/api/outfit-drafts/trash", "/api/outfit-drafts/confirm", "/api/outfit-drafts/adopt", "/api/memos", "/api/memos/done", "/api/memos/keep")
 CREATE_ACTIONS = ("create", "plan", "itemplan", "partcheck", "motionv2", "motionv2plan")  # the jobs that ask the AI: a queue of their own, one at a time
@@ -3700,7 +3702,7 @@ def run_motion_v2(job, progress):
         raise JobFailed("요청 내용을 찾지 못했습니다. 다시 해 주세요")
     progress(0, 2, "Claude가 모션을 만드는 중")
     try:
-        got = motion_v2.ask(inputs["request"], inputs["previous"], inputs["base"], inputs["plan"])
+        got = motion_v2.ask(inputs["request"], inputs["previous"], inputs["base"], inputs["plan"], inputs["refs"])
     except motion_ai.MotionAIError as e:
         raise JobFailed(f"Claude에게 모션을 받지 못했습니다: {e}") from None
     job["usage"] = got["usage"]
@@ -3733,6 +3735,12 @@ def run_motion_v2_plan(job, progress):
 def save_motion_v2(body):
     """POST /api/motion-v2/save -> motion_v2.save."""
     return motion_v2.save(body)
+
+
+def link_motion_v2(body):
+    """POST /api/motion-v2/link {"url"} -> what is there, for the maker to attach (ref_link.fetch)."""
+    import ref_link
+    return ref_link.fetch(body.get("url") if isinstance(body, dict) else None)
 
 
 def trash_motion_v2(body):
@@ -6067,6 +6075,7 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json({"error": "내용은 JSON(Content-Type: application/json)이어야 합니다"},
                                   HTTPStatus.UNSUPPORTED_MEDIA_TYPE)
         limit = {"/api/motion-create": CREATE_BODY_MAX, "/api/motion-plan": CREATE_BODY_MAX,
+                 "/api/motion-v2/create": CREATE_BODY_MAX, "/api/motion-v2/plan": CREATE_BODY_MAX,  # (what is attached)
                  "/api/motion-create/import": CREATE_BODY_MAX,   # (a Lottie is often over 1 MB)
                  "/api/rig-test/export": RIG_TEST_EXPORT_MAX, "/api/rig-test/export-data": RIG_TEST_EXPORT_MAX,
                  "/api/motion-create/export-gif": MAX_EXPORT,    # (the Lottie the Lottie export takes)
@@ -6163,6 +6172,7 @@ class Handler(SimpleHTTPRequestHandler):
                        "/api/outfit-drafts/confirm": outfit_drafts.confirm,
                        "/api/memos": memos.save, "/api/memos/done": memos.set_done, "/api/memos/keep": memos.keep,
                        "/api/motion-v2/save": save_motion_v2, "/api/motion-v2/trash": trash_motion_v2,
+                       "/api/motion-v2/link": link_motion_v2,
                        "/api/export/work": lambda body: export_work(only_memos=isinstance(body, dict) and body.get("only") == "memos"),
                        "/api/import/work/check": work_import_check, "/api/import/work": work_import_apply,
                        "/api/item-motion/item": item_motion_info, "/api/item-motion/preview": item_motion_preview,

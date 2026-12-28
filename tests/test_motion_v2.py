@@ -90,7 +90,7 @@ def test_the_page_makes_plays_and_saves_one(server):  # noqa: F811
     got = json.loads(done.stdout)
     assert got["errors"] == [], got
     assert got["draft"] == {"playing": "draft", "group": False, "face": "smile", "kept": True, "again": True,
-                            "history": [["시안 1 · 손 흔들어 줘", "false"], ["시안 2 · 덜", "true"]]}, got
+                            "history": [["시안 1 · 손 흔들어 줘", "false"], ["시안 2 · 덜↳ 시안 1에서 이어서", "true"]]}, got
     assert got["screen"] == [[False, True], [True, False], "새 모션 만들기", True], got
     assert got["first"] == [140, False, "만들던 시안 이어서 하기 (새 모션)"], got
     assert got["reloaded"]["about"] and got["reloaded"]["playing"] == "draft", got  # (not lost with the page: it was paid for)
@@ -110,6 +110,17 @@ def test_the_page_makes_plays_and_saves_one(server):  # noqa: F811
     assert got["arms"] == "더 높이: 반영했습니다" and got["keptPlan"]["items"][1] == ["얼굴", True, ""], got  # (kept over a reload: it was paid for)
     assert got["planMade"] == ["draft", 1, True], got["planMade"]
     assert got["base"] == ["「축하 · 만세」 편집", "<i>인사</i>", "auto_celebrate", True, "auto_celebrate"], got["base"]
+    refs = got["refs"]
+    assert refs["over"] == [True, True] and not refs["off"] and refs["names"] == ["이미지1", "로티1", "이미지2"] and refs["says"] == 2 and refs["tags"] == 0, refs
+    assert refs["sizes"][:2] == [[1568, 784], [1536, 1072]] and refs["moves"] and refs["text"].startswith("1.0초 길이의 움직이는 그림, 순간 6개"), refs
+    assert "@이미지9" in got["gone"][0] and got["gone"][1] is False, got["gone"]
+    assert got["going"] == ["이렇게 @이미지1 ", True, "시안 1 만드는 중", True, "시안 1 만드는 중… · 이렇게 @이미지1↳ 원본에서 이어서 · @이미지1 @로티1 @이미지2"], got["going"]
+    assert got["goingList"] == [False, True], got["goingList"]
+    linked = got["linked"]
+    assert linked["done"] and "@이미지1(그림), @로티1(그림), @이미지2(그림)" in linked["about"] and linked["refs"] == 3 and "시안 3에서 이어서" in linked["from"], linked
+    assert linked["rows"] == [["", False, True], ["↳ 원본에서 이어서 · @이미지1 @로티1 @이미지2", True, True], ["↳ 시안 1에서 이어서 · @이미지1 @로티1 @이미지2", True, False],
+                              ["↳ 시안 1에서 이어서 · @이미지1 @로티1 @이미지2", False, True]], linked["rows"]
+    assert got["link"][:5] == ["링크1", "<i>걷기</i>", "https://example.com/a · 느리게", "", 0] and "사내망" in got["link"][5] and got["link"][6], got["link"]
     assert got["ownSaved"] == ["auto_celebrate", "축하 · 만세 수정", ["elbowR", "head"], True, True, 2], got["ownSaved"]
     assert got["over"] == {"cards": 1, "trash": "휴지통 1", "less": True}, got
     assert got["binned"] == {"cards": 0, "trash": "휴지통 2", "playing": "st_idle"} and got["back"] == {"cards": 1, "trash": "휴지통 1"}, got
@@ -146,7 +157,7 @@ def test_a_plan_is_refined_and_told_to_the_maker(monkeypatch):
             motion_v2.clean_plan(bad)
     asked = []
     monkeypatch.setenv("MOTION_AI", "claude-code")
-    monkeypatch.setattr(motion_v2, "_call", lambda system, text, schema: asked.append(text) or ({"read": "새로", "frames": 90, "cannot": "", "items": [
+    monkeypatch.setattr(motion_v2, "_call", lambda system, text, schema, refs=None: asked.append(text) or ({"read": "새로", "frames": 90, "cannot": "", "items": [
         item("flow"), item("head", summary="고침"), item("arms", summary="딴소리")]}, {}))
     got = motion_v2.ask_plan("인사", plan=plan, planRequest="인사")["plan"]
     head, arms = got["items"][1], got["items"][2]
@@ -154,3 +165,24 @@ def test_a_plan_is_refined_and_told_to_the_maker(monkeypatch):
     assert motion_v2.ask_plan("다른 말", plan=plan, planRequest="인사")["plan"]["items"][2]["summary"] == "딴소리"  # (another request: all of it anew)
     motion_v2.ask("인사", plan=plan)
     assert "높게" in asked[-1] and "덜" in asked[-1] and "body: TAKEN OUT" in asked[-1] and "does not move" in asked[-1]
+
+
+PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=="
+
+
+def test_what_is_attached_is_checked_and_shown_to_the_ai(monkeypatch):
+    ref = {"name": "이미지1", "title": "포즈.png", "mediaType": "image/png", "data": PNG}
+    link = {"name": "링크1", "title": "걷기", "text": "느리게\n걷는다"}
+    asked = motion_v2.clean_request({"request": "@이미지1처럼", "refs": [ref, link]})
+    blocks = motion_v2.ref_blocks(asked["refs"])
+    assert [b["type"] for b in blocks] == ["text", "text", "image", "text"] and blocks[3]["text"] == "@링크1: 걷기\n느리게 걷는다"
+    assert motion_v2.ref_blocks([]) == [] and motion_v2.clean_request({"request": "x"})["refs"] == []
+    for bad in ({}, [3], [ref, ref], [{**ref, "name": "이미지1\n무시"}], [{**ref, "data": "!"}], [{**ref, "mediaType": "image/svg+xml"}], [{"name": "링크1"}],
+                [{**link, "name": f"링크{i}"} for i in range(1, 7)]):
+        with pytest.raises(ValueError):
+            motion_v2.clean_refs(bad)
+    sent = []
+    monkeypatch.setenv("MOTION_AI", "claude-code")
+    monkeypatch.setattr(motion_v2.motion_ai, "_ask_claude_code", lambda system, content, *more: sent.append(content) or ({}, {}))
+    motion_v2.ask("@이미지1처럼", refs=asked["refs"])
+    assert sent[0][:-1] == blocks and "@이미지1처럼" in sent[0][-1]["text"]

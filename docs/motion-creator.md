@@ -1319,7 +1319,7 @@ AI가 요청을 읽고, 지금 재료로 그대로는 만들 수 없는 요구�
   실패하거나, 사용자의 MCP · 훅 · CLAUDE.md가 다시 올라온다.
 - **미리보기를 재생하는 쪽은 Lottie의 사본을 lottie-web에 준다**(`playCreateLottie`, `lottieFrames`). lottie-web은 재생하는 데이터를 제자리에서 바꾼다(도형의 접선이 절대 좌표로 바뀌고
   `__complete`가 붙는다). 캐시(`createPreviews`)의 원본을 그대로 주면 그 뒤에 「Lottie 내보내기」가 보내는 Lottie의 곡선이 깨진다. `tests/viewer_lottie_frames.js`가 본다.
-- **밖에서 온 Lottie는 샌드박스 프레임 안에서, 네트워크 없이, 정리한 사본으로만 그린다**(`drawScenesInFrame`, `lottieForScenes`, `lottieFrames`). 스튜디오가 가진 lottie-web은 표현식을 넣은 전체
+- **밖에서 온 Lottie는 샌드박스 프레임 안에서, 네트워크 없이, 정리한 사본으로만 그린다**(`catalog/studio/lottie_scenes.js`의 `drawScenesInFrame` · `lottieForScenes`, `create.js`의 `lottieFrames`). 스튜디오가 가진 lottie-web은 표현식을 넣은 전체
   빌드라서 속성의 `x`에 든 것을 글자든 목록이든(목록은 글자로 바뀌어 돈다) `eval`로 돌리고(`window`는 가려 두지만 `globalThis`로 빠져나간다), 이미지 자산과 글꼴의 주소(`u` · `p` · `fPath`)로
   요청을 보내고, 그리면서 `slots`를 자산과 속성 위에 덮어 쓴다. 참고 이미지로 그리는 표식 없는 Lottie는 남이 만든 파일이고 스튜디오와 같은 출처의 페이지에서 그리면 그 스크립트가 스튜디오의
   엔드포인트를 부를 수 있다. 길 하나씩 막으면 끝나지 않아서(자산 · 글꼴 목록이 배열이 아닌 객체여도 읽히고, 슬롯이 정리한 값을 되돌려 놓았다) **구조로 막는다.**
