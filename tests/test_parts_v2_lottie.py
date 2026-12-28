@@ -105,6 +105,18 @@ def test_a_shape_seen_for_some_frames_is_shown_for_them_only():
     assert [(k["t"], k["s"]) for k in top["it"][-1]["o"]["k"]] == [(0, [0]), (1, [100]), (2, [0])]
 
 
+def test_the_groups_are_named_by_the_colours_an_app_changes():
+    square = lambda x, more, d="M{0} 0H{1}V9H{0}Z": f'<path d="{d.format(x, x + 9)}" {more}/>'  # noqa: E731
+    frame = BACK + '<g data-v2="torso">' + square(0, 'fill="#77D75F" data-color="top"') + square(9, 'fill="#77D75F"') + \
+        square(30, 'fill="#FFFFFF" data-color="Union"') + "</g>" + square(50, 'fill="none" stroke="#000" data-color="top"') + \
+        square(70, 'fill="#F39F8D" stroke="#000" data-color="body"') + '<g id="v2-body">' + square(90, 'fill="#FFFFFF"') + "</g>"
+    made = v2.build([frame, frame], "시험", {"top": "top_palette.color", "body": "faceexpression_palette.body"})
+    paints = [(g["nm"], g["it"][-2]["ty"], box(g)[0]) for g in reversed(made["layers"][0]["shapes"])]
+    # (the plain piece beside the top's, of its colour: one shape with it; a pattern and a line of another colour: no name's)
+    assert paints == [("top", "fl", 0.0), ("torso", "fl", 30.0), ("top", "st", 50.0), ("body", "fl", 70.0), ("stroke", "st", 70.0), ("v2-body_drawn", "fl", 90.0)], paints
+    assert [g["nm"] for g in groups([frame, frame])[0]].count("top") == 0  # (no names told: as before)
+
+
 def test_what_cannot_be_read_is_refused_in_korean():
     for bad in ("<path d='M0 0", '<!DOCTYPE x><path d="M0 0H9V9Z"/>', '<g transform="skewX(3)"><path d="M0 0H9V9Z"/></g>',
                 '<g clip-path="url(#gone)"><path d="M0 0H9V9Z"/></g>', '<path d="m0 0h9v9z"/>', '<rect width="3" mask="url(#r)"/>',
@@ -135,6 +147,8 @@ def test_the_page_exports_the_motion_picked(server, tmp_path, monkeypatch):  # n
     assert out["bones"] and not out["done"]["off"], out  # (the page as it was)
     made = json.loads(file.read_text())
     assert made["nm"] == "v2_st_wave" and "meta" not in made and made["op"] == 60 and lottie_compat.problems(made) == []
+    names = {g["nm"] for g in made["layers"][0]["shapes"]}
+    assert {"body", "bottom", "top"} & names and "body" in names, names
     import rlottie_python
     drawn = rlottie_python.LottieAnimation.from_data(file.read_text()).render_pillow_frame(frame_num=0)
     x0, y0, x1, y1 = drawn.getbbox()  # (an avatar standing on the canvas, no backdrop round it)

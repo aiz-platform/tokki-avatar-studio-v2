@@ -233,10 +233,10 @@ def grow(p, r):
 
 # ---------------------------------------------------------------- a frame's markup -> flat painted shapes
 class Frame:
-    """leaves: [{"p": path, "fill", "op", "key": what it is (its ancestors), "g": its v2 piece, "w": a line's width}],
-    back to front."""
+    """leaves: [{"p": path, "fill", "op", "key": what it is (its ancestors), "g": its v2 piece, "w": a line's width,
+    "role": the name of its colour (data-color), one of `roles`, or None}], back to front."""
 
-    def __init__(self, markup):
+    def __init__(self, markup, roles=()):
         if "<!" in markup:  # (no doctype, so no entities)
             raise ValueError(NOT_READ)
         markup = markup.replace("xlink:", "").replace(' xmlns="http://www.w3.org/2000/svg"', "")
@@ -245,9 +245,9 @@ class Frame:
         except ET.ParseError:
             raise ValueError(NOT_READ) from None
         self.ids = {e.get("id"): e for e in root.iter() if e.get("id")}
-        self.clips, self.leaves = {}, []
+        self.clips, self.leaves, self.roles = {}, [], roles
         self.walk(root, IDENTITY, {"fill": "black", "fill_op": 1.0, "stroke": None, "stroke_op": 1.0,
-                                   "width": 1.0, "clip": (), "fade": None, "key": ()}, self.leaves)
+                                   "width": 1.0, "clip": (), "fade": None, "key": (), "role": None}, self.leaves)
 
     def ref(self, value):
         found = self.ids.get(re.sub(r"url\(#|\)|^#", "", value or ""))
@@ -314,6 +314,7 @@ class Frame:
             s[key] = float(c.get(name, s[key]))
         name = re.sub(r"-d[a-z0-9]+$", "", c.get("id") or "")  # (the page ends ids with the drawing's hash)
         s["key"] += ((c.tag, name, c.get("data-v2"), c.get("data-shoe"), c.get("data-bone")),)
+        s["role"] = c.get("data-color") if c.get("data-color") in self.roles else None
         if c.get("clip-path"):
             s["clip"] += (self.clip(self.ref(c.get("clip-path")), mm),)
         if c.get("mask"):
@@ -335,7 +336,8 @@ class Frame:
                 self.leaf(to_path(d, mm, c.get("fill-rule")), s, out)
             if s["stroke"] not in (None, "none"):
                 p, width = to_path(d, mm), s["width"] * math.sqrt(abs(mm[0] * mm[3] - mm[1] * mm[2]))
-                line = {**s, "fill": s["stroke"], "fill_op": s["stroke_op"], "key": s["key"] + (("stroke",) * 5,)}
+                line = {**s, "fill": s["stroke"], "fill_op": s["stroke_op"], "key": s["key"] + (("stroke",) * 5,),
+                        "role": s["role"] if s["fill"] in ("none", s["stroke"]) else None}  # (a line of another colour is no name's)
                 if s["clip"]:
                     self.leaf(stroked(p, width), line, out)
                 else:
@@ -356,7 +358,7 @@ class Frame:
             cut = combine(simple(p), k, PathOp.INTERSECTION)
             if abs(area(cut) - area(p)) > max(2e-3, 1e-4 * whole):  # (a clip that takes nothing leaves it as drawn)
                 p = cut
-        made = {"p": p, "fill": s["fill"], "op": s["fill_op"], "key": s["key"], "w": width,
+        made = {"p": p, "fill": s["fill"], "op": s["fill_op"], "key": s["key"], "w": width, "role": s["role"],
                 "g": next((k[2] for k in s["key"] if k[2]), None)}
         if not s["fade"]:
             out.append(made)
@@ -396,10 +398,10 @@ def merged(leaves):
             continue
         last = out[-1] if out else None
         if last and leaf["g"] and last["g"] == leaf["g"] and last["fill"] == leaf["fill"] \
-                and last["w"] is None and leaf["w"] is None and min(last["op"], leaf["op"]) >= 0.999:
+                and (last["role"] == leaf["role"] or None in (last["role"], leaf["role"])) and last["w"] is None and leaf["w"] is None and min(last["op"], leaf["op"]) >= 0.999:
             u = combine(simple(last["p"]), simple(leaf["p"]), PathOp.UNION, must=False)
             if u is not None:
-                out[-1] = {**last, "p": u}
+                out[-1] = {**last, "p": u, "role": last["role"] or leaf["role"]}
                 continue
         out.append(leaf)
     return out
@@ -747,8 +749,10 @@ def shape_of(outline):
     return write
 
 
-def group_of(run, last):
-    """A run as one shape group: a rigid piece turned, moved and sized, or its points moving."""
+def group_of(run, last, roles=()):
+    """A run as one shape group: a rigid piece turned, moved and sized, or its points moving. Its name is its colour's in the
+    catalog (roles), by which an app recolours it (["**", "top", "**", "Color"]); no other group's name ends
+    with one (lottie-ios takes "v2-body" for "body")."""
     times, first = [x[0] for x in run], run[0][1]
     full = [np.concatenate([c.reshape(-1, 2) for c, _ in x[2]]) for x in run]
     a = full[0][:, 0] + 1j * full[0][:, 1]
@@ -804,20 +808,21 @@ def group_of(run, last):
         shown.append({"t": end + 1, "s": [0], "h": 1})
     tr["o"] = {"a": 1, "k": shown} if shown else {"a": 0, "k": 100}
     name = next((k[1] or k[2] for k in reversed(first["key"]) if k[1] or k[2]), "")
+    name = next((x[1]["role"] for x in run if x[1]["role"]), f"{name}_drawn" if name.endswith(tuple(roles)) else name)
     return {"ty": "gr", "nm": name, "it": [*items, tr]}
 
 
-def build(frames, name):
+def build(frames, name, roles=()):
     """The Lottie of the page's frames (markup, one a frame at FPS; the last is where the motion starts again, so it is
-    not played). ValueError, in Korean, for frames that cannot be read or worked out."""
+    not played). roles: the names the catalog colours by (colorBindings), kept as the groups' names. ValueError, in Korean, for frames that cannot be read or worked out."""
     try:
-        leaves = [merged(Frame(f).leaves) for f in frames]
+        leaves = [merged(Frame(f, roles).leaves) for f in frames]
     except pathops.PathOpsError:
         raise ValueError(f"{NOT_READ}: 도형을 자르는 계산이 되지 않습니다") from None
     except (AttributeError, IndexError, KeyError, StopIteration, TypeError):  # (not drawn as the page draws)
         raise ValueError(NOT_READ) from None
     last = len(frames) - 1
-    groups = [group_of(run, last) for track in tracks_of(leaves) for run in runs_of(track)]
+    groups = [group_of(run, last, roles) for track in tracks_of(leaves) for run in runs_of(track)]
     zero = {"a": 0, "k": [0, 0, 0]}
     layer = {"ddd": 0, "ind": 1, "ty": 4, "nm": "avatar", "sr": 1,
              "ks": {"o": {"a": 0, "k": 100}, "r": {"a": 0, "k": 0}, "p": zero, "a": zero,

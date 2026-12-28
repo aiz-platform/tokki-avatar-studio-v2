@@ -1564,7 +1564,8 @@ function rigSvg(st) {
   if (st.face && !bodyOnly) s += `<g transform="matrix(${W.head.map(f6).join(" ")})">${faceMarks(st.face)}</g>`;
   if ($("ghost").checked && shownPose && RIG.originals[shownPose]) s += `<g opacity="0.45">${inner(RIG.originals[shownPose])}</g>`;
   if ($("showBones").checked) s += bonesSvg(W);
-  return ownIds(av?.skin && !bodyOnly ? s.replaceAll("#F39F8D", av.skin) : s);  // (the body's own skin: no outfit is that colour)
+  // (the body's own skin: no outfit is that colour. Named body, as the catalog has it: Lottie 내보내기 keeps the names)
+  return ownIds(bodyOnly ? s : s.replace(/fill="#F39F8D"(?![^>]*data-color)/g, '$& data-color="body"').replaceAll("#F39F8D", av?.skin || "#F39F8D"));
 }
 // each drawing's ids its own: rigSvg names its clips, masks and filters (v2-hemline, v2-trim-thighR-3, v2-cap-upperL,
 // …) the same in every drawing, and drawings put together in one page or picture (모아보기's cells, 크게 보기, the poses
@@ -3389,12 +3390,14 @@ function waistUp(item) {
   const at = ([x, y]) => [x, y - up * Math.max(0, 1 - (y - top) / WAIST_EASE)];
   return { ...item, pieces: item.pieces.map((p) => ({ ...p, d: warpFitD(p.d, at) })) };  // (the thighs' too: a star lies on both)
 }
+// (a piece's paint, with the name of its colour; the skin's is told by its fill, and a sock takes its place: rigSvg)
+const legPaint = (p) => ["fill", "fill-opacity", "opacity", "data-color"].filter((k) => p[k] && !(k === "data-color" && p.fill === "#F39F8D")).map((k) => ` ${k}="${p[k]}"`).join("");
 function legPlaced(item) {
   item = waistUp(item);
   const W = worlds(down, true), out = {};
   // (the seam's halves apart: drawn only near the other leg; and each leg's outline grown a little, that clip)
   for (const p of item.pieces) {
-    const paint = ["fill", "fill-opacity", "opacity"].filter((k) => p[k]).map((k) => ` ${k}="${p[k]}"`).join("");
+    const paint = legPaint(p);
     const key = (p.near ? "near:" : p.seam ? "seam:" : "") + p.bone;
     out[key] = (out[key] || "") + `<path transform="matrix(${inv(W[p.bone]).map(f6).join(" ")})" d="${p.d}"${paint}/>`;
     if (item.crotch && /^(thigh|calf)/.test(p.bone) && !p.near) {
@@ -3411,10 +3414,10 @@ function legPlaced(item) {
   out.skirt = !!item.skirt;
   if (item.crotch && !item.skirt) {  // (a skirt: all on the pelvis, one piece with it)
     out.pelvisRaw = item.pieces.filter((p) => p.bone === "pelvis").map((p) => `<path d="${p.d}"` +
-      ["fill", "fill-opacity", "opacity"].filter((k) => p[k]).map((k) => ` ${k}="${p[k]}"`).join("") + "/>").join("");
+      legPaint(p) + "/>").join("");
     out.crotch = item.crotch; out.half = item.half; out.brief = item.brief;
     if (item.stripeRows) {
-      const raw = (p) => `<path d="${p.d}"` + ["fill", "fill-opacity", "opacity"].filter((k) => p[k]).map((k) => ` ${k}="${p[k]}"`).join("") +
+      const raw = (p) => `<path d="${p.d}"` + legPaint(p) +
         (p.side ? ` data-side="${p.side}"` : "") + "/>";
       const pel = item.pieces.filter((p) => p.bone === "pelvis");
       out.stripeRows = item.stripeRows;
@@ -3423,7 +3426,7 @@ function legPlaced(item) {
     }
   }
   if (item.skirt) {
-    out.skirtRaw = item.pieces.map((p) => `<path d="${p.d}"` + ["fill", "fill-opacity", "opacity"].filter((k) => p[k]).map((k) => ` ${k}="${p[k]}"`).join("") + "/>").join("");
+    out.skirtRaw = item.pieces.map((p) => `<path d="${p.d}"` + legPaint(p) + "/>").join("");
     out.skirtHem = Math.max(...item.pieces.map((p) => lowestY(p.d))); out.skirtTop = item.crotch - 4; out.crotch = item.crotch;
   }
   out.hem = item.hem || {}; out.noSkin = !!item.noSkin;
@@ -3432,7 +3435,7 @@ function legPlaced(item) {
     out["kneeSpan" + sd] = [k.lines[0].u0[0], k.lines[1].u0[0], k.lines[0].u0[1]];  // the leg across the knee, at rest
     const T = inv(W["thigh" + sd]), C = inv(W["calf" + sd]);
     out["knee" + sd] = { side: sd, up: "thigh" + sd, down: "calf" + sd, skin: k.half,
-      paint: ["fill", "fill-opacity", "opacity"].filter((q) => k.paint[q]).map((q) => ` ${q}="${k.paint[q]}"`).join(""),
+      paint: legPaint(k.paint),
       lines: k.lines.map((l) => ({ u0: apply(T, l.u0), u1: apply(T, l.u1), f0: apply(C, l.f0), f1: apply(C, l.f1) })) };
   }
   return out;

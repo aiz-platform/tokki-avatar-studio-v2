@@ -824,7 +824,7 @@ def export_rig_test(body):
             or not all(isinstance(f, str) for f in frames):
         raise ValueError(f"frames: 2 to {RIG_TEST_FRAMES} of them expected")
     import parts_v2_lottie
-    lottie = parts_v2_lottie.build(frames, f"v2_{motion}")
+    lottie = parts_v2_lottie.build(frames, f"v2_{motion}", Catalog().bindings)
     off = lottie_compat.problems(lottie)
     if off:
         raise ValueError("iOS·Android에서 다르게 재생될 부분이 있어 저장하지 않았습니다: " + "; ".join(off))
