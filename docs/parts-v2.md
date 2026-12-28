@@ -655,6 +655,8 @@
   수염의 털은 원본에서 `front_hair`이지만 `beard`로 적는다(`parts_v2_avatar.item_layers`). 안경 · 수염 위에 다시 그린 코는 `nose` 그대로라 피부색을 따라간다.
 - 지금 한계: 스튜디오로 다시 가져올 수 없다(모션 표식이 없음). GIF는 없다.
 
+저장한 뒤 나오는 「저장함: output/…」의 파일 이름을 누르면 Finder가 그 파일을 선택해서 보여 준다(데이터 내보내기도 같다, `POST /api/export/reveal`).
+
 ## 데이터 내보내기 (「Lottie 내보내기」 옆)
 
 지금 입은 옷과 고른 모션을 실시간 엔진(`engine/`)이 재생하는 몸 데이터로 `output/<날짜_번호>/v2_<모션>_data.json`에 저장한다(페이지의 `motionData` →

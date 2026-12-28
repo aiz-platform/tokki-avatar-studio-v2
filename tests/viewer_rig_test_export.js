@@ -14,6 +14,12 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     await p.evaluate(() => btnExport.click());
     await p.waitForFunction(() => /^(저장함|내보내지)/.test(exportNote.textContent), { timeout: 60000 });
     out.done = await st();
+    // the file's name pressed: shown in the Finder; refused, the reason beside it
+    out.link = await p.evaluate(async () => { const a = exportNote.querySelector('.filelink'), c = getComputedStyle(a), was = window.fetch, asked = [];
+      const wait = () => new Promise((r) => setTimeout(r, 50));
+      let ok = true; window.fetch = async (path, q) => { asked.push([path, JSON.parse(q.body).path]); return { ok, json: async () => (ok ? {} : { error: '없습니다' }) }; };
+      a.click(); await wait(); const good = exportNote.textContent; ok = false; a.click(); await wait(); window.fetch = was;
+      return { name: a.textContent, look: [c.color, c.textDecorationLine, c.cursor], asked, good, bad: exportNote.textContent }; });
     await p.evaluate(() => btnExportData.click());
     await p.waitForFunction(() => /_data\.json|^내보내지/.test(exportNote.textContent), { timeout: 60000 });
     out.data = await st();

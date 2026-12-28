@@ -134,6 +134,15 @@ def test_the_page_exports_the_motion_picked(server, tmp_path, monkeypatch):  # n
     assert got["errors"] == [] and out["start"]["off"] and not out["picked"]["off"], got
     assert out["done"]["note"].startswith("저장함"), out
     data, file = sorted((tmp_path / "output").rglob("*.*"), key=lambda f: "_data" not in f.name)
+    link, path = out["link"], f"output/{file.relative_to(tmp_path / 'output')}"
+    assert link["name"] == path and link["look"] == ["rgb(59, 111, 245)", "underline", "pointer"], link
+    assert link["asked"] == [["/api/export/reveal", path]] * 2 and link["good"] == out["done"]["note"] and link["bad"].endswith("· 없습니다"), link
+    shown = []
+    monkeypatch.setattr(studio_server, "open_in_finder", shown.append)
+    monkeypatch.setattr(studio_server, "CAN_REVEAL", True)
+    for f in (file, data):  # (what the page asks is what the server takes)
+        server.post("/api/export/reveal", {"path": f"output/{f.relative_to(tmp_path / 'output')}"})
+    assert shown == [file, data]
     assert data.name == "v2_st_wave_data.json" and out["data"]["note"].startswith("저장함"), out
     told = json.loads(data.read_text())
     motion = told["motions"]["st_wave"]
