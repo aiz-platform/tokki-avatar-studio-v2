@@ -1322,8 +1322,9 @@ function rigSvg(st) {
       `${legLayer({ ...legs.bottom, pelvis: skirtOver(W, { ...legs.bottom, over: sides }, legs.skin) }, "pelvis", false)}</g>`;
   };
   // socks alone stand in the shoes' place, drawn as a boot; under shoes they show on the calf over them (sock)
-  const socks = SOCKS_V2 && SOCKS_V2[$("outfitSocks").value], own = SHOES_V2 && SHOES_V2[$("outfitShoes").value];
-  const shoe = $("outfitShoes").value === "none" ? socks : own && socks ? { ...own, ...Object.fromEntries(["L", "R"].map((sd) => [sd, own[sd].replace(FOOT_SKIN, (m) => m.replace("#F39F8D", socks.fill))])) } : own;
+  const foot = (all, id) => all && all[id] && named(id, all[id]), socks = foot(SOCKS_V2, $("outfitSocks").value), own = foot(SHOES_V2, $("outfitShoes").value);
+  const sockPaint = (c, line = "") => named($("outfitSocks").value, ` fill="${c}"`) + line;  // (the sock's colour on a drawing that is not its own)
+  const shoe = $("outfitShoes").value === "none" ? socks : own && socks ? { ...own, ...Object.fromEntries(["L", "R"].map((sd) => [sd, own[sd].replace(FOOT_SKIN, (m) => m.replace(' fill="#F39F8D"', sockPaint(socks.fill)))])) } : own;
   const sock = shoe === socks ? null : socks;
   // (a boot up under a long skirt: only below its hem, it stood out beside the skirt's side)
   const underHem = (markup) => { if (!legs.bottom.skirt) return markup;
@@ -1396,7 +1397,7 @@ function rigSvg(st) {
   // knee's fold, 004 동작04), turning to the shin's own line down to the sock's foot; a lifted one: the skin's halves again
   const skinLeg = (b, bare) => { const sd = b[b.length - 1], skin = legs.skin, up = bare < LONG_HEM && socks && socks.up;
     if (!up) return legLayer(skin, b, false, bare);
-    const paint = (c) => `fill="${c}" stroke="${c}" stroke-width="${SOCK_OVER}"`;
+    const paint = (c) => sockPaint(c, ` stroke="${c}" stroke-width="${SOCK_OVER}"`).trim();
     if (liftOf(skin, sd) > KNEE_LIFT) return legLayer(skin, b, false, bare) + up.map(([y, c]) =>
       b.startsWith("thigh") && y > skin["kneeY" + sd] ? "" : legLayer({ ...skin, ["seam:" + b]: "" }, b, false, Math.max(bare, y), y > bare).replace(SKIN_FILL, paint(c))).join("");
     if (b.startsWith("calf")) return "";
@@ -3141,6 +3142,86 @@ const SLEEVE_OFF_ARM = 2;  // degrees: a sleeve drawn further off the arm's line
 const FLARE_UP = 8, FLARE_IN = 4.6;  // px up the armhole's line and in from it the shoulder's cloth runs on over the arm
 const BAND_ARM = [16, 27];  // degrees an arm is turned from as drawn: an off-shoulder band lies with the torso up to the first, with the arm from the second
 const HEM_DOWN = 2, HEM_ARM = [20, 80];  // px a very short sleeve's hem runs on down an arm raised, over these degrees out from the body
+// the colour of an item an app changes, where its data does not say (colour_names.json: {item: its fill}): what is painted so in
+// its drawing (markup, or an object of it) is named its slot. The original has the name on the whole item's group, or the shoes
+// and socks were drawn anew without it; what has another fill (a pattern, a sole, a collar) stays as drawn
+const COLOUR_NAMES = {
+  "top/top011": "#FF6F00",
+  "top/top012": "#444444",
+  "top/top014": "#77D75F",
+  "top/top015": "#C464FF",
+  "top/top016": "#FFE100",
+  "top/top018": "#FF6F00",
+  "bottom/bottom008": "#F658CA",
+  "bottom/bottom009": "#6CAAF0",
+  "bottom/bottom010": "#363636",
+  "bottom/bottom011": "#FECA0F",
+  "bottom/bottom012": "#5DC045",
+  "bottom/bottom013": "#AD50E8",
+  "bottom/bottom014": "#E0D2C8",
+  "bottom/bottom015": "#3F65CE",
+  "bottom/bottom017": "#813F33",
+  "bottom/bottom018": "#6CAAF0",
+  "bottom/bottom019": "#83888D",
+  "bottom/bottom021": "#D91515",
+  "shoes/shoes001": "#4A4A4A",
+  "shoes/shoes003": "#D60000",
+  "shoes/shoes004": "#B24300",
+  "shoes/shoes005": "#734991",
+  "shoes/shoes006": "#FFE100",
+  "shoes/shoes007": "#1F6D91",
+  "shoes/shoes008": "#4A4A4A",
+  "shoes/shoes009": "#4A4A4A",
+  "shoes/shoes010": "#C37B00",
+  "shoes/shoes011": "#888888",
+  "shoes/shoes012": "#734991",
+  "shoes/shoes014": "#A56E59",
+  "shoes/shoes015": "#5E6A41",
+  "shoes/shoes017": "#A56E59",
+  "shoes/shoes018": "#F1CC28",
+  "shoes/shoes019": "#E40E0E",
+  "shoes/shoes020": "#E5086F",
+  "shoes/shoes021": "#5B764B",
+  "shoes/shoes022": "#2C3C6C",
+  "shoes/shoes023": "#734991",
+  "shoes/shoes024": "#2D2D2D",
+  "shoes/shoes025": "#6E4F35",
+  "shoes/shoes026": "#FFF5E6",
+  "socks/socks001": "#2D2D2D",
+  "socks/socks002": "#6E4F35",
+  "socks/socks003": "#354061",
+  "socks/socks004": "#50A5CC",
+  "socks/socks005": "#FF6FD7",
+  "socks/socks006": "#FFEA8A",
+  "socks/socks007": "#505050",
+  "socks/socks008": "#B06CE1",
+  "socks/socks009": "#FEFFEC",
+  "socks/socks010": "#414141",
+  "socks/socks011": "#B06CE1",
+  "socks/socks012": "#A92626",
+  "socks/socks013": "#354061",
+  "socks/socks014": "#50A5CC",
+  "socks/socks015": "#926F50",
+  "socks/socks016": "#E2742F",
+  "socks/socks017": "#FF66AD",
+  "socks/socks018": "#DF9A23",
+  "socks/socks019": "#B06CE1",
+  "socks/socks020": "#50A5CC",
+  "socks/socks021": "#A92626",
+  "socks/socks022": "#569330",
+  "socks/socks023": "#FFEA8A",
+  "socks/socks024": "#569330",
+  "socks/socks025": "#569330",
+  "socks/socks026": "#E2742F",
+  "socks/socks027": "#5F77E0"
+};
+function named(id, it) {
+  const item = id.split("#")[0], fill = (COLOUR_NAMES || {})[item];
+  if (!fill) return it;
+  const find = new RegExp(`( fill="${fill}")((?: (?:fill-opacity|opacity)="[^"]*")*)(?: data-color="[^"]*")?`, "gi"), name = `$1$2 data-color="${item.split("/")[0]}"`;
+  const all = (v) => typeof v === "string" ? v.replace(find, name) : Array.isArray(v) ? v.map(all) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, all(x)])) : v;
+  return all(it);
+}
 function v2Placed(item, warp = null) {
   const W = worlds(down, true), out = {};
   // (the top fitted to the bottom: its torso's pieces warped, topWarp; a small one, a button, only moved with its middle:
@@ -3307,7 +3388,7 @@ function v2Placed(item, warp = null) {
     if (to > 4) out["skinTo:" + side] = to;
   }
   V2_PLACE_OF[item.id] = place;
-  return out;
+  return named(item.id, out);
 }
 // 조각 고치기 (parts_edit.js): a piece of a converted outfit replaced by the designer's (points moved, or an SVG put in
 // its place), kept in tools/pose_rig_lab/part_overrides.json (built in; the studio's /api/rig-test/parts reads and
@@ -3459,7 +3540,7 @@ function legPlaced(item) {
       paint: legPaint(k.paint),
       lines: k.lines.map((l) => ({ u0: apply(T, l.u0), u1: apply(T, l.u1), f0: apply(C, l.f0), f1: apply(C, l.f1) })) };
   }
-  return out;
+  return named(item.id, out);
 }
 const LEGS_PLACED = Object.fromEntries((PARTS_V2 || []).filter((it) => it.kind).map((it) => [it.id, legPlaced(it)]));
 // an item's pieces taken anew (partOverrides changed) and placed again; drawn at the next frame or draw()

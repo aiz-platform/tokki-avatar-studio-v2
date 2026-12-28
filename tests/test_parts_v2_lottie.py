@@ -143,6 +143,9 @@ def test_the_page_exports_the_motion_picked(server, tmp_path, monkeypatch):  # n
     assert len({tuple(f["at"][0]) for f in frames}) > 5 and all(f["back"] <= f["head"] <= len(f["s"]) for f in frames)
     assert max(i for f in frames for i in f["s"]) == len(told["shapes"]) - 1 and "skin" in [o["c"] for o in told["outlines"]]
     assert len(told["outlines"]) < len(told["shapes"]) / 3  # (most of its shapes are one moved)
+    # (the cloth's own colour alone: not the stripes, the sleeves, the soles; an item the original names none of has none)
+    assert out["names"] == [{"top": ["#77D75F"], "bottom": ["#6CAAF0"], "shoes": ["#D60000"]},
+                            {"top": ["#77D75F"], "bottom": ["#E0D2C8"], "shoes": ["#FFE100"], "socks": ["#E2742F"]}, {"socks": ["#FF6FD7"]}], out["names"]
     assert file.name == "v2_st_wave.json" and f"output/{file.parent.name}/v2_st_wave.json" in out["done"]["note"], out
     assert out["bones"] and not out["done"]["off"], out  # (the page as it was)
     made = json.loads(file.read_text())

@@ -115,6 +115,8 @@ def item_layers(catalog, slot, item, shown, motion, head_box, rigs, colors):
         one = copy.copy(rig)
         one.parts = parts
         svg = recolour(export_svg(one, motion, canvas), colors)
+        if slot == "beard":  # (its hairs carry the hair's names: an app gives them the beard's own colour)
+            svg = re.sub(r'data-color="(front|core|back)_hair"', 'data-color="beard"', svg)
         template, values = bake(svg[svg.index(">") + 1:svg.rindex("</svg>")], motion.frames)
         if "<path" not in template:
             continue

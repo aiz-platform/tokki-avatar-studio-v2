@@ -28,6 +28,7 @@ BASE = "베이직"
 OUT = ROOT / "catalog" / "rig_test" / "index.html"
 FACE = ROOT / "build" / "rig_test_studio_motions.json"  # the studio's motions as last exported (--page-only reads it)
 PARTS_V2 = ROOT / "build" / "rig_test_parts_v2.json"     # the outfits converted to parts v2 (parts_v2.py), as last made
+COLOUR_NAMES = HERE / "colour_names.json"  # the fill of each item an app recolours, where its pieces do not carry the name (page.html: named)
 HIP_WIDTHS = HERE / "hip_widths.json"  # each bottom's 엉덩이 폭 as chosen on the page (the studio's PUT /api/rig-test/hips)
 V2_LIST = ROOT / "catalog" / "rig_test" / "v2_items.json"  # the outfits converted, for the studio's 편집 (상의 · 하의: v1 / v2)
 SPITEMS_V2 = HERE / "spitems_v2"  # each special item covering the body (body, feet, tail), its catalog drawing
@@ -195,6 +196,7 @@ def main(page_only=False):
     OUT.write_text(page.replace("/*RIG*/null", json.dumps(rig, ensure_ascii=False))
                    .replace("/*STUDIO_FACE*/null", FACE.read_text())
                    .replace("/*PARTS_V2*/null", PARTS_V2.read_text())
+                   .replace("/*COLOUR_NAMES*/null", COLOUR_NAMES.read_text().strip())
                    .replace("/*HIP_WIDTHS*/null", HIP_WIDTHS.read_text())
                    .replace("/*PART_OVERRIDES*/null", PART_OVERRIDES.read_text() if PART_OVERRIDES.exists() else "{}")
                    .replace("/*JOINT_RULES_V2*/null", JOINT_RULES_V2.read_text() if JOINT_RULES_V2.exists() else "null")
