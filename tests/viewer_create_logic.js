@@ -2210,7 +2210,7 @@ const idle = async () => { while (vm.runInContext("createJob", sandbox)) await n
     out.expanded = element("btn-motion-works").attrs["aria-expanded"];
     out.lists = seen.lists;  // (read again as it opens)
     // a press outside: closed; Escape: closed, the focus back on the button
-    seen.docHandlers.click({ target: { closest: () => null } });
+    seen.docHandlers.click({ composedPath: () => [] });
     out.outside = [element("motion-works-list").hidden, element("btn-motion-works").attrs["aria-expanded"]];
     element("btn-motion-works").onclick();
     await settle();
@@ -2301,8 +2301,10 @@ const idle = async () => { while (vm.runInContext("createJob", sandbox)) await n
     out.declined = [seen.deletes || [], seen.confirmTexts?.at(-1)];
     confirmAnswer = true;
     historyAnswer = { works: [HISTORY().works[1]], kept: 50 };  // (what the server lists after)
+    vm.runInContext("continueDraft(1)", sandbox);  // (going on from one of those deleted)
     await bin("motion", 0);
     await settle();
+    out.continuing = vm.runInContext("createContinuing", sandbox);
     out.motion = { deletes: seen.deletes, drafts: vm.runInContext("createDrafts.map((d) => d.draftId)", sandbox),
                    shown: vm.runInContext("createShown", sandbox), listed: vm.runInContext("motionWorks.length", sandbox),
                    toast: seen.toasts.at(-1) };

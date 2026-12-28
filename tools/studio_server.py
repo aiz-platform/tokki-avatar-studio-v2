@@ -1048,7 +1048,7 @@ WORK_IMPORT_FILE_MAX = 16 << 20    # one file unpacked (a motion: USER_MOTION_BO
 WORK_IMPORT_TOTAL_MAX = 128 << 20  # all unpacked
 WORK_GROUPS = {"accessory": "악세사리·바디템 움직임 설정", "hair": "헤어 움직임 설정", "type": "스페셜 아이템 모션 타입", "outfit": "의상 조정 · 조각 수정",
                "motion": "내가 만든 모션", "release": "릴리즈 표시", "set": "세트", "draft": "올린 SVG 시안", "memo": "메모",
-               "kept": "모션 점검에서 괜찮다고 한 것", "ignore": "문제 아님으로 숨긴 점검", "history": "작업 기록"}
+               "kept": "모션 점검에서 괜찮다고 한 것", "ignore": "문제 아님으로 숨긴 점검", "history": "작업 내역"}
 WORK_NOT_ZIP = "작업 zip이 아닙니다. 「작업 내보내기」로 만든 work-날짜_번호.zip을 골라 주세요"
 
 
@@ -1179,7 +1179,7 @@ def clean_history(key, record):
         draft_result(clean)
         return clean
     except Exception:  # noqa: BLE001 - whatever is wrong with it, it is one answer (never the file's words)
-        raise ValueError("작업 기록을 읽을 수 없습니다") from None
+        raise ValueError("작업 내역을 읽을 수 없습니다") from None
 
 
 def clean_ignores(got):
@@ -5217,10 +5217,13 @@ def worker(source=None):
         if not job:
             create_inputs.pop(job_id, None)  # (dropped from the list before it ran)
             continue
-        if job["state"] == "stopped":  # (stopped while it waited: cancel_motion_v2)
+        with lock:  # (cancel_motion_v2 looks at the state under it too)
+            stopped = job["state"] == "stopped"  # (stopped while it waited)
+            if not stopped:
+                job.update(state="running", started=time.time(), message="시작")
+        if stopped:
             job_stops.pop(job_id, None)
             continue
-        job.update(state="running", started=time.time(), message="시작")
         action = {"delete": "삭제", "create": "모션 만들기", "plan": "모션 연출안",
                   "itemplan": "아이템 연출안", "partcheck": "조각 검사", "motionv2": "v2 모션 만들기", "motionv2plan": "v2 모션 연출안", "catalog": "카탈로그 불러오기",
                   "release": "Lottie 내보내기", "outfitdraft": "시안 점검"}.get(job["action"], "생성")

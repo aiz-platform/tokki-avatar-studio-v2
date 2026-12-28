@@ -148,6 +148,7 @@ def test_the_red_bin_deletes_the_drafts_not_saved_after_asking():
                                        "(저장한 모션은 지워지지 않습니다)"), out["declined"]
     m = out["motion"]  # (h3 only: after h2, the saved one; the maker's 이력 lets it go, nothing shown)
     assert m["deletes"] == [["api/motion-drafts/delete", {"ids": ["h3"]}]] and m["drafts"] == ["x9"] and m["shown"] == 0, m
+    assert out["continuing"] is None  # (이어서 고치기 of one deleted let go: the server would refuse it)
     assert m["listed"] == 1 and m["toast"] == "「불꽃 <b>크게</b>」 작업을 삭제했습니다", m
     assert out["item"] == ["api/item-drafts/delete", {"ids": ["k3", "k4"]}], out["item"]  # (after k2, the save)
     assert out["refused"] == [3, "작업을 삭제하지 못했습니다: <b>디스크</b>"], out["refused"]  # (a toast: shown as text)

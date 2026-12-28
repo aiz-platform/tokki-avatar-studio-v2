@@ -140,6 +140,10 @@ def test_the_page_makes_plays_and_saves_one(server):  # noqa: F811
     assert got["failElsewhere"] == [True, True, "실패해"], got["failElsewhere"]
     assert got["reloadedMaking"] == [True, "남은 글"], got["reloadedMaking"]
     assert got["worksToggle"] == [False, True, False, True], got["worksToggle"]
+    assert got["worksCount"] is True
+    assert got["failFirst"] == [True, "요청만 남음", "처음 요청"], got["failFirst"]
+    assert got["stopAgain"] == "둘", got["stopAgain"]
+    assert got["replanRefs"] == [True, True, "윙크", True], got["replanRefs"]
     assert got["link"][:5] == ["링크1", "<i>걷기</i>", "https://example.com/a · 느리게", "", 0] and "사내망" in got["link"][5] and got["link"][6], got["link"]
     assert got["ownSaved"] == ["auto_celebrate", "축하 · 만세 수정", ["elbowR", "head"], True, True, 2], got["ownSaved"]
     assert got["over"] == {"cards": 1, "trash": "휴지통 1", "less": True}, got

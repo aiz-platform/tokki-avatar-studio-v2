@@ -4694,11 +4694,11 @@ async function api(path, body) {
 // ---- the works kept: a work under its own key, the list under another; the pictures of the oldest works go first when there is no room
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const newWork = (fields = {}) => ({ id: newId(), label: "", request: "", refs: [], versions: [], at: -1, ...fields });
-const hasAny = (w) => !!(w && (w.versions.length || w.card || going?.work === w));
+const hasAny = (w) => !!(w && (w.versions.length || w.card || going?.work === w || (w.asked && w.request.trim())));  // (asked, nothing had yet: its words stay when that ask fails or is stopped)
 function workRow(w) {
   const live = liveOf(w), last = live.at(-1);
   return { id: w.id, touched: w.touched, edit: isEdit(w), name: w.name || "", base: w.base || "", title: isEdit(w) ? `「${w.label}」 편집` : w.title || last?.motion.label || "새 모션",
-           drafts: live.length, last: last ? `시안 ${last.n}` : "" };
+           drafts: live.length, last: last ? `시안 ${last.n}` : "", bare: !live.length && !w.card };
 }
 function readWorks() { try { const list = JSON.parse(localStorage.getItem(WORKS_KEY)); return Array.isArray(list) ? list.filter((x) => x && typeof x.id === "string") : []; } catch { return []; } }
 function writeWorks() { try { localStorage.setItem(WORKS_KEY, JSON.stringify(works)); } catch { /* (the list is small: room was made for the works) */ } }
@@ -4961,6 +4961,7 @@ $("makeBase").onchange = () => { made.request = $("makeRequest").value; openMake
 // a job of the studio's AI asked and waited for, its seconds counted on the record, the tree and 작업 내역 -> `done` gets its result.
 // A failure or a stop puts the work back as it was before (restoreJob)
 async function askAI(path, body, job, done) {
+  if (!hasAny(job.work)) job.work.asked = true;
   job.work.before = job.before;  // (kept with the work till the ask ends: the page opened anew meanwhile puts it back, fitWork)
   going = job; job.began = Date.now(); notes.delete(job.work.id); makeSay(""); keepWork(job.work); drawMade(); if (job.work === made) drawThread(true);
   if (settling) await settling;
@@ -4976,7 +4977,7 @@ async function askAI(path, body, job, done) {
     if (!job.stopped) {
       if (got.state === "failed") throw new Error(got.failures?.[0]?.error || got.message);
       if (got.state === "stopped") { job.stopped = true; restoreJob(job); notes.set(job.work.id, { text: stopSays(job) }); }
-      else done(got.result);
+      else { done(got.result); delete job.work.asked; }
     }
   } catch (e) {
     if (!job.stopped) {
@@ -4986,7 +4987,7 @@ async function askAI(path, body, job, done) {
       makeSay(job.work === made ? text : `「${workRow(job.work).title}」 ${text}`, true);  // (another work open: said there too)
     }
   }
-  clearInterval(tick); delete job.work.before;
+  clearInterval(tick); if (job.work.before === job.before) delete job.work.before;  // (not one asked since, this one stopped)
   if (going === job) going = null;
   keepWork(job.work); drawMade(); if (job.work === made) drawThread(true);
 }
@@ -5010,7 +5011,7 @@ async function stopGoing() {
 $("btnStop").onclick = stopGoing;
 // the words to ask with: written, every @name in them attached, nothing being read in -> them, or "" (said why)
 function requestOk(request) {
-  const gone = [...request.matchAll(/@((?:이미지|로티|링크)\d+)/g)].map((m) => m[1]).filter((name) => !made.refs.some((x) => x.name === name));
+  const gone = request === made.card?.request ? [] : [...request.matchAll(/@((?:이미지|로티|링크)\d+)/g)].map((m) => m[1]).filter((name) => !made.refs.some((x) => x.name === name));  // (the 연출안's own words: what they name was sent before)
   if (!request) { makeSay("어떤 모션인지 적어 주세요.", true); $("makeRequest").focus(); return ""; }
   if (gone.length) { makeSay(`요청에 적은 @${gone[0]}이(가) 첨부에 없습니다. 다시 첨부하거나 글에서 지워 주세요.`, true); return ""; }
   if (attaching) { makeSay("첨부를 읽는 중입니다. 다 읽은 뒤 다시 눌러 주세요.", true); return ""; }
@@ -5064,7 +5065,7 @@ $("btnMake").onclick = () => make();
 function replan(v) {
   if (made.card && !confirm("지금 연출안을 버리고 이 시안의 연출안을 고칠까요?")) return;
   const parent = made.versions.find((x) => x.n === v.from);
-  made.card = { plan: structuredClone(v.plan), request: v.request, was: parent ? parent.motion : (v.from === 0 && made.name && kept2[made.name]) || null, from: v.from, refs: (v.refs || []).map((x) => x.name).join() };
+  made.card = { plan: structuredClone(v.plan), request: v.request, was: parent ? parent.motion : (v.from === 0 && made.name && kept2[made.name]) || null, from: v.from, refs: made.refs.map((x) => x.name).join() };  // (what it was sent with is in the box no more: that is no change)
   made.at = parent ? made.versions.indexOf(parent) : -1;
   keepWork(); showMade(); drawThread(true);
 }
@@ -5083,7 +5084,7 @@ function drawWorks() {
   list.innerHTML = n ? works.map((row) => { const mine = going?.work.id === row.id;
     return `<div class="work" role="menuitem" tabindex="0" data-id="${escText(row.id)}"><span class="wt"><b>${escText(row.title)}</b><span class="wk">${row.edit ? "편집" : "새 모션"}</span></span>
       <span class="ws">${mine ? `<span class="spin" aria-hidden="true"></span> ${going.plan ? "연출안 쓰는 중" : `시안 ${going.n} 만드는 중`} · <span class="going-secs">${secsOf(going)}</span>` :
-        `${row.drafts ? `시안 ${row.drafts}개 · 마지막 ${row.last}` : "연출안만 받음"} · ${agoOf(row.touched)}`}</span>
+        `${row.drafts ? `시안 ${row.drafts}개 · 마지막 ${row.last}` : row.bare ? "요청만 남음" : "연출안만 받음"} · ${agoOf(row.touched)}`}</span>
       <button type="button" class="trash" data-trash aria-label="${escText(row.title)} 작업 삭제" title="${mine ? "만드는 중인 작업은 끝난 뒤 지울 수 있습니다" : "작업 삭제"}"${mine ? " disabled" : ""}>${BIN}</button></div>`; }).join("")
     : '<p class="note" style="margin:0;padding:10px 12px">만들던 작업이 없습니다</p>';
   list.querySelectorAll(".work").forEach((el) => {
@@ -5091,14 +5092,15 @@ function drawWorks() {
     el.addEventListener("click", (e) => { if (!e.target.closest("[data-trash]")) open(); });
     el.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target === el) open(); });
     el.querySelector("[data-trash]").addEventListener("click", () => {
-      if (!confirm(`「${row.title}」 작업을 삭제할까요?\n${row.drafts ? `시안 ${row.drafts}개와 연출안이 모두` : "받은 연출안이"} 지워지며 되돌릴 수 없습니다.\n(저장한 모션은 지워지지 않습니다)`)) return;
+      if (!confirm(`「${row.title}」 작업을 삭제할까요?\n${row.drafts ? `시안 ${row.drafts}개와 연출안이 모두` : row.bare ? "적은 요청이" : "받은 연출안이"} 지워지며 되돌릴 수 없습니다.\n(저장한 모션은 지워지지 않습니다)`)) return;
       if (made?.id === row.id) made = null;
       dropWork(row.id); makeSay(`「${row.title}」 작업을 삭제했습니다.`);
     });
   });
 }
 $("btnWorks").onclick = () => { const open = $("worksList").hidden; $("worksList").hidden = !open; $("btnWorks").setAttribute("aria-expanded", String(open)); drawWorks(); };
-document.addEventListener("click", (e) => { if (!$("worksList").hidden && !e.target.closest(".works")) { $("worksList").hidden = true; $("btnWorks").setAttribute("aria-expanded", "false"); } });
+document.addEventListener("click", (e) => { if (!$("worksList").hidden && !e.composedPath().some((x) => x.classList?.contains("works"))) {  // (the path: what was pressed may be drawn anew by now)
+  $("worksList").hidden = true; $("btnWorks").setAttribute("aria-expanded", "false"); } });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("worksList").hidden) { $("worksList").hidden = true; $("btnWorks").setAttribute("aria-expanded", "false"); $("btnWorks").focus(); } });
 $("btnRefLink").onclick = () => { const open = $("refUrlRow").hidden; $("refUrlRow").hidden = !open; $("btnRefLink").setAttribute("aria-expanded", String(open)); if (open) $("refUrl").focus(); };
 // 첨부: what the AI is to look at (motion_v2.clean_refs): [{name: said in the request as @이미지1, title, text?, mediaType?, data?: base64}].
@@ -5253,7 +5255,7 @@ $("btnMadeSaveNew").onclick = () => saveMade(null);
 function dropMade() { if (picked === "draft") stopMotion(); delete MOTIONS.draft; const w = made; made = null; if (w) dropWork(w.id); drawMade(); }
 $("btnMadeDrop").onclick = () => {
   if (!confirm("이 작업의 시안과 연출안을 모두 삭제할까요? 되돌릴 수 없습니다.")) return;
-  Object.assign(made, { versions: [], at: -1, card: null }); notes.delete(made.id); shownPlans.clear(); keepWork(); makeSay(""); showMade();
+  Object.assign(made, { versions: [], at: -1, card: null, asked: false }); notes.delete(made.id); shownPlans.clear(); keepWork(); makeSay(""); showMade();
 };
 // the kept motions as the studio has them now, in place of the ones listed
 let kept2 = {};

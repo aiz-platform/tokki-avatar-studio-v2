@@ -151,10 +151,10 @@
       worksAct(kind, e.target);
     };
   }
-  // (a press outside a list, or Escape, closes it)
+  // (a press outside a list, or Escape, closes it; by the press's path: the button's count is drawn anew under it)
   document.addEventListener("click", (e) => {
     for (const kind of Object.keys(WORKS)) {
-      if (!$(WORKS[kind].list).hidden && !e.target?.closest?.(".works")) showWorks(kind, false);
+      if (!$(WORKS[kind].list).hidden && !e.composedPath().some((x) => x.classList?.contains("works"))) showWorks(kind, false);
     }
   });
   document.addEventListener("keydown", (e) => {
@@ -190,6 +190,7 @@
       const left = createDrafts.filter((d) => !ids.includes(d.draftId));
       createDrafts.splice(0, createDrafts.length, ...left);
       if (!left.some((d) => d.v === createShown)) createShown = 0;
+      if (createContinuing && ids.includes(createContinuing.draftId)) clearContinuing();  // (the server would refuse to go on from it)
     }
     toast(`「${title}」 작업을 삭제했습니다`);
     await loadWorks();

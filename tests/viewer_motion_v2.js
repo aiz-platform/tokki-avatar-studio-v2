@@ -237,6 +237,29 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     out.worksToggle = await page.evaluate(() => { $('btnMakeBack').click(); const shown = () => getComputedStyle($('worksList')).display !== 'none';
       const closed = shown(); $('btnWorks').click(); const open = shown(); $('btnWorks').click();
       return [closed, open, shown(), getComputedStyle($('btnWorks')).backgroundImage.includes('dropdown.svg')]; });
+    // (its count pressed, not the words beside it: the button is drawn anew under the press)
+    out.worksCount = await page.evaluate(() => { $('btnWorks').querySelector('.count').click(); const open = !$('worksList').hidden; if (open) $('btnWorks').click(); return open; });
+    // the first ask of a new motion failing with the list on show: its words and what was attached are kept, to be opened again
+    out.failFirst = await page.evaluate(async () => { const real = window.fetch; window.fetch = async (u, o) => (/create/.test(u) ? new Response(JSON.stringify({ error: '시험 실패' }), { status: 500 }) : real(u, o));
+      $('btnNewMotion').click(); const id = made.id; $('makeRequest').value = '처음 요청'; $('btnMake').click(); $('btnMakeBack').click();
+      while (going) await new Promise((ok) => setTimeout(ok, 50)); window.fetch = real;
+      $('btnWorks').click(); const row = document.querySelector(`#worksList .work[data-id="${id}"]`), says = row?.querySelector('.ws').textContent; row?.click();
+      const got = [!!row, says?.split(' · ')[0], made?.id === id && $('makeRequest').value]; if (made) dropMade(); closeMaker(); return got; });
+    // stopped and asked again at once: the first ask's end leaves what the second is to be put back to
+    out.stopAgain = await page.evaluate(async () => { const real = window.fetch; let n = 0; window.fetch = async (u, o) => { if (/create/.test(u)) { const k = n++; await new Promise((ok) => setTimeout(ok, k ? 1500 : 300)); return new Response(JSON.stringify({ error: 'x' }), { status: 500 }); } return real(u, o); };
+      $('btnNewMotion').click(); $('makeRequest').value = '하나'; $('btnMake').click(); $('btnStop').click(); $('makeRequest').value = '둘'; $('btnMake').click();
+      await new Promise((ok) => setTimeout(ok, 800)); const got = JSON.parse(localStorage.getItem(WORK_KEY(made.id)))?.before?.request;
+      while (going) await new Promise((ok) => setTimeout(ok, 50)); window.fetch = real; dropMade(); closeMaker(); return got; });
+    // 연출안 고치기 of a version made with something attached (sent with it, so in the box no more): refined by a comment, the rest as it was left
+    await page.evaluate(() => { $('btnNewMotion').click(); made.refs.push({ name: '이미지1', title: 'a.png', text: '그림' }); $('makeState').textContent = ''; $('makeRequest').value = '이렇게 @이미지1'; $('btnPlan').click(); });
+    await said('연출안을 확인');
+    await page.evaluate(() => { $('makeState').textContent = ''; $('planCard').querySelector('[data-do="make"]').click(); });
+    await said('시안을 재생');
+    out.replanRefs = await page.evaluate(async () => { document.querySelector('#makeThread [data-do="replan"]').click(); const idle = $('planCard').querySelector('[data-do="refine"]').disabled;
+      document.querySelector('#planCard .plan-row[data-i="1"] .plan-chips button[data-k="1"]').click(); document.querySelector('#planCard .plan-row[data-i="2"] [data-do="comment"]').click();
+      const t = document.querySelector('#planCard .plan-row[data-i="2"] textarea'); t.value = '더 높이'; t.dispatchEvent(new Event('input')); $('planCard').querySelector('[data-do="refine"]').click(); const asked = !!going;
+      while (going) await new Promise((ok) => setTimeout(ok, 50));
+      return [idle, asked, $('planCard')?.querySelector('.plan-chips button[aria-pressed="true"]')?.textContent, made.card?.plan.items[2].revised === true]; });
     console.log(JSON.stringify(out));
   } finally { await browser.close(); }
 })().catch((e) => { console.error(e); process.exit(1); });
