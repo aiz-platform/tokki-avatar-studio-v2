@@ -157,7 +157,7 @@ IGNORED = {"move|top001|disco|swap|3": {"note": "괜찮음", "at": 1790947271, "
 
 
 def test_a_studios_whole_work_goes_to_another(here, monkeypatch):
-    """The SVG uploaded (with its memo and its change), the 작업 기록, the marks, the hidden checks and the outfits' values."""
+    """The SVG uploaded (with its memo and its change), the 작업 내역's drafts, the marks, the hidden checks and the outfits' values."""
     motion = motion_record()["motion"]
     monkeypatch.setattr(outfit_drafts, "_fits", lambda slot, svg: None)
     key, v = outfit_drafts.add({"slot": "top", "name": "새 셔츠", "svg": TOP})

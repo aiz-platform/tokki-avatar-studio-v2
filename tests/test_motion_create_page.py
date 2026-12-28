@@ -90,94 +90,82 @@ def test_a_new_graphic_is_an_image_never_markup():
         assert name in card, (name, card)
 
 
-def test_the_history_tab_lists_a_row_a_work_and_unfolds_its_versions():
-    import time
-    out = run("history-list")
-    html, t = out["html"], 1763350200
-    when = lambda s, f="%Y-%m-%d %H:%M": time.strftime(f, time.localtime(s))  # noqa: E731
-    rows = re.findall(r'<div class="history-row"[^>]*>(.*?)</div>', html, re.S)
-    assert len(rows) == 2, html
-    # the newest work first as the server listed it: its newest draft's time, the base, the first request (escaped),
-    # v1~v3, 연출안 (one of them made from a plan), the name it was saved as (escaped)
-    assert f'<span class="history-when">{when(t + 125)}</span>' in rows[0], rows[0]
-    assert '<span class="history-base">화남</span>' in rows[0] and "불꽃 &lt;b&gt;크게&lt;/b&gt;" in rows[0], rows[0]
-    assert '<span class="history-vs">시안 3개</span>' in rows[0] and ">연출안</span>" in rows[0], rows[0]
-    assert '<span class="history-saved">저장됨 u_&lt;fire&gt;</span>' in rows[0], rows[0]
-    assert "<b>" not in html and "<fire>" not in html, html
-    assert '<span class="history-base">처음부터</span>' in rows[1] and '<span class="history-vs">시안 1개</span>' in rows[1], rows[1]
-    assert "연출안" not in rows[1] and "저장됨" not in rows[1] and when(t - 3600) in rows[1], rows[1]
-    assert out["kept"] == "최근 시안 50개까지 남습니다" and out["status"] == "", out
-    # folded at first; ▸ unfolds the versions (vK · HH:MM · request), ▾ folds them again
-    versions = lambda h: re.findall(r'<ol class="history-versions"( hidden)?>(.*?)</ol>', h, re.S)  # noqa: E731
-    assert [hidden for hidden, _ in versions(html)] == [" hidden", " hidden"] and "▸" in rows[0], html
-    shown = versions(out["unfolded"])
-    assert shown[0][0] == "" and shown[1][0] == " hidden" and "▾" in out["unfolded"], out["unfolded"]
-    assert out["focused"] == ["history-list:q"], out["focused"]  # (the ▸ keeps the focus in the list drawn anew)
-    items = re.findall(r'<li class="history-version" data-open="0" data-v="(\d)" tabindex="0"[^>]*>([^<]*)</li>',
-                       shown[0][1])
-    assert items == [("1", f"시안 1 · {when(t, '%H:%M')} · 불꽃 &lt;b&gt;크게&lt;/b&gt;"),
-                     ("2", f"시안 2 · {when(t + 60, '%H:%M')} · 더 천천히"), ("3", f"시안 3 · {when(t + 125, '%H:%M')} · 조금 작게")], items
-    assert out["folded"] == html
-    assert out["empty"] == ("<li class=\"history-work empty\">작업 기록이 없습니다. 모션 탭의 &#39;+&#39;에서 모션을 만들면 "
-                            "여기에 모입니다</li>"), out["empty"]
-    # (a list that cannot be read is said in the list too; a server started before the tab is asked to start again)
-    assert out["old"] == ("<li class=\"history-work empty\">작업 기록을 불러오지 못했습니다. 스튜디오 서버가 이 기능보다 "
-                          "먼저 켜졌습니다. 스튜디오를 다시 켜 주세요(./studio.sh --open)</li>"), out["old"]
-    assert out["failed"] == ("<li class=\"history-work empty\">작업 기록을 불러오지 못했습니다: "
-                             "&lt;b&gt;디스크&lt;/b&gt; 오류</li>"), out["failed"]
-    assert out["lists"] == 2 and out["opened"] == [], out  # (read each time the tab opens; nothing opened by listing)
-    assert out["offline"] == {"warn": False, "main": True, "lists": 2}, out["offline"]  # (without the server: said)
+def test_the_motion_works_list_the_works_whose_newest_draft_is_not_saved():
+    """작업 내역 ▾ on the 모션 tab (history.js): a work listed while its newest draft is not saved, its row the first
+    request (escaped), the base (or 새 모션), the drafts not saved and how long ago; the button's count; a list that cannot
+    be read said in it; closed by a press outside or Escape; nothing asked without the server."""
+    out = run("works-list")
+    assert out["listed"] == [[["h1", "h2", "h3"], ["h3"]], [["h4"], ["h4"]]], out["listed"]  # (h5's work: saved last)
+    assert out["button"] == '작업 내역 <span class="count">2</span>' and out["closed"] == "", out
+    rows = re.findall(r'<div class="work" role="menuitem" tabindex="0" data-open="(\d)">(.*?)</div>', out["html"], re.S)
+    assert [i for i, _ in rows] == ["0", "1"], out["html"]
+    assert "<b>불꽃 &lt;b&gt;크게&lt;/b&gt;</b>" in rows[0][1] and '<span class="wk">화남</span>' in rows[0][1], rows[0]
+    assert '<span class="ws">시안 1개 · ' in rows[0][1] and 'data-trash="0"' in rows[0][1], rows[0]
+    assert '<span class="wk">새 모션</span>' in rows[1][1] and "<b>처음부터 만든 것</b>" in rows[1][1], rows[1]
+    assert out["expanded"] == "true" and out["lists"] == 2 and out["opened"] == [], out  # (read again as it opened)
+    assert out["outside"] == [True, "false"] and out["escape"] == [True, True], out
+    assert out["empty"] == '<p class="works-empty">만들던 작업이 없습니다</p>' and out["emptyButton"] == "작업 내역", out
+    assert out["old"] == ('<p class="works-empty">작업 내역을 불러오지 못했습니다. 스튜디오 서버가 이 기능보다 먼저 켜졌습니다. '
+                          "스튜디오를 다시 켜 주세요(./studio.sh --open)</p>"), out["old"]
+    assert out["failed"] == '<p class="works-empty">작업 내역을 불러오지 못했습니다: &lt;b&gt;디스크&lt;/b&gt; 오류</p>', out["failed"]
+    assert out["offline"] == 0, out
 
 
-def test_opening_a_work_puts_its_drafts_in_the_history_and_plays_the_one_picked():
-    out = run("history-open")
+def test_opening_a_motion_work_puts_its_drafts_in_the_history_and_plays_the_newest():
+    out = run("works-open")
     work = [{"v": 1, "draftId": "h1", "from": None, "request": "요청 h1", "savedAs": None, "images": 0, "style": "reuse"},
             {"v": 2, "draftId": "h2", "from": "h1", "request": "요청 h2", "savedAs": "u_fire", "images": 0, "style": "new"},
             {"v": 3, "draftId": "h3", "from": "h2", "request": "요청 h3", "savedAs": None, "images": 0, "style": "reuse"}]
-    v = out["version"]
-    # asked first (이력 held another work's draft), each draft asked, in 이력 in place of what was there, v2 shown and played
-    assert v["confirms"] == 1 and v["opened"] == ["h1", "h2", "h3"] and v["drafts"] == work, v
-    assert v["mode"] == "create" and v["shown"] == 2 and v["last"] == "h2", v
-    # the boxes as v2's: its base, its way, its mark (waiting for the marks to come); nothing going on from, no card
-    assert v["base"] == "angry" and v["style"] == "new" and v["mark"] == "anger", v
-    assert v["continuing"] is None and v["card"] is None, v
-    assert ">시안 1에서</span>" in v["history"] and ">시안 2에서</span>" in v["history"] and "다른 작업" not in v["history"], v["history"]
-    # the row: its newest version, nothing asked (이력 holds that work only)
     r = out["row"]
-    assert r["confirms"] == 1 and r["opened"] == ["h1", "h2", "h3"] and r["shown"] == 3 and r["last"] == "h3", r
-    assert r["style"] == "reuse" and r["mark"] == "" and r["drafts"] == work, r
-    # a version focused, Enter: that version opened (another key: nothing)
-    assert out["otherKey"] == "history", out
+    # asked first (이력 held another work's draft), each draft asked, in 이력 in place of what was there, the newest played
+    assert r["confirms"] == 1 and r["opened"] == ["h1", "h2", "h3"] and r["drafts"] == work, r
+    assert r["mode"] == "create" and r["shown"] == 3 and r["last"] == "h3", r
+    assert r["base"] == "angry" and r["style"] == "reuse" and r["mark"] == "" and r["continuing"] is None and r["card"] is None, r
+    assert ">시안 1에서</span>" in r["history"] and ">시안 2에서</span>" in r["history"] and "다른 작업" not in r["history"], r["history"]
+    # Enter on a row opens it, nothing asked (이력 holds that work only); another key: nothing
+    assert out["otherKey"] == ["motion", 0], out
     e = out["enter"]
-    assert e["opened"] == ["h1", "h2", "h3"] and e["mode"] == "create" and e["shown"] == 1 and e["last"] == "h1", e
-    # a draft no longer kept: left out and said by its time and its request's start (its number would differ in 이력);
-    # v3 of the list is v2 of 이력 now
+    assert e["confirms"] == 1 and e["opened"] == ["h1", "h2", "h3"] and e["mode"] == "create" and e["shown"] == 3, e
+    # a draft no longer kept: left out and said by its time and its request's start
     import time
     g = out["gone"]
-    # (h3 shown: its preview played from the one kept since the row opened it)
     assert [(d["v"], d["draftId"]) for d in g["drafts"]] == [(1, "h1"), (2, "h3")] and g["shown"] == 2, g
     gone = time.strftime("%H:%M", time.localtime(1763350200 + 60))
     assert f"{gone} 시안(더 천천히)은 더 읽을 수 없어 뺐습니다" in out["toasts"], out["toasts"]
     # another work, declined: nothing asked of the server, nothing changed
     d = out["declined"]
-    assert d["confirms"] == 2 and d["opened"] == [] and d["mode"] == "history" and d["drafts"] == g["drafts"], d
+    assert d["confirms"] == 2 and d["opened"] == [] and d["mode"] == "motion" and d["drafts"] == g["drafts"], d
     # none of it read: said, nothing changed
     u = out["unread"]
-    assert u["confirms"] == 3 and u["opened"] == ["h4"] and u["mode"] == "history" and u["drafts"] == g["drafts"], u
+    assert u["confirms"] == 3 and u["opened"] == ["h4"] and u["mode"] == "motion" and u["drafts"] == g["drafts"], u
     assert any(t.startswith("이 작업의 시안을 읽지 못했습니다") for t in out["toasts"]), out["toasts"]
 
 
-def test_the_history_tab_comes_after_the_motions():
+def test_the_red_bin_deletes_the_drafts_not_saved_after_asking():
+    out = run("works-trash")
+    deletes, asked = out["declined"]
+    assert deletes == [] and asked == ("「불꽃 <b>크게</b>」 작업을 삭제할까요?\n저장하지 않은 시안 1개가 지워지며 되돌릴 수 없습니다.\n"
+                                       "(저장한 모션은 지워지지 않습니다)"), out["declined"]
+    m = out["motion"]  # (h3 only: after h2, the saved one; the maker's 이력 lets it go, nothing shown)
+    assert m["deletes"] == [["api/motion-drafts/delete", {"ids": ["h3"]}]] and m["drafts"] == ["x9"] and m["shown"] == 0, m
+    assert m["listed"] == 1 and m["toast"] == "「불꽃 <b>크게</b>」 작업을 삭제했습니다", m
+    assert out["item"] == ["api/item-drafts/delete", {"ids": ["k3", "k4"]}], out["item"]  # (after k2, the save)
+    assert out["refused"] == [3, "작업을 삭제하지 못했습니다: <b>디스크</b>"], out["refused"]  # (a toast: shown as text)
+
+def test_the_works_lists_sit_left_of_the_motions_and_the_items_and_no_history_tab_is_left():
     html = (ROOT / "catalog" / "viewer.html").read_text()
     modes = re.findall(r'<button type="button" data-mode="(\w+)"', html)
-    assert modes == ["edit", "saved", "motion", "history", "rig", "acting", "lab", "check", "package"], modes  # (연기: 대본 · 대화 in one tab; 리깅: 파츠 v1 · v2 by the header's pick)
-    assert '<button type="button" data-mode="history" aria-pressed="false">작업 기록</button>' in html
-    assert re.search(r'id="panel-history"[^>]*\bhidden\b', html) and 'id="history-offline"' in html
+    assert modes == ["edit", "saved", "motion", "rig", "acting", "lab", "check", "package"], modes  # (연기: 대본 · 대화 in one tab; 리깅: 파츠 v1 · v2 by the header's pick)
+    assert "panel-history" not in html and "작업 기록" not in html
+    # 작업 내역 ▾ first in the row over the motions' cards and the items' grid
+    row = html[html.index('<span class="works" id="motion-works">'):]
+    assert row.index('id="btn-motion-works"') < row.index('id="motion-filter"'), row[:400]
+    items = html[html.index('<div class="filter-row"><span class="works" id="item-works" hidden>'):]
+    assert items.index('id="btn-item-works"') < items.index('id="groups"') < items.index('id="items-filter"'), items[:400]
     boot = (ROOT / "catalog" / "studio" / "boot.js").read_text()  # (the scripts' order: boot.js puts them in)
     assert boot.index('"studio/brief.js"') < boot.index('"studio/history.js"') < boot.index('"studio/main.js"')
     for mode, label in (("motion", "모션"),):
         assert f'<button type="button" data-mode="{mode}" aria-pressed="false">{label}</button>' in html
-
 
 def test_the_history_shows_the_way_and_the_draft_a_draft_went_on_from():
     html = run("history")["html"]
@@ -1545,28 +1533,19 @@ def test_the_item_editor_exports_its_preview_as_a_lottie_and_a_gif():
     assert failed["status"] == "프리뷰를 만들지 못했습니다: 두 부분이 같은 곳을 움직입니다", failed
 
 
-def test_the_history_tab_lists_the_items_works_beside_the_motions():
-    """The items' versions by work beside the motions' drafts, newest first: an item's row says its slot and item, its
-    first request, v1~vN, 「아이템」, 「저장됨」 when one was saved; one list that cannot be read is said on the status
-    line while the other is shown (an old server asked to be started again); an item's work opens in the item editor with
-    the versions read in 이력, the one pressed shown."""
-    out = run("history-items")
-    both = out["both"]
-    rows = re.findall(r'<li class="history-work" data-work="(\d)">(.*?)</ol></li>', both["html"], re.S)
-    assert len(rows) == 2 and "백아이템 · backitem004" in rows[0][1] and "불꽃" in rows[1][1], both["html"]  # (the item's newer)
-    item = rows[0][1]
-    assert '<span class="create-tag" title="아이템 움직임 작업입니다">아이템</span>' in item and "시안 3개" in item, item
-    assert '<span class="history-saved">저장됨</span>' in item and "날개를 &lt;b&gt;크게&lt;/b&gt;" in item and "<b>크게" not in item, item
-    assert both["status"] == "" and both["kept"] == "최근 시안 50개까지 남습니다 · 아이템 버전 50개까지", both
-    failed = out["itemsFailed"]
-    assert "불꽃" in failed["html"] and "backitem004" not in failed["html"], failed
-    assert failed["status"] == "아이템 작업 기록을 불러오지 못했습니다: <b>디스크</b> 오류", failed  # (textContent: shown as text)
-    assert out["itemsOld"] == ("아이템 작업 기록을 불러오지 못했습니다. 스튜디오 서버가 이 기능보다 먼저 켜졌습니다. "
-                               "스튜디오를 다시 켜 주세요(./studio.sh --open)"), out["itemsOld"]
-    motions = out["motionsFailed"]
-    assert "backitem004" in motions["html"] and motions["status"] == "모션 작업 기록을 불러오지 못했습니다: 연결이 끊겼습니다", motions
+def test_the_item_works_are_one_an_item_and_open_on_its_newest_version():
+    """작업 내역 ▾ on the 아이템 tab: an item's versions together whatever the openings, listed while the newest is not a
+    save, its cell 「작업 중」 (the grid drawn again only when that changed); a row opens the item editor on its newest
+    version with every version read in 이력 (one no longer kept left out and said); 「움직임」 brings them too, the saved
+    settings shown."""
+    out = run("works-items")
+    assert out["listed"] == [["bditem", "backitem004", ["k1", "k2", "k3", "k4"], ["k4"]]], out["listed"]
+    assert out["working"] == [True, False] and out["edits"] == 1 and out["editsAgain"] == 1, out
+    assert out["button"] == '작업 내역 <span class="count">1</span>', out["button"]
+    assert '<span class="slot">백아이템 · </span><b>backitem004</b><span class="wk">새 움직임</span>' in out["html"], out["html"]
     opened = out["opened"]
-    assert opened["mode"] == "itemedit" and opened["tab"] == "bditem" and opened["asked"] == ["k1", "k2", "k3"], opened
-    assert opened["versions"] == [[1, "k2", "plan", "요청 k2"], [2, "k3", "save", "요청 k3"]], opened
-    assert opened["shown"] == 1 and opened["read"] == "버전 k2의 연출안", opened  # (v2 pressed: k2, the first of those read)
+    assert opened["mode"] == "itemedit" and opened["tab"] == "bditem" and opened["asked"] == ["k1", "k2", "k3", "k4"], opened
+    assert opened["versions"] == [[1, "k2", "plan", "요청 k2"], [2, "k3", "save", "요청 k3"], [3, "k4", "plan", "요청 k4"]], opened
+    assert opened["shown"] == 3 and opened["read"] == "버전 k4의 연출안" and opened["listClosed"] is True, opened
     assert opened["toast"].endswith("은 더 읽을 수 없어 뺐습니다") and "시안(날개)" in opened["toast"], opened
+    assert out["plain"] == {"versions": ["k2", "k3", "k4"], "shown": 0}, out["plain"]

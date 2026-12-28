@@ -1,24 +1,33 @@
-// Avatar Studio (히스토리: the drafts 모션 만들기 made, gathered by work, opened in the maker).
+// Avatar Studio (작업 내역: the works not saved yet, of 모션 만들기 (파츠 v1) and of the items' 움직임, opened again).
 // One of the studio's scripts (catalog/viewer.html loads them in order): they share one scope, so what one
 // declares at its top level the others use.
 "use strict";
 
-  // ---------------------------------------------------------------- 히스토리 (mode "history", the 움직임 group's)
-  // The drafts the server keeps (GET api/motion-drafts: the newest DRAFTS_KEPT), a row a work: a first draft and every
-  // draft gone on from it (이어서 고치기, 되돌리기), the newest work first. A row says when its newest draft was made, the
-  // base (or 처음부터), the first request, v1~vN, 「연출안」 when a draft of it was made from a plan and the name it was
-  // saved as when one was; ▸ unfolds its versions (vK · HH:MM · request). A row (its newest version) or a version opens
-  // the work in the maker: each draft asked again (GET api/motion-drafts/<id>: the result a make gave it), put in 이력
-  // as v1…vN in place of what was there, the one picked shown and played, and the base, way and mark boxes set to it
-  // (as 이력 and 이어서 고치기 read them; 이어서 고치기 itself is the designer's to press). Read anew each time the tab
-  // opens. The drafts' words (requests, names) are the designer's and the AI's: escaped
-  // the works as the server listed them, the makers' and the items' together, newest first:
-  // [{kind: "motion" | "item", drafts: [{id, created, request, ...}]}] (an item's: api/item-drafts, item_editor's versions)
-  let historyWorks = [];
-  let historyKept = 0, historyItemKept = 0;  // how many drafts and item versions the server keeps
-  const historyUnfolded = new Set();  // the works unfolded, by their first draft's id
-  let historyToken = 0;           // the list asked last (an answer to an older ask is dropped)
-  let historyOpening = false;     // a work is being opened
+  // ---------------------------------------------------------------- 작업 내역 ▾ (the 모션 tab's and the 아이템 tab's)
+  // As the 파츠 v2 maker's 작업 내역 (tools/pose_rig_lab/page.html drawWorks): a button left of the list, its count, a list
+  // under it of the works not saved yet, newest first; a row opens the work, its red bin deletes it (asked first). Here the
+  // works are what the server keeps (build/motion_drafts, build/item_drafts: the newest 50 each), read anew each time the
+  // tab or the list opens:
+  // - 모션 (api/motion-drafts): a work a first draft and every draft gone on from it (studio_server.works_of); listed
+  //   while its newest draft is not saved (no "savedAs"). It opens in the maker: its drafts in 이력 as v1…vN, the newest
+  //   shown and played. The bin deletes the drafts after its newest saved one (all of them when none was saved).
+  // - 아이템 (api/item-drafts): a work an item (one item = one work, whatever the openings); listed while its newest version
+  //   is not a save. It opens the item editor (itemedit.js openItemEditor: its versions in 이력, the newest shown). The
+  //   bin deletes the versions after its newest save. Its cell in the grid says 「작업 중」 (itemWorking).
+  // The words (requests) are the designer's and the AI's: escaped
+  let motionWorks = [];  // [{drafts (make order), tail: those not saved}]
+  let itemWorks = [];    // [{item, slot, slotLabel, versions (make order), tail: those after the newest save}]
+  const worksFailed = { motion: "", item: "" };  // why a list could not be read ("" when it was)
+  let worksToken = 0;          // the lists asked last (an answer to an older ask is dropped)
+  let worksOpening = false;    // a motion work being opened (its drafts asked)
+
+  const WORKS = { motion: { button: "btn-motion-works", list: "motion-works-list" },
+                  item: { button: "btn-item-works", list: "item-works-list" } };
+  const WORKS_BIN = `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5M6.8 7v4M9.2 7v4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const WORKS_EMPTY = "만들던 작업이 없습니다";
+  // (a server started before 작업 내역 has no delete: 404. It is started again to have one)
+  const WORKS_RESTART = "스튜디오 서버가 이 기능보다 먼저 켜졌습니다. 스튜디오를 다시 켜 주세요(./studio.sh --open)";
+  const worksWhy = (what, e) => (e?.status === 404 ? `${what}. ${WORKS_RESTART}` : `${what}: ${e?.message ?? e}`);
 
   const historyPad = (n) => String(n).padStart(2, "0");
   // a draft's time (seconds) in this Mac's time: {date: "YYYY-MM-DD", time: "HH:MM"}, "" each when it is none
@@ -35,147 +44,177 @@
     const start = request.length > HISTORY_MISSED_CHARS ? request.slice(0, HISTORY_MISSED_CHARS) + "…" : request;
     return `${historyWhen(d.created).time} 시안${start ? `(${start})` : ""}`;
   }
-  const HISTORY_EMPTY = "작업 기록이 없습니다. 모션 탭의 '+'에서 모션을 만들면 여기에 모입니다";
-  const HISTORY_LOADING = "작업 기록을 읽는 중…";
-  const HISTORY_FAILED = "작업 기록을 불러오지 못했습니다";
-  // (a server started before the history tab has no list: 404. It is started again to have one)
-  const HISTORY_RESTART = "스튜디오 서버가 이 기능보다 먼저 켜졌습니다. 스튜디오를 다시 켜 주세요(./studio.sh --open)";
-  // one of the two lists that could not be read while the other is shown: said on the status line
-  const HISTORY_MOTIONS_FAILED = "모션 작업 기록을 불러오지 못했습니다", HISTORY_ITEMS_FAILED = "아이템 작업 기록을 불러오지 못했습니다";
-  const historyWhy = (what, e) => (e.status === 404 ? `${what}. ${HISTORY_RESTART}` : `${what}: ${e.message}`);
-  // the list area always says something: reading, nothing there, or why it could not be read
-  const historySay = (text) => { $("history-list").innerHTML = `<li class="history-work empty">${esc(text)}</li>`; };
+  // how long ago (seconds) as the list says it: 방금, N분 전, N시간 전, else the day (12월 26일)
+  function worksAgo(seconds, now = Date.now()) {
+    const m = Math.floor((now - Number(seconds) * 1000) / 60000);
+    if (!Number.isFinite(m)) return "";
+    return m < 1 ? "방금" : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전`
+      : new Date(Number(seconds) * 1000).toLocaleDateString("ko-KR", { month: "long", day: "numeric" });
+  }
+  // the ones after the newest that `saved` says is saved (all when none is)
+  function unsavedTail(list, saved) {
+    let k = -1;
+    list.forEach((x, i) => { if (saved(x)) k = i; });
+    return list.slice(k + 1);
+  }
+  const worksCreated = (d) => Number(d?.created) || 0;
 
-  async function renderHistoryTab() {
-    $("history-offline").hidden = SERVER;
-    $("history-main").hidden = !SERVER;
-    if (!SERVER) return;
-    const token = ++historyToken;
-    $("history-status").textContent = "";
-    $("history-kept").textContent = "";
-    historySay(HISTORY_LOADING);
-    // the makers' drafts and the items' versions asked together: one that cannot be read leaves the other shown
-    const [motions, items] = await Promise.allSettled([fetchJson("api/motion-drafts"), fetchJson("api/item-drafts")]);
-    if (token !== historyToken) return;
-    const worksOf = (got, kind) => (Array.isArray(got?.works) ? got.works : [])
+  // the motion works to list of api/motion-drafts' answer: those whose newest draft is not saved, newest first (as listed)
+  function motionWorksOf(got) {
+    return (Array.isArray(got?.works) ? got.works : [])
       .filter((w) => Array.isArray(w?.drafts) && w.drafts.length && w.drafts.every((d) => typeof d?.id === "string"))
-      .map((w) => ({ kind, drafts: w.drafts }));
-    const mine = motions.status === "fulfilled" ? worksOf(motions.value, "motion") : [];
-    const theirs = items.status === "fulfilled" ? worksOf(items.value, "item") : [];
-    // (the motions' list failing with nothing else to show says why in the list, as it always did)
-    if (motions.status === "rejected" && !theirs.length) {
-      historySay(historyWhy(HISTORY_FAILED, motions.reason));
-      return;
+      .map((w) => ({ drafts: w.drafts, tail: unsavedTail(w.drafts, (d) => typeof d.savedAs === "string" && d.savedAs) }))
+      .filter((w) => w.tail.length);
+  }
+  // the item works to list of api/item-drafts' answer: every version of an item together (its works joined, make order),
+  // those whose newest is not a save, the newest first
+  function itemWorksOf(got) {
+    const by = new Map();
+    for (const w of Array.isArray(got?.works) ? got.works : []) {
+      for (const d of Array.isArray(w?.drafts) ? w.drafts : []) {
+        if (typeof d?.id !== "string" || typeof d.item !== "string" || typeof d.slot !== "string") continue;
+        const key = `${d.slot}/${d.item}`;
+        if (!by.has(key)) by.set(key, { item: d.item, slot: d.slot, slotLabel: typeof d.slotLabel === "string" ? d.slotLabel : d.slot, versions: [] });
+        by.get(key).versions.push(d);
+      }
     }
-    const newest = (w) => w.drafts[w.drafts.length - 1];
-    historyWorks = [...mine, ...theirs].sort((a, b) => (Number(newest(b).created) || 0) - (Number(newest(a).created) || 0) ||
-                                                       String(newest(b).id).localeCompare(String(newest(a).id)));
-    historyKept = motions.status === "fulfilled" ? Number(motions.value?.kept) || 0 : 0;
-    historyItemKept = items.status === "fulfilled" && theirs.length ? Number(items.value?.kept) || 0 : 0;
-    $("history-status").textContent = motions.status === "rejected" ? historyWhy(HISTORY_MOTIONS_FAILED, motions.reason)
-      : items.status === "rejected" ? historyWhy(HISTORY_ITEMS_FAILED, items.reason) : "";
-    renderHistoryList();
+    return [...by.values()].map((w) => {
+      const versions = [...w.versions].sort((a, b) => worksCreated(a) - worksCreated(b) || String(a.id).localeCompare(String(b.id)));
+      return { ...w, versions, tail: unsavedTail(versions, (d) => d.kind === "save") };
+    }).filter((w) => w.tail.length)
+      .sort((a, b) => worksCreated(b.versions.at(-1)) - worksCreated(a.versions.at(-1)));
+  }
+  // whether the item has a work not saved (its grid cell says 「작업 중」)
+  const itemWorking = (slot, item) => itemWorks.some((w) => w.slot === slot && w.item === item);
+  const itemWorksKey = () => itemWorks.map((w) => `${w.slot}/${w.item}`).join(" ");
+
+  // both lists asked again (one that cannot be read leaves the other shown, and says why in its list); the grid drawn
+  // anew when the items with a work changed (its 「작업 중」)
+  async function loadWorks() {
+    if (!SERVER) return;
+    const token = ++worksToken;
+    const [motions, items] = await Promise.allSettled([fetchJson("api/motion-drafts"), fetchJson("api/item-drafts")]);
+    if (token !== worksToken) return;
+    const was = itemWorksKey();
+    motionWorks = motions.status === "fulfilled" ? motionWorksOf(motions.value) : [];
+    itemWorks = items.status === "fulfilled" ? itemWorksOf(items.value) : [];
+    worksFailed.motion = motions.status === "rejected" ? worksWhy("작업 내역을 불러오지 못했습니다", motions.reason) : "";
+    worksFailed.item = items.status === "rejected" ? worksWhy("작업 내역을 불러오지 못했습니다", items.reason) : "";
+    drawWorks("motion");
+    drawWorks("item");
+    if (mode === "edit" && itemWorksKey() !== was) renderEdit();
   }
 
-  function renderHistoryList() {
-    const list = $("history-list");
-    $("history-kept").textContent = [historyKept ? `최근 시안 ${historyKept}개까지 남습니다` : "",
-                                     historyItemKept ? `아이템 버전 ${historyItemKept}개까지` : ""].filter(Boolean).join(" · ");
-    if (!historyWorks.length) {
-      historySay(HISTORY_EMPTY);
-      return;
-    }
-    list.innerHTML = historyWorks.map((w, i) => {
-      if (w.kind === "item") return historyItemRow(w, i);
-      const drafts = w.drafts, first = drafts[0], last = drafts[drafts.length - 1];
-      const when = historyWhen(last.created), open = historyUnfolded.has(first.id);
-      const saved = [...drafts].reverse().find((d) => typeof d.savedAs === "string" && d.savedAs)?.savedAs;
-      const base = first.base ? (typeof first.baseLabel === "string" && first.baseLabel ? first.baseLabel : first.base) : "처음부터";
-      const versions = drafts.map((d, k) => `<li class="history-version" data-open="${i}" data-v="${k + 1}" tabindex="0" title="시안 ${k + 1}을 만들기 화면에서 엽니다">` +
-        `시안 ${k + 1} · ${historyWhen(d.created).time} · ${esc(d.request || "")}</li>`).join("");
-      return `<li class="history-work" data-work="${i}">
-        <div class="history-row" data-open="${i}" tabindex="0" title="이 작업을 만들기 화면에서 엽니다(가장 최근 버전)">` +
-        `<button type="button" class="history-fold" data-fold="${i}" aria-expanded="${open}" title="버전 ${open ? "접기" : "펼치기"}">${open ? "▾" : "▸"}</button>` +
-        `<span class="history-when">${when.date} ${when.time}</span><span class="history-base">${esc(base)}</span>` +
-        `<span class="history-req">${esc(first.request || "")}</span>` +
-        `<span class="history-vs">시안 ${drafts.length}개</span>` +
-        `${drafts.some((d) => d.plan === true) ? `<span class="create-tag" title="연출안을 골라서 만든 시안이 있습니다">연출안</span>` : ""}` +
-        `${saved ? `<span class="history-saved">저장됨 ${esc(saved)}</span>` : ""}</div>
-        <ol class="history-versions"${open ? "" : " hidden"}>${versions}</ol></li>`;
-    }).join("");
+  function motionWorkRow(w, i) {
+    const first = w.drafts[0], last = w.drafts[w.drafts.length - 1];
+    const base = first.base ? (typeof first.baseLabel === "string" && first.baseLabel ? first.baseLabel : first.base) : "";
+    const title = first.request || base || "요청 없음";
+    return `<div class="work" role="menuitem" tabindex="0" data-open="${i}"><span class="wt"><b>${esc(title)}</b>` +
+      `<span class="wk">${base ? esc(base) : "새 모션"}</span></span>` +
+      `<span class="ws">시안 ${w.tail.length}개 · ${esc(worksAgo(last.created))}</span>` +
+      `<button type="button" class="trash" data-trash="${i}" aria-label="${esc(title)} 작업 삭제" title="작업 삭제">${WORKS_BIN}</button></div>`;
   }
-  // an item's work (its versions: item_editor's 이력): its slot and item where a draft's base is, its first request, v1~vN,
-  // 「아이템」, 「저장됨」 when one of them was a save; ▸ unfolds its versions (vK · HH:MM · request). Words escaped
-  function historyItemRow(w, i) {
-    const drafts = w.drafts, first = drafts[0], last = drafts[drafts.length - 1];
-    const when = historyWhen(last.created), open = historyUnfolded.has(first.id);
-    const where = `${typeof first.slotLabel === "string" ? first.slotLabel : ""} · ${typeof first.item === "string" ? first.item : ""}`;
-    const versions = drafts.map((d, k) => `<li class="history-version" data-open="${i}" data-v="${k + 1}" tabindex="0" ` +
-      `title="시안 ${k + 1}을 아이템 편집 화면에서 엽니다">시안 ${k + 1} · ${historyWhen(d.created).time} · ${esc(d.request || "")}</li>`).join("");
-    return `<li class="history-work" data-work="${i}">
-        <div class="history-row" data-open="${i}" tabindex="0" title="이 작업을 아이템 편집 화면에서 엽니다(가장 최근 버전)">` +
-      `<button type="button" class="history-fold" data-fold="${i}" aria-expanded="${open}" title="버전 ${open ? "접기" : "펼치기"}">${open ? "▾" : "▸"}</button>` +
-      `<span class="history-when">${when.date} ${when.time}</span><span class="history-base">${esc(where)}</span>` +
-      `<span class="history-req">${esc(first.request || "")}</span>` +
-      `<span class="history-vs">시안 ${drafts.length}개</span>` +
-      `<span class="create-tag" title="아이템 움직임 작업입니다">아이템</span>` +
-      `${drafts.some((d) => d.kind === "save") ? `<span class="history-saved">저장됨</span>` : ""}</div>
-        <ol class="history-versions"${open ? "" : " hidden"}>${versions}</ol></li>`;
+  function itemWorkRow(w, i) {
+    const name = itemLabel(w.item), last = w.versions[w.versions.length - 1];
+    return `<div class="work" role="menuitem" tabindex="0" data-open="${i}"><span class="wt"><span class="slot">${esc(w.slotLabel)} · </span>` +
+      `<b>${esc(name)}</b><span class="wk">${itemMotionText(w.slot, w.item) ? "편집" : "새 움직임"}</span></span>` +
+      `<span class="ws">시안 ${w.tail.length}개 · ${esc(worksAgo(last.created))}</span>` +
+      `<button type="button" class="trash" data-trash="${i}" aria-label="${esc(w.slotLabel)} ${esc(name)} 작업 삭제" title="작업 삭제">${WORKS_BIN}</button></div>`;
   }
-  // what a press in the list does, by the data of the element pressed: {fold: i} unfolds or folds that work, {open: i,
-  // v?} opens it (its version v, else its newest)
-  function historyAct(data) {
-    if (data.fold !== undefined) {
-      const work = historyWorks[Number(data.fold)];
-      if (!work) return;
-      const id = work.drafts[0].id;
-      if (historyUnfolded.has(id)) historyUnfolded.delete(id); else historyUnfolded.add(id);
-      renderHistoryList();
-      $("history-list").querySelector(`[data-fold="${Number(data.fold)}"]`)?.focus();  // (the list drawn anew: the focus kept on ▸)
-      return;
-    }
-    if (data.open !== undefined) return openHistoryWork(Number(data.open), data.v !== undefined ? Number(data.v) : null);
+  // the button (its count) and, while open, the list: the rows, or why there are none
+  function drawWorks(kind) {
+    const rows = kind === "motion" ? motionWorks : itemWorks, button = $(WORKS[kind].button), list = $(WORKS[kind].list);
+    button.innerHTML = `작업 내역${rows.length ? ` <span class="count">${rows.length}</span>` : ""}`;
+    button.title = rows.length ? `만들던 ${kind === "motion" ? "모션" : "아이템 움직임"} 작업을 엽니다` : WORKS_EMPTY;
+    if (list.hidden) return;
+    const failed = worksFailed[kind];
+    list.innerHTML = rows.length ? rows.map((w, i) => (kind === "motion" ? motionWorkRow(w, i) : itemWorkRow(w, i))).join("")
+      : `<p class="works-empty">${esc(failed || WORKS_EMPTY)}</p>`;
   }
-  $("history-list").onclick = (e) => {
-    const el = e.target?.closest?.("[data-fold], [data-open]");
+  function showWorks(kind, open) {
+    $(WORKS[kind].list).hidden = !open;
+    $(WORKS[kind].button).setAttribute("aria-expanded", String(open));
+    if (open) { drawWorks(kind); loadWorks(); }
+  }
+  // a press in a list: a red bin deletes that work (asked first), elsewhere on a row opens it
+  function worksAct(kind, el) {
     if (!el) return;
-    e.stopPropagation?.();
-    historyAct({ ...el.dataset });
-  };
-  // a row or a version focused (each is in the tab order): Enter or the space opens it, as a press does (the ▸ button's
-  // own keys are a button's)
-  $("history-list").onkeydown = (e) => {
-    const el = e.target;
-    const row = el?.classList?.contains("history-row"), version = el?.classList?.contains("history-version");
-    if (!(row || version) || (e.key !== "Enter" && e.key !== " ")) return;
-    e.preventDefault();
-    historyAct(version ? { open: el.dataset.open, v: el.dataset.v } : { open: el.dataset.open });
-  };
+    if (el.dataset.trash !== undefined) return trashWork(kind, Number(el.dataset.trash));
+    if (el.dataset.open !== undefined) return openWork(kind, Number(el.dataset.open));
+  }
+  for (const kind of Object.keys(WORKS)) {
+    $(WORKS[kind].button).onclick = () => showWorks(kind, $(WORKS[kind].list).hidden);
+    $(WORKS[kind].list).onclick = (e) => worksAct(kind, e.target?.closest?.("[data-trash], [data-open]"));
+    $(WORKS[kind].list).onkeydown = (e) => {
+      if ((e.key !== "Enter" && e.key !== " ") || e.target?.dataset?.open === undefined) return;
+      e.preventDefault?.();
+      worksAct(kind, e.target);
+    };
+  }
+  // (a press outside a list, or Escape, closes it)
+  document.addEventListener("click", (e) => {
+    for (const kind of Object.keys(WORKS)) {
+      if (!$(WORKS[kind].list).hidden && !e.target?.closest?.(".works")) showWorks(kind, false);
+    }
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    for (const kind of Object.keys(WORKS)) if (!$(WORKS[kind].list).hidden) { showWorks(kind, false); $(WORKS[kind].button).focus(); }
+  });
 
-  // a work opened in the maker: its drafts asked again (all at once), those read put in 이력 as v1…vN in make order
+  function openWork(kind, i) {
+    const work = (kind === "motion" ? motionWorks : itemWorks)[i];
+    if (!work) return;
+    showWorks(kind, false);
+    if (kind === "item") return openItemEditor(work.item, { latest: true });  // (itemedit.js: its versions in 이력)
+    return openMotionWork(work);
+  }
+
+  // the red bin: asked first, then the drafts not saved deleted on the server (studio_server.delete_drafts) and the lists
+  // read again; a draft the maker's 이력 holds goes from it too (it could not be played any more)
+  async function trashWork(kind, i) {
+    const work = (kind === "motion" ? motionWorks : itemWorks)[i];
+    if (!work) return;
+    const title = kind === "motion" ? (work.drafts[0].request || "요청 없음") : `${work.slotLabel} · ${itemLabel(work.item)}`;
+    const kept = kind === "motion" ? "저장한 모션" : "저장된 움직임";
+    if (!confirm(`「${title}」 작업을 삭제할까요?\n저장하지 않은 시안 ${work.tail.length}개가 지워지며 되돌릴 수 없습니다.\n(${kept}은 지워지지 않습니다)`)) return;
+    const ids = work.tail.map((d) => d.id);
+    try {
+      await fetchJson(kind === "motion" ? "api/motion-drafts/delete" : "api/item-drafts/delete",
+                      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids }) });
+    } catch (e) {
+      toast(worksWhy("작업을 삭제하지 못했습니다", e));
+      return;
+    }
+    if (kind === "motion" && createDrafts.some((d) => ids.includes(d.draftId))) {
+      const left = createDrafts.filter((d) => !ids.includes(d.draftId));
+      createDrafts.splice(0, createDrafts.length, ...left);
+      if (!left.some((d) => d.v === createShown)) createShown = 0;
+    }
+    toast(`「${title}」 작업을 삭제했습니다`);
+    await loadWorks();
+  }
+
+  // a motion work opened in the maker: its drafts asked again (all at once), those read put in 이력 as v1…vN in make order
   // (a draft that can no longer be read left out, and said), its `from` kept as the draft's id (the row's 「vK에서」 finds
-  // it by that); the version picked (its place among those read) shown and played. Asked first only when 이력 holds a
-  // draft of another work (they are in this list, to open again). A make going on meanwhile lands after them
-  async function openHistoryWork(i, v = null) {
-    const work = historyWorks[i];
-    if (!work || historyOpening) return;
-    if (work.kind === "item") return openItemWork(work, v);  // (itemedit.js: the item editor with its versions)
+  // it by that); the newest shown and played. Asked first only when 이력 holds a draft of another work (they are in the
+  // list, to open again). A make going on meanwhile lands after them
+  async function openMotionWork(work) {
+    if (worksOpening) return;
     const ids = work.drafts.map((d) => d.id);
     if (createDrafts.some((d) => !ids.includes(d.draftId)) &&
-        !confirm("지금 이력의 시안은 목록에서 다시 열 수 있습니다. 이 작업을 열까요?")) return;
-    historyOpening = true;
-    $("history-status").textContent = "작업을 여는 중…";
+        !confirm("지금 이력의 시안은 작업 내역에서 다시 열 수 있습니다. 이 작업을 열까요?")) return;
+    worksOpening = true;
     let got;
     try {
       got = await Promise.allSettled(ids.map((id) => fetchJson(`api/motion-drafts/${encodeURIComponent(id)}`)));
     } finally {
-      historyOpening = false;
-      $("history-status").textContent = "";
+      worksOpening = false;
     }
-    if (mode !== "history") return;  // (another tab opened meanwhile: the designer is not taken away from it)
+    if (mode !== "motion") return;  // (another tab opened meanwhile: the designer is not taken away from it)
     const read = [], missed = [];
     got.forEach((r, k) => {
-      if (r.status === "fulfilled" && r.value && r.value.draftId === ids[k]) read.push({ listed: k + 1, result: r.value });
+      if (r.status === "fulfilled" && r.value && r.value.draftId === ids[k]) read.push(r.value);
       else missed.push(work.drafts[k]);
     });
     if (!read.length) {
@@ -184,11 +223,10 @@
     }
     // (said by its time and the start of its request: its number in the list is not the one it would have had in 이력)
     if (missed.length) toast(`${missed.map(historyMissed).join(", ")}은 더 읽을 수 없어 뺐습니다`);
-    const entries = read.map(({ result }, k) => ({
+    const entries = read.map((result, k) => ({
       ...result, v: k + 1, request: typeof result.request === "string" ? result.request : "", images: 0,
       savedAs: typeof result.savedAs === "string" ? result.savedAs : null }));
-    const picked = v === null ? null : read.findIndex((r) => r.listed === v);
-    const shown = picked === null || picked < 0 ? entries[entries.length - 1] : entries[picked];
+    const shown = entries[entries.length - 1];
     // the maker as a draft picked in 이력: no card, nothing going on from, the boxes the draft's
     closePlan();
     clearContinuing(false);

@@ -29,7 +29,6 @@
     saved: "지금 아바타의 조합을 저장하고 다시 불러옵니다.",
     motion: "모션을 보고, 말로 부탁해 새로 만들고, 내보냅니다.",
     motionv2: "모션을 보고 새로 만듭니다. 파츠 v2의 모션은 v1과 따로 저장하고, 「출시」에는 아직 나오지 않습니다.",
-    history: "전에 만든 모션과 아이템 움직임을 다시 열어 이어서 고칩니다.",
     acting: "대본이나 대화에 맞춰 아바타가 표정과 몸짓으로 연기합니다.",
     lab: "여러 옷을 고른 포즈로 한 번에 봅니다.",
     check: "모든 옷과 모션에서 이상한 곳을 찾습니다.",
@@ -109,7 +108,6 @@
     $("panel-rig").hidden = mode !== "rig";
     $("panel-lab").hidden = mode !== "lab";
     $("panel-rigtest").hidden = mode !== "rigtest";
-    $("panel-history").hidden = mode !== "history";
     $("panel-itemedit").hidden = mode !== "itemedit";
     itemEditPlaceStage(mode === "itemedit");  // the preview and its player in the item editor's left column, or back
     if (mode !== "itemedit") leaveItems();
@@ -127,7 +125,7 @@
     // no preview column where the avatar is not what the tab is about (the chat has its own two; 세트 saves the one shown;
     // the maker and the item editor have the preview in their left column)
     showRigZoom();
-    document.querySelector("main.layout").classList.toggle("wide", ["chat", "check", "lab", "package", "create", "history",
+    document.querySelector("main.layout").classList.toggle("wide", ["chat", "check", "lab", "package", "create",
                                                                      "itemedit", "rigtest", "motionv2", "draft"].includes(mode));
     if (mode !== "chat") { stopChat(); ["me", "other"].forEach((w) => destroyAvatar($(`chat-frame-${w}`))); }
     if (mode !== "rig") { rigStopEngine(); rigReflectFailed = ""; }
@@ -144,7 +142,7 @@
     // this one (also from a file: it needs no server); loaded the first time the tab is opened (5 MB)
     if (mode === "rigtest" && !$("rigtest-frame").getAttribute("src")) $("rigtest-frame").src = "rig_test/index.html";
     if (mode === "motionv2" && !$("motionv2-frame").getAttribute("src")) $("motionv2-frame").src = "rig_test/index.html?view=motions";
-    if (mode === "history") renderHistoryTab();  // (read anew each time: the maker keeps drafts meanwhile)
+    if (mode === "motion" || mode === "edit") loadWorks();  // 작업 내역 read anew (history.js: the makers keep drafts meanwhile)
     renderPreview();
   }
   // (out of the item editor only with its card's changes given up: itemedit.js's itemEditLeaveOk)

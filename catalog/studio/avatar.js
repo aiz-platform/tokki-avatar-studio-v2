@@ -394,6 +394,7 @@
     ] : []));
     const moves = SERVER && ITEM_SLOTS.includes(slot.key);  // (its items may move on their own: items.js)
     $("items-filter").replaceChildren(...(moves ? itemsFilters(() => renderGrid(leaf)) : []));
+    $("item-works").hidden = !moves;  // (작업 내역: the items that move on their own, history.js)
     const listed = moves ? slot.items.filter((i) => itemsKept(slot.key, i.id)) : slot.items;
     const on = $("subtabs").querySelector('[aria-pressed="true"]') || $("tabs").querySelector('[aria-pressed="true"]');
     on.dataset.count = slot.items.length;
@@ -436,7 +437,7 @@
       const id = `${slot.key}/${item.id}`, opens = SERVER && POSE_SLOTS[slot.key] && v2Items.has(id), memos = opens && itemMemos[id];
       const memoBadge = memos ? `<span class="badge draft" title="개발자에게 남긴 메모">메모 ${+memos}</span>` : "";
       const locked = isDisabled(locks, slot.key, item.id);
-      const c = cell(item.id, `${visual}<div class="name">${esc(itemLabel(item.id))}</div><span class="badge ${esc(badgeClass)}" title="${badgeClass === "v2" ? "파츠 v2로 변환한 옷: 리깅 테스트에서 v2로 입습니다" : badgeClass === "v1" ? "파츠 v1 옷: 리깅 테스트에서는 샘플 의상으로 봅니다" : ""}">${esc(badge)}</span>${ownBadge}${motionBadge}${moves ? itemsBadges(slot.key, item.id) : ""}${memoBadge}`,
+      const c = cell(item.id, `${visual}<div class="name">${esc(itemLabel(item.id))}</div><span class="badge ${esc(badgeClass)}" title="${badgeClass === "v2" ? "파츠 v2로 변환한 옷: 리깅 테스트에서 v2로 입습니다" : badgeClass === "v1" ? "파츠 v1 옷: 리깅 테스트에서는 샘플 의상으로 봅니다" : ""}">${esc(badge)}</span>${ownBadge}${motionBadge}${moves ? itemsBadges(slot.key, item.id) : ""}${moves && itemWorking(slot.key, item.id) ? `<span class="badge wip" title="저장하지 않은 움직임 작업이 있습니다(작업 내역)">작업 중</span>` : ""}${memoBadge}`,
                   locked);
       if (moves && (current === item.id || locked)) {  // (one locked cannot be worn now but moves all the same: shown as it is pointed at)
         const open = button("움직임", null, (e) => { e.stopPropagation(); openItemEditor(item.id); });

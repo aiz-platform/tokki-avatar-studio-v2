@@ -285,7 +285,7 @@ def every_tab_opens(server):
                          check=True, capture_output=True, text=True, cwd=ROOT).stdout
     shown = json.loads(out)
     assert shown["errors"] == []
-    assert shown["modes"] == ["edit", "saved", "motion", "history", "rig", "acting", "lab", "check", "package"]
+    assert shown["modes"] == ["edit", "saved", "motion", "rig", "acting", "lab", "check", "package"]
     assert shown["menus"] == [["아이템", "edit"], ["모션", "motion"], ["리깅", "rig"], ["연기", "acting"], ["검수", "lab"], ["출시", "package"]], shown["menus"]
     assert shown["again"] == "saved" and all(shown["notes"].values()), shown  # (a menu opens its tab used last; a line for each tab)
     assert all(panels == [f"panel-{m}"] for m, panels in shown["tabs"].items()), shown["tabs"]
@@ -347,7 +347,7 @@ def test_the_app_page_leaves_out_the_tabs_and_the_check_button_of_the_features_t
         out = json.loads(done.stdout)
     assert out["errors"] == [] and out["notFound"] == [], out
     assert out["app"] == {"version": "20261124-abc1234"}, out["app"]
-    assert out["modes"] == ["edit", "saved", "motion", "history", "rig", "lab", "check", "package"], out["modes"]
+    assert out["modes"] == ["edit", "saved", "motion", "rig", "lab", "check", "package"], out["modes"]
     # (no 「연기」; 「출시」 with its 엔진 빌드 hidden; 리깅's 파츠 v2 (the 리깅 테스트) is in the app)
     assert out["groups"] == ["아이템", "모션", "리깅", "검수", "출시"], out["groups"]
     assert all(panels == [f"panel-{m}"] for m, panels in out["tabs"].items()), out["tabs"]

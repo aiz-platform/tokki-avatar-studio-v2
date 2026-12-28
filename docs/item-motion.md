@@ -76,11 +76,15 @@
    - **이력**(편집 화면 오른쪽): 맨 위 「저장된 움직임」, 그 아래 이번에 연 편집 화면에서 받은 연출안 · 다듬은 연출안 · 저장이 시안 1, 시안 2…로 최근 것부터
      (「v2 · 14:05 · 연출안 · 날개를 크게」, 저장은 「저장」). 서버가 버전마다 파일을 남긴다(`build/item_drafts/`, 최근 50개, `studio_server.keep_item_draft`).
      버전을 누르면 그 연출안이 카드로 열린다(카드를 바꿨으면 먼저 묻는다). 다음 연출안 · 다듬기 · 저장은 지금 버전을 `from`으로 이어 한 작업이 된다
-     (다른 아이템의 버전과는 잇지 않는다). 이력은 편집 화면을 열 때마다 새로 시작한다.
+     (다른 아이템의 버전과는 잇지 않는다). 편집 화면을 열면 서버가 남긴 그 아이템의 버전(여러 번 열어 만든 것 모두, 만든 순서)을 이력에 불러온다.
    - **내보내기**: 「Lottie 내보내기」 · 「GIF로 내보내기」는 프리뷰를 보이는 그대로(아이템만이면 아이템 영역으로 잘린 것) `output/<날짜_번호>/<아이템>_item.json`
      · `.gif`로 쓰고 오른쪽 아래 안내바로 알린다. 프리뷰가 없거나 하나가 도는 동안 둘 다 막힌다.
-   - **작업 기록 탭**: 아이템 작업도 아바타 모션 작업과 함께 최근 것부터 보인다(「백아이템 · backitem004」, 첫 요청, v1~vN, 「아이템」, 저장한 버전이 있으면
-     「저장됨」). 누르면 아이템 편집 화면이 그 작업의 버전들을 이력에 넣고 열린다. 한쪽 목록을 읽지 못하면 다른 쪽을 보이고 상태 줄에 말한다.
+   - **작업 내역 ▾**(`catalog/studio/history.js`): 아이템 탭 목록 위 줄의 왼쪽 끝(움직임을 만들 수 있는 종류에서만 보인다). 아이템 하나가 작업 하나이고
+     (편집 화면을 여러 번 열어 만든 버전도 한 작업), 가장 최근 버전이 저장이 아닌 아이템만 헤어 · 악세사리 · 바디템을 모두 모아 최근 것부터 보인다. 줄은
+     「백아이템 · backitem004」, 「편집」(이미 움직임이 있는 아이템) 또는 「새 움직임」, 「시안 N개 · 25분 전」(N은 마지막 저장 뒤의 버전 수), 붉은 휴지통이다.
+     줄을 누르면 그 아이템의 편집 화면이 열리고 이력에 모든 버전을 불러와 가장 최근 버전을 카드로 보인다. 저장하면 목록에서 빠진다. 휴지통은 묻고 나서 마지막
+     저장 뒤의 버전 파일을 지운다(`POST /api/item-drafts/delete`, 저장된 움직임은 그대로). 작업이 있는 아이템 칸에는 「작업 중」 배지가 붙는다.
+     2026-12-28에 「작업 기록」 탭을 지우고 이것으로 바꿨다.
 10. 앱에 넣으려면 「출시」 메뉴에서 엔진을 다시 빌드한다. 엔진 시험(`cd engine && cargo test`)의 기준 파일은 개발자가
    `engine/scripts/fixtures.sh`로 다시 만든다(안 하면 「기준이 소스보다 낡았다」로 실패한다).
 
@@ -153,7 +157,7 @@ revised}`, 선택지 하나 = `{id, label, about, on, move, said}`. `move`는 �
 | 연출안 | `pipeline/item_plan.py`: `PLAN_SCHEMA`, `plan_of_rules`, `clean_plan`, `brief_of_plan`, `plan_block`, `keep_uncommented`, `describe`, `build_messages` |
 | 지시서 | `pipeline/item_brief.py`: `item_picture`, `brief_of_rules`, `clean_brief`, `rules_of`, `clash` (연출안을 설정으로 바꾸는 단계) |
 | AI | `motion_ai.ask_item_plan` (`ITEM_PLAN_EFFORT` low, 연결 `fake`는 지금 설정을 연출안으로 옮긴 것을 돌려준다) |
-| 화면 | `catalog/studio/items.js`(아이템 목록의 거르기 · 배지, 「삭제」 · 「자동 추천」, 연출안 카드, 프리뷰), `catalog/studio/avatar.js`(목록 `renderGrid`), `catalog/studio/itemedit.js`(편집 화면 `itemedit`: 탭 · 나가기 · 프리뷰 전환 · 이력 · 내보내기 · 작업 기록에서 열기), `viewer.html`의 `#items-filter` · `#panel-itemedit`, 프리뷰 위 `#item-overlay` (카드는 모션 만들기의 `.create-plan` 모양, 선택지는 `plan.js`의 `planChoice`) |
+| 화면 | `catalog/studio/items.js`(아이템 목록의 거르기 · 배지, 「삭제」 · 「자동 추천」, 연출안 카드, 프리뷰), `catalog/studio/avatar.js`(목록 `renderGrid`), `catalog/studio/itemedit.js`(편집 화면 `itemedit`: 탭 · 나가기 · 프리뷰 전환 · 이력(열 때 그 아이템의 버전 불러오기) · 내보내기), `viewer.html`의 `#items-filter` · `#panel-itemedit`, 프리뷰 위 `#item-overlay` (카드는 모션 만들기의 `.create-plan` 모양, 선택지는 `plan.js`의 `planChoice`) |
 | 버전 | `build/item_drafts/<id>.json` (`ITEM_DRAFTS_DIR`, 시험은 `AVATAR_ITEM_DRAFTS_DIR`), `GET /api/item-drafts` · `/api/item-drafts/<id>` (`list_item_drafts` · `read_item_draft`, 묶기는 아바타 시안과 같은 `works_of`) |
 | 아이템만 프리뷰 | `POST /api/item-motion/preview`의 `"alone": true` → `catalog_rig.item_preview(alone=True)`, `studio_server.item_box` · `crop_lottie`, 답의 `"box"` |
 | 엔진 | `engine_bundle.accessory_data`가 `accessory_motion`과 `once_kinds()`를 읽으므로 Rust는 그대로다(뼈 이름 `acc_u_…`) |
@@ -176,7 +180,7 @@ revised}`, 선택지 하나 = `{id, label, about, on, move, said}`. `move`는 �
   프리뷰의 영역 · 자르기와 휴대폰 재생 검사, 버전의 기록 · 작업 묶기 · 다른 아이템과 섞이지 않음 · 50개 · Origin 403),
   `tests/test_motion_create_page.py`(node `item-filter` · `item-delete` · `item-recommend` · `item-card` · `item-acts` · `item-ask` · `itemedit-open` · `itemedit-leave` · `itemedit-save` ·
   `itemedit-versions` · `itemedit-export` · `history-items`: 거르기와 배지, 삭제, 추천, 카드, 고르기 · 빼기 · 박스 고르기의 프리뷰, 저장 막기, 연출안 받기 · 다시 연출안
-  생성하기 · 다시 다듬기, 편집 화면 열기 · 나가기 · 저장 뒤 카드, 이력, 내보내기, 작업 기록), `tests/test_viewer.py`(실제 Chrome `tests/viewer_items.js`:
+  생성하기 · 다시 다듬기, 편집 화면 열기 · 나가기 · 저장 뒤 카드, 이력, 내보내기, 작업 내역), `tests/test_viewer.py`(실제 Chrome `tests/viewer_items.js`:
   목록 → 「움직임」 → 편집 화면, 카드 조작, 나가기 확인).
 
 ## 5. 알려진 한계
@@ -233,7 +237,7 @@ revised}`, 선택지 하나 = `{id, label, about, on, move, said}`. `move`는 �
 
 ### 6.3 헤어의 화면
 
-- 목록 · 편집 화면 · 이력 · 작업 기록 · 내보내기는 악세사리와 같다(`items.js` · `itemedit.js`, 엔드포인트도 같은
+- 목록 · 편집 화면 · 이력 · 작업 내역 · 내보내기는 악세사리와 같다(`items.js` · `itemedit.js`, 엔드포인트도 같은
   `/api/item-motion/*`를 서버가 슬롯으로 나눈다). 다른 점:
   - 목록: 거르기와 「모션」 표시는 악세사리와 같고, 움직이는 헤어(휘는 곳이 있고 설정이 다 꺼지지 않은 것)에 붙는다. 서버가
     매니페스트의 `hairMotion`(`hair_motion.moving_hairs`: 헤어 → 움직이는 부분과 설정)으로 알려 준다

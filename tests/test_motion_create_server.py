@@ -2932,6 +2932,23 @@ def test_the_history_lists_the_kept_drafts_by_work_newest_first(server):
     assert server.get("/api/motion-drafts") == {"works": [], "kept": studio_server.DRAFTS_KEPT}
 
 
+def test_a_works_drafts_are_deleted_by_their_ids(server):
+    """작업 내역's red bin: the drafts named go (a name not kept is let be), the others stay; ids that are not drafts'
+    are refused before any goes; another site's page cannot delete them."""
+    a, b, c = (ch * 12 for ch in "abc")
+    kept_draft(a, 100, request="불꽃")
+    kept_draft(b, 200, request="더", from_id=a)
+    kept_draft(c, 300, request="다른 것")
+    assert server.post("/api/motion-drafts/delete", {"ids": [a, b, "0" * 12, a]}) == {"deleted": 2}
+    assert [[x["id"] for x in w["drafts"]] for w in server.get("/api/motion-drafts")["works"]] == [[c]]
+    for bad in ({"ids": [c, "../x"]}, {"ids": []}, {"ids": c}, {}, ["x"], {"ids": [c] * 201}):
+        assert server.post("/api/motion-drafts/delete", bad, expect=400)["error"] == "지울 시안이 올바르지 않습니다", bad
+    assert (studio_server.DRAFTS_DIR / f"{c}.json").exists()
+    status, out = _raw(server, "POST", "/api/motion-drafts/delete", json.dumps({"ids": [c]}).encode(),
+                       headers={"Origin": "http://evil.example", "Content-Type": "application/json"})
+    assert status == 403 and (studio_server.DRAFTS_DIR / f"{c}.json").exists(), (status, out)
+
+
 def test_a_draft_opens_with_the_result_a_make_gave_it(server, tmp_path, monkeypatch):
     monkeypatch.setattr(motion_ai, "generate", eyes_too())
     first = make(server, {"request": FLAME_REQUEST, "base": "angry", "plan": BROWS_PLAN})

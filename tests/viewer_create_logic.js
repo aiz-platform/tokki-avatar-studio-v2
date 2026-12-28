@@ -53,9 +53,9 @@
 //                 was changed); the request's words escaped
 //   itemedit-export  the preview's Lottie exported as a Lottie and a GIF (the notice), both shut with no preview and while
 //                 one goes; a failure said
-//   history-items  the history tab with the items' works beside the motions' (newest first): an item's row, a list that
-//                 cannot be read said on the status line while the other is shown, an item's work opened in the item editor
-//                 with its versions in 이력 (one no longer kept left out and said)
+//   works-items    작업 내역 of the items: one work an item (its openings joined), listed while its newest is not a save,
+//                 its grid cell 「작업 중」; a row opens the item editor on its newest version with every version in
+//                 이력 (one no longer kept left out and said); 「움직임」 opens with them too, the saved settings shown
 //   item-acts     the item card's choices with no AI: a choice, ✕, the side, where it moves picked on the preview's boxes,
 //                 what stops 저장, 저장 and 되돌리기; each change previewed with the card's plan
 //   item-ask      연출안 받기 (the request), 「다시 연출안 생성하기」 asking first, 다시 다듬기 with the card and its request
@@ -93,10 +93,13 @@
 //                 it goes and with no draft, and a failure said
 //   save-new-name  a taken name is asked again with another, never over it (no replace, no confirm)
 //   edit-motion   editMotion(name): the maker open on that base, no mark, nothing going on from, the request box empty
-//   history-list  히스토리 (catalog/studio/history.js): a row a work (when, the base, the first request, v1~vN, 연출안, the
-//                 name saved as), ▸ unfolding its versions, the list empty, without the server
-//   history-open  a version or a row opened: the work's drafts asked, in 이력 as v1…vN (asked first only when 이력 holds
-//                 another work's), the one picked shown and played, the boxes its own; a draft gone left out and said
+//   works-list    작업 내역 (catalog/studio/history.js): the button's count, the motion works listed while their newest
+//                 draft is not saved (the base, the first request, the drafts not saved, how long ago), a list that
+//                 cannot be read said in it, the list opened and closed (a press outside, Escape), without the server
+//   works-open    a motion work opened: its drafts asked, in 이력 as v1…vN (asked first only when 이력 holds another
+//                 work's), the newest shown and played, the boxes its own; a draft gone left out and said
+//   works-trash   the red bin: asked first, the drafts not saved deleted (a motion work's after its saved one, an
+//                 item's after its save), the maker's 이력 let go of them, a refusal said
 "use strict";
 const fs = require("fs");
 const path = require("path");
@@ -111,6 +114,7 @@ const element = (id) => {
       style: { setProperty() {} }, classList: { toggle() {}, add() {}, remove() {} }, dataset: {},
       replaceChildren() {}, querySelector: () => element(id + ":q"), querySelectorAll: () => [],
       prepend() {}, after() {}, appendChild() {}, focus() { seen.focused.push(id); }, click() { seen.clicks.push(id); },
+      setAttribute(k, v) { (this.attrs || (this.attrs = {}))[k] = String(v); },
       parentElement: null,
       // (what a page hangs on it is kept, to be called: the drop on the middle and the right columns)
       addEventListener(type, fn) { (this.handlers || (this.handlers = {}))[type] = fn; }, contains: () => false,
@@ -183,6 +187,7 @@ let itemHistoryAnswer = { works: [], kept: 50 };
 const ITEM_VERSION = (id, created, request, kind = "plan", more = {}) => ({ id, created, request, item: "backitem004", slot: "bditem",
   slotLabel: "백아이템", from: null, kind, ...more });
 const historyGone = new Set();
+let deleteFails = null;  // (an Error the deletes throw, as a refusal)
 const HISTORY_DRAFT = (id, created, request, more = {}) => ({ id, created, request, base: "angry", baseLabel: "화남", plan: false,
   savedAs: null, graphics: [], from: null, ...more });
 const HISTORY = () => ({ kept: 50, works: [
@@ -342,7 +347,8 @@ const sandbox = {
   slots: Object.fromEntries(Object.entries(ITEM_SLOT_ITEMS).map(([k, ids]) => [k, { items: ids.map((id) => ({ id })) }])),
   THUMBS: {}, accessoryMotionText: () => "",
   button: (text, pressed, onclick) => ({ text, pressed, onclick }),
-  visibleTabs: () => Object.keys(ITEM_SLOT_ITEMS).map((k) => ({ slotKey: k, key: k })), leafTabs: (t) => [t], renderEdit() {},
+  visibleTabs: () => Object.keys(ITEM_SLOT_ITEMS).map((k) => ({ slotKey: k, key: k })), leafTabs: (t) => [t],
+  renderEdit() { seen.edits = (seen.edits || 0) + 1; }, itemLabel: (id) => `${id}`,
   slotLabel: (k) => ({ headwear: "헤드웨어", headitem: "헤드템", faceitem: "페이스템", bddeco: "아이템", bditem: "백아이템", hair: "헤어" }[k] || k),
   renderProgress() {}, pollJob: () => Promise.resolve(), openSettings() {},
   askYes: (title, text, opts) => { seen.yeses.push({ title, text, opts: opts ?? null }); return Promise.resolve(yesAnswer); },
@@ -353,7 +359,7 @@ const sandbox = {
   esc: (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])),
   jobLine: (job) => job.message || "",
   refreshManifest: () => Promise.resolve(),
-  confirm: () => { seen.confirms += 1; return confirmAnswer; },  // (nothing in the maker asks for a yes: counted)
+  confirm: (text) => { seen.confirms += 1; seen.confirmTexts = [...(seen.confirmTexts || []), text]; return confirmAnswer; },  // (nothing in the maker asks for a yes: counted)
   motionLabel: (n) => n, motionKind: () => "동작",
   selectedItemId: () => "faceexpression001-01",
   FACE_PREFIXES: ["faceexpression001-"],
@@ -369,13 +375,19 @@ const sandbox = {
   // (paused when it is not to play by itself, as lottie-web's own is)
   lottie: { loadAnimation: (o) => { seen.played += 1; seen.autoplay = [...(seen.autoplay || []), o.autoplay];
                                     return { setSpeed() {}, addEventListener() {}, currentFrame: 0, isPaused: !o.autoplay }; } },
-  document: { createElement: () => element("new"), body: element("body"), querySelectorAll: () => [] },
+  document: { createElement: () => element("new"), body: element("body"), querySelectorAll: () => [],
+              addEventListener(type, fn) { (seen.docHandlers || (seen.docHandlers = {}))[type] = fn; } },
   // (reads a file as a data URL of three bytes, at once)
   FileReader: function () {
     this.readAsDataURL = (file) => { this.result = `data:${file.type};base64,QUJD`; setImmediate(() => this.onload()); };
   },
 };
 sandbox.fetchJson = async (url, opts) => {
+  if (url === "api/motion-drafts/delete" || url === "api/item-drafts/delete") {  // (작업 내역's red bin)
+    seen.deletes = [...(seen.deletes || []), [url, JSON.parse(opts.body)]];
+    if (deleteFails) throw deleteFails;
+    return { deleted: JSON.parse(opts.body).ids.length };
+  }
   if (url === "api/motion-drafts") {  // (an Error put in historyAnswer is thrown, as fetchJson throws a refusal)
     seen.lists = (seen.lists || 0) + 1;
     if (historyAnswer instanceof Error) throw historyAnswer;
@@ -448,7 +460,7 @@ sandbox.fetchJson = async (url, opts) => {
     if (sel.faceexpression === "faceexpression003-01") throw Object.assign(new Error("얼굴을 읽지 못했습니다"), { status: 400 });
     if (sel.faceexpression === "faceexpression002-01" && scenario === "area-scope") await faceGate;  // (being asked)
     return { face: FACE, parts: sel.faceexpression === "faceexpression002-01" ? PARTS2 : PARTS,
-             ...(scenario.startsWith("mark") || ["edit-motion", "open-new", "plan-acts", "history-open"].includes(scenario) ? { marks: MARKS } : {}) };
+             ...(scenario.startsWith("mark") || ["edit-motion", "open-new", "plan-acts", "works-open"].includes(scenario) ? { marks: MARKS } : {}) };
   }
   if (url === "api/motion-create/base-marks") {  // (angry plays 빠직; the others none)
     seen.baseMarks = [...(seen.baseMarks || []), JSON.parse(opts.body)];
@@ -496,7 +508,7 @@ sandbox.fetchJson = async (url, opts) => {
     return { lottie: { op: 30, fr: 30, layers: [{ nm: "face" }] }, frames: 30, missing: [], made: [] };
   }
   if (url === "api/motion-create/preview" &&
-      (scenario.startsWith("area-") || ["mark", "edit-motion", "open-new", "continue-play", "history-open"].includes(scenario))) {
+      (scenario.startsWith("area-") || ["mark", "edit-motion", "open-new", "continue-play", "works-open"].includes(scenario))) {
     seen.previews = [...(seen.previews || []), JSON.parse(opts.body)];
     return { lottie: { op: 30, fr: 30 }, frames: 30, missing: [], made: [] };
   }
@@ -1120,37 +1132,40 @@ const idle = async () => { while (vm.runInContext("createJob", sandbox)) await n
                           posts: seen.exports.length + seen.gifs.length };
     await vm.runInContext('exportItem("lottie")', sandbox);
     out.previewFailed.after = seen.exports.length + seen.gifs.length;
-  } else if (scenario === "history-items") {
-    vm.runInContext('mode = "history"; selection = {faceexpression: "faceexpression001-01"}', sandbox);
+  } else if (scenario === "works-items") {
+    vm.runInContext('mode = "edit"; selection = {faceexpression: "faceexpression001-01"}', sandbox);
     sandbox.setMode = (m) => vm.runInContext(`mode = ${JSON.stringify(m)}`, sandbox);
-    historyAnswer = { kept: 50, works: [{ drafts: [HISTORY_DRAFT("h1", HISTORY_T, "불꽃")] }] };
-    itemHistoryAnswer = { kept: 50, works: [{ drafts: [ITEM_VERSION("k1", HISTORY_T + 60, "날개를 <b>크게</b>"),
-                                                       ITEM_VERSION("k2", HISTORY_T + 120, "더 천천히", "plan", { from: "k1" }),
-                                                       ITEM_VERSION("k3", HISTORY_T + 180, "더 천천히", "save", { from: "k2" })] }] };
-    await vm.runInContext("renderHistoryTab()", sandbox);
-    out.both = { html: element("history-list").innerHTML, status: element("history-status").textContent,
-                 kept: element("history-kept").textContent };
-    // the items' list cannot be read: the motions' shown, said on the status line; an old server (404) asked to restart
-    itemHistoryAnswer = Object.assign(new Error("<b>디스크</b> 오류"), { status: 500 });
-    await vm.runInContext("renderHistoryTab()", sandbox);
-    out.itemsFailed = { html: element("history-list").innerHTML, status: element("history-status").textContent };
-    itemHistoryAnswer = Object.assign(new Error("unknown endpoint"), { status: 404 });
-    await vm.runInContext("renderHistoryTab()", sandbox);
-    out.itemsOld = element("history-status").textContent;
-    // the motions' cannot be read: the items' shown
-    historyAnswer = Object.assign(new Error("연결이 끊겼습니다"), { status: 500 });
-    itemHistoryAnswer = { kept: 50, works: [{ drafts: [ITEM_VERSION("k1", HISTORY_T + 60, "날개"), ITEM_VERSION("k2", HISTORY_T + 120, "더"),
-                                                       ITEM_VERSION("k3", HISTORY_T + 180, "저장", "save")] }] };
-    await vm.runInContext("renderHistoryTab()", sandbox);
-    out.motionsFailed = { html: element("history-list").innerHTML, status: element("history-status").textContent };
-    // the item's work opened (its second version pressed), k1 no longer kept
+    element("item-works-list").hidden = true;
+    historyAnswer = { kept: 50, works: [] };
+    // backitem004: saved (k3), then opened again (k4, a work of its own): listed with k4; headwear029: saved last, not listed
+    itemHistoryAnswer = { kept: 50, works: [
+      { drafts: [ITEM_VERSION("k4", HISTORY_T + 240, "다시 <b>크게</b>")] },
+      { drafts: [ITEM_VERSION("k1", HISTORY_T + 60, "날개"), ITEM_VERSION("k2", HISTORY_T + 120, "더", "plan", { from: "k1" }),
+                 ITEM_VERSION("k3", HISTORY_T + 180, "저장", "save", { from: "k2" })] },
+      { drafts: [ITEM_VERSION("m1", HISTORY_T + 300, "귀", "save", { item: "headwear029", slot: "headwear", slotLabel: "헤드웨어" })] }] };
+    await vm.runInContext("loadWorks()", sandbox);
+    out.listed = vm.runInContext("itemWorks.map((w) => [w.slot, w.item, w.versions.map((d) => d.id), w.tail.map((d) => d.id)])", sandbox);
+    out.working = vm.runInContext('[itemWorking("bditem", "backitem004"), itemWorking("headwear", "headwear029")]', sandbox);
+    out.edits = seen.edits || 0;  // (the grid drawn anew: its 「작업 중」 changed)
+    await vm.runInContext("loadWorks()", sandbox);
+    out.editsAgain = seen.edits || 0;  // (nothing changed: not drawn again)
+    out.button = element("btn-item-works").innerHTML;
+    element("btn-item-works").onclick();
+    await settle();
+    out.html = element("item-works-list").innerHTML;
+    // the row pressed: the editor on the item, every version of it read, the newest shown; k1 no longer kept
     historyGone.add("k1");
-    await vm.runInContext('historyAct({open: "0", v: "2"})', sandbox);
+    await element("item-works-list").onclick({ target: { closest: () => ({ dataset: { open: "0" } }) } });
     await settle();
     out.opened = { mode: vm.runInContext("mode", sandbox), tab: vm.runInContext("tabKey", sandbox), asked: seen.itemOpened,
                    versions: vm.runInContext("itemVersions.map((x) => [x.v, x.id, x.kind, x.request])", sandbox),
                    shown: vm.runInContext("itemVersionShown", sandbox), read: vm.runInContext("itemsCard.plan.read", sandbox),
-                   toast: seen.toasts[seen.toasts.length - 1] };
+                   toast: seen.toasts[seen.toasts.length - 1], listClosed: element("item-works-list").hidden };
+    // 「움직임」 on it: the versions in 이력 too, the saved settings shown
+    seen.itemOpened = [];
+    vm.runInContext('mode = "edit"', sandbox);
+    await openEditor();
+    out.plain = { versions: vm.runInContext("itemVersions.map((x) => x.id)", sandbox), shown: vm.runInContext("itemVersionShown", sandbox) };
   } else if (scenario === "item-acts") {
     vm.runInContext('selection = {faceexpression: "faceexpression001-01"}', sandbox);
     await openEditor();
@@ -2180,92 +2195,122 @@ const idle = async () => { while (vm.runInContext("createJob", sandbox)) await n
     await idle();
     out.fresh = { plan: "plan" in seen.plans.at(-1), folded: vm.runInContext("createPlan.folded.size", sandbox),
                   diff: vm.runInContext("createPlan.diff.size", sandbox) };
-  } else if (scenario === "history-list") {
-    vm.runInContext('mode = "history"', sandbox);
-    historyAnswer = HISTORY();
-    await vm.runInContext("renderHistoryTab()", sandbox);
-    out.html = element("history-list").innerHTML;
-    out.kept = element("history-kept").textContent;
-    out.status = element("history-status").textContent;
-    vm.runInContext('historyAct({fold: "0"})', sandbox);
-    out.unfolded = element("history-list").innerHTML;
-    out.focused = [...seen.focused];  // (the ▸ found again in the list drawn anew: history-list:q here)
-    vm.runInContext('historyAct({fold: "0"})', sandbox);
-    out.folded = element("history-list").innerHTML;
+  } else if (scenario === "works-list") {
+    vm.runInContext('mode = "motion"', sandbox);
+    element("motion-works-list").hidden = true;
+    historyAnswer = HISTORY();  // (the first work saved at h2, h3 after it; the second never saved)
+    historyAnswer.works.push({ drafts: [HISTORY_DRAFT("h5", HISTORY_T - 7200, "저장한 것", { savedAs: "u_done" })] });
+    await vm.runInContext("loadWorks()", sandbox);
+    out.listed = vm.runInContext("motionWorks.map((w) => [w.drafts.map((d) => d.id), w.tail.map((d) => d.id)])", sandbox);
+    out.button = element("btn-motion-works").innerHTML;
+    out.closed = element("motion-works-list").innerHTML;  // (not drawn while closed)
+    element("btn-motion-works").onclick();
+    await settle();
+    out.html = element("motion-works-list").innerHTML;
+    out.expanded = element("btn-motion-works").attrs["aria-expanded"];
+    out.lists = seen.lists;  // (read again as it opens)
+    // a press outside: closed; Escape: closed, the focus back on the button
+    seen.docHandlers.click({ target: { closest: () => null } });
+    out.outside = [element("motion-works-list").hidden, element("btn-motion-works").attrs["aria-expanded"]];
+    element("btn-motion-works").onclick();
+    await settle();
+    seen.docHandlers.keydown({ key: "Escape" });
+    out.escape = [element("motion-works-list").hidden, seen.focused.includes("btn-motion-works")];
+    // nothing to list; a list that cannot be read (an old server: asked to start again)
     historyAnswer = { works: [], kept: 50 };
-    await vm.runInContext("renderHistoryTab()", sandbox);
-    out.empty = element("history-list").innerHTML;
-    // the list could not be read: said in the list, a server without the list (404) asked to be started again
+    element("btn-motion-works").onclick();
+    await settle();
+    out.empty = element("motion-works-list").innerHTML;
+    out.emptyButton = element("btn-motion-works").innerHTML;
     historyAnswer = Object.assign(new Error("unknown endpoint"), { status: 404 });
-    await vm.runInContext("renderHistoryTab()", sandbox);
-    out.old = element("history-list").innerHTML;
+    await vm.runInContext("loadWorks()", sandbox);
+    out.old = element("motion-works-list").innerHTML;
     historyAnswer = Object.assign(new Error("<b>디스크</b> 오류"), { status: 500 });
-    await vm.runInContext("renderHistoryTab()", sandbox);
-    out.failed = element("history-list").innerHTML;
-    seen.lists -= 2;  // (the two failed reads are not the tab's openings counted below)
-    out.lists = seen.lists;
-    vm.runInContext("SERVER = false", sandbox);
-    await vm.runInContext("renderHistoryTab()", sandbox);
-    out.offline = { warn: element("history-offline").hidden, main: element("history-main").hidden, lists: seen.lists };
+    await vm.runInContext("loadWorks()", sandbox);
+    out.failed = element("motion-works-list").innerHTML;
     out.opened = seen.opened || [];
-  } else if (scenario === "history-open") {
+    const lists = seen.lists;
+    vm.runInContext("SERVER = false", sandbox);
+    await vm.runInContext("loadWorks()", sandbox);
+    out.offline = seen.lists - lists;
+  } else if (scenario === "works-open") {
     // (main.js's setMode draws the maker anew when it opens: its draft shown, as renderCreate does)
     sandbox.setMode = (m) => { vm.runInContext(`mode = ${JSON.stringify(m)}; if (mode === "create") showCreateDraft();`, sandbox); };
     const base = selectLike(element("create-base"), ["", "sad", "angry"]);
     selectLike(element("create-style"), ["reuse", "new"]).value = "reuse";
-    vm.runInContext(`mode = "history"; selection = {faceexpression: "faceexpression001-01"};
+    element("motion-works-list").hidden = true;
+    vm.runInContext(`mode = "motion"; selection = {faceexpression: "faceexpression001-01"};
       createDrafts.push({v: 1, draftId: "other", request: "다른 작업", base: "sad", style: "reuse", from: null, graphics: []});
       createShown = 1;`, sandbox);
     base.value = "sad";
     historyAnswer = HISTORY();
-    await vm.runInContext("renderHistoryTab()", sandbox);
+    await vm.runInContext("loadWorks()", sandbox);
     const state = () => ({ ...vm.runInContext(`({mode, shown: createShown, continuing: createContinuing, card: createPlan,
       mark: createMark || createMarkWanted,
       drafts: createDrafts.map((d) => ({v: d.v, draftId: d.draftId, from: d.from, request: d.request, savedAs: d.savedAs,
                                         images: d.images, style: d.style}))})`, sandbox),
       base: base.value, style: element("create-style").value, confirms: seen.confirms, opened: [...(seen.opened || [])],
       last: (seen.previews || []).at(-1)?.draftId ?? null, history: element("create-history").innerHTML });
-    // v2 of the first work, 이력 holding a draft of another work: asked first
-    await vm.runInContext('historyAct({open: "0", v: "2"})', sandbox);
-    await settle();
-    out.version = state();
-    // the row again (its newest), 이력 holding that work only: nothing asked
-    seen.opened = [];
-    vm.runInContext('mode = "history"', sandbox);
-    await vm.runInContext('historyAct({open: "0"})', sandbox);
+    const press = (i) => element("motion-works-list").onclick({ target: { closest: () => ({ dataset: { open: String(i) } }) } });
+    // the first work, 이력 holding a draft of another work: asked first
+    await press(0);
     await settle();
     out.row = state();
-    // a version focused and Enter pressed: that version opened; a key other than Enter or the space: nothing
-    const key = (cls, data, k) => element("history-list").onkeydown({
-      key: k, preventDefault() {}, target: { classList: { contains: (c) => c === cls }, dataset: data } });
+    // again, 이력 holding that work only: nothing asked; Enter on a row opens it too (another key: nothing)
     seen.opened = [];
-    vm.runInContext('mode = "history"', sandbox);
-    key("history-version", { open: "0", v: "1" }, "a");
+    vm.runInContext('mode = "motion"', sandbox);
+    const key = (k) => element("motion-works-list").onkeydown({ key: k, preventDefault() {}, target: { dataset: { open: "0" } } });
+    key("a");
     await settle();
-    out.otherKey = vm.runInContext("mode", sandbox);
-    await key("history-version", { open: "0", v: "1" }, "Enter");
+    out.otherKey = [vm.runInContext("mode", sandbox), seen.opened.length];
+    await key("Enter");
     await settle();
     out.enter = state();
-    // a draft no longer kept: left out and said, the others v1, v2 (v3 of the list picked: v2 now)
+    // a draft no longer kept: left out and said, the others v1, v2
     historyGone.add("h2");
     seen.opened = [];
-    vm.runInContext('mode = "history"', sandbox);
-    await vm.runInContext('historyAct({open: "0", v: "3"})', sandbox);
+    vm.runInContext('mode = "motion"', sandbox);
+    await press(0);
     await settle();
     out.gone = state();
     // another work, the designer saying no: nothing changes
     confirmAnswer = false;
     seen.opened = [];
-    vm.runInContext('mode = "history"', sandbox);
-    await vm.runInContext('historyAct({open: "1"})', sandbox);
+    vm.runInContext('mode = "motion"', sandbox);
+    await press(1);
     await settle();
     out.declined = state();
     // none of the work can be read: said, nothing changes
     confirmAnswer = true;
     historyGone.add("h4");
-    await vm.runInContext('historyAct({open: "1"})', sandbox);
+    await press(1);
     await settle();
     out.unread = state();
+  } else if (scenario === "works-trash") {
+    vm.runInContext(`mode = "motion"; createDrafts.push({v: 1, draftId: "h3", request: "조금 작게", base: "angry"},
+      {v: 2, draftId: "x9", request: "다른 것", base: null}); createShown = 1;`, sandbox);
+    element("motion-works-list").hidden = true;
+    historyAnswer = HISTORY();
+    itemHistoryAnswer = { kept: 50, works: [{ drafts: [ITEM_VERSION("k1", HISTORY_T, "날개"), ITEM_VERSION("k2", HISTORY_T + 60, "저장", "save"),
+                                                       ITEM_VERSION("k3", HISTORY_T + 120, "더", "plan"), ITEM_VERSION("k4", HISTORY_T + 180, "또", "plan")] }] };
+    await vm.runInContext("loadWorks()", sandbox);
+    const bin = (kind, i) => element(`${kind}-works-list`).onclick({ target: { closest: () => ({ dataset: { trash: String(i) } }) } });
+    // said no: nothing deleted
+    confirmAnswer = false;
+    await bin("motion", 0);
+    out.declined = [seen.deletes || [], seen.confirmTexts?.at(-1)];
+    confirmAnswer = true;
+    historyAnswer = { works: [HISTORY().works[1]], kept: 50 };  // (what the server lists after)
+    await bin("motion", 0);
+    await settle();
+    out.motion = { deletes: seen.deletes, drafts: vm.runInContext("createDrafts.map((d) => d.draftId)", sandbox),
+                   shown: vm.runInContext("createShown", sandbox), listed: vm.runInContext("motionWorks.length", sandbox),
+                   toast: seen.toasts.at(-1) };
+    await bin("item", 0);
+    out.item = seen.deletes.at(-1);
+    deleteFails = Object.assign(new Error("<b>디스크</b>"), { status: 500 });
+    await bin("motion", 0);
+    out.refused = [seen.deletes.length, seen.toasts.at(-1)];
   }
   Object.assign(out, { polls: seen.polls, stills: seen.stills, played: seen.played, toasts: seen.toasts, posts: seen.posts });
   console.log(JSON.stringify(out));

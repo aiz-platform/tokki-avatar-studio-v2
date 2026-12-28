@@ -38,7 +38,7 @@ KEPT_POSTS = ["/api/rig", "/api/lab/joints/package", "/api/outfit-drafts", "/api
               "/api/outfit-drafts/trash", "/api/rig-test/parts/check", "/api/outfit-drafts/note", "/api/rig/package", "/api/timing", "/api/export/lottie", "/api/motion-create/preview",
               "/api/motion-create/face", "/api/motion-create/base-marks", "/api/motion-create/import",
               "/api/motion-create/revert", "/api/motion-create/export-gif", "/api/user-motions", "/api/export/reveal",
-              "/api/export/work", "/api/item-motion/item", "/api/item-motion/preview", "/api/item-motion/save", "/api/catalogs/load", "/api/catalogs/refetch",
+              "/api/export/work", "/api/item-motion/item", "/api/item-motion/preview", "/api/item-motion/save", "/api/motion-drafts/delete", "/api/item-drafts/delete", "/api/catalogs/load", "/api/catalogs/refetch",
               "/api/catalogs/switch", "/api/catalogs/delete", "/api/motion-ai/settings"]
 
 

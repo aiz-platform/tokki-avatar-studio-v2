@@ -371,6 +371,22 @@ def test_a_version_goes_on_only_from_the_same_items(server, parts, drafts):  # n
     assert server.post("/api/item-motion/plan", {"item": "headwear029", "request": "귀", "from": 3}, expect=400)["error"]
 
 
+def test_an_items_versions_are_deleted_by_their_ids(server, drafts):  # noqa: F811
+    """작업 내역's red bin on an item: the versions named go, the others stay; ids that are not versions' are refused."""
+    from test_motion_create_server import _raw
+    drafts.mkdir(parents=True, exist_ok=True)
+    plan = {"read": "", "items": [], "asks": []}
+    for i, (vid, kind) in enumerate((("aaaaaaaaaaaa", "save"), ("bbbbbbbbbbbb", "plan"), ("cccccccccccc", "plan"))):
+        (drafts / f"{vid}.json").write_text(json.dumps({"id": vid, "item": "backitem004", "slot": "bditem", "created": 100 + i,
+                                                        "request": "날개", "plan": plan, "from": None, "kind": kind}))
+    assert server.post("/api/item-drafts/delete", {"ids": ["bbbbbbbbbbbb", "cccccccccccc"]}) == {"deleted": 2}
+    assert [d["id"] for w in server.get("/api/item-drafts")["works"] for d in w["drafts"]] == ["aaaaaaaaaaaa"]
+    assert server.post("/api/item-drafts/delete", {"ids": ["x"]}, expect=400)["error"] == "지울 시안이 올바르지 않습니다"
+    status, _ = _raw(server, "POST", "/api/item-drafts/delete", json.dumps({"ids": ["aaaaaaaaaaaa"]}).encode(),
+                     headers={"Origin": "http://evil.example", "Content-Type": "application/json"})
+    assert status == 403 and (drafts / "aaaaaaaaaaaa.json").exists()
+
+
 def test_the_versions_are_read_from_this_server_only(server, drafts):  # noqa: F811
     from test_motion_create_server import _raw
     for path in ("/api/item-drafts", "/api/item-drafts/0123456789ab"):

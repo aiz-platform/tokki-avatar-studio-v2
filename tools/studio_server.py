@@ -337,6 +337,8 @@ API (JSON)
                               draft gone on from it (by "from"; one whose "from" is not kept starts a work of its
                               own), its drafts in make order, the works newest first (by their newest draft); a file
                               that cannot be read is left out
+  POST /api/motion-drafts/delete {"ids": [...]} -> {"deleted": n}: those drafts' files gone (작업 내역's red bin, asked
+                              first on the page; one not kept is let be); 400 for ids that are not drafts' (delete_drafts)
   GET  /api/motion-drafts/<id> a kept draft's result as a make gives it (draft_result), with its "request", "savedAs"
                               and "created": what the 히스토리 tab opens in the maker's 이력; 400 for an id that is
                               none, 404 for a draft not kept or a file that cannot be read (read_draft's sentence)
@@ -355,6 +357,7 @@ API (JSON)
   GET  /api/item-drafts       the item editor's versions by work (list_item_drafts: {"works": [{"drafts": [{"id",
                               "created", "request", "item", "slot", "slotLabel", "from", "kind", "catalogVersion"}]}],
                               "kept"}; "catalogVersion": the catalog version it was made in, None for one kept before)
+  POST /api/item-drafts/delete {"ids": [...]} -> {"deleted": n}: those versions' files gone, as the drafts' above
   GET  /api/item-drafts/<id>  a kept version with its plan (read_item_draft); 400 for an id that is none, 404 for one
                               not kept (both GETs: 403 for an Origin that is not this server's own)
   POST /api/user-motions      {"action": "save", "draftId", "name": "u_...", "label", "kind": "동작"|"감정", "replace"?}
@@ -1897,7 +1900,8 @@ MOTION_POSTS = ("/api/motion-ai/settings", "/api/motion-create", "/api/motion-cr
                 "/api/joint-rules", "/api/rig-test/parts/check", "/api/rig-test/build", "/api/rig-test/export", "/api/rig-test/export-data", "/api/rig-test/avatar",
                 "/api/motion-v2/create", "/api/motion-v2/plan", "/api/motion-v2/save", "/api/motion-v2/trash", "/api/motion-v2/link",
                 "/api/motion-v2/cancel", "/api/outfit-drafts", "/api/outfit-drafts/again", "/api/outfit-drafts/note", "/api/outfit-drafts/parts",
-                "/api/outfit-drafts/trash", "/api/outfit-drafts/confirm", "/api/outfit-drafts/adopt", "/api/memos", "/api/memos/done", "/api/memos/keep")
+                "/api/outfit-drafts/trash", "/api/outfit-drafts/confirm", "/api/outfit-drafts/adopt", "/api/memos", "/api/memos/done", "/api/memos/keep",
+                "/api/motion-drafts/delete", "/api/item-drafts/delete")
 CREATE_ACTIONS = ("create", "plan", "itemplan", "partcheck", "motionv2", "motionv2plan")  # the jobs that ask the AI: a queue of their own, one at a time
 CATALOG_POSTS = ("/api/catalogs/load", "/api/catalogs/refetch", "/api/catalogs/switch", "/api/catalogs/delete")
 # the Mac app (see the head's last section): the features it leaves out, answered 404 (app_blocked) and not drawn by the page
@@ -2515,6 +2519,29 @@ def list_drafts():
     labels = catalog_rig.motion_labels()
     drafts = [{**d, "baseLabel": base_label(d["base"], labels)} for d in map(listed_draft, paths) if d is not None]
     return {"works": works_of(drafts), "kept": DRAFTS_KEPT}
+
+
+DRAFTS_DELETED_MAX = 200  # the ids one delete names at most (a work has at most DRAFTS_KEPT)
+
+
+def delete_drafts(body, folder=None, lock=None):
+    """POST /api/motion-drafts/delete (and /api/item-drafts/delete: folder ITEM_DRAFTS_DIR) {"ids": [...]} ->
+    {"deleted": n}: the files of those drafts gone, one not kept let be (작업 내역's red bin, the page asks first). Every id
+    is checked before any goes: ValueError for ids that are not drafts' (DRAFT_ID: no path)."""
+    folder = DRAFTS_DIR if folder is None else folder
+    ids = body.get("ids") if isinstance(body, dict) else None
+    if not isinstance(ids, list) or not 0 < len(ids) <= DRAFTS_DELETED_MAX \
+            or not all(isinstance(i, str) and DRAFT_ID.fullmatch(i) for i in ids):
+        raise ValueError("지울 시안이 올바르지 않습니다")
+    deleted = 0
+    with lock or drafts_lock:
+        for draft_id in dict.fromkeys(ids):
+            try:
+                (folder / f"{draft_id}.json").unlink()
+                deleted += 1
+            except FileNotFoundError:
+                pass
+    return {"deleted": deleted}
 
 
 def works_of(drafts):
@@ -6214,7 +6241,8 @@ class Handler(SimpleHTTPRequestHandler):
                        "/api/export/work": lambda body: export_work(only_memos=isinstance(body, dict) and body.get("only") == "memos"),
                        "/api/import/work/check": work_import_check, "/api/import/work": work_import_apply,
                        "/api/item-motion/item": item_motion_info, "/api/item-motion/preview": item_motion_preview,
-                       "/api/item-motion/save": item_motion_save}[self.path]
+                       "/api/item-motion/save": item_motion_save, "/api/motion-drafts/delete": delete_drafts,
+                       "/api/item-drafts/delete": lambda body: delete_drafts(body, ITEM_DRAFTS_DIR, item_drafts_lock)}[self.path]
                 return self.send_json(act(body))
         except ValueError as e:  # (json.JSONDecodeError is one; NoCatalog too: 409)
             return self.send_refusal(e)

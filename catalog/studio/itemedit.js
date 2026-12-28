@@ -3,8 +3,8 @@
 // declares at its top level the others use (it is loaded after items.js: the card, the preview, pickItem).
 // Three columns as 모션 만들기's: the preview (the item alone, cut to its area, or on 편집's avatar) with the player and
 // 「모션 재생」; the request and the plan card; the item, 저장 · 되돌리기 and the reason 저장 cannot go, the exports (the
-// preview's Lottie as a Lottie or a GIF) and 이력 (the versions the server kept of this opening: each plan asked or
-// refined and each save, api/item-drafts; a version pressed opens its plan; one made in another catalog version than the
+// preview's Lottie as a Lottie or a GIF) and 이력 (the versions the server kept of the item, every opening's: each plan
+// asked or refined and each save, api/item-drafts, read as the editor opens; a version pressed opens its plan; one made in another catalog version than the
 // one in use (its catalogVersion against manifest.catalog.name) says so at the end of its row and as it opens). The 아이템
 // tab stays pressed and takes back to the grid; leaving with the card changed since it came asks first (its
 // state is dropped on leaving).
@@ -16,12 +16,13 @@
   let itemVersions = [], itemVersionShown = 0;
   let itemsExporting = "";  // the export going ("lottie" | "gif"), "" none
 
-  // 「움직임」 (the grid's): the editor opened on that item, its saved settings as the card, the item alone on the
-  // preview. Asked first when the editor is open on another card changed since it came
-  async function openItemEditor(id) {
+  // 「움직임」 (the grid's) and a row of 작업 내역 (history.js, `latest`): the editor opened on that item, its saved settings
+  // as the card (with `latest` the newest version's), the item alone on the preview, the versions kept in 이력. Asked first
+  // when the editor is open on another card changed since it came
+  async function openItemEditor(id, { latest = false } = {}) {
     if (mode === "itemedit" && !itemEditLeaveOk()) return false;
     const slot = ITEM_SLOTS.find((k) => slots[k]?.items.some((i) => i.id === id));
-    // (the grid goes back to the item's slot: one opened from 작업 기록 too)
+    // (the grid goes back to the item's slot: one opened from 작업 내역 too)
     const tab = visibleTabs().find((t) => leafTabs(t).some((l) => l.slotKey === slot));
     if (tab) { tabKey = tab.key; leafKey = leafTabs(tab).find((l) => l.slotKey === slot).key; }
     dropItem();
@@ -37,7 +38,34 @@
     renderItemExports();
     if (!aiSettings) loadAiSettings().then(renderItemsAsk).catch(renderItemsAsk);
     await pickItem(id);
+    await loadItemVersions(id, latest);
     return true;
+  }
+  // the versions the server kept of the item (api/item-drafts: every work of it, joined) asked again (all at once), those
+  // read put in 이력 as v1…vN in make order (one no longer kept left out, and said); with `latest` the newest shown. Let be
+  // when the editor went on meanwhile (left, another item, or a version made: 이력 is not taken from under it)
+  async function loadItemVersions(id, latest) {
+    const still = () => mode === "itemedit" && itemsInfo?.item === id && !itemVersions.length;
+    let listed;
+    try { listed = await fetchJson("api/item-drafts"); } catch { return; }
+    const drafts = (Array.isArray(listed?.works) ? listed.works : []).flatMap((w) => (Array.isArray(w?.drafts) ? w.drafts : []))
+      .filter((d) => d?.item === id && typeof d.id === "string")
+      .sort((a, b) => (Number(a.created) || 0) - (Number(b.created) || 0) || String(a.id).localeCompare(String(b.id)));
+    if (!drafts.length || !still()) return;
+    const got = await Promise.allSettled(drafts.map((d) => fetchJson(`api/item-drafts/${encodeURIComponent(d.id)}`)));
+    if (!still()) return;
+    const read = [], missed = [];
+    got.forEach((r, k) => {
+      if (r.status === "fulfilled" && r.value?.id === drafts[k].id && r.value.plan) read.push(r.value);
+      else missed.push(drafts[k]);
+    });
+    if (missed.length) toast(`${missed.map(historyMissed).join(", ")}은 더 읽을 수 없어 뺐습니다`);
+    if (!read.length) return;
+    itemVersions = read.map((x, k) => ({ v: k + 1, id: x.id, kind: x.kind === "save" ? "save" : "plan",
+      request: typeof x.request === "string" ? x.request : "", created: Number(x.created) || 0, plan: x.plan,
+      catalogVersion: typeof x.catalogVersion === "string" ? x.catalogVersion : null }));
+    renderItemVersions();
+    if (latest) showItemVersion(itemVersions.length);
   }
   // whether the editor may be left: nothing changed on the card since it came, or a yes
   function itemEditLeaveOk() {
@@ -105,32 +133,6 @@
     e.preventDefault();
     showItemVersion(Number(li.dataset.v));
   };
-
-  // an item's work opened from the history tab: its versions asked again (all at once), those read put in 이력 as v1…vN
-  // in make order (one no longer kept left out, and said as the history tab says a draft), the editor opened on the
-  // item, and the version pressed (its place among those listed; else the newest) shown
-  async function openItemWork(work, v = null) {
-    const ids = work.drafts.map((d) => d.id);
-    const got = await Promise.allSettled(ids.map((id) => fetchJson(`api/item-drafts/${encodeURIComponent(id)}`)));
-    if (mode !== "history") return false;  // (another tab opened meanwhile)
-    const read = [], missed = [];
-    got.forEach((r, k) => {
-      if (r.status === "fulfilled" && r.value?.id === ids[k] && r.value.plan) read.push({ listed: k + 1, version: r.value });
-      else missed.push(work.drafts[k]);
-    });
-    if (!read.length) {
-      toast(`이 작업의 버전을 읽지 못했습니다${got[0]?.reason?.message ? `: ${got[0].reason.message}` : ""}`);
-      return false;
-    }
-    if (missed.length) toast(`${missed.map(historyMissed).join(", ")}은 더 읽을 수 없어 뺐습니다`);
-    await openItemEditor(read[0].version.item);
-    itemVersions = read.map(({ version: x }, k) => ({ v: k + 1, id: x.id, kind: x.kind === "save" ? "save" : "plan",
-      request: typeof x.request === "string" ? x.request : "", created: Number(x.created) || 0, plan: x.plan,
-      catalogVersion: typeof x.catalogVersion === "string" ? x.catalogVersion : null }));
-    const picked = v === null ? -1 : read.findIndex((r) => r.listed === v);
-    showItemVersion(picked < 0 ? itemVersions.length : picked + 1);
-    return true;
-  }
 
   // ---- the exports: the preview's Lottie as it is shown (the item alone cut to its area, or on the avatar)
   function renderItemExports() {
