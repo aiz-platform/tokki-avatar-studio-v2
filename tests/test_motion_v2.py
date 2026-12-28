@@ -89,17 +89,42 @@ def test_the_page_makes_plays_and_saves_one(server):  # noqa: F811
     assert done.returncode == 0, done.stderr
     got = json.loads(done.stdout)
     assert got["errors"] == [], got
-    assert got["draft"] == {"playing": "draft", "group": False, "face": "smile", "kept": True, "again": True}, got
+    assert got["draft"] == {"playing": "draft", "group": False, "face": "smile", "kept": True, "again": True,
+                            "history": [["시안 1 · 손 흔들어 줘", "false"], ["시안 2 · 덜", "true"]]}, got
+    assert got["screen"] == [[False, True], [True, False], "새 모션 만들기", True], got
+    assert got["first"] == [140, False, "만들던 시안 이어서 하기 (새 모션)"], got
     assert got["reloaded"]["about"] and got["reloaded"]["playing"] == "draft", got  # (not lost with the page: it was paid for)
     assert got["saved"]["first"] == "<b>인사</b>" and got["saved"]["group"] == "내가 만든 모션" and not got["saved"]["kept"], got
     assert got["saved"]["bold"] == 0 and got["saved"]["playing"].startswith("m2_"), got  # (the name shown as text)
     assert got["feet"] == [246, 258] and got["rest"] is True, got
     assert got["worn"] == [[k, True, True, 0, True] for k in ("squat", "jump_squat", "lunge", "disco", "dance_combo", "hi_step", "knee_dance")], got
     assert got["face"] == [30, 60], got  # (a 60-frame face over 120 frames: as long as the motion)
-    assert got["code"] == [True, True] and got["edit"] == {"title": "「<b>인사</b>」 고치기", "save": "덮어쓰기", "name": "<b>인사</b>"}, got
+    assert got["code"] == [False, True] and got["bar"] == ["btnMadeEdit", True], got
+    assert got["edit"] == {"title": "「<b>인사</b>」 편집", "save": "이 모션에 저장", "name": "<b>인사</b>", "history": "원본"}, got
+    assert got["same"] == {"n": 61, "bad": [], "told": True}, got["same"]
+    assert got["laid"] == [9, True, True, True, True], got["laid"]
+    assert got["ownBefore"] == {"title": "「축하 · 만세」 편집", "save": ["새 모션으로 저장", True, True], "picked": "auto_celebrate"}, got["ownBefore"]
+    assert got["ownOrigin"] == ["auto_celebrate", True], got["ownOrigin"]
+    assert got["ownSaved"] == ["auto_celebrate", "축하 · 만세 수정", ["elbowR", "head"], True, True, 2], got["ownSaved"]
     assert got["over"] == {"cards": 1, "trash": "휴지통 1", "less": True}, got
     assert got["binned"] == {"cards": 0, "trash": "휴지통 2", "playing": "st_idle"} and got["back"] == {"cards": 1, "trash": "휴지통 1"}, got
     assert got["after"] == 1, got  # (there again once the page is opened anew)
     assert got["elbows"] == [], "an elbow turns over 50 degrees in one frame"
     assert got["sways"] == [True], "a swaying figure's feet leave the floor"
     assert got["hands"] == {"near": [], "folded": True}, "two hands together look one block"
+
+
+def test_what_is_laid_over_a_motion_of_the_pages_own():
+    like = {"label": "앉기", "frames": 80, "face": "", "over": "", "tracks": {"legL": [[0, 0], [16, 53], [80, 0]], "head": [[0, 0], [40, 4], [80, 0]]}}
+    asked = motion_v2.clean_request({"request": "덜", "base": "squat", "previous": like})
+    assert asked["base"] == "squat" and asked["previous"]["tracks"]["legL"][1] == [16, 53]  # (told as it is, past the range)
+    answer = {"label": "x", "about": "", "cannot": "", "frames": 80, "face": "", "over": "", "base": "squat"}
+    got, _ = motion_v2.clean_motion({**answer, "tracks": {"legL": [[0, 0], [16, 60], [80, 0]], "head": [[0, 0], [80, 0]]}}, asked["previous"])
+    assert max(v for _, v in got["tracks"]["legL"]) == 53 and got["tracks"]["head"] == [[0, 0], [80, 0]] and got["base"] == "squat"  # (as far as it goes itself; a still channel stops it)
+    assert motion_v2.clean_motion(got)[0] == got  # (kept as it is)
+    assert motion_v2.clean_motion({**answer, "frames": 20, "tracks": {}}, asked["previous"])[0]["frames"] == 48  # (no more than so much faster)
+    with pytest.raises(ValueError, match="바뀐 곳이 없습니다"):
+        motion_v2.clean_motion({**answer, "tracks": {}}, asked["previous"])
+    for bad in ("m2_01234567", "../x", 3):
+        with pytest.raises(ValueError, match="모르는 원본"):
+            motion_v2.clean_request({"request": "덜", "base": bad, "previous": like})

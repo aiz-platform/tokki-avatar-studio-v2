@@ -115,7 +115,7 @@ API (JSON)
                               GET /kept, POST /keep {"motion", "frame", "kind", "says", "worn", "on"}: 모션 점검's findings fine as they are
                               (the app: 404; GET /rig_test/index.html?draft=<key>&v=<version>: the page with it in)
   GET  /api/motion-v2         [the 파츠 v2 motions made by words (motion_v2.saved)]
-  POST /api/motion-v2/create  {"request", "previous"?: the motion on show} -> 202 a job (the AI's queue): its "result" is
+  POST /api/motion-v2/create  {"request", "previous"?: the motion on show, "base"?: the page's own motion changed} -> 202 a job (the AI's queue): its "result" is
                               {"motion", "fixes", "usage", "mode"}
   POST /api/motion-v2/save    {"motion", "label", "request", "name"?: over that one} -> its record, kept in user_motions/v2/
   GET  /api/motion-v2/trash   [{"id", "label", "trashed"}]
@@ -3862,13 +3862,13 @@ def run_motion_v2(job, progress):
         raise JobFailed("요청 내용을 찾지 못했습니다. 다시 해 주세요")
     progress(0, 2, "Claude가 모션을 만드는 중")
     try:
-        got = motion_v2.ask(inputs["request"], inputs["previous"])
+        got = motion_v2.ask(inputs["request"], inputs["previous"], inputs["base"])
     except motion_ai.MotionAIError as e:
         raise JobFailed(f"Claude에게 모션을 받지 못했습니다: {e}") from None
     job["usage"] = got["usage"]
     progress(1, 2, "받은 모션을 맞추는 중")
     try:
-        motion, fixes = motion_v2.clean_motion(got["motion"])
+        motion, fixes = motion_v2.clean_motion({**got["motion"], "base": inputs["base"]}, inputs["previous"] if inputs["base"] else None)
     except ValueError as e:
         raise JobFailed(f"AI가 준 모션을 쓸 수 없습니다({e}). 다시 해 주세요") from None
     progress(2, 2, "시안 완료")

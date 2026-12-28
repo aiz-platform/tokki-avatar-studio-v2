@@ -31,6 +31,7 @@ LABEL_MAX = user_motions.LABEL_MAX
 REQUEST_MAX = motion_ai.REQUEST_MAX
 TEXT_MAX = 300
 NAME = re.compile(r"m2_[0-9a-f]{8}")
+BASE = re.compile(r"(?!m2_)[a-z][a-z0-9_]{0,39}")  # a motion of the page's own (MOTIONS of page.html), changed
 TRASH_ID = re.compile(r"m2_[0-9a-f]{8}-\d{8}T\d{12}", re.ASCII)
 EFFORT = "medium"
 MAX_TOKENS = 20000
@@ -181,16 +182,56 @@ def _slowed(keys, most):
     return keys
 
 
-def clean_motion(raw):
+def _shown(raw):
+    """The page's own motion as its channels, told to the AI (channelsOf of page.html): as it is, past the ranges or not."""
+    if not isinstance(raw, dict) or not _number(raw.get("frames")) or not FRAMES[0] <= raw["frames"] <= FRAMES[1]:
+        raise ValueError("모션 데이터가 아닙니다")
+    face, tracks = raw.get("face") or "", {}
+    if not isinstance(face, str) or (face and face not in faces()):
+        raise ValueError("모르는 얼굴입니다")
+    for channel, keys in _tracks(raw.get("tracks")):
+        if not isinstance(channel, str) or channel not in CHANNELS:
+            raise ValueError("모르는 채널입니다")
+        if len(keys) > KEYS_MAX or any(abs(v) > 400 for _, v in keys):
+            raise ValueError("tracks: 채널마다의 키")
+        tracks[channel] = [[f, round(v, 2)] for f, v in keys]
+    return {"label": _cut(raw.get("label"), LABEL_MAX), "frames": round(raw["frames"]), "face": face,
+            "over": raw["over"] if raw.get("over") in OVER else "", "tracks": tracks}
+
+
+def _limits(channel, base, like):
+    """(lowest, highest, the most a frame) of a channel. A motion of the page's own goes past the ranges here and there: what is
+    laid over one may go as far and as fast as it does (`like`, as shown); with no `like` at hand (kept), twice the range."""
+    lo, hi, most, _ = CHANNELS[channel]
+    if not base:
+        return lo, hi, most
+    far = lo - (hi - lo), hi + (hi - lo), most * 2
+    if like is None:
+        return far
+    keys = like["tracks"].get(channel, [])
+    values = [v for _, v in keys]
+    steps = [abs(b[1] - a[1]) / max(1, b[0] - a[0]) for a, b in zip(keys, keys[1:])]
+    return max(far[0], min([lo, *values])), min(far[1], max([hi, *values])), min(far[2], max([most, *steps]))
+
+
+def clean_motion(raw, like=None):
     """({"label", "about", "cannot", "frames", "face", "tracks": {channel: [[f, v]]}}, [what was changed, Korean]);
-    ValueError (Korean) when it is no motion: no object, a channel or a face unknown, nothing that moves."""
+    ValueError (Korean) when it is no motion: no object, a channel or a face unknown, nothing that moves.
+
+    With "base" (a motion of the page's own, 편집) the tracks are what is laid over it, a still channel too (it stops what
+    moved); `like`: that motion as shown to the AI."""
     if not isinstance(raw, dict) or not _number(raw.get("frames")):
         raise ValueError("모션 데이터가 아닙니다")
     known, face, fixes = faces(), raw.get("face") or "", []
     if not isinstance(face, str) or (face and face not in known):
         raise ValueError("모르는 얼굴입니다")
+    base = raw.get("base") or ""
+    if base and not (isinstance(base, str) and BASE.fullmatch(base)):
+        raise ValueError("모르는 원본 모션입니다")
     frames = max(FRAMES[0], min(FRAMES[1], round(raw["frames"])))
-    if face and frames < known[face][1]:
+    if like:  # (stretched with what is not changed: at most so much faster or slower)
+        frames = max(round(like["frames"] * 0.6), min(like["frames"] * 2, frames, FRAMES[1]), FRAMES[0])
+    if face and not base and frames < known[face][1]:
         frames = known[face][1]
     if frames != round(raw["frames"]):
         fixes.append(f"길이를 {frames}프레임으로 맞춤")
@@ -198,7 +239,7 @@ def clean_motion(raw):
     for channel, keys in _tracks(raw.get("tracks")):
         if not isinstance(channel, str) or channel not in CHANNELS:
             raise ValueError("모르는 채널입니다")
-        lo, hi, most, _ = CHANNELS[channel]
+        lo, hi, most = _limits(channel, base, like)
         at = {f: max(lo, min(hi, v)) for f, v in keys if 0 <= f <= frames}
         if any(not lo - 1e-9 <= v <= hi + 1e-9 for _, v in keys):
             cut.append(channel)
@@ -209,9 +250,11 @@ def clean_motion(raw):
         slowed = _slowed(list(held), most)
         if any(abs(a[1] - b[1]) > 0.02 * (hi - lo) for a, b in zip(held, slowed)):
             slow.append(channel)
-        if any(abs(v) > 1e-6 for _, v in slowed):
+        if base or any(abs(v) > 1e-6 for _, v in slowed):
             tracks[channel] = [[f, round(v, 3)] for f, v in slowed]
-    if not tracks and not face:
+    if like and not tracks and (frames, face, raw.get("over") or "") == (like["frames"], like["face"], like["over"]):
+        raise ValueError("바뀐 곳이 없습니다")
+    if not tracks and not face and not base:
         raise ValueError("움직이는 곳이 없습니다")
     if cut:
         fixes.append("움직일 수 있는 범위로 줄임: " + ", ".join(cut))
@@ -219,35 +262,46 @@ def clean_motion(raw):
         fixes.append("너무 빠른 움직임을 늦춤: " + ", ".join(slow))
     return {"label": _cut(raw.get("label"), LABEL_MAX) or "새 모션", "about": _cut(raw.get("about")),
             "cannot": _cut(raw.get("cannot")), "frames": frames, "face": face,
-            "over": raw["over"] if raw.get("over") in OVER else "", "tracks": tracks}, fixes
+            "over": raw["over"] if raw.get("over") in OVER else "", "tracks": tracks, **({"base": base} if base else {})}, fixes
 
 
 def clean_request(body):
-    """POST /api/motion-v2/create {"request", "previous"?: the motion on show, to go on from} checked."""
+    """POST /api/motion-v2/create {"request", "previous"?: the motion on show, to go on from, "base"?: the page's own motion
+    changed (previous: what is on show, whole, as its channels)} checked."""
     if not isinstance(body, dict) or not isinstance(body.get("request"), str) or not body["request"].strip():
         raise ValueError("어떤 모션인지 적어 주세요")
     if len(body["request"]) > REQUEST_MAX:
         raise ValueError(f"요청은 {REQUEST_MAX}자까지 쓸 수 있습니다")
     previous = body.get("previous")
-    return {"request": body["request"].strip(), "previous": clean_motion(previous)[0] if previous else None}
+    base = body.get("base")
+    if base is not None and not (isinstance(base, str) and BASE.fullmatch(base)):
+        raise ValueError("모르는 원본 모션입니다")
+    return {"request": body["request"].strip(), "base": base,
+            "previous": _shown(previous) if base else clean_motion(previous)[0] if previous else None}
 
 
-def fake_motion(request, previous):
+def fake_motion(request, previous, base=None):
     """The fake connection's answer (tests, no AI): a wave, one turned further when there is one to go on from."""
     up = 100 if previous else 140
-    return {"label": "손 흔들기 시안", "about": "오른쪽 팔을 들어 흔듭니다(가짜 연결).", "cannot": "", "frames": 60, "face": "smile",
-            "over": "", "tracks": [{"channel": "elbowR", "keys": [{"f": f, "v": v} for f, v in ((0, 0), (12, up), (24, up - 20), (36, up), (48, up), (60, 0))]},
+    return {"label": "손 흔들기 시안", "about": "오른쪽 팔을 들어 흔듭니다(가짜 연결).", "cannot": "", "frames": previous["frames"] if base else 60,
+            "face": previous["face"] if base else "smile", "over": previous["over"] if base else "", "tracks": [{"channel": "elbowR", "keys": [{"f": f, "v": v} for f, v in ((0, 0), (12, up), (24, up - 20), (36, up), (48, up), (60, 0))]},
                        {"channel": "head", "keys": [{"f": 0, "v": 0}, {"f": 12, "v": -4}, {"f": 48, "v": -4}, {"f": 60, "v": 0}]}]}
 
 
-def ask(request, previous=None):
+def ask(request, previous=None, base=None):
     """{"motion" (as answered: clean_motion it), "usage", "mode"}; motion_ai.MotionAIError (Korean) when it cannot ask."""
     import local_settings
     mode, model = local_settings.mode(), local_settings.model()
     if mode == "fake":
-        return {"motion": fake_motion(request, previous), "usage": motion_ai._usage(0, 0, cost=0.0), "mode": mode}
+        return {"motion": fake_motion(request, previous, base), "usage": motion_ai._usage(0, 0, cost=0.0), "mode": mode}
     text = f"The designer asks (Korean):\n{request}"
-    if previous:
+    if base:
+        text = ("One of the studio's own motions, which the designer has on screen (its channels read off it):\n" +
+                json.dumps(previous, ensure_ascii=False) + "\n\nChange it as they ask. In \"tracks\" answer only the channels you change, each "
+                "whole, with keys to the last frame; a channel left out stays exactly as it is, so leave out all that they do not mention. To stop "
+                "a channel answer it with 0 at the first and the last frame. \"face\" and \"over\": as they are unless asked. Another \"frames\" "
+                "stretches all that you leave out (quicker: fewer). Values may go as far as this motion's own do.\n\n" + text)
+    elif previous:
         text = ("The motion made so far, which the designer has on screen:\n" + json.dumps(previous, ensure_ascii=False) +
                 "\n\nChange it as they ask now and answer the whole motion; what they do not mention stays as it is.\n\n" + text)
     content = [{"type": "text", "text": text}]

@@ -323,6 +323,7 @@ $("btnMotionCheck").onclick = async () => {
 // 메모: a word to the developer on the frame the motion is stopped at (the studio's 메모 ▾ lists them: work.js)
 function showMotionAt(key, at, memo) {
   if (!MOTIONS[key]) return;  // (a memo of a motion this studio has not)
+  closeMaker();
   play(key); pause(); frame = Math.min(at, motionEnd(cur)); renderFrame();
   if (memo != null) memoOpen(memo);
 }

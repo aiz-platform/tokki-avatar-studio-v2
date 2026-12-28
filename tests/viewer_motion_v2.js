@@ -8,14 +8,21 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     page.on('pageerror', (e) => errors.push(e.message));
     const said = (re) => page.waitForFunction((s) => new RegExp(s).test(document.getElementById('makeState').textContent), { timeout: 30000 }, re);
     await page.goto(process.argv[2]);
+    await page.waitForFunction(() => /휴지통 0/.test($('btnTrash').textContent), { timeout: 30000 });
+    out.screen = await page.evaluate(() => { const seen = (id) => !!$(id).offsetHeight, list = [seen('maker'), seen('motionBtns')];
+      $('btnNewMotion').click(); return [list, [seen('maker'), seen('motionBtns')], $('makeTitle').textContent, $('btnMadeSave').disabled]; });
     await page.evaluate(() => { $('makeRequest').value = '손 흔들어 줘'; $('btnMake').click(); });
     await said('시안을 재생');
     await page.evaluate(() => { $('makeState').textContent = ''; $('makeRequest').value = '덜'; $('btnMakeAgain').click(); });
     await said('시안을 재생');
     out.draft = await page.evaluate(() => ({ playing, group: !!document.querySelector('[data-m="draft"]'), face: MOTIONS.draft.studioFace,
-      kept: !!localStorage.getItem(DRAFT_KEY), again: Math.max(...made.motion.tracks.elbowR.map((k) => k[1])) === 100 }));
+      kept: !!localStorage.getItem(DRAFT_KEY), again: Math.max(...madeNow().tracks.elbowR.map((k) => k[1])) === 100,
+      history: [...document.querySelectorAll('#makeHistory button')].map((b) => [b.textContent, b.getAttribute('aria-pressed')]) }));
+    out.first = await page.evaluate(() => { document.querySelector('#makeHistory button').click(); const v = Math.max(...madeNow().tracks.elbowR.map((k) => k[1]));
+      document.querySelectorAll('#makeHistory button')[1].click(); $('btnMakeBack').click(); return [v, !!$('maker').offsetHeight, $('btnDraftOpen').textContent]; });
     await page.reload();
-    await said('저장하지 않은');
+    await page.waitForFunction(() => $('btnDraftOpen').offsetHeight, { timeout: 30000 });
+    await page.evaluate(() => $('btnDraftOpen').click());
     out.reloaded = await page.evaluate(() => ({ about: $('madeAbout').textContent, playing }));
     await page.evaluate(() => { $('madeName').value = '<b>인사</b>'; $('btnMadeSave').click(); });
     await said('저장했습니다');
@@ -54,8 +61,10 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     const cards = () => document.querySelectorAll('[data-m^="m2_"]').length;
     await page.evaluate(`window.cards = ${cards}`);
     out.code = await page.evaluate(() => { play('st_wave'); return [$('btnMadeEdit').hidden, $('btnMadeTrash').hidden]; });
+    // (the bar: 편집 right after 메모; the row of poses has no channels to change)
+    out.bar = await page.evaluate(() => { play('poses'); return [$('btnMotionMemo').nextElementSibling.id, $('btnMadeEdit').hidden]; });
     out.edit = await page.evaluate(() => { document.querySelector('[data-m^="m2_"]').click(); $('btnMadeEdit').click();
-      return { title: $('makeTitle').textContent, save: $('btnMadeSave').textContent, name: $('madeName').value }; });
+      return { title: $('makeTitle').textContent, save: $('btnMadeSave').textContent, name: $('madeName').value, history: $('makeHistory').textContent }; });
     await page.evaluate(() => { $('makeRequest').value = '덜'; $('btnMakeAgain').click(); });
     await said('시안을 재생');
     await page.evaluate(() => { $('makeState').textContent = ''; $('btnMadeSave').click(); });
@@ -68,6 +77,30 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     await page.evaluate(() => { $('btnTrash').click(); document.querySelector('#trashList [data-do="restore"]').click(); });
     await said('복구했습니다');
     out.back = await page.evaluate(() => ({ cards: cards(), trash: $('btnTrash').textContent }));
+    // a motion of the page's own with nothing changed over it is itself; its channels as told to the AI (a few keys) follow its
+    // joints, some degrees off in the middle of the quickest swings
+    out.same = await page.evaluate(() => { const bad = []; let n = 0, told_ = 0;
+      const d = (a, b) => Math.max(...BONES.map((x) => Math.abs(normAng((a.angles[x] || 0) - (b.angles[x] || 0)))));
+      for (const [k, m] of Object.entries(MOTIONS)) { if (!m.tracks || m.group === 'made') continue; n++;
+        const told = channelsOf(m), made = (tracks) => madeMotion({ base: k, label: '', frames: m.frames, face: told.face, over: told.over, tracks });
+        const plain = made({}), all = made(told.tracks), f = Math.floor(m.frames * 0.4);
+        const off = Math.max(...Array.from({ length: m.frames + 1 }, (_, i) => d(trackState(m, i), trackState(all, i))));
+        if (JSON.stringify(motionAt(m, f)) !== JSON.stringify(motionAt(plain, f)) || rigSvg(motionAt(m, f)) !== rigSvg(motionAt(plain, f)) ) bad.push(k); told_ = Math.max(told_, off); }
+      return { n, bad, told: told_ < 15 }; });
+    // 편집 of one: only what the answer changes, its face, order and joints' offsets kept; twice as long, all of it stretched
+    out.laid = await page.evaluate(() => { const b = MOTIONS.auto_celebrate, told = channelsOf(b), n = b.frames * 2;
+      const m = madeMotion({ base: 'auto_celebrate', label: '', frames: n, face: told.face, over: told.over, tracks: { head: [[0, 0], [n / 2, 9], [n, 0]] } });
+      const a = trackState(b, 30), c = trackState(m, 60);
+      return [trackState(m, n / 2).angles.head, Math.abs(a.angles.upperL - c.angles.upperL) < 0.5, Math.abs(a.root.move[1] - c.root.move[1]) < 0.5, m.studioFace === b.studioFace, m.raised.length === b.raised.length]; });
+    await page.evaluate(() => { play('auto_celebrate'); $('btnMadeEdit').click(); });
+    out.ownBefore = await page.evaluate(() => ({ title: $('makeTitle').textContent, save: [$('btnMadeSave').textContent, $('btnMadeSave').disabled, $('btnMadeSaveNew').hidden], picked }));
+    await page.evaluate(() => { $('makeState').textContent = ''; $('makeRequest').value = '팔을 덜'; $('btnMakeAgain').click(); });
+    await said('시안을 재생');
+    await page.evaluate(() => { window.askedWith = made.base; document.querySelector('#makeHistory button').click(); });
+    out.ownOrigin = await page.evaluate(() => [picked, $('btnMadeSave').disabled]);
+    await page.evaluate(() => { document.querySelectorAll('#makeHistory button')[1].click(); $('makeState').textContent = ''; $('btnMadeSave').click(); });
+    await said('저장했습니다');
+    out.ownSaved = await page.evaluate(() => { const r = Object.values(kept2).find((x) => x.base); return [r.base, r.label, Object.keys(r.tracks).sort(), !!MOTIONS.auto_celebrate, picked === r.name, cards()]; });
     console.log(JSON.stringify(out));
   } finally { await browser.close(); }
 })().catch((e) => { console.error(e); process.exit(1); });
