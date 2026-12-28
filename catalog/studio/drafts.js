@@ -45,7 +45,7 @@
         return cell("", `<img class="thumb" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(near)}" alt=""><div class="name">${esc(d.name)}</div>` +
           `<span class="badge draft">시안</span>` + (state ? `<span class="badge draft">${state}</span>` : d.count ? `<span class="badge look">볼 곳 ${d.count}</span>` : "") +
           (d.memos ? `<span class="badge draft">메모 ${d.memos}</span>` : ""),
-          `${d.name} v${d.v}`, () => openDraft(d.key));
+          `${d.name} · 버전 ${d.v}`, () => openDraft(d.key));
       })];
   }
 
@@ -82,7 +82,7 @@
     open.v = d.v;
     $("draft-title").textContent = d.name;
     open.fixed = d.fixed;
-    $("draft-about").textContent = d.catalog ? `카탈로그의 ${POSE_SLOTS[d.slot]}` : `${DRAFT_SLOTS[d.slot]} 시안 · v${d.v} · ${d.created}${d.fixed ? ` · 고친 조각 ${d.fixed}개` : ""}`;
+    $("draft-about").textContent = d.catalog ? `카탈로그의 ${POSE_SLOTS[d.slot]}` : `${DRAFT_SLOTS[d.slot]} 시안 · 버전 ${d.v} · ${d.created}${d.fixed ? ` · 고친 조각 ${d.fixed}개` : ""}`;
     $("btn-draft-memos").hidden = !d.memos;
     $("btn-draft-memos").textContent = `메모 ${d.memos}개 내보내기`;
     $("btn-draft-memos").href = `api/outfit-drafts/memos?key=${open.key}`;
@@ -96,9 +96,9 @@
     $("draft-done").hidden = !locked;
     if (locked) {
       const item = CAN_ADOPT && d.match[0];
-      $("draft-done").querySelector(".need-text").textContent = d.adopted ? `v${d.confirmed}을(를) 카탈로그의 ${d.adopted.split("/")[1]}에 반영했습니다. 개발자가 점검하고 엔진 데이터로 내보내면 끝납니다.`
-        : item ? `v${d.confirmed}을(를) 확정했습니다. 지금 카탈로그의 ${item}이(가) 이 시안과 같은 그림입니다.`
-        : `v${d.confirmed}을(를) 확정했습니다. SVG를 내려받아 어드민에 올리${CAN_ADOPT ? "고, 그 카탈로그를 불러오면 여기서 반영할 수 있습니다." : "세요. 카탈로그에 들어가면 개발자가 반영합니다."}`;
+      $("draft-done").querySelector(".need-text").textContent = d.adopted ? `버전 ${d.confirmed}을(를) 카탈로그의 ${d.adopted.split("/")[1]}에 반영했습니다. 개발자가 점검하고 엔진 데이터로 내보내면 끝납니다.`
+        : item ? `버전 ${d.confirmed}을(를) 확정했습니다. 지금 카탈로그의 ${item}이(가) 이 시안과 같은 그림입니다.`
+        : `버전 ${d.confirmed}을(를) 확정했습니다. SVG를 내려받아 어드민에 올리${CAN_ADOPT ? "고, 그 카탈로그를 불러오면 여기서 반영할 수 있습니다." : "세요. 카탈로그에 들어가면 개발자가 반영합니다."}`;
       $("btn-draft-svg").hidden = d.v !== d.confirmed;
       $("btn-draft-svg").href = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(d.svg)}`;
       $("btn-draft-svg").download = `${d.name}.svg`;
@@ -113,7 +113,7 @@
     $("draft-view").replaceChildren(...[["poses", "포즈별 보기"], ["moves", [...DRAFT_FEET, "spitem"].includes(d.slot) ? "움직여 보기" : "움직여 보기 · 고치기"]].map(([k, text]) =>
       button(text, k === open.view, () => { open.view = k; open.fix = null; showDraft(); })));
     $("draft-versions").hidden = d.versions.length < 2;
-    $("draft-versions").replaceChildren(...d.versions.map((v) => button(`v${v}`, v === d.v, () => { open.v = v; showDraft(); })));
+    $("draft-versions").replaceChildren(...d.versions.map((v) => button(`버전 ${v}`, v === d.v, () => { open.v = v; showDraft(); })));
     // (the frame anew when what it shows changed: another version or view, its pieces made, its check done)
     const frame = $("draft-frame"), shown = d.converted && d.state !== "failed" ? [d.v, d.confirmed, open.view, open.view === "poses" ? d.state : JSON.stringify(open.fix || "")].join() : "";
     frame.hidden = !shown;
@@ -133,7 +133,7 @@
   });
   $("btn-draft-back").onclick = () => setMode("edit");
   $("btn-draft-upload").onclick = async () => {
-    if (draftOpen.fixed && !(await askYes("SVG를 다시 올릴까요?", `v${draftOpen.v}에서 고친 조각 ${draftOpen.fixed}개는 새 버전으로 옮겨지지 않습니다.\nv${draftOpen.v}은(는) 그대로 남습니다.`, { ok: "SVG 고르기" }))) return;
+    if (draftOpen.fixed && !(await askYes("SVG를 다시 올릴까요?", `버전 ${draftOpen.v}에서 고친 조각 ${draftOpen.fixed}개는 새 버전으로 옮겨지지 않습니다.\n버전 ${draftOpen.v}은(는) 그대로 남습니다.`, { ok: "SVG 고르기" }))) return;
     pickDraft({ key: draftOpen.key });
   };
   $("btn-draft-again").onclick = async () => {
@@ -151,12 +151,12 @@
     } catch (e) { toast(`${failed}: ${e.message}`); return null; }
   };
   $("btn-draft-confirm").onclick = async () => {
-    if (await askYes("이 버전을 확정할까요?", `v${draftOpen.v}을(를) 최종으로 정합니다. 확정하면 고칠 수 없고, 「확정 풀기」를 누르면 다시 고칠 수 있습니다.`, { ok: "확정" }))
+    if (await askYes("이 버전을 확정할까요?", `버전 ${draftOpen.v}을(를) 최종으로 정합니다. 확정하면 고칠 수 없고, 「확정 풀기」를 누르면 다시 고칠 수 있습니다.`, { ok: "확정" }))
       draftPost("confirm", { v: draftOpen.v, on: true }, "확정하지 못했습니다");
   };
   $("btn-draft-unlock").onclick = () => draftPost("confirm", { v: draftOpen.v, on: false }, "확정을 풀지 못했습니다");
   $("btn-draft-adopt").onclick = async () => {
-    if (!(await askYes(`${$("btn-draft-adopt").textContent}할까요?`, "시안의 조각과 고친 내용을 카탈로그 옷의 v2 조각으로 옮깁니다. 저장소의 파일이 바뀌고, 반영한 뒤에는 확정을 풀 수 없습니다.", { ok: "반영" }))) return;
+    if (!(await askYes(`${$("btn-draft-adopt").textContent}할까요?`, "시안의 조각과 고친 내용을 카탈로그 옷의 v2 조각으로 옮깁니다. 스튜디오의 조각 파일이 바뀌고, 반영한 뒤에는 확정을 풀 수 없습니다.", { ok: "반영" }))) return;
     $("btn-draft-adopt").disabled = true;
     const got = await draftPost("adopt", {}, "반영하지 못했습니다");
     $("btn-draft-adopt").disabled = false;

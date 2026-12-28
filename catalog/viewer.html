@@ -10,7 +10,7 @@
     세트         저장한 세트: named combinations kept in sets/ (저장하기, set file export/import); pick one to load
                  랜덤으로 만들기: a grid of random avatars (chosen slots can stay as they are); pick one, save it as a set
   The tabs are grouped by what they are for: 아바타 (편집, 세트), 움직임 (아바타, 헤어, 악세사리, 바디템, 리깅, 모아보기, 히스토리), 연기 (액팅, 채팅),
-  출시 (점검, 패키지), 테스트 (리깅 테스트: the pose rig lab, catalog/rig_test/index.html, built by tools/pose_rig_lab/build.py).
+  검수·출시 (모아보기, 점검, 내보내기), 테스트 (리깅 테스트: the pose rig lab, catalog/rig_test/index.html, built by tools/pose_rig_lab/build.py).
   The current combination is also kept in the page address (#...), so a reload
   or a bookmark reopens it.
 
@@ -381,11 +381,11 @@
   .edit-bar[hidden] { display: none; }
   .edit-bar .spacer { flex: 1; }
   .edit-bar .line-break { flex-basis: 100%; height: 0; }
-  /* the first line of the 아바타 tab's 내보내기 · 태깅 · 휴지통 boxes: the title, what it does, 닫기 at the right end */
+  /* the first line of the 아바타 tab's 내보내기 · 릴리즈 표시 · 휴지통 boxes: the title, what it does, 닫기 at the right end */
   .tool-head { display: flex; gap: 8px; align-items: center; flex-basis: 100%; }
   .tool-head .spacer { flex: 1; }
   .tool-head .note { margin: 0; font-size: 13px; color: var(--muted); }
-  /* the row's 내보내기 · 태깅 · 휴지통: the one open pressed (one at a time) */
+  /* the row's 내보내기 · 릴리즈 표시 · 휴지통: the one open pressed (one at a time) */
   .filter-row > button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
   /* not generated yet: dimmed as before; the "생성 필요" badge (outside the frame) stays crisp */
   .card.pending .frame, .card.pending .name, .card.pending .dur { opacity: .5; }
@@ -393,7 +393,7 @@
   .card .thumbwrap .need { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 1000;
                        font-size: 11.5px; padding: 2px 8px; border-radius: 99px; background: var(--fg); color: var(--bg);
                        white-space: nowrap; }
-  /* 태깅's mark of every motion, top right of its card: 릴리즈 (the engine bundle's, the 릴리즈 tab's) or 테스트 */
+  /* 릴리즈 표시's mark of every motion, top right of its card: 릴리즈 (the engine bundle's, the 내보내기 tab's) or 테스트 */
   .card .thumbwrap .stage { position: absolute; right: 6px; top: 6px; z-index: 1000; font-size: 11.5px; padding: 1px 7px;
                             border-radius: 99px; color: #fff; white-space: nowrap; }
   .card .thumbwrap .stage.release { background: var(--accent); }
@@ -430,7 +430,7 @@
   /* 패키지 tab (tools/engine_package.py): what was made, a platform a box */
   .release-section { margin-bottom: 22px; }
   .release-section > h3 { margin: 0 0 6px; font-size: 15px; }
-  #release-cards:empty::before { content: "릴리즈로 표시한 모션이 없습니다. 모션 탭의 「태깅」에서 릴리즈로 표시하세요"; color: var(--muted); font-size: 13px; }
+  #release-cards:empty::before { content: "릴리즈로 표시한 모션이 없습니다. 모션 탭의 「릴리즈 표시」에서 표시하세요"; color: var(--muted); font-size: 13px; }
   .package-result { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
   .package-platform { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
   .package-platform h3 { margin: 0 0 4px; font-size: 14px; }
@@ -805,7 +805,7 @@
   /* 리깅: a pose put together by hand */
   .frame > canvas.rig-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   .frame > canvas.rig-canvas[hidden] { display: none; }
-  /* 아바타 [지금 아바타 | 기본 의상] (rig.js rigSelection): what the rig is tried on, then 재생 · 초기화; the 리깅 테스트's the same */
+  /* 아바타 [지금 아바타 | 맨몸] (rig.js rigSelection): what the rig is tried on, then 재생 · 초기화; the 리깅 테스트's the same */
   .rig-target { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 10px; }
   .rig-target .seg { margin-right: 10px; }  /* then 포즈 재생 · 초기화 */
   /* one height: the buttons as tall as the switch (its 2px rim around 26px buttons) */
@@ -972,7 +972,7 @@
   <button type="button" data-menu="items" aria-current="true">아이템</button>
   <button type="button" data-menu="motions">모션</button>
   <button type="button" data-menu="acting">연기</button>
-  <button type="button" data-menu="release">출시</button>
+  <button type="button" data-menu="release">검수·출시</button>
   <button type="button" data-menu="rig">리깅</button>
 </div></nav>
   <span id="meta"></span>
@@ -991,7 +991,7 @@
     <div class="work-menu" id="work-menu">
       <button type="button" id="btn-work-menu" aria-expanded="false" aria-controls="work-list" title="작업 zip 내보내기 · 가져오기, 최근 내보낸 것" class="dd">작업</button>
       <div class="catalog-list work-list" id="work-list" hidden>
-        <button type="button" class="catalog-pick" id="btn-export-work" title="담을 것(내가 만든 모션 하나씩, 아이템 모션 설정, 모션 타입, 세트)을 고른 뒤 zip 하나로 묶어 내보내기 폴더에 두고 Finder에서 보여 줍니다. 개발자나 다른 디자이너에게 보낼 때 씁니다">작업 내보내기</button>
+        <button type="button" class="catalog-pick" id="btn-export-work" title="담을 것(내가 만든 모션 하나씩, 아이템 움직임 설정, 모션 타입, 세트)을 고른 뒤 zip 하나로 묶어 내보내기 폴더에 두고 Finder에서 보여 줍니다. 개발자나 다른 디자이너에게 보낼 때 씁니다">작업 내보내기</button>
         <button type="button" class="catalog-pick" id="btn-memos" title="옷과 모션에 남긴 메모를 모두 보고, 그 자리를 열고, 처리함을 표시합니다. 「작업 내보내기」에 담아 다른 사람과 주고받습니다">메모…</button>
         <button type="button" class="catalog-pick" id="btn-import-work" title="다른 사람이 「작업 내보내기」로 만든 zip을 골라, 무엇이 들어올지 먼저 보고 가져옵니다. 모션은 하나씩 고르고, 이름이 겹친 모션은 사본 · 대체 · 가져오지 않음 중에서 고릅니다(대체한 내 모션은 휴지통으로). 다른 설정은 고른 것만 바꿉니다">작업 가져오기…</button>
         <button type="button" class="catalog-pick" id="btn-reimport" title="스튜디오에서 내보낸 모션 Lottie를 After Effects에서 고친 것을 골라, 고친 키프레임(뼈 · 얼굴 모양 · 불투명도 · 색)을 읽어 새 모션으로 등록하거나 내 모션을 대체합니다. 읽지 못한 것은 이유와 함께 보여 줍니다">Lottie 다시 가져오기…</button>
@@ -1019,7 +1019,7 @@
     <div class="mode-group" data-menu="release" hidden>
       <button type="button" data-mode="lab" aria-pressed="false">모아보기</button>
       <button type="button" data-mode="check" aria-pressed="false">점검</button>
-      <button type="button" data-mode="package" aria-pressed="false">릴리즈</button></div>
+      <button type="button" data-mode="package" aria-pressed="false">내보내기</button></div>
     <div class="mode-group" data-menu="rig" hidden>
       <!-- one tab: panel-rig with 파츠 v1, panel-rigtest (the 리깅 테스트) with 파츠 v2 picked in the header (#parts-pick) -->
       <button type="button" data-mode="rig" aria-pressed="false">리깅</button></div>
@@ -1105,11 +1105,11 @@
           <nav class="chips" id="motion-filter"></nav>
           <nav class="chips motion-type" id="motion-type" hidden></nav>
           <button type="button" id="btn-pick-motions" aria-pressed="false" title="모션을 여러 개 골라 한 번에 생성 · Lottie 내보내기 · GIF로 내보내기 · 데이터 내보내기 · 초기화합니다">내보내기</button>
-          <button type="button" id="btn-manage-motions" aria-pressed="false" title="모션을 여러 개 골라 테스트 또는 릴리즈로 표시합니다. 릴리즈로 표시한 모션이 서비스에 쓰입니다. 새로 만들거나 고친 모션은 테스트가 됩니다">태깅</button>
+          <button type="button" id="btn-manage-motions" aria-pressed="false" title="모션을 여러 개 골라 테스트 또는 릴리즈로 표시합니다. 릴리즈로 표시한 모션이 서비스에 쓰입니다. 새로 만들거나 고친 모션은 테스트가 됩니다">릴리즈 표시</button>
           <button type="button" id="btn-trash" aria-pressed="false" title="지운 디자이너 모션을 복구하거나 영구 삭제합니다">휴지통 (0)</button>
         </div>
         <div class="checks trash" id="motion-trash" hidden></div>
-        <!-- 내보내기 · 태깅 (motion.js setMotionTool): as the 휴지통 above, a box under the row with its title, what it does
+        <!-- 내보내기 · 릴리즈 표시 (motion.js setMotionTool): as the 휴지통 above, a box under the row with its title, what it does
              and 닫기 on its first line; the pick and its count on the next, the buttons from the left under them -->
         <div class="edit-bar" id="motion-edit-bar" hidden>
           <div class="tool-head"><b id="motion-edit-title">내보내기</b><span class="note" id="motion-edit-note"></span>
@@ -1123,9 +1123,9 @@
           <button type="button" class="primary" id="btn-export-picked-gif" title="선택한 모션을 미리보기에서 재생되는 그대로 output/&lt;날짜_번호&gt;/&lt;모션&gt;.gif 에 저장합니다. 공유해서 확인하는 용도이고 다시 가져올 수는 없습니다. 생성되지 않은 모션은 뺍니다">GIF로 내보내기</button>
           <button type="button" class="primary" id="btn-export-picked-data" title="선택한 모션을 엔진이 읽는 데이터로 output/&lt;날짜_번호&gt;/data 에 저장합니다. 지금 아바타의 아이템만 담고, 테스트 표시인 모션도 담습니다(새 그림이 있는 모션은 엔진이 아직 그리지 못해 뺍니다)">데이터 내보내기</button>
           <button type="button" class="danger" id="btn-del-picked" title="선택한 모션의 생성된 조각을 지웁니다(모션은 목록에 남습니다)">초기화</button>
-          <!-- 태깅 (motion.js markMotions): the picked motions marked 테스트 or 릴리즈; shown in place of the ones above -->
-          <button type="button" id="btn-mark-test" hidden title="고른 모션을 테스트로 표시합니다. 릴리즈 탭과 엔진 패키지에 들어가지 않습니다">테스트</button>
-          <button type="button" class="primary" id="btn-mark-release" hidden title="고른 모션을 릴리즈로 표시합니다. 릴리즈 탭에 나오고 엔진 패키지에 들어갑니다. 새 그림이 있는 디자이너 모션은 아직 릴리즈할 수 없습니다">릴리즈</button>
+          <!-- 릴리즈 표시 (motion.js markMotions): the picked motions marked 테스트 or 릴리즈; shown in place of the ones above -->
+          <button type="button" id="btn-mark-test" hidden title="고른 모션을 테스트로 표시합니다. 「검수·출시」의 「내보내기」 탭과 엔진 패키지에 들어가지 않습니다">테스트</button>
+          <button type="button" class="primary" id="btn-mark-release" hidden title="고른 모션을 릴리즈로 표시합니다. 「검수·출시」의 「내보내기」 탭에 나오고 엔진 패키지에 들어갑니다. 새 그림이 있는 디자이너 모션은 아직 릴리즈할 수 없습니다">릴리즈</button>
         </div>
         <div class="cards" id="motion-cards"></div>
         <!-- the picked motion's actions (motion.js renderMotionActions): stuck to the panel's bottom while the cards scroll -->
@@ -1202,7 +1202,7 @@
           <button type="button" class="primary" id="btn-create-save" disabled title="보고 있는 시안을 이름·라벨·종류를 붙여 이 스튜디오의 모션으로 저장합니다">이 모션으로 저장</button>
           <button type="button" id="btn-create-export" disabled title="보고 있는 시안을 아이템 탭의 아바타에 입힌 Lottie로 내보냅니다(output/ 아래 새 폴더). 스튜디오가 만든 모션이 담겨 있어 다시 가져오면 베이스로 쓸 수 있습니다">Lottie 내보내기</button>
           <button type="button" id="btn-create-gif" disabled title="보고 있는 시안을 아이템 탭의 아바타에 입힌 GIF로 내보냅니다(output/ 아래 새 폴더). 공유해서 확인하는 용도이고 다시 가져올 수는 없습니다">GIF로 내보내기</button>
-          <button type="button" id="btn-create-v1" disabled title="첫 시안을 다시 보고, 그때의 베이스·요청·방식을 되돌려 놓습니다">v1로 되돌리기</button>
+          <button type="button" id="btn-create-v1" disabled title="첫 시안을 다시 보고, 그때의 베이스·요청·방식을 되돌려 놓습니다">시안 1로 되돌리기</button>
         </div>
       </div>
     </div>
@@ -1261,9 +1261,9 @@
         <span class="rig-target-label">아바타</span>
         <div class="seg" id="rig-target" role="group" aria-label="리깅할 아바타">
           <button type="button" data-target="edit" aria-pressed="true" title="아이템 탭에서 입힌 아바타 그대로 리깅을 봅니다">지금 아바타</button>
-          <button type="button" data-target="bare" aria-pressed="false" title="편집에서 조합한 아바타의 옷(상의·하의·세트·신발·양말·스페셜 아이템)을 벗긴 맨몸으로 리깅을 봅니다. 헤어·얼굴·액세서리는 그대로입니다">기본 의상</button>
+          <button type="button" data-target="bare" aria-pressed="false" title="아이템 탭에서 입힌 아바타의 옷(상의·하의·셋업·신발·양말·스페셜 아이템)을 벗기고 속옷만 입혀 리깅을 봅니다. 헤어·얼굴·악세사리는 그대로입니다">맨몸</button>
         </div>
-        <span class="rig-target-label">자세</span>
+        <span class="rig-target-label">포즈</span>
         <button type="button" class="primary" id="btn-rig-play" title="쉬는 얼굴에서 포즈로 들어갔다 돌아오는 2초를 재생합니다">재생</button>
         <button type="button" id="btn-rig-reset">초기화</button>
         <span class="note" id="rig-status" style="margin:0" hidden></span>
@@ -1429,7 +1429,7 @@
     <div class="panel" id="panel-itemedit" hidden>
       <div class="create-top">
         <button type="button" id="itemedit-back">← 목록</button>
-        <h2 id="itemedit-title">아이템 모션</h2>
+        <h2 id="itemedit-title">아이템 움직임</h2>
       </div>
       <div class="create-main">
         <div class="create-col create-stage" id="itemedit-stage">
@@ -1460,7 +1460,7 @@
           <p class="plan-block" id="itemedit-block" role="status" hidden></p>
           <button type="button" class="primary" id="btn-itemedit-save" title="이 연출안대로 아이템의 움직임을 지금 쓰는 카탈로그 버전의 폴더(catalogs/<버전>/accessory_parts.json, 헤어는 hair_motion.json)에 저장하고 아이템을 다시 생성합니다">저장</button>
           <button type="button" id="btn-itemedit-revert" title="저장된 움직임으로 되돌립니다">되돌리기</button>
-          <button type="button" class="danger" id="btn-itemedit-delete" hidden title="이 아이템의 모션을 지웁니다(묻고 나서). 요청을 써서 다시 만들 수 있습니다">삭제</button>
+          <button type="button" class="danger" id="btn-itemedit-delete" hidden title="이 아이템의 움직임을 지웁니다(묻고 나서). 요청을 써서 다시 만들 수 있습니다">삭제</button>
           <button type="button" id="btn-itemedit-export" disabled title="프리뷰를 보이는 그대로(아이템만이면 아이템 영역, 입혀 보기면 아바타와 함께) Lottie로 내보냅니다(output/ 아래 새 폴더)">Lottie 내보내기</button>
           <button type="button" id="btn-itemedit-gif" disabled title="프리뷰를 보이는 그대로 GIF로 내보냅니다(output/ 아래 새 폴더). 공유해서 확인하는 용도입니다">GIF로 내보내기</button>
           <span class="create-label">이력</span>
@@ -1520,8 +1520,8 @@
            and which group (묶음) -->
       <div class="check-results">
         <div class="check-line"><span class="check-label">기록</span><select id="check-run" title="불러올 점검 기록"></select>
-          <button type="button" id="btn-check-keep" title="이 기록을 이름을 붙여 check_kept 폴더에 따로 보관합니다(build를 지워도 남습니다)">보관</button>
-          <button type="button" id="btn-check-unkeep-all" title="보관한 기록을 check_kept 폴더에서 모두 지웁니다(자동으로 남은 기록은 그대로)">전체삭제</button></div>
+          <button type="button" id="btn-check-keep" title="이 기록에 이름을 붙여 따로 보관합니다. 자동으로 남은 기록이 지워져도 남습니다">보관</button>
+          <button type="button" id="btn-check-unkeep-all" title="보관한 기록을 모두 지웁니다(자동으로 남은 기록은 그대로)">전체삭제</button></div>
         <div class="check-line"><span class="check-label">보기</span><nav class="chips" id="check-filter"></nav><button type="button" id="btn-check-base-all" hidden>모두 기준으로 저장</button></div>
         <div class="check-line"><span class="check-label">묶음</span><div class="check-sum" id="check-sum"></div></div>
         <div class="check-line"><span class="check-label">부위</span><div class="check-sum check-pick" id="check-parts"></div></div>
@@ -1531,24 +1531,24 @@
     </div>
 
     <div class="panel" id="panel-package" hidden>
-      <div class="warn" id="package-offline" hidden>릴리즈는 스튜디오 서버로 열어야 할 수 있습니다(<code>./studio.sh --open</code>).</div>
+      <div class="warn" id="package-offline" hidden>내보내기는 스튜디오 서버로 열어야 할 수 있습니다(<code>./studio.sh --open</code>).</div>
       <div class="warn need-note" id="package-fail" hidden><span class="need-text"></span></div>
       <!-- 모션 릴리즈 (package.js renderReleaseCards, jobs.js releasePicked): the motions tagged 릴리즈 on the 아바타 tab, each
            of every face and every item, as Lottie or as the engine's data -->
       <section class="release-section" id="release-motions">
-        <h3>모션 릴리즈 · 파츠 v1</h3>
-        <div class="note info"><b>파츠 v1 모션만 나옵니다</b>(v2 모션은 모션 탭에서 하나씩 내보냅니다). 모션 탭의 「태깅」에서 릴리즈로 표시한 모션입니다. 고른 모션을 모든 인상과 모든 아이템(파츠)으로 내보냅니다.
+        <h3>모션 내보내기 · 파츠 v1</h3>
+        <div class="note info"><b>파츠 v1 모션만 나옵니다</b>(v2 모션은 모션 탭에서 하나씩 내보냅니다). 모션 탭의 「릴리즈 표시」에서 릴리즈로 표시한 모션입니다. 고른 모션을 모든 인상과 모든 아이템(파츠)으로 내보냅니다.
           카드는 지금 편집 중인 아바타로 보입니다.</div>
         <div class="edit-bar" id="release-bar">
           <label class="select-all"><input type="checkbox" id="release-all"> 전체 선택</label>
           <span class="pick-count" id="release-count"></span>
           <span class="spacer"></span>
           <span class="acting-label">형식</span>
-          <span class="chips" id="release-format" role="group" aria-label="릴리즈 형식">
+          <span class="chips" id="release-format" role="group" aria-label="내보내기 형식">
             <button type="button" data-format="lottie" aria-pressed="true" title="모든 아이템의 파츠 Lottie와 서비스용 목록으로 저장합니다">Lottie</button>
             <button type="button" data-format="data" aria-pressed="false" title="엔진이 읽는 데이터(모든 아이템)로 저장합니다. 앱의 엔진이 이 데이터로 모션을 재생합니다">데이터</button>
           </span>
-          <button type="button" class="primary" id="btn-release-picked" title="고른 모션을 모든 인상과 모든 아이템으로 내보냅니다. 지금 편집 중인 조합과 상관없습니다">릴리즈</button>
+          <button type="button" class="primary" id="btn-release-picked" title="고른 모션을 모든 인상과 모든 아이템으로 내보냅니다. 지금 편집 중인 조합과 상관없습니다">내보내기</button>
         </div>
         <!-- why a release did not start or did not go (jobs.js releasePicked); stays till closed or the next press -->
         <div class="warn need-note" id="release-note" hidden>

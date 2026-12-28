@@ -76,7 +76,7 @@
       `title="${title}">${text}</li>`;
     $("itemedit-history").innerHTML = [row(0, "지금 저장된 움직임을 카드로 엽니다", "<b>저장된 움직임</b>"),
       ...[...itemVersions].reverse().map((x) => row(x.v, "이 버전의 연출안을 카드로 엽니다",
-        `v${x.v} · ${itemHhmm(x.created)} · ${x.kind === "save" ? "저장" : "연출안"}${x.request ? ` · ${esc(x.request)}` : ""}` +
+        `시안 ${x.v} · ${itemHhmm(x.created)} · ${x.kind === "save" ? "저장" : "연출안"}${x.request ? ` · ${esc(x.request)}` : ""}` +
         `${itemOtherCatalog(x) ? ` · ${esc(itemOtherCatalog(x))}에서 만든 버전` : ""}`))].join("");
   }
   // a version pressed: its plan as the card (a plan's as the AI gave it, with its request), 0 the saved settings'; asked

@@ -256,7 +256,7 @@
   }
   function planStatus() {
     const p = createPlan;
-    if (p.own) return `v${p.own}의 연출안을 고치는 중 · 새 그림은 이 시안에 있던 것이라 프리뷰에서 고치지 않습니다(코멘트나 요청 글로 고칩니다).`;
+    if (p.own) return `시안 ${p.own}의 연출안을 고치는 중 · 새 그림은 이 시안에 있던 것이라 프리뷰에서 고치지 않습니다(코멘트나 요청 글로 고칩니다).`;
     if (!p.face) return "연출안을 고르는 중 · 이 아바타의 기준점을 받지 못해 새 그림의 자리·영역은 프리뷰에서 고칠 수 없습니다.";
     const playing = !planHoldsPreview();
     if (!overlayItems(p.plan, p.face, p.fresh).length) {

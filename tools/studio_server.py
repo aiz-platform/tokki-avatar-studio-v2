@@ -372,7 +372,7 @@ API (JSON)
                               {"action": "trashed"} -> {"items": [{"id", "name", "label", "kind", "trashed"}]};
                               {"action": "restore", "id"} -> {"name"}; {"action": "purge", "id"} -> {"purged"};
                               {"action": "import", "data"} -> {"name"}; {"action": "mark", "names", "stage": "test"|"release"}
-                              -> {"marked", "refused"} (태깅: mark_motions)
+                              -> {"marked", "refused"} (릴리즈 표시: mark_motions)
   GET  /api/user-motions/<name>/export  the motion's file (user_motions.export), for import elsewhere
                               (모션 만들기's requests above and the drafts' GETs: 403 for an Origin that is not this server's own, and their
                               POSTs 415 unless the body is said to be application/json: a page of another site must
@@ -1107,7 +1107,7 @@ WORK_IMPORT_BODY_MAX = 44 << 20    # {"zip": its base64, "take": [...]}
 WORK_IMPORT_FILES_MAX = 2000       # files in it
 WORK_IMPORT_FILE_MAX = 16 << 20    # one file unpacked (a motion: USER_MOTION_BODY_MAX)
 WORK_IMPORT_TOTAL_MAX = 128 << 20  # all unpacked
-WORK_GROUPS = {"accessory": "악세사리·바디템 모션 설정", "hair": "헤어 모션 설정", "type": "스페셜 아이템 모션 타입", "outfit": "의상 조정 · 조각 수정",
+WORK_GROUPS = {"accessory": "악세사리·바디템 움직임 설정", "hair": "헤어 움직임 설정", "type": "스페셜 아이템 모션 타입", "outfit": "의상 조정 · 조각 수정",
                "motion": "내가 만든 모션", "set": "세트", "memo": "메모", "kept": "모션 점검에서 괜찮다고 한 것"}
 WORK_NOT_ZIP = "작업 zip이 아닙니다. 「작업 내보내기」로 만든 work-날짜_번호.zip을 골라 주세요"
 
@@ -4048,7 +4048,7 @@ def item_motion_preview(body):
     made = []
     if not alone:
         with stage("ensure"):
-            made = ensure_items(catalog, [avatar], "아이템 모션 준비")
+            made = ensure_items(catalog, [avatar], "아이템 움직임 준비")
     with item_motion_lock, stage("compose"):
         if acting_state["head_box"] is None:
             acting_state["head_box"] = catalog_rig.reference_head_box(catalog)
@@ -4113,7 +4113,7 @@ def item_motion_save(body):
         mark_item_reviewed(f"{slot}/{item}")  # (settings saved, or taken out: looked at in this version)
     with rig_test_lock:
         rig_test_state["rigs"].pop((slot, item), None)  # (파츠 v2's: rigged with the settings before; a hair's are read a call)
-    job = new_job([(slot, item)], None, True, f"아이템 모션 저장: {item}")
+    job = new_job([(slot, item)], None, True, f"아이템 움직임 저장: {item}")
     draft_id = keep_item_draft(item, slot, plan, request=request.strip(), kind="save", from_id=from_id) \
         if plan is not None else None
     return {"item": item, "rules": rules, "fixes": fixes, "job": summary(job), "draftId": draft_id, "plan": plan}
@@ -4185,7 +4185,7 @@ def hair_motion_preview(catalog, item, body, alone):
     selection = clean_draft_selection(body.get("selection"))
     chosen = {**{k: v for k, v in selection.items() if k not in ITEM_EDIT_SLOTS}, hair_motion.HAIR_SLOT: item}
     with stage("ensure"):
-        made = ensure_items(catalog, [chosen], "헤어 모션 준비")
+        made = ensure_items(catalog, [chosen], "헤어 움직임 준비")
     with acting_lock, stage("compose"):
         if acting_state["head_box"] is None:
             acting_state["head_box"] = catalog_rig.reference_head_box(catalog)
@@ -4209,7 +4209,7 @@ def hair_motion_save(catalog, item, body, request, from_id):
     with item_motion_lock:
         hair_motion.save_settings(item, settings)
         mark_item_reviewed(f"{hair_motion.HAIR_SLOT}/{item}")
-    job = new_job([(hair_motion.HAIR_SLOT, item)], None, True, f"헤어 모션 저장: {item}")
+    job = new_job([(hair_motion.HAIR_SLOT, item)], None, True, f"헤어 움직임 저장: {item}")
     draft_id = keep_item_draft(item, hair_motion.HAIR_SLOT, plan, request=request.strip(), kind="save",
                                from_id=from_id) if plan is not None else None
     return {"item": item, "settings": settings, "fixes": fixes, "job": summary(job), "draftId": draft_id, "plan": plan}
@@ -4229,7 +4229,7 @@ def user_motion_action(body):
     {"action": "purge", "id"} -> {"purged": id}: a trashed motion removed for good;
     {"action": "import", "data": a motion file} -> {"name"}: kept under its name, or name_2... when that is taken;
     {"action": "mark", "names": [name, ...], "stage": "test" | "release"} -> {"marked": [name], "refused": [{"name",
-        "reason"}]}: 태깅's mark of motions, the code's (user_motions.set_code_stage) and the designers' (set_release:
+        "reason"}]}: 릴리즈 표시's mark of motions, the code's (user_motions.set_code_stage) and the designers' (set_release:
         the engine bundle takes the 릴리즈 ones); one that draws a graphic of its own is refused 릴리즈, the rest go on.
     ValueError (Korean) otherwise; for a file of the trash or of the motions' folder that cannot be read a fixed sentence
     (what the file holds, which the checks quote, is never sent back)."""
@@ -4293,7 +4293,7 @@ def user_motion_action(body):
 
 
 def mark_motions(names, stage):
-    """태깅: motions marked 테스트 ("test") or 릴리즈 ("release") -> {"marked": [name], "refused": [{"name", "reason"}]}.
+    """릴리즈 표시: motions marked 테스트 ("test") or 릴리즈 ("release") -> {"marked": [name], "refused": [{"name", "reason"}]}.
     A name that is no motion of the code's nor a designer's file is a ValueError before anything is marked; a designer
     motion that draws a graphic of its own is refused 릴리즈 (the engine cannot draw it yet) and the others go on."""
     if stage not in user_motions.STAGES:
@@ -5228,7 +5228,7 @@ def worker(source=None):
         job.update(state="running", started=time.time(), message="시작")
         action = {"delete": "삭제", "create": "모션 만들기", "plan": "모션 연출안",
                   "itemplan": "아이템 연출안", "partcheck": "조각 검사", "motionv2": "v2 모션 만들기", "catalog": "카탈로그 불러오기",
-                  "release": "Lottie 릴리즈", "outfitdraft": "시안 점검"}.get(job["action"], "생성")
+                  "release": "Lottie 내보내기", "outfitdraft": "시안 점검"}.get(job["action"], "생성")
         print(f"[job {job_id}] {action} 시작: {job['label']} ({len(job['items'])}개 아이템)", flush=True)
 
         def progress(done, total, message):
@@ -5669,8 +5669,8 @@ def start_release(body):
         with lock:
             going = any(j["action"] == "release" and j["state"] in ("queued", "running") for j in jobs.values())
         if going:
-            return {"error": "이미 Lottie 릴리즈를 만들고 있습니다. 끝난 뒤에 다시 해 주세요."}, HTTPStatus.CONFLICT
-        job = new_job([], names, False, f"Lottie 릴리즈: {len(names)}개 모션", "release")
+            return {"error": "이미 Lottie로 내보내고 있습니다. 끝난 뒤에 다시 해 주세요."}, HTTPStatus.CONFLICT
+        job = new_job([], names, False, f"Lottie 내보내기: {len(names)}개 모션", "release")
     return summary(job), HTTPStatus.ACCEPTED
 
 
@@ -5760,7 +5760,7 @@ def start_data_export(body):
             going = any(j["action"] == "data" and j["state"] in ("queued", "running") for j in jobs.values())
         if going:
             return {"error": "이미 데이터를 내보내고 있습니다. 끝난 뒤에 다시 해 주세요."}, HTTPStatus.CONFLICT
-        job = new_job(items or [], names, False, f"데이터 {'릴리즈' if items is None else '내보내기'}: {len(names)}개 모션",
+        job = new_job(items or [], names, False, f"데이터 내보내기: {len(names)}개 모션",
                       "data")
         job["all"] = items is None
     return summary(job), HTTPStatus.ACCEPTED

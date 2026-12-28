@@ -52,7 +52,7 @@
     all.disabled = !names.length;
     all.checked = names.length > 0 && names.every((n) => rigChecked.has(n));
     all.indeterminate = !all.checked && names.some((n) => rigChecked.has(n));
-    // (what the two marks of 태깅 mean is the box's first line: motion.js TOOL_NOTES)
+    // (what the two marks of 릴리즈 표시 mean is the box's first line: motion.js TOOL_NOTES)
     $("pick-count").textContent = picked.length ? `${picked.length}개 선택` : "카드를 눌러 고릅니다";
     $("btn-gen-picked").textContent = picked.length ? `생성 (${picked.length})` : "생성";
     $("btn-del-picked").textContent = picked.length ? `초기화 (${picked.length})` : "초기화";
@@ -66,7 +66,7 @@
     // (데이터 내보내기: the engine's data of the picked motions for this avatar's items, made or not)
     if (!rigDataExporting) $("btn-export-picked-data").textContent = picked.length ? `데이터 내보내기 (${picked.length})` : "데이터 내보내기";
     $("btn-export-picked-data").disabled = !picked.length || rigDataExporting;
-    // (태깅: any motion can be marked, made or not)
+    // (릴리즈 표시: any motion can be marked, made or not)
     $("btn-mark-test").textContent = picked.length ? `테스트 (${picked.length})` : "테스트";
     $("btn-mark-release").textContent = picked.length ? `릴리즈 (${picked.length})` : "릴리즈";
     $("btn-mark-test").disabled = $("btn-mark-release").disabled = !picked.length;

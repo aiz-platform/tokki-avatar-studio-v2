@@ -261,7 +261,7 @@
       for (let f = 0; f <= end; f += 3) for (const b of bonesMoved(motionAt(m, f), R)) seen.add(b);
       for (const b of seen) add(b, "motion", m.label || k);
     }
-    for (const n of POSE_NAMES) for (const b of bonesMoved(POSES[n], R)) add(b, "pose", n);
+    for (const n of POSE_NAMES) for (const b of bonesMoved(POSES[n], R)) add(b, "pose", poseLabel(n));
     return movesOf;
   }
   function drawAbout() {
@@ -521,9 +521,9 @@
     const box = $("peFlow");
     if (!flow) { box.innerHTML = ""; return; }
     const shot = (i) => `<figure style="margin:0"><img src="/check-runs/${encodeURIComponent(flow.run)}/${esc(i.image)}" alt="" style="max-width:100%;border-radius:6px"><figcaption class="note" style="margin:2px 0 0">${
-      esc(i.pose)}: ${esc(i.message)}</figcaption></figure>`;
+      esc(poseLabel(i.pose))}: ${esc(i.message)}</figcaption></figure>`;
     box.innerHTML = `<div style="border:1px solid var(--line);border-radius:8px;padding:8px 10px"><b>${esc(OWN ? OWN.name : plain(flow.id))} 저장 후 점검</b>
-      ${flow.text ? `<div class="note">${esc(flow.text)}</div>` : `<div>새로 생긴 외곽선 문제 ${flow.bad.length}개 · 기준 그림과 달라진 자세 ${flow.same.length}개</div>
+      ${flow.text ? `<div class="note">${esc(flow.text)}</div>` : `<div>새로 생긴 외곽선 문제 ${flow.bad.length}개 · 기준 그림과 달라진 포즈 ${flow.same.length}개</div>
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin:8px 0">${[...flow.bad, ...flow.same].map(shot).join("")}</div>`}
       ${flow.going ? "" : `<button id="peKeep" class="primary" ${flow.same?.length ? "" : "hidden"} title="지금 그림을 이 옷의 점검 기준으로 저장합니다">확정 (기준 그림으로 저장)</button>
         <button id="peBack" ${flow.done ? "hidden" : ""} title="이번에 저장하기 전의 조각으로 되돌려 저장합니다">이번 저장 되돌리기</button>`}</div>`;

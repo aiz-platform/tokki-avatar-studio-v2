@@ -9,8 +9,8 @@
   // composeMotion mirrors fragments.compose_layers + catalog_rig.compose.
   const FACE_PREFIXES = ["faceexpression001-", "faceexpression002-", "faceexpression003-", "faceexpression004-"];  // faces the rig's effects are fitted to (인상 1-4)
   const STATUS_TEXT = { ok: "생성됨", partial: "일부 모션만", missing: "없음", error: "오류" };
-  let manifest = null, rigMotion = "idle", rigFilter = "all", rigEditing = false;  // rigEditing: 내보내기 or 태깅 (cards picked with checkboxes)
-  let rigManaging = false;  // 태깅: the picked cards are marked 테스트 / 릴리즈
+  let manifest = null, rigMotion = "idle", rigFilter = "all", rigEditing = false;  // rigEditing: 내보내기 or 릴리즈 표시 (cards picked with checkboxes)
+  let rigManaging = false;  // 릴리즈 표시: the picked cards are marked 테스트 / 릴리즈
   let rigJob = null, rigToken = 0, rigPaused = false;
   const jsonCache = new Map();
 
@@ -419,7 +419,7 @@
     $("motion-need").hidden = !faceOk || !notReady;
     const errors = count("error") ? ` (오류 ${count("error")}개 포함)` : "";
     $("motion-need-text").textContent = manifest.previousFormat
-        ? `저장소 형식이 바뀌어 아이템 ${todo}개를 다시 생성해야 합니다${errors}. 그 전에는 모션 ${notReady}개를 재생할 수 없습니다.`
+        ? `저장 형식이 바뀌어 아이템 ${todo}개를 다시 생성해야 합니다${errors}. 그 전에는 모션 ${notReady}개를 재생할 수 없습니다.`
         : `생성이 필요한 아이템이 ${todo}개${errors} 있어 모션 ${notReady}개를 재생할 수 없습니다. 생성하면 모두 재생됩니다.`;
     needBusy("motion-need", "끝나면 모션이 나타납니다.");  // a job going: its progress there (shown for it, if it was not)
     $("btn-gen-inline").hidden = !!busy;
@@ -440,7 +440,7 @@
   }
 
   // a motion's card, the 아바타 tab's and the 릴리즈 tab's (package.js): its thumbnail frame, 「생성 필요」 when this avatar has
-  // not got its pieces, the pick checkbox (checked: picked; onCheck(on) as it changes), the 태깅 badge, its name and length.
+  // not got its pieces, the pick checkbox (checked: picked; onCheck(on) as it changes), the 릴리즈 표시 badge, its name and length.
   // version: what the length's line says after it (the 아바타 tab's special items' version). -> {name, card, frame, playable, pick}
   function motionCard(name, { playable, checked, onCheck, version = "" }) {
     const info = manifest.motions[name];
@@ -453,11 +453,11 @@
     frame.className = "frame mini";
     wrap.appendChild(frame);
     if (!playable) wrap.insertAdjacentHTML("beforeend", `<span class="need">생성 필요</span>`);
-    // 태깅's mark (catalog_rig.store_info "stage"): 릴리즈 goes into the engine package and the 릴리즈 tab, 테스트 does not
+    // 릴리즈 표시's mark (catalog_rig.store_info "stage"): 릴리즈 goes into the engine package and the 릴리즈 tab, 테스트 does not
     const stage = info.stage === "release" ? "release" : "test";
     wrap.insertAdjacentHTML("beforeend", stage === "release"
-      ? `<span class="stage release" title="릴리즈: 서비스에 쓰입니다(릴리즈 탭, 엔진 패키지)">릴리즈</span>`
-      : `<span class="stage test" title="테스트: 서비스에 쓰이지 않습니다. 태깅에서 릴리즈로 바꿉니다">테스트</span>`);
+      ? `<span class="stage release" title="릴리즈: 서비스에 쓰입니다(「검수·출시」의 「내보내기」 탭, 엔진 패키지)">릴리즈</span>`
+      : `<span class="stage test" title="테스트: 서비스에 쓰이지 않습니다. 「릴리즈 표시」에서 바꿉니다">테스트</span>`);
     const pick = document.createElement("label");
     pick.className = "pick";
     pick.title = "선택";
@@ -650,16 +650,16 @@
     $("speed").onchange();
   });
   $("loop").onchange = () => { const a = currentPlayer(); if (a) a.loop = $("loop").checked; };
-  // The row's 내보내기 · 태깅 · 휴지통 (setMotionTool): one open at a time, its button pressed (its words do not change),
+  // The row's 내보내기 · 릴리즈 표시 · 휴지통 (setMotionTool): one open at a time, its button pressed (its words do not change),
   // a box under the row with its title, what it does and 닫기. 내보내기: the cards picked with checkboxes, the box doing it
-  // to the picked ones (생성, Lottie · GIF · 데이터 내보내기, 초기화). 태깅 picks them the same way, its box marking them
+  // to the picked ones (생성, Lottie · GIF · 데이터 내보내기, 초기화). 릴리즈 표시 picks them the same way, its box marking them
   // 테스트 or 릴리즈 (markMotions). 휴지통: the motions deleted (renderTrash).
   const PICK_ONLY = ["btn-gen-picked", "btn-export-picked", "btn-export-picked-gif", "btn-export-picked-data",
                      "btn-del-picked"];
   const MANAGE_ONLY = ["btn-mark-test", "btn-mark-release"];
   const TOOL_NOTES = {
     export: "카드를 골라 생성하거나 파일로 내보냅니다(output/<날짜_번호>). 초기화는 생성한 조각만 지웁니다",
-    tag: "릴리즈: 서비스(엔진 패키지 · 릴리즈 탭)에 들어갑니다 · 테스트: 서비스에 들어가지 않습니다",
+    tag: "릴리즈: 서비스(엔진 패키지 · 「검수·출시」의 「내보내기」 탭)에 들어갑니다 · 테스트: 서비스에 들어가지 않습니다",
   };
   function setPicking(on, manage = false) {
     rigEditing = on;
@@ -667,7 +667,7 @@
     if (on && trashOpen()) { $("btn-trash").setAttribute("aria-pressed", "false"); renderTrash(); }  // (one box at a time)
     $("btn-pick-motions").setAttribute("aria-pressed", String(on && !manage));
     $("btn-manage-motions").setAttribute("aria-pressed", String(rigManaging));
-    $("motion-edit-title").textContent = rigManaging ? "태깅" : "내보내기";
+    $("motion-edit-title").textContent = rigManaging ? "릴리즈 표시" : "내보내기";
     $("motion-edit-note").textContent = TOOL_NOTES[rigManaging ? "tag" : "export"];
     PICK_ONLY.forEach((id) => { $(id).hidden = rigManaging; });
     MANAGE_ONLY.forEach((id) => { $(id).hidden = !rigManaging; });
@@ -738,7 +738,7 @@
     if (mode === "motion") renderMotion();
   }
 
-  // 태깅: the picked motions marked 테스트 or 릴리즈 (the server's mark_motions); the cards drawn again with their badges.
+  // 릴리즈 표시: the picked motions marked 테스트 or 릴리즈 (the server's mark_motions); the cards drawn again with their badges.
   // A designer motion that draws a graphic of its own is refused 릴리즈 (the engine cannot draw it yet): the toast says so
   async function markMotions(stage) {
     const names = [...rigChecked];
@@ -800,7 +800,7 @@
     box.append(list);
   }
   $("btn-trash").onclick = () => {
-    if (!trashOpen() && rigEditing) setPicking(false);  // (one box at a time: 내보내기 or 태깅 closes, its picks let go)
+    if (!trashOpen() && rigEditing) setPicking(false);  // (one box at a time: 내보내기 or 릴리즈 표시 closes, its picks let go)
     $("btn-trash").setAttribute("aria-pressed", String(!trashOpen()));
     renderTrash();
     if (trashOpen()) refreshTrash();  // (the list as the folder has it now)

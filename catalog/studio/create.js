@@ -302,7 +302,7 @@
       : "사용자 설정 · 프리뷰에 박스를 그려 주세요. 프리뷰를 끌어 그립니다. 박스가 없으면 만들기에 쓰이지 않습니다. ") + parts;
   }
   // the chip above the request: "v3을 이어서 고치는 중" (을 or 를 by how the number is read: 일·삼·육·칠·팔·영 end in a consonant)
-  const continueText = (v) => `v${v}${"013678".includes(String(v).slice(-1)) ? "을" : "를"} 이어서 고치는 중`;
+  const continueText = (v) => `시안 ${v}${"013678".includes(String(v).slice(-1)) ? "을" : "를"} 이어서 고치는 중`;
   // one card of 「새 그림」. The svg is only ever the src of an <img> (a data URL, so it draws and runs nothing); the
   // name and the anchor are words the AI chose, escaped
   function graphicHtml(g) {
@@ -316,7 +316,7 @@
     const tags = [], way = CREATE_STYLES.get(d.style);
     if (way) tags.push([way.tag, `방식: ${way.label}`]);
     const from = d.from && createDrafts.find((x) => x.draftId === d.from);
-    if (from) tags.push([`v${from.v}에서`, `v${from.v}에서 이어서 고친 시안`]);
+    if (from) tags.push([`시안 ${from.v}에서`, `시안 ${from.v}에서 이어서 고친 것`]);
     if (typeof d.revertOf === "string") tags.push([`${partLabel(d.revertOf)} 되돌림`, "AI 없이 이 부위만 이전 것으로 되돌린 시안"]);
     if (d.plan) tags.push(["연출안", "연출안을 골라서 만든 시안"]);
     else if (d.brief) tags.push(["지시서", "연출안 전의 지시서로 만든 시안"]);
@@ -1096,7 +1096,7 @@
       // the make failed, to try again with them
       createImages = createImages.filter((im) => !createSentImages.includes(im));
       renderCreateImage();
-      if (mode !== "create") toast(`모션 만들기: 시안 v${d.v}가 나왔습니다`);
+      if (mode !== "create") toast(`모션 만들기: 시안 ${d.v}이(가) 나왔습니다`);
     } else {
       createFailure = { message: job.message || "실패", usage: job.usage || null };
       if (mode !== "create") toast(`모션 만들기 ${job.message || "실패"}`);
@@ -1141,13 +1141,13 @@
   function renderCreateHistory() {
     const list = $("create-history");
     if (!createDrafts.length) {
-      list.innerHTML = `<li class="empty">아직 만든 시안이 없습니다. 요청을 쓰고 「연출안 받기」나 「바로 만들기」로 만들면 v1, v2…로 쌓입니다.</li>`;
+      list.innerHTML = `<li class="empty">아직 만든 시안이 없습니다. 요청을 쓰고 「연출안 받기」나 「바로 만들기」로 만들면 시안 1, 시안 2…로 쌓입니다.</li>`;
     } else {
       list.innerHTML = [...createDrafts].reverse().map((d) => {
         const lines = (title, items, cls = "") => (items || []).length
           ? `<div class="create-sub ${cls}"><b>${title} ${items.length}</b><ul>${items.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div>` : "";
         return `<li data-v="${d.v}" class="${d.v === createShown ? "selected" : ""}" tabindex="0">
-          <div class="create-head"><b>v${d.v}</b><span>${d.base ? `베이스 ${esc(baseLabel(d.base))}` : "처음부터"}` +
+          <div class="create-head"><b>시안 ${d.v}</b><span>${d.base ? `베이스 ${esc(baseLabel(d.base))}` : "처음부터"}` +
           `${d.images ? ` · 이미지 ${d.images}장` : ""}` +
           `${Array.isArray(d.scope) && d.scope.length ? ` · 범위 ${esc(d.scope.map((p) => partLabel(String(p))).join("·"))}` : ""}` +
           `</span>${draftTags(d)}${d.savedAs ? `<span class="saved">저장됨 ${esc(d.savedAs)}</span>` : ""}</div>
@@ -1176,7 +1176,7 @@
     const shown = createDrafts.find((d) => d.v === createShown);
     $("btn-create-play").disabled = !shown;
     $("btn-create-save").disabled = !shown;
-    $("btn-create-save").textContent = shown ? `이 모션으로 저장 (v${shown.v})` : "이 모션으로 저장";
+    $("btn-create-save").textContent = shown ? `이 모션으로 저장 (시안 ${shown.v})` : "이 모션으로 저장";
     $("btn-create-v1").disabled = createDrafts.length < 2 || createShown === 1;
     renderCreateExport();
   }
@@ -1267,14 +1267,14 @@
     const sel = effectiveSelection(selection);
     let res = createPreviews.get(previewKey(d, sel));
     if (!res) {
-      say(`v${d.v} 미리보기를 만드는 중… (처음 쓰는 아이템은 준비하느라 더 걸립니다)`);
+      say(`시안 ${d.v} 미리보기를 만드는 중… (처음 쓰는 아이템은 준비하느라 더 걸립니다)`);
       try {
         res = await askPreview(d, sel);
       } catch (e) {
         // (the draft before is stopped: the history and the save button point at this one now)
         if (token === createPreviewToken && mode === "create") {
           still();
-          say(`v${d.v} 미리보기를 만들지 못했습니다: ` + e.message);
+          say(`시안 ${d.v} 미리보기를 만들지 못했습니다: ` + e.message);
         }
         return;
       }
@@ -1283,7 +1283,7 @@
     if (!res.lottie) { still(); say("조각이 없는 아이템이 있어 재생하지 못했습니다."); return; }
     playCreateLottie(res.lottie);
     renderBriefOverlay();  // (the mark picked not drawn over the draft played: it plays its own)
-    say(`v${d.v} · ${(res.frames / res.lottie.fr).toFixed(1)}초` +
+    say(`시안 ${d.v} · ${(res.frames / res.lottie.fr).toFixed(1)}초` +
       (res.missing?.length ? ` · 빠진 아이템 ${res.missing.length}개` : "") +
       (res.made?.length ? ` · 아이템 ${res.made.length}개를 준비함` : ""));
   }
@@ -1407,8 +1407,8 @@
     Object.assign(d, { savedAs: saved.name, label: saved.label, kind: saved.kind });
     try { await refreshManifest(); } catch { /* the list shows it next time */ }
     if (mode === "create") { renderCreateBase(); renderCreateHistory(); }
-    // (a save is a motion made or changed: 테스트. One that was 릴리즈 says it is no more: 태깅 marks it again)
-    const release = saved.releaseDropped ? " · 고친 모션이라 릴리즈에서 테스트로 바뀌었습니다(태깅에서 다시 릴리즈로 표시합니다)" : "";
+    // (a save is a motion made or changed: 테스트. One that was 릴리즈 says it is no more: 릴리즈 표시 marks it again)
+    const release = saved.releaseDropped ? " · 고친 모션이라 릴리즈에서 테스트로 바뀌었습니다(「릴리즈 표시」에서 다시 표시합니다)" : "";
     toast(`'${saved.label}'(${saved.name})을 저장했습니다. 모션 목록에서 생성하면 재생됩니다${release}`);
   }
   $("btn-create-save").onclick = saveDraft;

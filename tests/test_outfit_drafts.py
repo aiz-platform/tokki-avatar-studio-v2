@@ -457,10 +457,10 @@ def test_a_draft_is_looked_at_in_every_pose(store, tmp_path, drafts):  # noqa: F
     assert out["title"] == "<b>셔츠</b>" and out["tab"] == "edit" and out["versions"] is True, out
     assert out["heads"] == ["볼 곳 1동그라미 친 곳을 확인해 주세요", "괜찮음 10"] and out["circles"] == 1 and out["drawn"] == 11, out
     assert "상의와 하의 사이로 배경이 보입니다" in out["look"] and "하의 bottom001" in out["look"], out["look"]
-    assert out["large"] == {"open": True, "name": "동작02 · 하의 bottom001", "next": "베이직", "closed": True, "whole": ["0 0 200 280", ["전체*", "확대"]],
+    assert out["large"] == {"open": True, "name": "턱 괴고 다리 차기 · 하의 bottom001", "next": "베이직", "closed": True, "whole": ["0 0 200 280", ["전체*", "확대"]],
                             "near": ["80 152 40 56", ["전체", "확대*"]], "then": ["0 0 200 280", []]}, out["large"]
     assert out["motion"] == {"look": 2, "name": "제자리 걷기 · 하의 bottom001", "spots": ["전체*", "확대", "앞 프레임"], "before": True, "back": True, "zoomed": ["전체", "확대*", "앞 프레임*"]}, out["motion"]
-    assert out["memo"] == {"arrow": "동작02 · 하의 bottom001", "caption": True, "link": "메모 1개 내보내기", "zip": "PK", "kept": "<i>허리</i>가 벌어져요"}, out["memo"]
+    assert out["memo"] == {"arrow": "턱 괴고 다리 차기 · 하의 bottom001", "caption": True, "link": "메모 1개 내보내기", "zip": "PK", "kept": "<i>허리</i>가 벌어져요"}, out["memo"]
     assert out["fine"] == {"heads": ["괜찮음 11"], "circles": 0, "cell": True}, out["fine"]
     # AI에게 맡기기: in that pose with that bottom, the piece by the place picked, the answer applied but not saved
     assert out["mended"] == {"pane": True, "pose": "동작02", "bottom": "bottom/bottom001", "bone": "torso", "slots": 0,

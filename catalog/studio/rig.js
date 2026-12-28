@@ -77,7 +77,7 @@
     $("rig-status").textContent = text || "";
     if (/못했습니다/.test(text || "") && typeof toast === "function") toast(text);
   }
-  // 아바타 기본 의상: the avatar of 편집 with its clothes taken off (each a slot's default: the inner top and bottom, the
+  // 아바타 맨몸: the avatar of 편집 with its clothes taken off (each a slot's default: the inner top and bottom, the
   // rest none), so a rig is tried on the bare body; off, the avatar as 편집 has it. Kept in this browser.
   const RIG_BARE_SLOTS = ["setup", "top", "bottom", "shoes", "socks", "spitem"];
   const RIG_BARE_KEY = "studio.rig.bare";
@@ -429,9 +429,9 @@
           <details data-group="body"${rigFolded.has("body") ? "" : " open"}><summary>세부 조정</summary><div class="rig-sliders">
             ${rigSlider("motion_size", "모션 크기", { lo: 0.5, hi: 1.5, value: rigState.motionSize, fmt: (v) => `${round2(v)}배`,
                         blocked: rigState.motion ? "" : "모션을 고르면 조절할 수 있어요" })}</div></details>
-          <div class="note">모션 탭과 같은 모션을 얼굴·기호까지 그대로 재생합니다. 모션 크기는 몸·머리·팔·다리가 움직이는 양이고, 관절 범위(관절 허용 범위) 안에서 잘립니다. 다른 탭에서 정한 얼굴·자세는 모션을 재생하는 동안 쓰지 않아요.</div>`;
+          <div class="note">모션 탭과 같은 모션을 얼굴·기호까지 그대로 재생합니다. 모션 크기는 몸·머리·팔·다리가 움직이는 양이고, 관절 범위(관절 허용 범위) 안에서 잘립니다. 다른 탭에서 정한 얼굴·포즈는 모션을 재생하는 동안 쓰지 않아요.</div>`;
       }
-      // ③ 입은 옷: the clothes the preview shows (편집's, or the inner wear with 기본 의상), a row each with what is its
+      // ③ 입은 옷: the clothes the preview shows (편집's, or the inner wear with 맨몸), a row each with what is its
       // own: the legs' reach under it (a skirt, a coat), the motion type it sets (arms or legs kept still)
       case "outfit": {
         if (!rigEngine) return `<p class="note">옷을 읽는 중입니다…</p>`;
@@ -449,7 +449,7 @@
         return `<h3>입은 옷</h3>${rows.length
           ? `<table class="rig-worn">${rows.map((w) => `<tr data-worn="${esc(w.slot)}/${esc(w.item)}"><th>${esc(slotLabel(w.slot) || w.slot)}</th>
               <td><code>${esc(w.item)}</code></td><td>${own(w)}</td></tr>`).join("")}</table>`
-          : `<p class="note">${rigBare ? "기본 의상(속옷)이라" : "입은 옷이 속옷뿐이라"} 옷마다 정한 값이 없습니다.</p>`}
+          : `<p class="note">${rigBare ? "맨몸(속옷만)이라" : "입은 옷이 속옷뿐이라"} 옷마다 정한 값이 없습니다.</p>`}
           <p class="note">프리뷰에 보이는 옷만 나옵니다. 옷마다 값을 바꾸고 저장하는 것은 다음에 더합니다.</p>`;
       }
       // ④ 반영: what a save leaves to be made again (filled by renderRigReflect: the server's check and the manifest)
@@ -717,7 +717,7 @@
       : rigNeed.kind === "failed" ? `리깅 데이터를 준비하지 못했습니다: ${rigNeed.msg}`
       : !missing.length ? ""
       : manifest?.previousFormat
-        ? `저장소 형식이 바뀌어 아이템 ${missing.length}개를 다시 생성해야 합니다. 그 전에는 아바타에서 빠져 보입니다.`
+        ? `저장 형식이 바뀌어 아이템 ${missing.length}개를 다시 생성해야 합니다. 그 전에는 아바타에서 빠져 보입니다.`
         : `생성이 필요한 아이템이 ${missing.length}개 있어 아바타에서 빠져 보입니다. 생성하면 모두 나옵니다.`;
     $("rig-need").hidden = !text;
     $("rig-need-text").textContent = text;

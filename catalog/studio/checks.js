@@ -131,7 +131,7 @@
     if (!run) return;
     let name = "";
     if (run.kept) {
-      if (!confirm(`보관한 기록${run.kept.name ? ` 「${run.kept.name}」` : ""}을 check_kept 폴더에서 지웁니다.`)) return;
+      if (!confirm(`보관한 기록${run.kept.name ? ` 「${run.kept.name}」` : ""}을 지웁니다.`)) return;
     } else {
       // offered: when the run was made, to the second, what it checked and how many problems it found
       const d = new Date(run.started * 1000), two = (n) => String(n).padStart(2, "0");
@@ -224,7 +224,7 @@
     const day = (t) => new Date(t * 1000).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" });
     if (checkFolds.run !== run.id) checkFolds = { run: run.id };
     const card = (it) => {
-      const where = it.mode === "move" ? `${it.label} · ${it.frame}프레임 (왼쪽이 바로 앞 프레임)` : it.mode === "acting" ? `${it.t.toFixed(1)}초` : it.mode === "pose" ? `리깅 테스트 · ${it.pose} 포즈` : it.motion ? `${motionLabel(it.motion)}${it.frame != null ? ` · ${it.frame}프레임` : ""}` : "";
+      const where = it.mode === "move" ? `${it.label} · ${it.frame}프레임 (왼쪽이 바로 앞 프레임)` : it.mode === "acting" ? `${it.t.toFixed(1)}초` : it.mode === "pose" ? `리깅 테스트 · ${poseLabel(it.pose)} 포즈` : it.motion ? `${motionLabel(it.motion)}${it.frame != null ? ` · ${it.frame}프레임` : ""}` : "";
       // the part at fault: parts, the arm and the outline check one item (the target); a motion or an acting, a
       // combination: its items
       const one = issueOne(it), parts = issueParts(it);
@@ -235,7 +235,7 @@
       const named = (i) => (one ? itemName(...i.target.split("/")) : i.items ? i.items.map((x) => itemName(...x.split("/"))).join(" · ") : i.target);
       const name = named(it);
       // (the outline's: one outfit at the same place in other poses)
-      const alsoName = (a) => (it.mode === "pose" && !it.items ? `${a.pose} 포즈` : named(a));
+      const alsoName = (a) => (it.mode === "pose" && !it.items ? `${poseLabel(a.pose)} 포즈` : named(a));
       // the same problem on other targets (check_all.fold): listed under the one shown
       const also = it.also?.length ? `<div class="where">같은 문제: ${it.also.slice(0, ALSO_SHOWN).map((a) =>
         `<span title="${esc(a.message)}">${esc(alsoName(a))}</span>`).join(", ")}${it.also.length > ALSO_SHOWN ? ` 외 ${it.also.length - ALSO_SHOWN}곳` : ""}</div>` : "";

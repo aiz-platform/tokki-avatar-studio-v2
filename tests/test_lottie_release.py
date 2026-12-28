@@ -73,7 +73,7 @@ def test_any_track_of_the_arm_in_front_blocks_a_code_motion():
 def test_a_designers_motion_is_unsupported():
     got = release.motion_status("u_x", {"u_x": designers_motion()})
     assert got == {"motion": "u_x", "status": "unsupported", "reason": release.UNSUPPORTED_USER_MOTION}
-    assert release.UNSUPPORTED_USER_MOTION == "디자이너가 만든 모션은 아직 릴리즈할 수 없습니다"
+    assert release.UNSUPPORTED_USER_MOTION == "디자이너가 만든 모션은 아직 모든 아이템으로 내보낼 수 없습니다"
     # not a code motion, whatever it is called: also not released
     got = release.motion_status("pose", {"pose": Motion("pose", 30, 30)})
     assert got["status"] == "unsupported" and got["reason"] == release.UNSUPPORTED_USER_MOTION
@@ -682,8 +682,8 @@ def test_the_refusal_text_has_one_line_per_motion_with_its_reason(catalog, tmp_p
     user_motions.save("u_x", "엑스", "동작", designers_motion(), {}, "", None)
     names = ["u_x", "smile", "thanks", "think"]
     assert release.refusal(names, release.check_motions(names)) == (
-        "릴리즈할 수 없는 모션이 있습니다:\n"
-        "u_x: 디자이너가 만든 모션은 아직 릴리즈할 수 없습니다\n"
+        "내보낼 수 없는 모션이 있습니다:\n"
+        "u_x: 디자이너가 만든 모션은 아직 모든 아이템으로 내보낼 수 없습니다\n"
         "thanks: 몸 앞으로 오는 팔\n"
         "think: 몸 앞으로 오는 팔")
     assert release.refusal(["smile", "wave"], release.check_motions(["smile", "wave"])) is None

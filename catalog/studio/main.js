@@ -7,7 +7,7 @@
   // The Mac app (window.AVATAR_APP, from app-mode.js: the server's AVATAR_APP=1) leaves out the 연기 group (액팅, 채팅)
   // and in 점검 its 액팅 (릴리즈 stays, without its 엔진 빌드: package.js): their buttons and a group left with none are not drawn, and setMode sends
   // a left-out mode to 편집 (the server answers their requests 404: tools/studio_server.py's app_blocked). (The 아바타 tab has
-  // no 점검 of its own any more; its 태깅 stays in the app.)
+  // no 점검 of its own any more; its 릴리즈 표시 stays in the app.)
   const APP_LEFT_OUT_MODES = ["acting", "chat"];
   if (window.AVATAR_APP) {
     document.querySelector('.check-group[value="acting"]').closest("label").remove();
@@ -28,14 +28,18 @@
     edit: "아이템을 골라 아바타에 입혀 보고, 헤어 · 악세사리 · 바디템의 움직임을 만듭니다. 여기서 만든 아바타를 다른 탭에서도 씁니다.",
     saved: "지금 아바타의 조합을 저장하고 다시 불러옵니다.",
     motion: "모션을 보고, 말로 부탁해 새로 만들고, 내보냅니다.",
-    motionv2: "모션을 보고 새로 만듭니다. 파츠 v2의 모션은 v1과 따로 저장하고, 릴리즈에는 아직 들어가지 않습니다.",
+    motionv2: "모션을 보고 새로 만듭니다. 파츠 v2의 모션은 v1과 따로 저장하고, 「검수·출시」의 「내보내기」에는 아직 나오지 않습니다.",
     history: "전에 만든 모션과 아이템 움직임을 다시 열어 이어서 고칩니다.",
     acting: "대본이나 대화에 맞춰 아바타가 표정과 몸짓으로 연기합니다.",
-    lab: "여러 옷을 고른 자세로 한 번에 봅니다.",
+    lab: "여러 옷을 고른 포즈로 한 번에 봅니다.",
     check: "모든 옷과 모션에서 이상한 곳을 찾습니다.",
     package: "릴리즈로 표시한 모션을 모든 인상과 아이템으로 내보냅니다.",
-    rig: "자세를 바꿔 보며 확인합니다. 관절 규칙을 바꾸면 모든 옷에 적용됩니다.",
+    rig: "포즈를 바꿔 보며 확인합니다. 관절 규칙을 바꾸면 모든 옷에 적용됩니다.",
   };
+  // a designer pose as the screens name it: its own name (동작01) is what the records and memos keep. The 리깅 테스트's page
+  // has the same list (POSE_LABEL, tests/test_lab.py)
+  const POSE_LABEL = { 동작01: "한 다리 들기", 동작02: "턱 괴고 다리 차기", 동작03: "위로 찌르기", 동작04: "쪼그려 앉기", 동작05: "옆으로 깊이 앉기", 동작06: "손 들고 다리 꼬기" };
+  const poseLabel = (n) => POSE_LABEL[n] || n;
   const menuTab = {};  // menu -> its tab used last
   const tabOf = (m) => Object.keys(TAB_VIEWS).find((t) => TAB_VIEWS[t].includes(m)) || m;
   // the line of the tab open is read aloud (#tab-note) and is each tab's tooltip, a menu's with one tab; seen only when it warns

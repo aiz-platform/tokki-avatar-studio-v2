@@ -58,13 +58,13 @@
   }
   // the models that act the 액팅 and 채팅 tabs (GET /api/models): which file reads the lines' feelings, in what format,
   // where it is; the writer of 새 대사 in the 액팅 tab. Asked each time a tab opens (a model may come up or go down)
-  const MODEL_WHERE = { repo: "저장소", build: "build 폴더(저장소 밖)", outside: "저장소 밖" };
+  const MODEL_WHERE = { repo: "스튜디오 폴더", build: "스튜디오의 build 폴더", outside: "스튜디오 폴더 밖" };
   // [the line shown: the role, the file's name, the format; the rest for the hover: its path and where that is, its
   // size, when it was made, the server's address]
-  function modelLine(role, m, without) {
-    if (!m || m.state === "none") return [`${role}: 없음 — ${without}`, ""];
+  function modelLine(role, m, without, how = "") {
+    if (!m || m.state === "none") return [`${role}: 없음 — ${without}`, how];
     const at = m.url.replace(/^https?:\/\//, "");
-    if (m.state === "down") return [`${role}: 응답 없음 — ${without}`, `주소 ${at}`];
+    if (m.state === "down") return [`${role}: 응답 없음 — ${without}`, [`주소 ${at}`, how].filter(Boolean).join("\n")];
     const line = [`${role}: ${m.name || "이름을 알 수 없는 모델"}`, m.format ? `${m.format} 형식` : ""].filter(Boolean).join(" · ");
     const more = [m.path && `경로 ${m.path}`, MODEL_WHERE[m.where] && `위치 ${MODEL_WHERE[m.where]}`,
                   m.size && `크기 ${(m.size / 1e9).toFixed(1)}GB`, m.modified && `만든 때 ${m.modified}`, `주소 ${at}`];
@@ -75,7 +75,7 @@
     let models;
     try { models = await fetchJson("api/models"); } catch { return; }
     const acting = modelLine("연기 분류", models.acting, "단어 규칙으로 연기(아래 「엔진 불러오기」)");
-    const writer = modelLine("대사 작성", models.writer, "새 대사 불가(./studio.sh --writer)");
+    const writer = modelLine("대사 작성", models.writer, "새 대사를 만들 수 없음", "개발자가 ./studio.sh --writer로 켜면 만들 수 있습니다");
     const show = (id, rows) => {
       $(id).textContent = rows.map((r) => r[0]).join("  |  ");  // (one line: the rest on the hover)
       $(id).title = rows.map((r) => [r[0], r[1]].filter(Boolean).join("\n")).join("\n\n");
@@ -197,7 +197,7 @@
       : !faceOk ? "이 얼굴은 연기할 수 없습니다. 위의 얼굴에서 인상 1~4를 골라 보세요."
       : !picked ? "대본을 고르면 생성할 수 있습니다."
       : unmade.length ? (manifest.previousFormat
-        ? `저장소 형식이 바뀌어 아이템 ${unmade.length}개를 다시 생성해야 연기를 시작할 수 있습니다.`
+        ? `저장 형식이 바뀌어 아이템 ${unmade.length}개를 다시 생성해야 연기를 시작할 수 있습니다.`
         : `생성이 필요한 아이템이 ${unmade.length}개${errors ? ` (오류 ${errors}개 포함)` : ""} 있어 연기를 시작할 수 없습니다. 생성하면 연기까지 만들어 시작할 수 있습니다.`)
       : !fresh ? (acting ? "대본이나 얼굴이 바뀌었습니다. 연기를 다시 생성하면 시작할 수 있습니다."
                          : "연기를 생성하면 시작할 수 있습니다.")

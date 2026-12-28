@@ -21,7 +21,7 @@ catalogs/                      (git 제외, .gitignore의 `catalogs/`)
     master.json                불러온 json 원본
     catalog.json, assets/      fetch_catalog.py가 내려받은 결과(에셋 주소가 로컬 경로로 바뀐 카탈로그)
     viewer-data.js             build_catalog_viewer.py가 만든 뷰어용 묶음
-    accessory_parts.json       이 버전의 아이템 모션 설정
+    accessory_parts.json       이 버전의 아이템 움직임 설정
     hair_motion.json           이 버전의 헤어 설정
     art.json                   그림 해시: 해시를 만든 방식(`recipe`), 장면 해시, 아이템마다의 해시(9절). 불러올 때 만든다(2단계 전에 불러온 버전에는 없다)
     reviewed.json              이 버전에서 설정을 저장한 아이템(그림이 바뀌지 않은 아이템도 저장하면 적힌다. 처음 저장할 때 만든다, 9절)
@@ -42,7 +42,7 @@ catalogs/                      (git 제외, .gitignore의 `catalogs/`)
 | 버전 폴더 안에 있어 **버전마다 따로** | 위치 |
 |---|---|
 | 카탈로그, 에셋, 뷰어 묶음 | `catalog.json`, `assets/`, `viewer-data.js`, `master.json` |
-| 아이템 모션 설정 | `accessory_parts.json`, `hair_motion.json` |
+| 아이템 움직임 설정 | `accessory_parts.json`, `hair_motion.json` |
 | 모션 조각 저장소 | `rigged/` |
 | 그림 해시 · 설정을 확인한 아이템 | `art.json`, `reviewed.json` |
 | 점검 기록 · 캐시 · 점검용 조각 · 보관 | `check_runs/`, `check_cache/`, `check_store/`, `check_kept/` |
@@ -305,13 +305,13 @@ catalogs/                      (git 제외, .gitignore의 `catalogs/`)
 | `bddeco` · `rear_bditem` | 손에 드는 것 · 등에 메는 것 | `catalog_scene.HAND_ITEM_KEYS` |
 
 - `front_bddeco`는 430에서 870으로 올라가 모자 · 얼굴 아이템보다 앞이다. 손에 든 것은 그 위치를 그대로 쓰고, 팔 사본은 원래 층을 벗어나지 않는다(`catalog_rig.arm_front_band`).
-- 아이템 모션 설정의 `layer`(비눗방울 · 반짝임 등이 그려질 레이어)는 불러올 때 그 아이템의 새 레이어 이름으로 바꾼다(`catalog_store.follow_layers`, 레이어가 하나인 아이템만).
+- 아이템 움직임 설정의 `layer`(비눗방울 · 반짝임 등이 그려질 레이어)는 불러올 때 그 아이템의 새 레이어 이름으로 바꾼다(`catalog_store.follow_layers`, 레이어가 하나인 아이템만).
 
 ## 10. 남은 것과 알려진 한계
 
 계획한 2단계 항목(그림 해시로 조각 가져오기, 차이 요약, 「신규」 · 「다시 맞춰야 함」, 이력 · 세트 표시)은 모두 있다. 아직 없는 것은 없다. 알려진 한계:
 
-- 「신규」 거르기 단추는 탭마다가 아니라 카탈로그 전체의 신규로 생긴다. 신규가 다른 탭에만 있어도 단추가 보이고, 이 탭에서는 빈 목록이 나온다. 거르기 상태(`itemsFilter`)는 탭끼리 공유한다(「모션 있음」과 같다).
+- 「신규」 거르기 단추는 탭마다가 아니라 카탈로그 전체의 신규로 생긴다. 신규가 다른 탭에만 있어도 단추가 보이고, 이 탭에서는 빈 목록이 나온다. 거르기 상태(`itemsFilter`)는 탭끼리 공유한다(「움직임 있음」과 같다).
 - 「다시 맞춰야 함」은 `/api/manifest`를 읽을 때마다 계산한다(`realign_reasons`). `changed`와 `pending`이 비어 있으면 읽지 않는다. 있으면 `reviewed.json`과 설정 파일 두 개를 읽고, 설정이 있고 아직
   저장하지 않은 아이템이 남아 있는 동안은 카탈로그를 읽어 설정도 검사한다. 모두 저장하면 설정 검사는 없어지고, 작은 파일 읽기(`meta.json` · `reviewed.json` · 설정 두 개)만 요청마다 남는다.
 - 그림 해시는 그림(에셋 내용, 레이어 키 · 보이는 조건, 태그, 그룹, 팔레트)만 본다. `catalog/fixes.json`(`fixes` · `heldWhole` · `coversEyes`)을 고쳐도 해시도, 조각 저장소가 낡았는지 보는 기준도

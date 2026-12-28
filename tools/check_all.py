@@ -662,7 +662,7 @@ def run_combo(run, quick, workers, progress):
     todo.update({i: [i.replace("setup/", "bottom/")] for i in v2_setups() if (i in picked if picked else not quick)})
     if not todo:
         return 0
-    progress(0, len(todo), f"조합: 상의·신발·일체형 {len(todo)}개 × 하의")
+    progress(0, len(todo), f"조합: 상의·신발·셋업 {len(todo)}개 × 하의")
     found = []
     with ProcessPoolExecutor(min(workers, len(todo))) as pool:
         jobs = {pool.submit(_combo_job, item, wear): item for item, wear in todo.items()}

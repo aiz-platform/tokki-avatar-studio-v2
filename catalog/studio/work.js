@@ -24,7 +24,7 @@
 "use strict";
 
   const WORK_ZIP_MAX = 32 << 20;  // studio_server.WORK_IMPORT_ZIP_MAX
-  const WORK_GROUP_TITLES = { accessory: "악세사리·바디템 모션 설정", hair: "헤어 모션 설정", type: "스페셜 아이템 모션 타입", outfit: "의상 조정 · 조각 수정",
+  const WORK_GROUP_TITLES = { accessory: "악세사리·바디템 움직임 설정", hair: "헤어 움직임 설정", type: "스페셜 아이템 모션 타입", outfit: "의상 조정 · 조각 수정",
                               motion: "내가 만든 모션", set: "세트", memo: "메모", kept: "모션 점검에서 괜찮다고 한 것" };
   const WORK_STATE_WORDS = { new: "새로 추가", same: "같아서 건너뜀", copy: "이름이 겹쳐 사본으로 추가",
                              differs: "내 것과 다름", skip: "가져올 수 없음" };
@@ -100,7 +100,7 @@
       done.onclick = () => keep(!m.done);
       acts.onsubmit = (e) => { e.preventDefault(); keep(m.done); };
       acts.append(go, done, answer, workEl("button", "", "답 저장", { type: "submit" }));
-      row.append(workEl("b", "", m.kind === "motion" ? `모션 ${m.label} · ${(m.place / 30).toFixed(1)}초` : `옷 ${m.target} · ${m.place}`),
+      row.append(workEl("b", "", m.kind === "motion" ? `모션 ${m.label} · ${(m.place / 30).toFixed(1)}초` : `옷 ${m.target} · ${poseLabel(m.place)}`),
                  workEl("div", "note", `입은 것: ${m.worn.join(", ") || "샘플"}`), workEl("p", "", m.memo), ...(m.answer ? [workEl("p", "memo-answer", `답: ${m.answer}`)] : []), acts);
       return row;
     }));
@@ -141,7 +141,7 @@
       for (const m of list.motions) box.append(workExportTick({ "data-motion": m.name }, (m.name.startsWith("m2_") ? "파츠 v2 · " : "") + (m.label ? `${m.label} · ${m.name}` : m.name)));
       body.append(box);
     }
-    const groups = [["catalog", "아이템 모션 설정", list.groups.catalog], ["types", "스페셜 아이템 모션 타입", list.groups.types],
+    const groups = [["catalog", "아이템 움직임 설정", list.groups.catalog], ["types", "스페셜 아이템 모션 타입", list.groups.types],
                     ["outfits", "의상 조정 · 조각 수정", list.groups.outfits],
                     ["sets", `세트 ${list.groups.sets}개`, list.groups.sets > 0], ["memos", `메모 ${list.groups.memos}개${list.groups.kept ? ` · 괜찮다고 한 점검 결과 ${list.groups.kept}개` : ""}`, list.groups.memos + list.groups.kept > 0]];
     for (const [group, text, there] of groups) if (there) body.append(workExportTick({ "data-group": group }, text));
@@ -230,7 +230,7 @@
     body.replaceChildren();
     if (!plan.catalog.same && plan.entries.some((e) => e.group === "accessory" || e.group === "hair")) {
       body.append(workEl("div", "warn work-import-warn",
-        `카탈로그 버전이 달라 아이템 모션 설정은 가져오지 않습니다 (zip ${plan.catalog.zip || "모름"}, 지금 ` +
+        `카탈로그 버전이 달라 아이템 움직임 설정은 가져오지 않습니다 (zip ${plan.catalog.zip || "모름"}, 지금 ` +
         `${plan.catalog.current || "모름"}). 상단 「카탈로그 ▾」에서 zip과 같은 버전으로 바꾼 뒤 다시 가져오면 들어옵니다.`));
     }
     for (const [group, title] of Object.entries(WORK_GROUP_TITLES)) {

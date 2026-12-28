@@ -24,7 +24,7 @@
     all.checked = names.length > 0 && picked.length === names.length;
     all.indeterminate = !all.checked && picked.length > 0;
     $("release-count").textContent = names.length ? `${picked.length}/${names.length}개 선택` : "";
-    if (!releasing) $("btn-release-picked").textContent = picked.length ? `릴리즈 (${picked.length})` : "릴리즈";
+    if (!releasing) $("btn-release-picked").textContent = picked.length ? `내보내기 (${picked.length})` : "내보내기";
     $("btn-release-picked").disabled = !picked.length || releasing;
     $("release-format").querySelectorAll("button").forEach((b) => {
       b.setAttribute("aria-pressed", String(b.dataset.format === releaseFormat));
@@ -71,7 +71,7 @@
   async function releasePicked() {
     const listed = new Set(releaseNames()), names = [...releaseChecked].filter((n) => listed.has(n));  // (in the order picked)
     if (releasing || !names.length) return;  // (a press while it goes does nothing)
-    const lottieFormat = releaseFormat === "lottie", what = lottieFormat ? "Lottie 릴리즈" : "데이터 릴리즈";
+    const lottieFormat = releaseFormat === "lottie", what = lottieFormat ? "Lottie 내보내기" : "데이터 내보내기";
     const button = $("btn-release-picked"), started = performance.now();
     const post = (url, body) => fetchJson(url, { method: "POST", headers: { "Content-Type": "application/json" },
                                                  body: JSON.stringify(body) });
@@ -88,19 +88,19 @@
         const check = await post("api/lottie-release/check", { motions: names });
         const refused = [...(check.blocked || []), ...(check.unsupported || [])];  // (blocked first)
         if (refused.length) {
-          noteBox("release-note", ["Lottie 릴리즈를 시작하지 않았습니다. 아래 모션은 릴리즈할 수 없습니다.",
+          noteBox("release-note", ["Lottie 내보내기를 시작하지 않았습니다. 아래 모션은 내보낼 수 없습니다.",
             ...refused.map((r) => `- ${motionLabel(r.motion)} (${r.motion}): ${r.reason}`),
             "선택에서 빼고 다시 눌러 주세요."].join("\n"));
           return;
         }
         const toGenerate = check.toGenerate ?? check.items;  // (the items whose pieces the release makes first: they are the minutes; not told: all)
-        if (!confirm(`Lottie 릴리즈를 시작할까요?\n모션 ${names.length}개를 모든 아이템 ${check.items}개(이 중 생성이 필요한 아이템 ${toGenerate}개)의 파츠 Lottie로 만듭니다.` +
-                     (check.unsupportedItems ? `\n릴리즈하지 않는 아이템 ${check.unsupportedItems}개는 목록에 적기만 합니다.` : "") +
+        if (!confirm(`Lottie로 내보낼까요?\n모션 ${names.length}개를 모든 아이템 ${check.items}개(이 중 생성이 필요한 아이템 ${toGenerate}개)의 파츠 Lottie로 만듭니다.` +
+                     (check.unsupportedItems ? `\n내보내지 않는 아이템 ${check.unsupportedItems}개는 목록에 적기만 합니다.` : "") +
                      (toGenerate ? "\n몇 분 걸립니다." : "\n생성은 필요 없고 목록과 파일만 만듭니다."))) return;
         stage = "start";
         job = await post("api/lottie-release", { motions: names });
       } else {
-        if (!confirm(`데이터 릴리즈를 시작할까요?\n모션 ${names.length}개를 엔진이 읽는 데이터(모든 아이템)로 만듭니다. 1~2분 걸립니다.`)) return;
+        if (!confirm(`데이터로 내보낼까요?\n모션 ${names.length}개를 엔진이 읽는 데이터(모든 아이템)로 만듭니다. 1~2분 걸립니다.`)) return;
         stage = "start";
         job = await post("api/export/data", { all: true, motions: names });
       }
@@ -119,12 +119,12 @@
         // (an item whose pieces could not be made is listed as it is in the release's list: how many items, not how many motions)
         const left = new Set((summary.failed || []).map((f) => `${f.slot}/${f.item}`)).size;
         // (the folder, not the release inside it: what POST api/export/reveal opens)
-        noteSaved(`Lottie 릴리즈 ${(summary.motions || names).length}개 모션을 저장했습니다${left ? ` (생성 못 한 아이템 ${left}개)` : ""}`, folder);
+        noteSaved(`Lottie로 ${(summary.motions || names).length}개 모션을 내보냈습니다${left ? ` (생성 못 한 아이템 ${left}개)` : ""}`, folder);
       } else if (job.state === "done") {
         const { leftOut, notRigged, folder } = job.result;
         const left = [...(leftOut.length ? [`엔진이 아직 재생하지 못하는 모션 ${leftOut.length}개는 뺐습니다: ${leftOut.map((l) => motionLabel(l.motion)).join(", ")}`] : []),
                       ...(notRigged.length ? [`만들지 못한 아이템 ${notRigged.length}개`] : [])];
-        noteSaved(`데이터 릴리즈 ${names.length - leftOut.length}개 모션을 저장했습니다${left.length ? ` (${left.join(" · ")})` : ""}`, folder);
+        noteSaved(`데이터로 ${names.length - leftOut.length}개 모션을 내보냈습니다${left.length ? ` (${left.join(" · ")})` : ""}`, folder);
       } else {
         // (the server says 「실패: …」)
         noteBox("release-note", `${what}를 하지 못했습니다: ` + (job.message || "").replace(/^실패: /, ""));
@@ -139,7 +139,7 @@
       } catch (e) { console.error("release: the pieces list was not read again after the release", e); }
     } catch (e) {
       if (stage === "poll") {  // (the job is the server's: it may still run, write the folder, and no notice comes)
-        noteBox("release-note", "진행 상태를 받지 못했습니다. 릴리즈는 서버에서 계속 돌 수 있습니다. " +
+        noteBox("release-note", "진행 상태를 받지 못했습니다. 내보내기는 서버에서 계속 돌 수 있습니다. " +
                                 "끝나도 저장 알림이 뜨지 않으니 잠시 뒤 출력 폴더를 확인해 주세요.");
         toast("진행 상태를 받지 못했습니다. 위 안내를 보세요");
       } else {
@@ -178,7 +178,7 @@
     const released = made.released || [], leftOut = made.leftOut || [];
     $("package-user-motions").textContent = (released.length
       ? `엔진에 넣을 디자이너 모션 ${released.length}개: ${released.map((m) => m.label).join(", ")}`
-      : "엔진에 넣을 디자이너 모션이 없습니다. 움직임 > 아바타의 「태깅」에서 릴리즈로 표시하세요")
+      : "엔진에 넣을 디자이너 모션이 없습니다. 모션 탭의 「릴리즈 표시」에서 표시하세요")
       + (leftOut.length ? ` · 빠지는 모션: ${leftOut.map((m) => `${m.label}(${m.why})`).join(", ")}` : "");
     const when = (t) => new Date(t * 1000).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
     const took = (s) => s >= 60 ? `${Math.floor(s / 60)}분 ${s % 60}초` : `${s}초`;

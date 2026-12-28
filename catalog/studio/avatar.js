@@ -198,7 +198,7 @@
       catch { /* nothing to clean up */ }
     }
     sets = [...stored, ...kept].sort((a, b) => a.createdAt - b.createdAt);
-    if (kept.length) toast(`브라우저에 있던 세트 ${kept.length}개를 sets/ 폴더로 옮겼습니다`);
+    if (kept.length) toast(`브라우저에 있던 세트 ${kept.length}개를 스튜디오에 파일로 저장했습니다`);
   }
 
   // ---------------------------------------------------------------- state
@@ -426,7 +426,7 @@
         visual = thumb ? `<img class="thumb" loading="lazy" src="${esc(thumb)}" alt="">` : `<div class="none">미리보기 없음</div>`;
       }
       const said = itemMotionText(slot.key, item.id);  // parts that move on their own (accessories.py, hair_motion.py)
-      const motionBadge = said ? `<span class="badge motion" title="${esc(isHair(slot.key) && manifest?.hairSettings?.[item.id] ? "고침 · " : "")}${esc(said)}">모션</span>` : "";
+      const motionBadge = said ? `<span class="badge motion" title="${esc(isHair(slot.key) && manifest?.hairSettings?.[item.id] ? "고침 · " : "")}${esc(said)}">움직임</span>` : "";
       const own = V2_SLOTS.includes(slot.key) && adjusted[`${slot.key}/${item.id}`];
       const ownBadge = !own ? "" : (own.fit.length ? `<span class="badge own" title="${esc("의상 조정 · " + own.fit.join(" · "))}">조정</span>` : "") +
         (own.pieces ? `<span class="badge own" title="조각 ${own.pieces}개를 고친 옷 (포즈별 보기 · 메모 → 움직여 보기 · 고치기)">조각 수정</span>` : "");
@@ -538,7 +538,7 @@
   const fmtDate = (ms) => new Date(ms).toLocaleString("ko-KR", { dateStyle: "short", timeStyle: "short" });
   function renderSaved() {
     $("saved-count").textContent = sets.length ? `(${sets.length})` : "";
-    $("saved-note").textContent = SERVER ? "세트는 저장소의 sets/ 폴더에 세트마다 파일로 저장됩니다."
+    $("saved-note").textContent = SERVER ? "세트는 이 맥의 스튜디오에 저장됩니다. 다른 사람에게 줄 때는 세트 파일로 내보내세요."
       : "세트는 이 브라우저에 저장됩니다. 옮기거나 보관할 때는 세트 파일로 내보내세요.";
     if (mode !== "saved" || setsView !== "saved") return;
     const cards = $("saved-cards");

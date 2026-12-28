@@ -58,12 +58,12 @@
   <label>아바타 <select id="set"></select></label>
   <button class="btn" id="random" disabled title="스튜디오의 랜덤과 같은 규칙으로 고름">랜덤</button>
   <label class="chk"><input type="checkbox" id="no-sp" checked> 스페셜 아이템 빼기</label>
-  <span class="note" id="status">대표 상의·일체형을 고른 자세로 한 번에 보는 페이지</span>
+  <span class="note" id="status">대표 상의·셋업을 고른 포즈로 한 번에 보는 페이지</span>
 </header>
 <div id="combo" class="combo"></div>
 <section class="sheet" id="sheet">
   <div class="sheet-picks">
-    <div class="pose-cols" id="pose-cols" role="group" aria-label="모아 볼 자세"></div>
+    <div class="pose-cols" id="pose-cols" role="group" aria-label="모아 볼 포즈"></div>
     <div class="sheet-make">
       <button class="btn primary" id="sheet-make">생성</button>
       <span class="note" id="sheet-note"></span>
@@ -355,7 +355,7 @@ const sheetSelection = (base, id) => {
   if (id.startsWith("setup")) return { ...free(base), setup: id, top: null, bottom: null };
   return { ...free(base), setup: null, top: id, bottom: base.setup ? "bottom_inner" : (base.bottom || "bottom_inner") };
 };
-const SHEET_HINT = "자세를 고르고 생성을 누르세요. 팔과 다리를 함께 고르면 둘을 합친 자세로 그립니다.";
+const SHEET_HINT = "포즈를 고르고 생성을 누르세요. 팔과 다리를 함께 고르면 둘을 합친 포즈로 그립니다.";
 const SHEET_STALE = "아바타가 바뀌었습니다. 생성을 누르면 지금 아바타로 다시 만듭니다.";
 const sheet = { picked: { arm: [], leg: [] }, poses: [], rows: {}, token: 0, base: null,  // no pose picked at first
                 colsEl: document.getElementById("pose-cols"), make: document.getElementById("sheet-make"),

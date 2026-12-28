@@ -91,14 +91,14 @@
       const when = historyWhen(last.created), open = historyUnfolded.has(first.id);
       const saved = [...drafts].reverse().find((d) => typeof d.savedAs === "string" && d.savedAs)?.savedAs;
       const base = first.base ? (typeof first.baseLabel === "string" && first.baseLabel ? first.baseLabel : first.base) : "처음부터";
-      const versions = drafts.map((d, k) => `<li class="history-version" data-open="${i}" data-v="${k + 1}" tabindex="0" title="v${k + 1}을 만들기 화면에서 엽니다">` +
-        `v${k + 1} · ${historyWhen(d.created).time} · ${esc(d.request || "")}</li>`).join("");
+      const versions = drafts.map((d, k) => `<li class="history-version" data-open="${i}" data-v="${k + 1}" tabindex="0" title="시안 ${k + 1}을 만들기 화면에서 엽니다">` +
+        `시안 ${k + 1} · ${historyWhen(d.created).time} · ${esc(d.request || "")}</li>`).join("");
       return `<li class="history-work" data-work="${i}">
         <div class="history-row" data-open="${i}" tabindex="0" title="이 작업을 만들기 화면에서 엽니다(가장 최근 버전)">` +
         `<button type="button" class="history-fold" data-fold="${i}" aria-expanded="${open}" title="버전 ${open ? "접기" : "펼치기"}">${open ? "▾" : "▸"}</button>` +
         `<span class="history-when">${when.date} ${when.time}</span><span class="history-base">${esc(base)}</span>` +
         `<span class="history-req">${esc(first.request || "")}</span>` +
-        `<span class="history-vs">${drafts.length > 1 ? `v1~v${drafts.length}` : "v1"}</span>` +
+        `<span class="history-vs">시안 ${drafts.length}개</span>` +
         `${drafts.some((d) => d.plan === true) ? `<span class="create-tag" title="연출안을 골라서 만든 시안이 있습니다">연출안</span>` : ""}` +
         `${saved ? `<span class="history-saved">저장됨 ${esc(saved)}</span>` : ""}</div>
         <ol class="history-versions"${open ? "" : " hidden"}>${versions}</ol></li>`;
@@ -111,14 +111,14 @@
     const when = historyWhen(last.created), open = historyUnfolded.has(first.id);
     const where = `${typeof first.slotLabel === "string" ? first.slotLabel : ""} · ${typeof first.item === "string" ? first.item : ""}`;
     const versions = drafts.map((d, k) => `<li class="history-version" data-open="${i}" data-v="${k + 1}" tabindex="0" ` +
-      `title="v${k + 1}을 아이템 편집 화면에서 엽니다">v${k + 1} · ${historyWhen(d.created).time} · ${esc(d.request || "")}</li>`).join("");
+      `title="시안 ${k + 1}을 아이템 편집 화면에서 엽니다">시안 ${k + 1} · ${historyWhen(d.created).time} · ${esc(d.request || "")}</li>`).join("");
     return `<li class="history-work" data-work="${i}">
         <div class="history-row" data-open="${i}" tabindex="0" title="이 작업을 아이템 편집 화면에서 엽니다(가장 최근 버전)">` +
       `<button type="button" class="history-fold" data-fold="${i}" aria-expanded="${open}" title="버전 ${open ? "접기" : "펼치기"}">${open ? "▾" : "▸"}</button>` +
       `<span class="history-when">${when.date} ${when.time}</span><span class="history-base">${esc(where)}</span>` +
       `<span class="history-req">${esc(first.request || "")}</span>` +
-      `<span class="history-vs">${drafts.length > 1 ? `v1~v${drafts.length}` : "v1"}</span>` +
-      `<span class="create-tag" title="아이템 모션 작업입니다">아이템</span>` +
+      `<span class="history-vs">시안 ${drafts.length}개</span>` +
+      `<span class="create-tag" title="아이템 움직임 작업입니다">아이템</span>` +
       `${drafts.some((d) => d.kind === "save") ? `<span class="history-saved">저장됨</span>` : ""}</div>
         <ol class="history-versions"${open ? "" : " hidden"}>${versions}</ol></li>`;
   }

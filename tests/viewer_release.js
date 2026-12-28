@@ -47,7 +47,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const cancel = process.env.RELEASE_CONFIRM === 'cancel';
   let fakeLeft = Number(process.env.RELEASE_FAKE_POLLS || 0);
   const failStatus = Number(process.env.RELEASE_FAIL || 0);
-  const failError = process.env.RELEASE_FAIL_ERROR || '이미 Lottie 릴리즈를 만들고 있습니다. 끝난 뒤에 다시 해 주세요.';
+  const failError = process.env.RELEASE_FAIL_ERROR || '이미 Lottie로 내보내고 있습니다. 끝난 뒤에 다시 해 주세요.';
   const fakeFailed = process.env.RELEASE_FAKE_FAILED ? JSON.parse(process.env.RELEASE_FAKE_FAILED) : null;
   const checkFail = process.env.RELEASE_CHECK_FAIL || '';
   const pollFail = Number(process.env.RELEASE_POLL_FAIL || 0);

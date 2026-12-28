@@ -113,7 +113,7 @@
   function itemsFilters(redraw) {
     const added = catalogAdded();
     if (itemsFilter === "new" && !added.size) itemsFilter = "all";  // (nothing new left to filter by)
-    return [["all", "전체"], ["moving", "모션 있음"], ["still", "모션 없음"], ...(added.size ? [["new", "신규"]] : [])]
+    return [["all", "전체"], ["moving", "움직임 있음"], ["still", "움직임 없음"], ...(added.size ? [["new", "신규"]] : [])]
       .map(([f, text]) => button(text, f === itemsFilter, () => { itemsFilter = f; redraw(); }));
   }
   const itemsKept = (slot, id) => itemsFilter === "all" ||
@@ -139,7 +139,7 @@
     if (!itemsInfo || itemsSaving || !itemsMoves(itemsInfo)) return;
     const { item: id, slot } = itemsInfo;
     const after = isHair(slot) ? "모든 모션에서 머리끝이 휘지 않고 고개와 함께만 움직입니다" : "모든 모션에서 이 아이템이 스스로 움직이지 않습니다";
-    if (!confirm(`${slotLabel(slot)} · ${id}의 모션을 삭제할까요?\n${after}. 요청을 써서 다시 만들 수 있습니다.` +
+    if (!confirm(`${slotLabel(slot)} · ${id}의 움직임을 삭제할까요?\n${after}. 요청을 써서 다시 만들 수 있습니다.` +
                  (itemsChangedSince() ? "\n저장하지 않은 연출안도 사라집니다." : ""))) return;
     itemsSaving = true;
     renderItemsCard();
@@ -147,7 +147,7 @@
       const got = await fetchJson("api/item-motion/save", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify(isHair(slot) ? { item: id, settings: HAIR_OFF } : { item: id, rules: {} }) });
       itemMovesSaved++;
-      toast(`${id}의 모션을 삭제했습니다 · 아이템 조각을 다시 만드는 중`);
+      toast(`${id}의 움직임을 삭제했습니다 · 아이템 조각을 다시 만드는 중`);
       try { await refreshManifest(); } catch { /* keep the old one */ }
       if (itemsInfo?.item === id) {  // (not left meanwhile)
         itemVersionShown = 0;
@@ -558,7 +558,7 @@
         body: JSON.stringify({ item, plan: planClone(c.plan), request: c.request, ...(from ? { from } : {}) }) });
       itemMovesSaved++;
       // (the Mac app, AVATAR_APP, has no 패키지 tab: there the work goes to the developers in a 작업 내보내기 zip)
-      const next = globalThis.AVATAR_APP ? "개발자에게 넘기려면 상단 「작업 ▾」의 「작업 내보내기」를 누르세요" : "앱에 넣으려면 릴리즈 탭에서 엔진을 다시 빌드합니다";
+      const next = globalThis.AVATAR_APP ? "개발자에게 넘기려면 상단 「작업 ▾」의 「작업 내보내기」를 누르세요" : "앱에 넣으려면 「검수·출시」의 「내보내기」 탭에서 엔진을 다시 빌드합니다";
       toast(`${item} 저장함 · 아이템을 다시 생성합니다. ${next}` +
             (got.fixes?.length ? ` · 고친 곳: ${got.fixes.join(" · ")}` : ""));
       rigJob = got.job;

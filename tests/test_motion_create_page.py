@@ -101,10 +101,10 @@ def test_the_history_tab_lists_a_row_a_work_and_unfolds_its_versions():
     # v1~v3, 연출안 (one of them made from a plan), the name it was saved as (escaped)
     assert f'<span class="history-when">{when(t + 125)}</span>' in rows[0], rows[0]
     assert '<span class="history-base">화남</span>' in rows[0] and "불꽃 &lt;b&gt;크게&lt;/b&gt;" in rows[0], rows[0]
-    assert '<span class="history-vs">v1~v3</span>' in rows[0] and ">연출안</span>" in rows[0], rows[0]
+    assert '<span class="history-vs">시안 3개</span>' in rows[0] and ">연출안</span>" in rows[0], rows[0]
     assert '<span class="history-saved">저장됨 u_&lt;fire&gt;</span>' in rows[0], rows[0]
     assert "<b>" not in html and "<fire>" not in html, html
-    assert '<span class="history-base">처음부터</span>' in rows[1] and '<span class="history-vs">v1</span>' in rows[1], rows[1]
+    assert '<span class="history-base">처음부터</span>' in rows[1] and '<span class="history-vs">시안 1개</span>' in rows[1], rows[1]
     assert "연출안" not in rows[1] and "저장됨" not in rows[1] and when(t - 3600) in rows[1], rows[1]
     assert out["kept"] == "최근 시안 50개까지 남습니다" and out["status"] == "", out
     # folded at first; ▸ unfolds the versions (vK · HH:MM · request), ▾ folds them again
@@ -115,8 +115,8 @@ def test_the_history_tab_lists_a_row_a_work_and_unfolds_its_versions():
     assert out["focused"] == ["history-list:q"], out["focused"]  # (the ▸ keeps the focus in the list drawn anew)
     items = re.findall(r'<li class="history-version" data-open="0" data-v="(\d)" tabindex="0"[^>]*>([^<]*)</li>',
                        shown[0][1])
-    assert items == [("1", f"v1 · {when(t, '%H:%M')} · 불꽃 &lt;b&gt;크게&lt;/b&gt;"),
-                     ("2", f"v2 · {when(t + 60, '%H:%M')} · 더 천천히"), ("3", f"v3 · {when(t + 125, '%H:%M')} · 조금 작게")], items
+    assert items == [("1", f"시안 1 · {when(t, '%H:%M')} · 불꽃 &lt;b&gt;크게&lt;/b&gt;"),
+                     ("2", f"시안 2 · {when(t + 60, '%H:%M')} · 더 천천히"), ("3", f"시안 3 · {when(t + 125, '%H:%M')} · 조금 작게")], items
     assert out["folded"] == html
     assert out["empty"] == ("<li class=\"history-work empty\">작업 기록이 없습니다. 모션 탭의 &#39;+&#39;에서 모션을 만들면 "
                             "여기에 모입니다</li>"), out["empty"]
@@ -141,7 +141,7 @@ def test_opening_a_work_puts_its_drafts_in_the_history_and_plays_the_one_picked(
     # the boxes as v2's: its base, its way, its mark (waiting for the marks to come); nothing going on from, no card
     assert v["base"] == "angry" and v["style"] == "new" and v["mark"] == "anger", v
     assert v["continuing"] is None and v["card"] is None, v
-    assert ">v1에서</span>" in v["history"] and ">v2에서</span>" in v["history"] and "다른 작업" not in v["history"], v["history"]
+    assert ">시안 1에서</span>" in v["history"] and ">시안 2에서</span>" in v["history"] and "다른 작업" not in v["history"], v["history"]
     # the row: its newest version, nothing asked (이력 holds that work only)
     r = out["row"]
     assert r["confirms"] == 1 and r["opened"] == ["h1", "h2", "h3"] and r["shown"] == 3 and r["last"] == "h3", r
@@ -182,7 +182,7 @@ def test_the_history_tab_comes_after_the_motions():
 def test_the_history_shows_the_way_and_the_draft_a_draft_went_on_from():
     html = run("history")["html"]
     tags = re.findall(r'<span class="create-tag"[^>]*>([^<]+)</span>', html)
-    assert tags == ["새로 추가", "v1에서", "활용 우선"], tags  # (newest first; the draft kept before styles has none)
+    assert tags == ["새로 추가", "시안 1에서", "활용 우선"], tags  # (newest first; the draft kept before styles has none)
     for v in (1, 2, 3):
         assert f'data-continue="{v}"' in html, html
     assert html.count("이어서 고치기") == 3, html
@@ -191,14 +191,14 @@ def test_the_history_shows_the_way_and_the_draft_a_draft_went_on_from():
 def test_going_on_from_a_draft_fixes_the_base_and_clears_after_the_make():
     out = run("continue")
     assert out["start"] == {"chip": {"hidden": True, "text": ""}, "base": {"value": "sad", "disabled": False}}, out
-    assert out["continuing"] == {"chip": {"hidden": False, "text": "v1을 이어서 고치는 중"},
+    assert out["continuing"] == {"chip": {"hidden": False, "text": "시안 1을 이어서 고치는 중"},
                                  "base": {"value": "angry", "disabled": True}}, out
     assert out["posts"] == [{"request": "더 천천히", "style": "new", "fromDraft": "d1", "base": "angry"}], out
     # sent: the chip is gone and the base box is the designer's again, with what they had chosen
     assert out["afterSend"] == out["afterJob"] == out["start"], out
     assert out["drafts"][2] == {"v": 3, "style": "new", "from": "d1", "base": "angry"}, out
     # a draft made from nothing is gone on from from nothing; ✕ gives the box back
-    assert out["scratch"] == {"chip": {"hidden": False, "text": "v2를 이어서 고치는 중"},
+    assert out["scratch"] == {"chip": {"hidden": False, "text": "시안 2를 이어서 고치는 중"},
                               "base": {"value": "", "disabled": True}}, out
     assert out["cancelled"] == out["start"], out
     assert out["backToV1"] == {"chip": {"hidden": True, "text": ""}, "base": {"value": "angry", "disabled": False}}, out
@@ -208,7 +208,7 @@ def test_a_make_the_server_refuses_keeps_the_draft_being_continued():
     """Nothing was made: the chip and the fixed base stay, so pressing 만들기 again goes on from the same draft."""
     out = run("continue-fail")
     assert len(out["posts"]) == 1 and out["posts"][0]["fromDraft"] == "d1", out
-    assert out["afterSend"] == out["continuing"] == {"chip": {"hidden": False, "text": "v1을 이어서 고치는 중"},
+    assert out["afterSend"] == out["continuing"] == {"chip": {"hidden": False, "text": "시안 1을 이어서 고치는 중"},
                                                      "base": {"value": "angry", "disabled": True}}, out
     assert out["toasts"] == ["다른 만들기가 돌고 있습니다"], out
     assert out["drafts"] == [{"v": 1, "style": "reuse", "from": None, "base": "angry"},
@@ -221,8 +221,8 @@ def test_going_on_from_one_draft_to_another_keeps_what_the_designer_chose_and_a_
     base_list = [["", ""], ["sad", "sad"], ["angry", "angry"]]
     steps = out["steps"]
     # v1 -> v2 -> v3 -> v1 with no ✕ between: each fixes the box to its own base, and the chip names it
-    assert [s["chip"] for s in steps] == ["v1을 이어서 고치는 중", "v2를 이어서 고치는 중", "v3을 이어서 고치는 중",
-                                         "v1을 이어서 고치는 중"], steps
+    assert [s["chip"] for s in steps] == ["시안 1을 이어서 고치는 중", "시안 2를 이어서 고치는 중", "시안 3을 이어서 고치는 중",
+                                         "시안 1을 이어서 고치는 중"], steps
     assert [s["base"] for s in steps] == ["angry", "", "vanished", "angry"], steps
     assert all(s["disabled"] and not s["hidden"] for s in steps), steps
     assert steps[0]["options"] == steps[1]["options"] == steps[3]["options"] == base_list, steps
@@ -234,7 +234,7 @@ def test_going_on_from_one_draft_to_another_keeps_what_the_designer_chose_and_a_
 
 
 def test_back_to_v1_shows_a_gone_base_by_its_name():
-    """「v1로 되돌리기」 puts v1's base in the box as going on from a draft does: a base no longer in the list is its
+    """「시안 1로 되돌리기」 puts v1's base in the box as going on from a draft does: a base no longer in the list is its
     name (a temporary option), not a blank box that would silently make from nothing."""
     out = run("v1-gone")
     base_list = [["", ""], ["sad", "sad"], ["angry", "angry"]]
@@ -247,7 +247,7 @@ def test_back_to_v1_shows_a_gone_base_by_its_name():
 def test_another_draft_chosen_while_the_make_is_sent_is_not_wiped_by_it():
     out = run("continue-race")
     assert [p["fromDraft"] for p in out["posts"]] == ["d1"], out  # (the make went on from the draft it was pressed with)
-    chosen = {"chip": "v2를 이어서 고치는 중", "hidden": False, "base": "", "disabled": True}
+    chosen = {"chip": "시안 2를 이어서 고치는 중", "hidden": False, "base": "", "disabled": True}
     assert out["inFlight"] == out["afterSend"] == out["afterJob"] == chosen, out
     assert out["cleared"]["base"] == "sad" and out["cleared"]["hidden"] is True, out  # (prevBase carried over)
 
@@ -662,7 +662,7 @@ def test_outside_changes_list_with_a_revert_each():
     assert out["drafts"] == [{"v": 1, "from": None, "revertOf": None}, {"v": 2, "from": "d1", "revertOf": "eyes"}], out
     assert out["shown"] == 2, out
     tags = re.findall(r'<span class="create-tag"[^>]*>([^<]+)</span>', out["history"])
-    assert tags == ["v1에서", "눈 되돌림", "지시서"], tags  # (newest first)
+    assert tags == ["시안 1에서", "눈 되돌림", "지시서"], tags  # (newest first)
     assert out["none"] == "", out  # (no outside changes: no list)
 
 
@@ -743,7 +743,7 @@ def test_an_area_drawn_for_user_setting_picks_the_parts_it_covers_and_goes_with_
     # the draft made is played, with the box kept over it to drag (and going with the next make)
     after = out["afterMake"]
     # (played twice: the base chosen, while no draft was shown, then v1)
-    assert after["played"] == 2 and after["area"] == out["area"] and "v1" in after["status"], after
+    assert after["played"] == 2 and after["area"] == out["area"] and "시안 1" in after["status"], after
     assert after["overlay"]["hidden"] is False and "brief-box" in after["overlay"]["html"], after
     # another avatar's parts being asked: the box's parts of the last one stay in the scope till they come
     assert out["asking"] == out["scope"], out["asking"]
@@ -936,7 +936,7 @@ def test_going_on_from_another_draft_closes_a_card_of_the_draft_before():
     """A card bound to v1 (its own plan, or one the AI gave going on from it) is not v2's: 「이어서 고치기」 on v2 closes
     it, so 「이대로 만들기」 never makes from v1 while the chip says v2."""
     out = run("continue-other")
-    assert out["own"] is True and out["afterOwn"]["card"] is True and "v2" in out["afterOwn"]["chip"], out
+    assert out["own"] is True and out["afterOwn"]["card"] is True and "시안 2" in out["afterOwn"]["chip"], out
     assert out["asked"] is True and out["afterAsked"] is True, out
 
 
@@ -976,7 +976,7 @@ def test_going_on_from_a_draft_with_a_plan_opens_its_own_plan_without_asking_the
     assert 'class="plan-item removed"' in face and ">되돌리기</button>" in face, face
     assert ">불꽃 끝이 더 뾰족하게</textarea>" in fire and ">💬 코멘트 1</button>" in fire, fire  # (its box open)
     assert re.search(r'data-way="head_ring" checked', html) and "프리뷰에서 고르기" not in html, html
-    assert "v1의 연출안" in out["status"] and out["overlay"] is True, out
+    assert "시안 1의 연출안" in out["status"] and out["overlay"] is True, out
     assert out["marked"] == 1, out
     make = out["make"]
     assert make["fromDraft"] == "d1" and make["base"] == "angry" and make["request"] == "불꽃", make  # (the box empty)
@@ -992,7 +992,7 @@ def test_going_on_from_a_draft_with_a_plan_opens_its_own_plan_without_asking_the
     assert out["scope"] == [True, True] and out["cancelled"] == {"card": True, "scope": True, "base": ""}, out
     assert out["faces"] == [None, None, True], out  # (a face with no anchor known is no face to draw on)
     # a draft kept before plans: no card, its request back in the box (to ask a plan anew)
-    assert out["old"] == {"card": True, "plan": None, "request": "옛 지시서의 요청", "chip": "v9를 이어서 고치는 중"}, out["old"]
+    assert out["old"] == {"card": True, "plan": None, "request": "옛 지시서의 요청", "chip": "시안 9를 이어서 고치는 중"}, out["old"]
 
 
 def test_the_draft_shown_plays_from_the_start_with_or_without_a_card():
@@ -1007,16 +1007,16 @@ def test_the_draft_shown_plays_from_the_start_with_or_without_a_card():
     assert no_plan["last"] == "d2" and no_plan["play"] is False, no_plan
     own = out["own"]
     assert own["shown"] == 1 and own["card"] is True and own["holds"] is False and own["playing"] is True, own
-    assert own["overlay"] is True and own["last"] == "d1" and "v1의 연출안을 고치는 중" in own["status"], own
+    assert own["overlay"] is True and own["last"] == "d1" and "시안 1의 연출안을 고치는 중" in own["status"], own
     fresh = out["fresh"]
     assert fresh["holds"] is True and fresh["playing"] is False and fresh["stilled"] is True, fresh
     assert fresh["overlay"] is False and "점선 상자와 원을 끌어" in fresh["status"], fresh
     replay = out["replay"]
     assert replay["holds"] is False and replay["playing"] is True and replay["overlay"] is True, replay
     assert replay["started"] == 1 and replay["autoplay"] is True and replay["card"] is True, replay
-    assert replay["status"].startswith("v1 · 1.0초") and "새 그림의 상자를 그리지 않습니다" in replay["status"], replay
+    assert replay["status"].startswith("시안 1 · 1.0초") and "새 그림의 상자를 그리지 않습니다" in replay["status"], replay
     other = out["other"]
-    assert other["shown"] == 2 and other["status"].startswith("v2 · 1.0초") and other["playing"] is True, other
+    assert other["shown"] == 2 and other["status"].startswith("시안 2 · 1.0초") and other["playing"] is True, other
     for back in (out["picked"], out["reopened"]):
         assert back["holds"] is True and back["playing"] is False and back["overlay"] is False, back
     # (the press while it played only brought the boxes back: the fire, picked when the card opened, stays picked)
@@ -1318,7 +1318,7 @@ def test_a_failed_preview_stops_the_draft_shown_before():
     """The history and the save button point at the new draft: the one before must not go on playing under it."""
     out = run("preview-fail")
     assert out["stills"] == 1 and out["played"] == 0, out
-    assert "미리보기를 만들지 못했습니다" in out["status"] and "v2" in out["status"], out
+    assert "미리보기를 만들지 못했습니다" in out["status"] and "시안 2" in out["status"], out
 
 
 # ---------------------------------------------------------------- 헤어 (items.js, itemedit.js for a hair)
@@ -1387,7 +1387,7 @@ def test_the_item_grids_filter_and_badges():
                            "still": ["backitem009", "hair005"], "new": ["backitem009"]}, out["kept"]
     assert out["badges"] == ['<span class="badge realign" title="&lt;b&gt;그림&lt;/b&gt;">다시 맞춰야 함</span>',
                              '<span class="badge new">신규</span>'], out["badges"]
-    three = [["전체", False], ["모션 있음", False], ["모션 없음", False]]
+    three = [["전체", False], ["움직임 있음", False], ["움직임 없음", False]]
     assert out["filters"] == [*three, ["신규", True]] and out["none"] == [["전체", True], *three[1:]], out
 
 
@@ -1499,9 +1499,9 @@ def test_saving_in_the_item_editor_keeps_the_card():
 
 
 def test_an_item_saved_in_the_app_points_to_the_work_export_not_the_package_tab():
-    """The app has no 릴리즈 tab: its save says to hand the work over with 「작업 내보내기」; the studio says as before."""
+    """The app has no 엔진 빌드: its save says to hand the work over with 「작업 내보내기」; the studio says as before."""
     studio, app = run("itemedit-save")["after"]["toast"], run("itemedit-save", "app")["after"]["toast"]
-    assert studio.startswith("backitem004 저장함 · 아이템을 다시 생성합니다. 앱에 넣으려면 릴리즈 탭에서 엔진을 다시 빌드합니다"), studio
+    assert studio.startswith("backitem004 저장함 · 아이템을 다시 생성합니다. 앱에 넣으려면 「검수·출시」의 「내보내기」 탭에서 엔진을 다시 빌드합니다"), studio
     assert app.startswith("backitem004 저장함 · 아이템을 다시 생성합니다. 개발자에게 넘기려면 상단 「작업 ▾」의 「작업 내보내기」를 누르세요"), app
     assert "패키지" not in app
 
@@ -1514,14 +1514,14 @@ def test_the_item_editor_keeps_each_plan_and_save_as_a_version_to_go_back_to():
     first = out["first"]
     assert "from" not in first["body"] and first["shown"] == 1, first
     assert re.search(r'<li class="[^"]*selected[^"]*" data-v="1"', first["history"]), first["history"]
-    assert "v1 · " in first["history"] and "연출안 · 날개를 &lt;b&gt;크게&lt;/b&gt;" in first["history"], first["history"]
+    assert "시안 1 · " in first["history"] and "연출안 · 날개를 &lt;b&gt;크게&lt;/b&gt;" in first["history"], first["history"]
     assert "<b>크게" not in first["history"], first["history"]
     assert out["second"] == {"from": "i1", "shown": 2, "count": 2}, out["second"]
     assert out["v1"] == {"shown": 1, "asked": 0, "request": "날개를 <b>크게</b>", "fromAi": True, "comment": ""}, out["v1"]
     assert out["kept"] == {"shown": 1, "asked": 1}, out["kept"]
     assert out["saved"] == {"shown": 0, "fromAi": False, "savedCard": True}, out["saved"]
     save = out["save"]
-    assert save["from"] == "i2" and save["shown"] == 3 and "v3 · " in save["history"] and "저장 · " in save["history"], save
+    assert save["from"] == "i2" and save["shown"] == 3 and "시안 3 · " in save["history"] and "저장 · " in save["history"], save
     assert save["history"].index('data-v="3"') < save["history"].index('data-v="2"') < save["history"].index('data-v="1"'), save
     assert out["pressed"] == 1, out
     assert out["reverted"] == {"shown": 0, "selected": True} and out["reopened"] == 1, out
@@ -1553,7 +1553,7 @@ def test_the_history_tab_lists_the_items_works_beside_the_motions():
     rows = re.findall(r'<li class="history-work" data-work="(\d)">(.*?)</ol></li>', both["html"], re.S)
     assert len(rows) == 2 and "백아이템 · backitem004" in rows[0][1] and "불꽃" in rows[1][1], both["html"]  # (the item's newer)
     item = rows[0][1]
-    assert '<span class="create-tag" title="아이템 모션 작업입니다">아이템</span>' in item and "v1~v3" in item, item
+    assert '<span class="create-tag" title="아이템 움직임 작업입니다">아이템</span>' in item and "시안 3개" in item, item
     assert '<span class="history-saved">저장됨</span>' in item and "날개를 &lt;b&gt;크게&lt;/b&gt;" in item and "<b>크게" not in item, item
     assert both["status"] == "" and both["kept"] == "최근 시안 50개까지 남습니다 · 아이템 버전 50개까지", both
     failed = out["itemsFailed"]

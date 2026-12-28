@@ -244,7 +244,7 @@ def test_the_refusal_is_the_text_build_release_says(server, monkeypatch):
 def test_release_runs_and_writes_a_folder(server, first_release, outfit_items, catalog):
     job = first_release
     assert job["state"] == "done", job
-    assert job["action"] == "release" and job["label"] == "Lottie 릴리즈: 1개 모션"
+    assert job["action"] == "release" and job["label"] == "Lottie 내보내기: 1개 모션"
     result = job["result"]
     assert RELEASE_PATH.fullmatch(result["path"]) and FOLDER.fullmatch(result["folder"]), result
     assert result["path"] == f"{result['folder']}/lottie-release"

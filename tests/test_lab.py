@@ -32,3 +32,10 @@ def test_the_poses_are_within_the_joints_rules():
         assert upper == 0 and joint_rules.clean_arm(side, fore) == fore
     for side, thigh, shin in pairs(poses(PAGES["page"], "RIG_LEGS")):
         assert joint_rules.clean_leg(side, thigh, shin) == (thigh, shin)
+
+
+def test_the_studio_and_the_rigging_page_call_a_pose_the_same():
+    """main.js and pose_rig_lab/page.html each hold POSE_LABEL: every one of the designer's 동작NN, named alike."""
+    read = lambda path: dict(re.findall(r'(동작\d\d): "([^"]+)"', re.search(r"const POSE_LABEL = \{(.*?)\};", (ROOT / path).read_text()).group(1)))  # noqa: E731
+    names = read("catalog/studio/main.js")
+    assert names == read("tools/pose_rig_lab/page.html") and list(names) == [f"동작0{n}" for n in range(1, 7)]

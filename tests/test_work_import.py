@@ -419,9 +419,9 @@ def test_the_work_menu_exports_lists_and_imports_in_the_page(tmp_path, monkeypat
     assert got["shut"]["open"] is False
     d = got["dialog"]
     assert d["meta"].startswith("work-2026-12-07_01.zip · 만든 때 2026-12-07 10:00"), d["meta"]
-    assert "카탈로그 버전이 달라 아이템 모션 설정은 가져오지 않습니다" in d["warn"], d["warn"]
+    assert "카탈로그 버전이 달라 아이템 움직임 설정은 가져오지 않습니다" in d["warn"], d["warn"]
     assert d["groups"] == [
-        {"group": "accessory", "title": "악세사리·바디템 모션 설정", "counts": "가져올 수 없음 1", "takes": []},
+        {"group": "accessory", "title": "악세사리·바디템 움직임 설정", "counts": "가져올 수 없음 1", "takes": []},
         {"group": "type", "title": "스페셜 아이템 모션 타입", "counts": "내 것과 다름 1", "takes": ["type/spitem001"]},
         {"group": "motion", "title": "내가 만든 모션", "counts": "새로 추가 2 · 이름이 겹쳐 사본으로 추가 1", "takes": []},
         {"group": "set", "title": "세트", "counts": "새로 추가 1 · 이름이 겹쳐 사본으로 추가 1", "takes": []}], d["groups"]

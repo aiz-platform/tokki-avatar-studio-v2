@@ -102,7 +102,7 @@
     const slots = Object.values(master.slots);
     const items = slots.reduce((n, s) => n + (isObject(s) && Array.isArray(s.items) ? s.items.length : 0), 0);
     if (!confirm(`${master.version}을 불러옵니다 · 슬롯 ${slots.length}개 · 아이템 ${items}개\n` +
-                 "에셋을 내려받고, 지금 버전의 아이템 모션 설정을 복사해 시작합니다")) return;
+                 "에셋을 내려받고, 지금 버전의 아이템 움직임 설정을 복사해 시작합니다")) return;
     catalogBusy = true;
     let name = null;
     try {

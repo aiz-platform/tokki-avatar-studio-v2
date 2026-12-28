@@ -114,7 +114,7 @@ def test_the_card_edits_a_piece_puts_an_svg_in_its_place_and_saves_it(server, tm
     assert shown["title"] == "top/top001 · 위팔 L · 어깨", shown  # (piece 0: the torso's shoulder gone with the left arm)
     # under it, what the piece is, what moves it, and the motions and poses that turn the left upper arm
     assert "어깨 부분" in shown["about"] and "왼쪽 위팔" in shown["about"] and "움직이는 모션" in shown["about"], shown
-    assert "만세" in shown["about"] or "동작01" in shown["about"], shown
+    assert "만세" in shown["about"] or "한 다리 들기" in shown["about"], shown
     assert got["changedByDrag"] and got["marked"].endswith("*") and got["saveOn"] and got["undone"], got
     assert "선" in got["warn"], got  # (the line left out, said)
     # (the shoulder is the torso's recolorable face: the rect painted its color keeps its data-color)
@@ -186,7 +186,7 @@ def test_the_page_plays_as_the_studios_rig_tab():
     got = json.loads(done.stdout)
     assert got["errors"] == [], got
     out = got["out"]
-    assert out["top"]["labels"] == ["아바타", "일체형", "상의", "하의", "신발", "양말", "자세"] and len(set(out["top"]["heights"])) == 1, out
+    assert out["top"]["labels"] == ["아바타", "셋업", "상의", "하의", "신발", "양말", "포즈"] and len(set(out["top"]["heights"])) == 1, out
     assert out["start"]["dis"] and out["start"]["btn"] == "▶", out
     assert out["back"] == "rgb(97, 97, 97)", out  # (the box filled with the drawing's backdrop: no white in its rounding)
     assert out["playing"]["btn"] == "❚❚" and int(out["playing"]["max"]) > 0 and int(out["playing"]["v"]) > 0, out
@@ -364,7 +364,7 @@ def test_the_worn_top_fits_the_bottom():
     assert c["shoes"] == {"n": 25, "over": True, "gone": True, "under": 2, "ankle": [], "back": True}, c["shoes"]
     assert c["socks"] == {"n": 27, "none": True, "long": 2, "knee": [True, True, True], "short": True, "back": True, "uneven": ["", "R", "LR"], "alone": [False, True, False, False], "under": True, "toes": ["#FEFFEC", "#F39F8D"],
                           "worn": [["none", "socks/socks003"], ["shoes/shoes001", "socks/socks003"], ["", ""]]}, c["socks"]
-    assert c["setup"] == {"on": ["top/setup045", "bottom/setup045", "shoes/setup045", "socks/setup045"], "listed": [0, 0, 0, 0], "grid": [["일체형", ["top/setup045", "bottom/setup045", "shoes/setup045", "socks/setup045"], True]], "alone": "", "off": ["", "", "", ""],
+    assert c["setup"] == {"on": ["top/setup045", "bottom/setup045", "shoes/setup045", "socks/setup045"], "listed": [0, 0, 0, 0], "grid": [["셋업", ["top/setup045", "bottom/setup045", "shoes/setup045", "socks/setup045"], True]], "alone": "", "off": ["", "", "", ""],
                           "worn": [["setup028", "top/setup028", "bottom/setup028", "shoes/setup028", "socks/setup028", 0], ["", "", "", "", "", 1]], "special": [True, False, "", False], "belly": [["torso", 2], ["torso", 0]]}, c["setup"]
     assert c["dress"] == {"long": [0, 0, -70], "posed": [4, 1.5, -30.2], "hips": ["orig", "orig", "half", "half"], "short": [0, 0, -64], "lifts": [3.4, 14.1], "jump": 3.2, "floor": [True] * 3}, c["dress"]  # (3.4: the skirt down over the feet, LONG_DIP; 3.2: the dance, its lifted leg down before it goes out; floor: they stay on it)
     assert c["belt"]["n"] > 2000 and not c["belt"]["bad"], c["belt"]
@@ -408,12 +408,12 @@ def test_the_worn_top_fits_the_bottom():
     assert c["groups"] == ["상의", "색", "길이", "밑단 폭", "치마와 입을 때", "하의", "엉덩이 폭"], c
     assert c["noTop"] == {"note": "", "off": True}, c
     pose = got["pose"]
-    assert pose["menu"] == ["자세", "모션", "얼굴", "관절 허용 범위", "관절 어긋남", "업데이트 필요"], pose  # (no 관절 각도, no 뼈대; 의상 조정 and 조각 수정: an outfit's own page)
+    assert pose["menu"] == ["포즈", "모션", "얼굴", "관절 허용 범위", "관절 어긋남", "업데이트 필요"], pose  # (no 관절 각도, no 뼈대; 의상 조정 and 조각 수정: an outfit's own page)
     assert pose["groups"] == ["움직임", "공통 규칙", "점검·적용"], pose
     assert pose["inPose"] and pose["shown"] and pose["set"], pose
     v = got["view"]
     assert v["closed"] and v["open"] == {"shown": True, "inFrame": True, "beside": True, "inRigPane": 0,
-                                         "labels": ["뼈대·관절 표시", "원본 자세 겹쳐 보기", "관절 오프셋 포함"]}, v
+                                         "labels": ["뼈대·관절 표시", "원본 포즈 겹쳐 보기", "관절 오프셋 포함"]}, v
     assert v["bones"] == {"drawn": True, "on": True, "stillOpen": True} and v["escClosed"] and v["outsideClosed"] and v["offAgain"], v
     assert got["gaps"]["red"] > 0 and "빨간 숫자는 2px 넘게" in got["gaps"]["note"] and "오프셋" in got["gaps"]["note"], got["gaps"]
 

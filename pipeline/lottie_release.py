@@ -43,7 +43,7 @@ ROOT = Path(__file__).resolve().parent.parent
 RELEASE_FORMAT = 1  # the format of release.json (the list the service reads)
 
 BLOCKED_ARM_FRONT = "몸 앞으로 오는 팔"
-UNSUPPORTED_USER_MOTION = "디자이너가 만든 모션은 아직 릴리즈할 수 없습니다"
+UNSUPPORTED_USER_MOTION = "디자이너가 만든 모션은 아직 모든 아이템으로 내보낼 수 없습니다"
 
 ARM_FRONT_TRACK_NAMES = frozenset(n for names in motion_defs.ARM_FRONT_TRACKS.values() for n in names)
 USER_MOTION_PREFIX = "u_"  # user_motions.py: the name of a motion a designer made
@@ -90,7 +90,7 @@ def refusal(names, verdict):
     refused = {r["motion"]: r["reason"] for r in verdict["blocked"] + verdict["unsupported"]}
     if not refused:
         return None
-    return "릴리즈할 수 없는 모션이 있습니다:\n" + "\n".join(f"{n}: {refused[n]}" for n in names if n in refused)
+    return "내보낼 수 없는 모션이 있습니다:\n" + "\n".join(f"{n}: {refused[n]}" for n in names if n in refused)
 
 
 # ---------------------------------------------------------------- the parts of an item
@@ -426,11 +426,11 @@ def _check_arm_copies(catalog, slot, item, motion, parts):
         if p.layer_key in ARM_COPY_KEYS and p.band != catalog.bands.get(p.layer_key):
             raise ReleaseMismatch(
                 f"모션 {motion}, 아이템 {slot}/{item}: {p.layer_key} 파츠가 카탈로그의 위치({catalog.bands.get(p.layer_key)})가 "
-                f"아닌 {p.band:g}에 있습니다. 몸 앞으로 오는 팔의 사본으로 보입니다. 모션 판정과 조각이 어긋나서 릴리즈를 멈춥니다")
+                f"아닌 {p.band:g}에 있습니다. 몸 앞으로 오는 팔의 사본으로 보입니다. 모션 판정과 조각이 어긋나서 내보내기를 멈춥니다")
 
 
 def _cannot_write(path, err):
-    return ValueError(f"릴리즈 폴더에 쓸 수 없습니다: {path} ({err.strerror or err})")
+    return ValueError(f"내보내기 폴더에 쓸 수 없습니다: {path} ({err.strerror or err})")
 
 
 # ---------------------------------------------------------------- the page in the folder
@@ -582,7 +582,7 @@ def build_release(catalog, motions, out_dir, *, items=None, marks=None, progress
     [{"slot", "item", "reason"}], "failed": [...]}."""
     names = list(dict.fromkeys(motions))
     if not names:
-        raise ValueError("릴리즈할 모션을 고르세요")
+        raise ValueError("내보낼 모션을 고르세요")
     refused = refusal(names, check_motions(names))
     if refused:
         raise ValueError(refused)
@@ -595,7 +595,7 @@ def build_release(catalog, motions, out_dir, *, items=None, marks=None, progress
     except OSError as err:
         raise _cannot_write(out_dir, err) from err
     if has_list:
-        raise ValueError(f"이 폴더에는 이미 릴리즈 목록(release.json)이 있습니다. 새 폴더에 만드세요: {out_dir}")
+        raise ValueError(f"이 폴더에는 이미 내보낸 목록(release.json)이 있습니다. 새 폴더에 만드세요: {out_dir}")
     gone = [str(src) for src in PAGE_SOURCES.values() if not src.is_file()]
     if gone:
         raise ValueError(f"보기 페이지의 파일을 찾을 수 없습니다: {', '.join(gone)}")

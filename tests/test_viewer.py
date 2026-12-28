@@ -215,7 +215,7 @@ def test_an_items_plan_card_is_used_in_chrome(store, tmp_path):  # noqa: F811
     assert out["errors"] == [], out["errors"]
     # (the grid: the filter at the row's right end, 「움직임」 on the item worn; an outfit's grid has neither)
     assert out["hairWorn"] == "hair017", out["hairWorn"]
-    assert out["hairList"] == {"badges": {"hair017": "모션", "hair005": None}, "filter": ["전체*", "모션 있음", "모션 없음"],
+    assert out["hairList"] == {"badges": {"hair017": "움직임", "hair005": None}, "filter": ["전체*", "움직임 있음", "움직임 없음"],
                                "opens": ["hair017:움직임"], "right": True}, out["hairList"]
     assert out["hairStill"] == ["hair005"] and out["outfit"] == {"filter": [], "row": False}, out
     assert out["bodyOpens"] == ["backitem004:움직임"], out["bodyOpens"]
@@ -247,18 +247,18 @@ def test_an_items_plan_card_is_used_in_chrome(store, tmp_path):  # noqa: F811
     # filtered by the 신규 button (shown only when something is new, 전체 when nothing is left), an item to realign
     # 다시 맞춰야 함 (the reason in the badge's title, and in its editor)
     reason = "그림이 바뀌었습니다. 움직임을 확인해 주세요"
-    assert out["catalogNone"] == {"cells": 0, "filter": ["전체*", "모션 있음", "모션 없음"]}, out["catalogNone"]
+    assert out["catalogNone"] == {"cells": 0, "filter": ["전체*", "움직임 있음", "움직임 없음"]}, out["catalogNone"]
     listed = out["catalogList"]
     assert listed["news"] == [f"{listed['first']}:신규"], listed
     assert listed["realigns"] == [f"backitem004:다시 맞춰야 함:{reason}"], listed
-    assert listed["filter"] == ["전체*", "모션 있음", "모션 없음", "신규"], listed
-    assert out["catalogFilter"] == {"cells": [listed["first"]], "filter": ["전체", "모션 있음", "모션 없음", "신규*"]}, out["catalogFilter"]
-    assert out["catalogGone"] == {"cells": listed["all"], "filter": ["전체*", "모션 있음", "모션 없음"]}, out["catalogGone"]
+    assert listed["filter"] == ["전체*", "움직임 있음", "움직임 없음", "신규"], listed
+    assert out["catalogFilter"] == {"cells": [listed["first"]], "filter": ["전체", "움직임 있음", "움직임 없음", "신규*"]}, out["catalogFilter"]
+    assert out["catalogGone"] == {"cells": listed["all"], "filter": ["전체*", "움직임 있음", "움직임 없음"]}, out["catalogGone"]
     assert out["catalogBack"] == out["catalogNone"], out["catalogBack"]
     # while the editor's preview is made: the item's still alone (its layers, the canvas scaled up to its area), the ring
     assert out["making"] == {"ring": True, "layers": 1, "bigger": True}, out["making"]  # (its one layer, not the avatar's)
     # a hair that bends has the 「모션」 badge an accessory that moves has, in 편집 and in 헤어; one too short to bend none
-    assert out["editBadges"] == {"hair017": "모션", "hair005": None}, out["editBadges"]
+    assert out["editBadges"] == {"hair017": "움직임", "hair005": None}, out["editBadges"]
     assert out["versions"] == {"top001": "v2", "top002": "v2", "bottom002": "v2", "bottom012": "v2"}, out["versions"]  # (every top and bottom)
     assert out["hairPrice"]["hair017"] not in ("v1", "v2", None), out["hairPrice"]
     # 헤어: its editor on the avatar with a motion to preview it in, what it does and why it is to realign
@@ -286,7 +286,7 @@ def every_tab_opens(server):
     shown = json.loads(out)
     assert shown["errors"] == []
     assert shown["modes"] == ["edit", "saved", "motion", "history", "acting", "lab", "check", "package", "rig"]
-    assert shown["menus"] == [["아이템", "edit"], ["모션", "motion"], ["연기", "acting"], ["출시", "lab"], ["리깅", "rig"]], shown["menus"]
+    assert shown["menus"] == [["아이템", "edit"], ["모션", "motion"], ["연기", "acting"], ["검수·출시", "lab"], ["리깅", "rig"]], shown["menus"]
     assert shown["again"] == "saved" and all(shown["notes"].values()), shown  # (a menu opens its tab used last; a line for each tab)
     assert all(panels == [f"panel-{m}"] for m, panels in shown["tabs"].items()), shown["tabs"]
     # 연기: one tab, 대본 (the acting) or 대화 (the chat) picked on top; the one used last opened again
@@ -332,7 +332,7 @@ def every_tab_opens(server):
 
 def test_the_app_page_leaves_out_the_tabs_and_the_check_button_of_the_features_the_app_lacks(store, tmp_path):  # noqa: F811
     """The server run with AVATAR_APP=1 (the Mac app) tells the page so (app-mode.js): no 연기 group, no 액팅 among
-    the 점검 tab's checks, no 점검 button in the 아바타 tab nor a badge on its cards (태깅 stays: it needs no Node); setMode sends a left-out tab to 편집; no request of the
+    the 점검 tab's checks, no 점검 button in the 아바타 tab nor a badge on its cards (릴리즈 표시 stays: it needs no Node); setMode sends a left-out tab to 편집; no request of the
     page is answered 404 (tests/viewer_app_mode.js). The studio without the variable keeps every tab (the test of every
     tab's, above)."""
     (tmp_path / "drafts").mkdir()
@@ -347,8 +347,8 @@ def test_the_app_page_leaves_out_the_tabs_and_the_check_button_of_the_features_t
     assert out["errors"] == [] and out["notFound"] == [], out
     assert out["app"] == {"version": "20261124-abc1234"}, out["app"]
     assert out["modes"] == ["edit", "saved", "motion", "history", "lab", "check", "package", "rig"], out["modes"]
-    # (no 「연기」; 「출시」's 릴리즈 with its 엔진 빌드 hidden; 리깅's 파츠 v2 (the 리깅 테스트) is in the app)
-    assert out["groups"] == ["아이템", "모션", "출시", "리깅"], out["groups"]
+    # (no 「연기」; 「검수·출시」's 릴리즈 with its 엔진 빌드 hidden; 리깅's 파츠 v2 (the 리깅 테스트) is in the app)
+    assert out["groups"] == ["아이템", "모션", "검수·출시", "리깅"], out["groups"]
     assert all(panels == [f"panel-{m}"] for m, panels in out["tabs"].items()), out["tabs"]
     assert out["sent"] == {m: ["edit", ["panel-edit"], ["edit"]] for m in ("acting", "chat")}, out["sent"]
     flow = out["poses"].pop("flow")  # (a piece saved: no check after it, which needs Chrome)
@@ -441,7 +441,7 @@ def test_a_studio_without_a_catalog_loads_one_from_a_file(tmp_path):
     assert got["errors"] == [], got
     assert got["noCatalog"] == "카탈로그 없음" and got["button"] == "카탈로그 불러오기", got
     assert "studio/catalogs.js" in got["scripts"] and not set(STUDIO_SCRIPTS) & set(got["scripts"]), got["scripts"]
-    loads = "\n에셋을 내려받고, 지금 버전의 아이템 모션 설정을 복사해 시작합니다"
+    loads = "\n에셋을 내려받고, 지금 버전의 아이템 움직임 설정을 복사해 시작합니다"
     # (a catalog loaded asks before switching to it, except from the 「카탈로그 없음」 screen where there is nothing to
     # compare with and no 카탈로그 ▾ to switch from later: the first load is switched to at once; the second has hair001
     # taken out by its download, which counts as 삭제, and the first version has no fragments to carry)
@@ -559,7 +559,7 @@ def test_the_motion_tab_bar_edits_trashes_and_makes_a_motion(store, tmp_path, mo
     assert got["errors"] == [], got
     assert got["gone"] == {"importButton": False, "importFile": False, "userActs": 0, "sequence": False, "manage": False,
                            "export": False}, got["gone"]
-    assert got["row"] == ["내보내기", "태깅", "휴지통 (0)"], got["row"]  # (the row after the filters)
+    assert got["row"] == ["내보내기", "릴리즈 표시", "휴지통 (0)"], got["row"]  # (the row after the filters)
     assert got["trashButtonFirst"] == "휴지통 (0)", got
     # the picked motion from the start is idle; the bar sticks to the panel's bottom
     start = got["noneYet"]
@@ -593,14 +593,14 @@ def test_the_motion_tab_bar_edits_trashes_and_makes_a_motion(store, tmp_path, mo
     assert idle["rigMotion"] == "idle" and idle["gen"]["text"] == "다시 생성" and not idle["gen"]["disabled"], idle
     assert idle["trash"]["disabled"] and idle["trash"]["title"] == "기본 모션은 지울 수 없습니다", idle
     assert got["editIdle"] == {"mode": "create", "base": "idle"}, got["editIdle"]
-    # 태깅: a designer motion made is 테스트, a code motion 릴리즈; marked 릴리즈 and back from the 태깅 bar
+    # 릴리즈 표시: a designer motion made is 테스트, a code motion 릴리즈; marked 릴리즈 and back from the 릴리즈 표시 bar
     assert got["stageBefore"] == {"mine": "stage test", "idle": "stage release"}, got["stageBefore"]
     # (its box: the title, what the two marks mean and 닫기 on the first line; the button keeps its words, pressed)
-    assert got["manageBar"] == {"shown": True, "buttons": ["닫기", "테스트", "릴리즈"], "actions": False, "manage": "태깅",
+    assert got["manageBar"] == {"shown": True, "buttons": ["닫기", "테스트", "릴리즈"], "actions": False, "manage": "릴리즈 표시",
                                "pressed": "true",
-                               "head": ["태깅", "릴리즈: 서비스(엔진 패키지 · 릴리즈 탭)에 들어갑니다 · 테스트: 서비스에 들어가지 않습니다"],
+                               "head": ["릴리즈 표시", "릴리즈: 서비스(엔진 패키지 · 「검수·출시」의 「내보내기」 탭)에 들어갑니다 · 테스트: 서비스에 들어가지 않습니다"],
                                "count": "카드를 눌러 고릅니다"}, got
-    # one box at a time: 휴지통 closes 태깅, 태깅 closes 휴지통; the 휴지통's first line as theirs
+    # one box at a time: 휴지통 closes 릴리즈 표시, 릴리즈 표시 closes 휴지통; the 휴지통's first line as theirs
     assert got["trashOverTag"] == {"edit": False, "trash": True, "pressed": ["btn-trash"]}, got["trashOverTag"]
     assert got["trashHead"] == "휴지통", got["trashHead"]
     assert got["tagOverTrash"] == {"edit": True, "trash": False, "pressed": ["btn-manage-motions"]}, got["tagOverTrash"]
@@ -823,12 +823,12 @@ def test_the_rig_tab_puts_a_pose_together(server, tmp_path, face):
     assert pieces["two"] == "다시 생성 (아이템 2개)" and pieces["going"] == "생성 중… (1/2)", pieces
     assert sorted(pieces["jobs"]) == sorted([[[pieces["key"]], [pieces["name"]]], [[pieces["key2"]], [pieces["name2"]]]]), pieces
     assert "낡은 조각이 남았습니다" in pieces["left"], pieces
-    assert menu["labels"] == ["아바타", "자세"] and len(set(menu["heights"])) == 1, menu
+    assert menu["labels"] == ["아바타", "포즈"] and len(set(menu["heights"])) == 1, menu
     assert menu["outfit"].startswith("입은 옷") and "프리뷰에 보이는 옷만" in menu["outfit"], menu
     clothes = {k: v for k, v in SELECTIONS[face].items() if k in ("setup", "top", "bottom", "shoes", "socks", "spitem")}
     worn = {f"{k}/{v}" for k, v in clothes.items()}
     assert worn <= set(menu["worn"]) and set(menu["rows"]) == worn, menu  # (the inner wear on the package, not a row)
-    # 아바타 기본 의상: 편집's clothes off (the inner top and bottom, nothing else), its hair kept; off, as 편집 has them
+    # 아바타 맨몸: 편집's clothes off (the inner top and bottom, nothing else), its hair kept; off, as 편집 has them
     bare = shown["bare"]
     assert bare["on"] == {"top": "top_inner", "bottom": "bottom_inner", "setup": None, "shoes": None, "socks": None,
                           "hair": bare["before"]["hair"]}, bare

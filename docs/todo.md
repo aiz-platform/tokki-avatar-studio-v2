@@ -23,7 +23,7 @@
 
 - 리깅의 아바타 「편집 조합」 버튼을 드롭다운으로 바꾼다.
 - 드롭다운을 열면 지금 조합(편집에서 만든 아바타)과 세트의 조합들을 목록으로 보이고, 하나를 골라 리깅에 입혀 볼 수 있게 한다.
-- 화면: 리깅 탭(`catalog/viewer.html`의 아바타 [편집 조합 | 기본 의상], `catalog/studio/rig.js`의 `rigSelection`)과
+- 화면: 리깅 탭(`catalog/viewer.html`의 아바타 [지금 아바타 | 맨몸], `catalog/studio/rig.js`의 `rigSelection`)과
   리깅 테스트(`tools/pose_rig_lab/page.html`의 같은 버튼). 두 화면이 같은 동작을 하도록 함께 고친다.
 
 ## 4. 반바지의 동작04: 바지 윗부분이 휘어 보임 (2026-12-17)

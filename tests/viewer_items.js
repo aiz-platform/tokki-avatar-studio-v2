@@ -75,7 +75,7 @@ const openTab = require('./open_tab');
       b.textContent + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')));
     // the hair worn has 「움직임」, no other; the filter at the row's right end; an outfit's grid has neither
     out.hairList = { badges: await badges('#grid', ['hair017', 'hair005']), filter: await filterState(), opens: await opens(), right: await filterAtRight() };
-    await press('items-filter', '모션 없음');
+    await press('items-filter', '움직임 없음');
     out.hairStill = await page.evaluate(() => [...document.querySelectorAll('#grid .name')].map((n) => n.textContent)
       .filter((n) => ['hair017', 'hair005', '없음'].includes(n)));
     await press('items-filter', '전체');
