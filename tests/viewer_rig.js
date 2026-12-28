@@ -122,39 +122,42 @@ const openTab = require('./open_tab');
     menu.outfit = await page.$eval('#rig-pane', (e) => e.textContent);
     menu.worn = await page.evaluate(() => (window.studioRigEngine.pkg.worn || []).map((w) => `${w.slot}/${w.item}`));
     menu.rows = await page.$$eval('#rig-pane [data-worn]', (rs) => rs.map((r) => r.dataset.worn));
-    // 반영: the three things a save can leave to be made again, each said done or to do
-    await page.click('#rig-nav button[data-tab="reflect"]');
-    await page.waitForFunction(() => document.querySelectorAll('#rig-reflect .rig-reflect-row').length === 3, { timeout: 30000 });
-    menu.reflect = await page.$$eval('#rig-reflect .rig-reflect-row b', (bs) => bs.map((b) => b.textContent.slice(2)));
-    // 모션 조각 counts the pieces made and out of date only: one made with an older motion (its hash put back here), and a
-    // motion never made left to the motion tab
-    menu.pieces = await page.evaluate(async () => {
-      const row = () => document.querySelector('#rig-reflect .rig-reflect-row');
-      const fresh = { ok: row().classList.contains('ok'), text: row().textContent };
-      const made = Object.entries(manifest.items).filter(([k, x]) => !k.startsWith('base/') && (x.ready || []).length >= 2);
-      const [key, e] = made[0], name = e.ready[0], saved = e.motions[name].motionHash, ready = e.ready;
-      e.motions[name].motionHash = 'old'; e.ready = ready.filter((n) => n !== name);
+    // 반영하기: nothing to do, no strip. It counts the pieces made and out of date only (one made with an older motion: its
+    // hash put back here; a motion never made is the motion tab's), and the 리깅 테스트's page. One press makes all of it: a
+    // job for each list of motions (the jobs, the check and the build stood in for here), then the page; what is left is said
+    menu.reflect = await page.evaluate(async () => {
+      const at = () => ({ shown: !document.getElementById('rig-reflect').hidden, text: document.getElementById('rig-reflect-text').textContent,
+        about: document.getElementById('rig-reflect').title, button: !document.getElementById('btn-rig-reflect').hidden && !document.getElementById('btn-rig-reflect').disabled });
+      const until = async (done) => { for (let k = 0; k < 100 && !done(); k++) await new Promise((r) => setTimeout(r, 50)); };
+      const press = async () => { document.getElementById('btn-rig-reflect').click(); await until(() => !rigReflectRun); await until(() => !at().text.includes('중…')); return at(); };
       await renderRigReflect();
-      const out = { key, name, fresh, stale: { ok: row().classList.contains('ok'), text: row().textContent,
-                    button: document.getElementById('btn-reflect-gen')?.textContent.trim() } };
-      // a second item out of date in another motion: one press makes both, a job each (the job here stood in for: the
-      // pieces stay out of date, so the run ends once each group was tried, and says some are left)
-      const [key2, e2] = made[1], name2 = e2.ready[1], saved2 = e2.motions[name2].motionHash, ready2 = e2.ready;
-      e2.motions[name2].motionHash = 'old'; e2.ready = ready2.filter((n) => n !== name2);
-      const jobs = [], real = window.startJob;
-      window.startJob = (job) => { jobs.push(job); };
-      await renderRigReflect();
-      out.two = document.getElementById('btn-reflect-gen').textContent.trim();
-      document.getElementById('btn-reflect-gen').click();
-      await new Promise((r) => setTimeout(r, 300));
-      out.going = document.getElementById('btn-reflect-gen').textContent.trim();
-      await renderRigReflect();  // (the first job done)
-      await renderRigReflect();  // (the second)
-      out.jobs = jobs.map((j) => [j.items.map((i) => i.join('/')), j.motions]);
-      out.left = row().textContent;
-      window.startJob = real;
-      e.motions[name].motionHash = saved; e.ready = ready; e2.motions[name2].motionHash = saved2; e2.ready = ready2;
-      out.key2 = key2; out.name2 = name2;
+      const out = { fresh: at() }, realJob = window.startJob, realFetch = window.fetchJson;
+      const made = Object.entries(manifest.items).filter(([k, x]) => !k.startsWith('base/') && (x.ready || []).length >= 2).slice(0, 2);
+      const old = made.map(([key, e], i) => { const name = e.ready[i], ready = e.ready; e.ready = ready.filter((n) => n !== name); return { key, name, back: () => { e.ready = ready; } }; });
+      out.old = old.map(({ key, name }) => [[key], [name]]);
+      let stale = ['hips.json'], fails = true, fixes = false;
+      const jobs = [];
+      window.startJob = async (job) => {
+        jobs.push([job.items.map((i) => i.join('/')), job.motions, rigReflectRun, at().button]);
+        if (fixes) old.forEach((o) => o.back());
+      };
+      window.fetchJson = async (url, opts) => {
+        if (url === 'api/rig/reflect') return { engine: { checked: true, changed: ['x.py'] }, rigTest: { stale } };
+        if (url !== 'api/rig-test/build') return realFetch(url, opts);
+        out.pageStep = rigReflectRun;
+        if (fails) throw new Error('고장');
+        return { stale: (stale = []) };
+      };
+      await renderRigReflect(); out.stale = at();
+      window.AVATAR_APP = true; document.getElementById('rig-reflect').hidden = true;  // (the app: never shown)
+      await renderRigReflect(); out.app = at().shown; window.AVATAR_APP = false;
+      out.failed = await press(); out.jobs = jobs.splice(0);
+      fixes = true; fails = false;
+      await press(); out.done = at().shown;
+      window.startJob = async () => '서버가 거절함'; made[0][1].ready = made[0][1].ready.slice(1);
+      await renderRigReflect(); out.refused = (await press()).text;
+      old[0].back(); window.startJob = realJob; window.fetchJson = realFetch;
+      rigReflectFailed = ''; await renderRigReflect(); out.after = at().shown;
       return out;
     });
     // 아바타 기본 의상: the engine prepared again with 편집's clothes off; off again, as 편집 has them

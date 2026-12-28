@@ -88,7 +88,7 @@ API (JSON)
                               each top's own 길이 · 밑단 폭 (tools/pose_rig_lab/top_fits.json); a top not in it: as drawn
   PUT  /api/rig-test/top-fits {"item": "top/<id>", "fit": as above ("": as drawn)} -> written there (none:
                               back to as drawn), all of them back; another site's page: 403
-  GET  /api/rig/reflect       {"engine": {"checked", "changed": [file]}, "rigTest": {"stale": [file]}}: the 리깅 tab's 반영:
+  GET  /api/rig/reflect       {"engine": {"checked", "changed": [file]}, "rigTest": {"stale": [file]}}: the 리깅 tab's 반영하기, 엔진 빌드:
                               the sources the engine's references were made from that changed since (engine/fixtures/
                               out/sources.json's hashes), and the files saved on the 리깅 테스트 that its page has not got
   POST /api/rig-test/build    {} -> {"stale": []}: the 리깅 테스트's page made again (build.py --page-only); the app: 404
@@ -4933,7 +4933,7 @@ def save_item_rules_v2(body):
     return saved
 
 
-# 반영 (the 리깅 tab): what is to be made again after a save. The engine's references note each source's hash (sources.json:
+# 반영하기 (the 리깅 tab) and 엔진 빌드's note: what is to be made again after a save. The engine's references note each source's hash (sources.json:
 # every module and data file they were made from); the 리깅 테스트's page holds each saved file's text as it was built
 ENGINE_SOURCES = ROOT / "engine" / "fixtures" / "out" / "sources.json"
 RIG_TEST_PAGE = ROOT / "catalog" / "rig_test" / "index.html"

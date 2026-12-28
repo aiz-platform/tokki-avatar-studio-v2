@@ -818,19 +818,20 @@ def test_the_rig_tab_puts_a_pose_together(server, tmp_path, face):
     assert "전구" in steps["bulb"]["summary"]  # held by the engine (▶ 재생 plays it)
     assert {"오른팔 팔꿈치 140°", "손 위 하트"} <= set(steps["arms"]["summary"])
     # no Mix, a 각도 룰 tab: a preview of the elbow's range, the arm kept within it, the rules now back with a press
-    assert "feel" not in shown["tabs"] and shown["tabs"][-3:] == ["rules", "outfit", "reflect"]
+    assert "feel" not in shown["tabs"] and shown["tabs"][-2:] == ["rules", "outfit"]
     # the menu in the work's order, the 리깅 테스트's groups: 팔·손 first, the face folded; ③ 입은 옷, the clothes shown
     menu = shown["menu"]
-    assert menu["groups"] == ["움직임", "공통 규칙", "세부 조정", "점검·적용"] and menu["pressed"] == "arms" and menu["faceHidden"], menu
-    assert menu["reflect"] == ["모션 조각", "엔진 기준 파일", "리깅 테스트 페이지"], menu
-    pieces = menu["pieces"]  # (the motions never made are no save's to make: the fixture's avatar has most of them unmade)
-    assert pieces["fresh"]["ok"] and "만든 적 없는 모션은 모션 탭에서" in pieces["fresh"]["text"], pieces
-    assert not pieces["stale"]["ok"] and pieces["key"] in pieces["stale"]["text"], pieces
-    assert pieces["stale"]["button"] == "다시 생성 (아이템 1개)", pieces
-    # two items out of date in different motions: one press, a job each in turn, then said what is left
-    assert pieces["two"] == "다시 생성 (아이템 2개)" and pieces["going"] == "생성 중… (1/2)", pieces
-    assert sorted(pieces["jobs"]) == sorted([[[pieces["key"]], [pieces["name"]]], [[pieces["key2"]], [pieces["name2"]]]]), pieces
-    assert "낡은 조각이 남았습니다" in pieces["left"], pieces
+    assert menu["groups"] == ["움직임", "공통 규칙", "세부 조정"] and menu["pressed"] == "arms" and menu["faceHidden"], menu
+    # 반영하기: no strip with nothing to do (the motions never made are no save's: the fixture's avatar has most of them
+    # unmade), nor in the app; two items out of date in different motions and the page: one press, a job each, then the page
+    r = menu["reflect"]
+    assert not r["fresh"]["shown"] and not r["app"], r
+    assert r["stale"] == {"shown": True, "text": "저장한 값이 아직 반영되지 않았습니다", "button": True,
+                          "about": "모션 조각이 낡은 아이템 2개 · 리깅 테스트 페이지"}, r
+    assert sorted(j[:2] for j in r["jobs"]) == sorted(r["old"]), r
+    assert [j[2:] for j in r["jobs"]] == [["반영하는 중… (1/3)", False], ["반영하는 중… (2/3)", False]] and r["pageStep"], r
+    assert r["failed"]["button"] and "낡은 조각이 남았습니다" in r["failed"]["text"] and "리깅 테스트 페이지: 고장" in r["failed"]["text"], r
+    assert not r["done"] and "서버가 거절함" in r["refused"] and not r["after"], r
     assert menu["labels"] == ["아바타", "포즈"] and len(set(menu["heights"])) == 1, menu
     assert menu["outfit"].startswith("입은 옷") and "프리뷰에 보이는 옷만" in menu["outfit"], menu
     clothes = {k: v for k, v in SELECTIONS[face].items() if k in ("setup", "top", "bottom", "shoes", "socks", "spitem")}

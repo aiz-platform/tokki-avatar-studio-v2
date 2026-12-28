@@ -8,14 +8,13 @@
   // change shows the pose held still at once (a held pose takes a few ms once rigged); ▶ 재생 plays rest → pose →
   // rest; turning on a mark or an effect plays it; 모션 plays one of the avatar's motions whole
   const RIG_TABS = [["look", "시선·머리"], ["eyes", "눈"], ["brows", "눈썹"], ["mouth", "입"], ["fx", "기호·효과"],
-                    ["arms", "팔·손"], ["legs", "다리"], ["body", "모션"], ["rules", "관절 허용 범위"], ["outfit", "입은 옷"], ["reflect", "업데이트 필요"]];
+                    ["arms", "팔·손"], ["legs", "다리"], ["body", "모션"], ["rules", "관절 허용 범위"], ["outfit", "입은 옷"]];
   // the menu in the order of the work, the same groups as the 리깅 테스트's (파츠 v2): ① move the avatar, ② the rules every
   // outfit takes, ③ the outfit's own; the face's tabs folded under 얼굴 in ①
   // a special item's motion type, as pipeline/motion_types.py TYPES names it (입은 옷)
   const RIG_TYPE_NAMES = { tub: "통형", animal: "동물형", cat: "고양이" };
   const RIG_FACE_TABS = ["look", "eyes", "brows", "mouth", "fx"];
-  const RIG_NAV = [["움직임", ["arms", "legs", "body"], RIG_FACE_TABS], ["공통 규칙", ["rules"]], ["세부 조정", ["outfit"]],
-                   ["점검·적용", ["reflect"]]];
+  const RIG_NAV = [["움직임", ["arms", "legs", "body"], RIG_FACE_TABS], ["공통 규칙", ["rules"]], ["세부 조정", ["outfit"]]];
   // shape tiles: [label, glyph, channels]; a tile sets its group's channels (the others of the group back to 0)
   const RIG_GROUPS = {
     eyes: { keys: ["eyes_wide", "eye_smile", "lid_heavy", "lid_flat", "lid_angry", "lid_sad", "lid_sulky", "wink", "blink",
@@ -452,8 +451,6 @@
           : `<p class="note">${rigBare ? "맨몸(속옷만)이라" : "입은 옷이 속옷뿐이라"} 옷마다 정한 값이 없습니다.</p>`}
           <p class="note">프리뷰에 보이는 옷만 나옵니다. 옷마다 값을 바꾸고 저장하는 것은 다음에 더합니다.</p>`;
       }
-      // ④ 반영: what a save leaves to be made again (filled by renderRigReflect: the server's check and the manifest)
-      case "reflect": return `<h3>업데이트 필요</h3><div id="rig-reflect"><p class="note">확인하는 중…</p></div>`;
       case "rules": {
         const r = rigRules, b = rigRulesBase;
         const rule = (k, label, hi) => rigSlider(`rule:${k}`, `${label} (저장된 값 ${b[k]})`, { lo: 0, hi, step: 1, value: r[k], deg: true });
@@ -507,7 +504,7 @@
   let rigFaceOpen = RIG_FACE_TABS.includes(rigTab);
   function renderRigNav() {
     renderRigLimits();
-    const shown = (t) => (t !== "brows" || rigFace.brows) && (t !== "reflect" || !window.AVATAR_APP);  // (반영: not the app's)
+    const shown = (t) => t !== "brows" || rigFace.brows;
     const tab = (t, cls) => `<button type="button" data-tab="${t}"${cls ? ` class="${cls}"` : ""}${cls && !rigFaceOpen ? " hidden" : ""} aria-pressed="${t === rigTab}">${
       esc(RIG_TABS.find(([k]) => k === t)[1])}</button>`;
     $("rig-nav").innerHTML = RIG_NAV.filter(([, tabs, face]) => face || tabs.some(shown)).map(([label, tabs, face]) => `<div class="rig-nav-group">${esc(label)}</div>` +
@@ -526,72 +523,69 @@
     Object.assign(rigState.face, face);
   }
   const toggleIn = (list, k) => (list.includes(k) ? list.filter((x) => x !== k) : [...list, k]);
-  // 반영: after a save (관절 허용 범위, a motion, the 리깅 테스트's files), what is to be made again: the items whose motions'
-  // pieces no longer match (the manifest: made with older motions or rules; 다시 생성), the engine's references (their
-  // sources changed: a developer runs engine/scripts/fixtures.sh and cargo test), the 리깅 테스트's page (its saved files
-  // not in it: 다시 만들기)
-  // 다시 생성 goes on by itself: a job a group, the next once the one before is done (renderRig draws this again then),
-  // each group once (one that failed stays listed, not tried again and again); null when not going
-  let rigReflectRun = null;
-  async function renderRigReflect() {
-    const box = $("rig-reflect");
-    if (!box) return;
-    let info;
-    try { info = await fetchJson("api/rig/reflect"); }
-    catch (e) { box.innerHTML = `<p class="note">확인하지 못했습니다: ${esc(e.message)}</p>`; return; }
-    if (!$("rig-reflect")) return;  // (another tab picked meanwhile)
-    // the pieces made once and out of date now (made with older motions, rules or settings: catalog_rig.is_current), each
-    // item with its motions; a motion an item never had is the motion tab's to make, not a save's
-    const now = manifest ? manifest.motionsNow || Object.keys(manifest.motions || {}) : [];
-    const stale = Object.entries(manifest?.items || {}).filter(([k, e]) => !k.startsWith("base/") && !e.error)
-      .map(([k, e]) => [k, now.filter((n) => e.motions?.[n] && !(e.ready || []).includes(n))]).filter(([, ms]) => ms.length);
-    // a job makes its motions for each of its items: the items whose list is alike go together, one group a job
+  // 반영하기: a strip over the tab while something saved (관절 허용 범위, a motion, the 리깅 테스트's files) is not in what was made
+  // of it: the items' motion pieces that no longer match (the manifest: made with older motions, rules or settings) and
+  // the 리깅 테스트's page (its saved files not in it). One press makes both again, saying how far; what could not be made
+  // stays said till the tab is left or the next press. Not in the app, nor when the server's check fails
+  let rigReflectRun = "", rigReflectFailed = "", rigReflectPage = [];  // (what the run is at, "" none; the page's files)
+  // the pieces made once and out of date now (catalog_rig.is_current), "motion,motion" -> its items: a job makes its
+  // motions for each of its items, so the items whose list is alike go together. A motion an item never had is the
+  // motion tab's to make, and an item that could not be made is not tried again and again
+  function rigReflectGroups() {
     const groups = new Map();
-    for (const [k, ms] of stale) { const key = ms.join(","); groups.set(key, [...(groups.get(key) || []), k]); }
-    const first = [...groups.entries()].sort((x, y) => y[1].length - x[1].length)
-      .find(([key]) => !rigReflectRun?.done.has(key));
-    if (rigReflectRun && !jobBusy()) {
-      if (first) { rigReflectRun.done.add(first[0]); rigReflectRun.step++; startJob({ items: first[1].map((k) => k.split("/")), motions: first[0].split(",") }); }
-      else rigReflectRun = null;
+    for (const [k, e] of Object.entries(manifest?.items || {})) {
+      if (k.startsWith("base/") || e.error) continue;
+      const old = rigMotionNames().filter((n) => e.motions?.[n] && !(e.ready || []).includes(n)).join(",");
+      if (old) groups.set(old, [...(groups.get(old) || []), k]);
     }
-    const busy = jobBusy();
-    const row = (title, ok, body) => `<div class="rig-reflect-row ${ok ? "ok" : "todo"}"><b>${ok ? "✓" : "●"} ${title}</b>${body}</div>`;
-    const names = (list) => list.slice(0, 8).map(esc).join(", ") + (list.length > 8 ? ` 외 ${list.length - 8}개` : "");
-    box.innerHTML =
-      row("모션 조각", !stale.length, stale.length
-        ? `<p class="note">만든 뒤 모션·관절 허용 범위·설정이 바뀌어 낡은 조각이 있는 아이템 ${stale.length}개:
-             ${names(stale.map(([k, ms]) => `${k} (${ms.length === now.length ? "모든 모션" : ms.map(motionLabel).join(", ")})`))}</p>
-           <button type="button" class="primary" id="btn-reflect-gen" ${jobBusy() || !first ? "disabled" : ""}>${rigReflectRun
-             ? `생성 중… (${rigReflectRun.step}/${rigReflectRun.total})` : jobBusy() ? "생성 중…" : `다시 생성 (아이템 ${stale.length}개)`}</button>
-           ${!first && !rigReflectRun ? `<p class="note">다시 생성했지만 낡은 조각이 남았습니다. 모션 탭의 작업 기록에서 오류를 봅니다.</p>`
-             : groups.size > 1 ? `<p class="note">낡은 모션이 서로 다른 아이템이 있어 ${groups.size}번에 나눠 차례로 만듭니다(한 번 누르면 끝까지).</p>` : ""}`
-        : `<p class="note">만든 모션 조각이 모두 지금 모션·관절 허용 범위·설정과 맞습니다. 만든 적 없는 모션은 모션 탭에서 만듭니다.</p>`) +
-      row("엔진 기준 파일", info.engine.checked && !info.engine.changed.length, !info.engine.checked
-        ? `<p class="note">기준 파일(<code>engine/fixtures/out/sources.json</code>)이 없어 확인하지 않았습니다.</p>`
-        : info.engine.changed.length
-          ? `<p class="note">기준 파일을 만든 뒤 바뀐 원본 ${info.engine.changed.length}개: ${names(info.engine.changed)}.
-             이 맥에서 <code>engine/scripts/fixtures.sh</code> → <code>cd engine &amp;&amp; cargo test</code>로 다시 만들어 엔진과 어긋나지 않았는지 봅니다(기준 파일은 git에서 빠져 있어 맥마다 만듭니다).</p>`
-          : `<p class="note">기준 파일이 지금 원본과 같습니다.</p>`) +
-      row("리깅 테스트 페이지", !info.rigTest.stale.length, info.rigTest.stale.length
-        ? `<p class="note">저장했지만 페이지에 아직 들어가지 않은 파일: ${names(info.rigTest.stale)}. 스튜디오에서는 바로 보이고, 파일로 연 페이지와 앱에 보이려면 다시 만듭니다.</p>
-           <button type="button" id="btn-reflect-page">페이지 다시 만들기</button>`
-        : `<p class="note">저장한 조각·엉덩이 폭·관절 허용 범위가 모두 페이지에 들어 있습니다.</p>`);
-    const gen = $("btn-reflect-gen");
-    if (gen) gen.onclick = () => { rigReflectRun = { done: new Set(), step: 0, total: groups.size }; renderRigReflect(); };
-    const page = $("btn-reflect-page");
-    if (page) page.onclick = async () => {
-      page.disabled = true; page.textContent = "만드는 중…";
-      try { await fetchJson("api/rig-test/build", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }); }
-      catch (e) { toast("페이지를 다시 만들지 못했습니다: " + e.message); }
-      renderRigReflect();
-    };
+    return groups;
+  }
+  async function renderRigReflect() {
+    if (window.AVATAR_APP) return;
+    const box = $("rig-reflect");
+    if (!rigReflectRun) {
+      try { rigReflectPage = (await fetchJson("api/rig/reflect")).rigTest.stale; }
+      catch { if (!rigReflectRun) box.hidden = true; return; }
+    }
+    const items = [...rigReflectGroups().values()].flat(), some = items.length > 0 || rigReflectPage.length > 0;
+    const text = rigReflectRun || rigReflectFailed || (some ? "저장한 값이 아직 반영되지 않았습니다" : "");
+    box.hidden = !text;
+    $("rig-reflect-text").textContent = text;
+    box.title = [items.length ? `모션 조각이 낡은 아이템 ${items.length}개` : "", rigReflectPage.length ? "리깅 테스트 페이지" : ""].filter(Boolean).join(" · ");
+    $("btn-rig-reflect").hidden = !some;
+    $("btn-rig-reflect").disabled = jobBusy() || !!rigReflectRun;
+  }
+  async function runRigReflect() {
+    if (rigReflectRun || jobBusy()) return;
+    const groups = [...rigReflectGroups()], page = rigReflectPage.length > 0, total = groups.length + page, failed = [];
+    let step = 0;
+    const next = () => { rigReflectRun = `반영하는 중… (${++step}/${total})`; renderRigReflect(); };
+    rigReflectFailed = "";
+    for (const [motions, items] of groups) {
+      next();
+      const why = await startJob({ items: items.map((k) => k.split("/")), motions: motions.split(",") });
+      if (why) { failed.push(why); break; }
+      if (jobBusy()) { failed.push("진행 상태를 받지 못했습니다"); break; }  // (the server is gone: pollJob let go)
+      if (rigJob?.state === "failed") failed.push(rigJob.message);
+      failed.push(...(rigJob?.failures || []).map((f) => `${f.item}: ${f.error}`));
+    }
+    if (!failed.length && rigReflectGroups().size) failed.push("다시 생성했지만 낡은 조각이 남았습니다");
+    if (page) {
+      next();
+      try {
+        const { stale } = await fetchJson("api/rig-test/build", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+        if (stale.length) throw new Error(`들어가지 않은 파일 ${stale.join(", ")}`);
+      } catch (e) { failed.push("리깅 테스트 페이지: " + e.message); }
+    }
+    rigReflectRun = "";
+    if (failed.length) rigReflectFailed = "반영하지 못한 것이 있습니다: " + failed.slice(0, 3).join(" · ") + (failed.length > 3 ? ` 외 ${failed.length - 3}개` : "");
+    renderRigReflect();
   }
   // the motions 모션 lists: the motion tab's (manifest: the code's and the designer's), as they are now
   const rigMotionNames = () => (manifest ? manifest.motionsNow || Object.keys(manifest.motions || {}) : []);
   function renderRigPane() {
     const pane = $("rig-pane");
     pane.innerHTML = rigPaneHtml();
-    if (rigTab === "reflect") renderRigReflect();
     pane.querySelectorAll("details[data-group]").forEach((d) => d.ontoggle = () => {
       if (d.open) rigFolded.delete(d.dataset.group); else rigFolded.add(d.dataset.group);
     });
@@ -702,6 +696,7 @@
       try { await refreshManifest(); } catch { /* (모션 says it is reading) */ }
       if (mode === "rig" && rigTab === "body") renderRigPane();
     }
+    renderRigReflect();
     try { await rigEnsureEngine(); } catch { return; }  // (said in the bar, with 다시 시도)
     if (mode !== "rig") return;
     rigHold();
@@ -724,9 +719,11 @@
     needBusy("rig-need", "끝나면 리깅 데이터를 다시 준비합니다.");
     $("btn-rig-gen").hidden = busy || !missing.length;
     $("btn-rig-retry").hidden = busy || rigNeed.kind !== "failed";
+    $("btn-rig-reflect").disabled = busy || !!rigReflectRun;
   }
   $("btn-rig-gen").onclick = () => startJob({ motions: ["talk", "think"] });  // what the rig needs (the server's own list)
   $("btn-rig-retry").onclick = () => renderRig();
+  $("btn-rig-reflect").onclick = runRigReflect;
   const showRigTarget = () => $("rig-target").querySelectorAll("button").forEach((b) =>
     b.setAttribute("aria-pressed", String((b.dataset.target === "bare") === rigBare)));
   showRigTarget();

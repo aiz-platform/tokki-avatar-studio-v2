@@ -837,11 +837,6 @@
   .rig-nav button.rig-nav-fold { font-weight: 500; }
   .rig-nav button.rig-nav-sub { padding-left: 26px; }
   .rig-nav button[hidden] { display: none; }
-  .rig-reflect-row { padding: 10px 0; border-top: 1px solid var(--line); display: grid; gap: 6px; justify-items: start; font-size: 13px; }
-  .rig-reflect-row:first-child { border-top: 0; padding-top: 0; }
-  .rig-reflect-row .note { margin: 0; }
-  .rig-reflect-row.ok b { color: var(--free); }
-  .rig-reflect-row.todo b { color: var(--event); }
   .rig-worn { border-collapse: collapse; font-size: 13px; margin: 0 0 10px; }
   .rig-worn th { text-align: left; font-weight: 600; color: var(--muted); padding: 6px 14px 6px 0; white-space: nowrap; }
   .rig-worn td { padding: 6px 14px 6px 0; border-top: 1px solid var(--line); }
@@ -1273,6 +1268,11 @@
           <button type="button" class="primary" id="btn-rig-retry">다시 시도</button>
         </span>
       </div>
+      <!-- 반영하기 (rig.js renderRigReflect): what was saved is not in the motion pieces or the 리깅 테스트's page yet -->
+      <div class="warn need-note" id="rig-reflect" role="status" hidden>
+        <span id="rig-reflect-text"></span>
+        <span class="need-acts"><button type="button" class="primary" id="btn-rig-reflect">반영하기</button></span>
+      </div>
       <!-- 아바타 (rig.js rigSelection): 편집's avatar as it is, or with its clothes off (the slots' defaults) -->
       <div class="rig-target">
         <span class="rig-target-label">아바타</span>
@@ -1584,6 +1584,8 @@
       <!-- 엔진 빌드 (package.js: tools/engine_package.py): the engine for iOS and Android with the whole catalog's data -->
       <section class="release-section" id="release-engine" hidden>
       <h3>엔진 빌드</h3>
+      <!-- the engine's reference files, only when a developer has to make them again (package.js renderEngineReferences) -->
+      <div class="warn" id="package-references" hidden></div>
       <div class="check-opts">
         <label><input type="checkbox" id="package-ios" checked> iOS <span class="note" style="margin:0">(Swift 패키지 AvatarEngine)</span></label>
         <label title="아이폰에서 연기 모델(AI)이 메시지의 표정·의도·세기를 고르고 유해 표현을 가립니다(스튜디오 연기 탭 「대화」와 같은 판정). 모델을 돌리는 Swift 패키지 ActingModel을 함께 만듭니다(처음 한 번은 몇 분 더). 끄면 단어 규칙으로 연기합니다"><input type="checkbox" id="package-model"> iOS에서 연기 모델 사용 <span class="note" style="margin:0">(끄면 단어 규칙으로 연기)</span></label>

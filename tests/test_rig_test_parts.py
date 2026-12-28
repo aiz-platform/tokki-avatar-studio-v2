@@ -236,6 +236,14 @@ def test_the_page_previews_the_rules_and_draws_within_the_saved(server, tmp_path
     """각도 룰's pane: the rules start where nothing is cut; the right upper arm narrowed to 0° names what it cuts and
     ends 관절 각도's slider there, 저장된 값으로 takes it back; saved, a reload draws every pose within it."""
     monkeypatch.setattr(studio_server, "JOINT_RULES_V2", tmp_path / "joint_rules_v2.json")
+    built, build = tmp_path / "index.html", tmp_path / "build.py"  # (stands in for the page and build.py, which fails the first time)
+    built.write_text(studio_server.RIG_TEST_PAGE.read_text())
+    build.write_text("import pathlib, sys, time\np, tried = pathlib.Path(%r), pathlib.Path(%r)\ntime.sleep(1)\n"
+                     "if not tried.exists():\n    tried.touch(); sys.exit('카탈로그가 없습니다')\n"
+                     "p.write_text(p.read_text().replace('const JOINT_RULES_V2 = null', 'const JOINT_RULES_V2 = ' + pathlib.Path(%r).read_text()))\n"
+                     % (str(built), str(tmp_path / "tried"), str(tmp_path / "joint_rules_v2.json")))
+    monkeypatch.setattr(studio_server, "RIG_TEST_PAGE", built)
+    monkeypatch.setattr(studio_server, "RIG_TEST_BUILD", build)
     done = subprocess.run(["node", str(ROOT / "tests" / "viewer_rig_rules.js"), f"{server.base}/rig_test/index.html"],
                           check=True, capture_output=True, text=True, cwd=ROOT)
     got = json.loads(done.stdout)
@@ -254,7 +262,11 @@ def test_the_page_previews_the_rules_and_draws_within_the_saved(server, tmp_path
     assert out["joint"] == [None, 33.3, "33.3", -180], out["joint"]
     assert out["saving"] == "저장됨" and json.loads((tmp_path / "joint_rules_v2.json").read_text())["upperR"][1] == 0, out
     assert out["reloaded"]["saved"].endswith("~ 0") and out["reloaded"]["sliderMax"] == "0" and out["drawn"] <= 0, out
-    assert out["reflect"]["build"] and "joint_rules_v2.json" in out["reflect"]["text"] and "v2 모션" in out["reflect"]["text"], out
+    # 반영하기: the strip once the rules are saved and not in the page, on the 리깅 view alone; its button makes the page again
+    said = "저장한 값이 아직 반영되지 않았습니다"
+    assert out["strip"] == {"first": "", "saved": said, "opened": said, "motions": "", "going": "반영하는 중…",
+                            "failed": "반영하지 못했습니다: 페이지를 만들지 못했습니다: 카탈로그가 없습니다", "done": ""}, out["strip"]
+    assert "const JOINT_RULES_V2 = {" in built.read_text()
 
 
 def test_a_skirts_leg_ranges_are_checked_saved_and_taken_back(server, tmp_path, monkeypatch):  # noqa: F811
@@ -408,14 +420,18 @@ def test_the_worn_top_fits_the_bottom():
     assert c["groups"] == ["상의", "색", "길이", "밑단 폭", "치마와 입을 때", "하의", "엉덩이 폭"], c
     assert c["noTop"] == {"note": "", "off": True}, c
     pose = got["pose"]
-    assert pose["menu"] == ["포즈", "모션", "얼굴", "관절 허용 범위", "관절 어긋남", "업데이트 필요"], pose  # (no 관절 각도, no 뼈대; 의상 조정 and 조각 수정: an outfit's own page)
-    assert pose["groups"] == ["움직임", "공통 규칙", "점검·적용"], pose
+    assert pose["menu"] == ["포즈", "모션", "얼굴", "관절 허용 범위"], pose  # (no 관절 각도, no 뼈대; 의상 조정 and 조각 수정: an outfit's own page)
+    assert pose["groups"] == ["움직임", "공통 규칙"], pose
     assert pose["inPose"] and pose["shown"] and pose["set"], pose
     v = got["view"]
     assert v["closed"] and v["open"] == {"shown": True, "inFrame": True, "beside": True, "inRigPane": 0,
-                                         "labels": ["뼈대·관절 표시", "원본 포즈 겹쳐 보기", "관절 오프셋 포함"]}, v
+                                         "labels": ["뼈대·관절 표시", "관절에서 떨어진 곳 표시", "원본 포즈 겹쳐 보기", "관절 오프셋 포함"]}, v
     assert v["bones"] == {"drawn": True, "on": True, "stillOpen": True} and v["escClosed"] and v["outsideClosed"] and v["offAgain"], v
-    assert got["gaps"]["red"] > 0 and "빨간 숫자는 2px 넘게" in got["gaps"]["note"] and "오프셋" in got["gaps"]["note"], got["gaps"]
+    g = got["gaps"]
+    assert g["poses"] == {"동작01": {"thighL": "4.2px", "thighR": "12.9px", "calfR": "19.7px"}, "동작02": {"head": "2.1px", "thighR": "2.5px"},
+                          "동작03": {"head": "2.1px", "thighR": "2.9px"}, "동작05": {"head": "5.5px"}, "동작06": {"upperR": "2.1px"}}, g
+    assert not g["first"] and g["off"] == {} and g["eye"] and g["onJoint"] and g["inside"] and not g["exported"], g
+    assert g["playing"] == {} and g["reset"] == [True, {}] and not g["eyeOff"], g
 
 
 def test_the_face_is_the_face_labs_direction_card():

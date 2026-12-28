@@ -164,12 +164,24 @@
   // 엔진 빌드 is shown only when the server was started for it (window.AVATAR_ENGINE_BUILD, app-mode.js: ./studio.sh
   // --engine-build or AVATAR_ENGINE_BUILD=1 in .env.local; never in the app); else the tab is the motions' release alone
   const ENGINE_BUILD = window.AVATAR_ENGINE_BUILD === true;
+  // the files the engine is compared with in its tests: said while they are older than their sources, or not made on this Mac
+  async function renderEngineReferences() {
+    let engine;
+    try { ({ engine } = await fetchJson("api/rig/reflect")); } catch { return; }  // (not known: as it was)
+    const { checked, changed } = engine, box = $("package-references");
+    box.hidden = checked && !changed.length;
+    box.innerHTML = `<b>엔진 기준 파일을 다시 만들어야 합니다.</b> ${checked
+      ? `기준 파일을 만든 뒤 바뀐 원본 ${changed.length}개: ${changed.slice(0, 8).map(esc).join(", ")}${changed.length > 8 ? ` 외 ${changed.length - 8}개` : ""}.`
+      : "기준 파일(<code>engine/fixtures/out/sources.json</code>)이 이 맥에 없습니다."}
+      개발자가 터미널에서 <code>engine/scripts/fixtures.sh</code> → <code>cd engine &amp;&amp; cargo test</code>로 다시 만들어 엔진과 어긋나지 않았는지 봅니다(기준 파일은 git에서 빠져 있어 맥마다 만듭니다).`;
+  }
   async function renderPackageTab() {
     $("package-offline").hidden = SERVER;
     $("release-engine").hidden = !ENGINE_BUILD;
     if (!SERVER) return;
     renderReleaseCards().catch((e) => console.error("release: the cards were not drawn", e));
     if (!ENGINE_BUILD) return;
+    renderEngineReferences();
     followGoingPackage();
     let made;
     try { made = await fetchJson("api/engine-package"); } catch (e) { noteBox("package-fail", "패키지를 읽지 못했습니다: " + e.message); return; }

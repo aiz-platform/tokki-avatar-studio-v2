@@ -22,9 +22,10 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
       inside: document.querySelector('#rulesPane').textContent.includes('모두 범위 안'),
       sliderMax: document.querySelector('#s_upperR').max,
       back: !document.querySelector('#rulesBack').disabled, save: !document.querySelector('#rulesSave').disabled }));
+    const strip = () => page.evaluate(() => (document.querySelector('#reflectStrip').hidden ? '' : document.querySelector('#reflectText').textContent));
     const narrow = (v) => page.$eval('input[data-rule="upperR"][data-end="1"]', (i, v) => { i.value = String(v); i.dispatchEvent(new Event('input')); }, v);
     await open();
-    const out = { first: await pane() };
+    const out = { first: await pane(), strip: { first: await strip() } };
     // the pose 대기 against the motion 기본 대기's first frame: the most any joint, the root or an offset is off
     out.idle = await page.evaluate(() => {
       const a = POSES['대기'], b = trackState(MOTIONS.st_idle, 0), off = (x, y) => Math.abs((x || 0) - (y || 0));
@@ -56,14 +57,21 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     await page.click('#rulesSave');
     await page.waitForFunction(() => /저장됨|저장 못 함/.test(document.querySelector('#rulesSaved').textContent));
     out.saving = await page.$eval('#rulesSaved', (e) => e.textContent);
+    await page.waitForFunction(() => !document.querySelector('#reflectStrip').hidden); out.strip.saved = await strip();
     await open();
     out.reloaded = await pane();
     // every drawing within them: a pose that raises the right upper arm comes to 0°
     out.drawn = await page.evaluate(() => Math.max(...POSE_NAMES.map((n) => ruled(POSES[n]).angles.upperR)));
-    // 반영: the rules saved are not in the page yet (made again from there); v2's motions read none of it yet
-    await page.click('#labNav button[data-pane="reflect"]');
-    await page.waitForFunction(() => document.querySelectorAll('#reflectPane .reflect-row').length === 2, { timeout: 30000 });
-    out.reflect = await page.evaluate(() => ({ text: document.querySelector('#reflectPane').textContent, build: !!document.querySelector('#reflectBuild') }));
+    // 반영하기: the rules saved are not in the page yet, said over it at once and as it is opened again; not on its other
+    // views. The button makes the page again: why it could not, then done and gone (the test's build.py fails once)
+    out.strip.opened = await strip();
+    await page.goto(`${url}?view=motions`, { waitUntil: 'networkidle0' });
+    out.strip.motions = await strip();
+    await open();
+    await page.click('#reflectBuild'); out.strip.going = await strip();
+    await page.waitForFunction(() => !document.querySelector('#reflectBuild').disabled); out.strip.failed = await strip();
+    await page.click('#reflectBuild');
+    await page.waitForFunction(() => document.querySelector('#reflectStrip').hidden); out.strip.done = await strip();
     process.stdout.write(JSON.stringify({ out, errors }));
   } finally {
     await browser.close();

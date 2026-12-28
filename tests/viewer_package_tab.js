@@ -13,6 +13,7 @@ const openTab = require('./open_tab');
     const page = await browser.newPage();
     page.on('pageerror', (e) => errors.push(e.message));
     const asks = [];  // what the page asked to build, each time
+    let references = { checked: false, changed: [] };  // the engine's reference files, as the server says of them
     let answer = null;  // what the job says now
     const job = (more) => ({ id: 'job1', label: '엔진 패키지: iOS', action: 'package', created: 0, done: 0, total: 4, log: [], ...more });
     await page.setRequestInterception(true);
@@ -21,6 +22,7 @@ const openTab = require('./open_tab');
       const json = (body, status = 200) => req.respond({ status, contentType: 'application/json', body: JSON.stringify(body) });
       if (path.endsWith('/api/engine-package') && req.method() === 'POST') { asks.push(JSON.parse(req.postData())); return json(job({ state: 'queued', message: '대기 중' }), 202); }
       if (path.endsWith('/api/jobs/job1')) return json(answer);
+      if (path.endsWith('/api/rig/reflect')) return json({ engine: references, rigTest: { stale: [] } });
       return req.continue();
     });
     await page.goto(url, { waitUntil: 'networkidle0' });
@@ -30,6 +32,13 @@ const openTab = require('./open_tab');
     const path = await page.$eval('#package-path', (e) => e.textContent);
     const files = await page.$eval('#package-result', (e) => e.textContent);
     const userMotions = await page.$eval('#package-user-motions', (e) => e.textContent);
+
+    // the engine's reference files: not made on this Mac, then older than a source, then right (the tab drawn again each time)
+    const said = [];
+    const reference = async (shown) => { await page.waitForFunction((t) => document.querySelector('#package-references').hidden ? t === '' : t && document.querySelector('#package-references').textContent.includes(t), { timeout: 30000 }, shown);
+      said.push(await page.$eval('#package-references', (e) => (e.hidden ? '' : e.textContent))); };
+    await reference('sources.json');
+    references = { checked: true, changed: ['pipeline/acting.py'] };
 
     // the acting model is iOS's, and its file goes with the model: a box is off (and unticked) without the one over it
     const off = (id) => page.$eval(id, (e) => e.disabled && !e.checked);
@@ -53,6 +62,8 @@ const openTab = require('./open_tab');
     answer = job({ state: 'done', done: 4, fraction: 1, step: '모으기', message: '패키지 완료', result: { platforms: {} } });
     await page.waitForFunction(() => !document.querySelector('#btn-package').disabled, { timeout: 30000 });
     const done = await state();
+    await reference('acting.py');
+    references = { checked: true, changed: [] };
 
     // again without the model's file (an app that brings its own), and this build fails
     await page.click('#package-model-file');
@@ -60,7 +71,8 @@ const openTab = require('./open_tab');
     await page.click('#btn-package');
     await page.waitForFunction(() => !document.querySelector('#package-fail').hidden, { timeout: 30000 });
     const failed = await state();
-    process.stdout.write(JSON.stringify({ listed, path, files, userMotions, asked: asks[0], askedWithoutFile: asks[1], modelOffWithoutIos,
+    await reference('');
+    process.stdout.write(JSON.stringify({ references: said, listed, path, files, userMotions, asked: asks[0], askedWithoutFile: asks[1], modelOffWithoutIos,
                                           fileOffWithoutModel, going, done, failed, errors }));
   } finally {
     await browser.close();

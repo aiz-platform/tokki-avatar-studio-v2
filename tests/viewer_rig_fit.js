@@ -265,10 +265,27 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
              shown: !pane.hidden && document.getElementById('sliders').getBoundingClientRect().height > 0,
              set: Math.abs(+s.value - Math.max(+s.min, Math.min(+s.max, want))) < 0.6 };
   });
-  // 관절 어긋남: the red numbers (past 2 px) said under the table
-  await p.click('#labNav button[data-pane="gaps"]');
-  out.gaps = await p.evaluate(() => ({ red: document.querySelectorAll('#gaps td.warn').length,
-    note: document.querySelector('#gaps .gaps-note')?.textContent || '' }));
+  // 관절에서 떨어진 곳 표시: a dot and its distance on each joint of the pose past 2 px, on the preview alone (what is
+  // exported is drawn by rigSvg and motionFrames), none while a motion or the pose's 재생 plays; the button coloured by it
+  out.gaps = await p.evaluate(() => {
+    const dots = () => Object.fromEntries([...document.querySelectorAll('#rig [data-gap]')].map((g) => [g.dataset.gap, g.textContent]));
+    const box = document.getElementById('showGaps'), eye = document.getElementById('btnViewOpts'), r = { first: box.checked };
+    setPose('동작01'); r.off = dots();
+    box.click(); r.eye = eye.classList.contains('on');
+    r.poses = Object.fromEntries(POSE_NAMES.map((n) => { setPose(n); return [n, dots()]; }).filter(([, d]) => Object.keys(d).length));
+    setPose('동작01');
+    // on the joint: where 뼈대·관절 표시 draws its circle; inside the drawing
+    document.getElementById('showBones').click();
+    const at = (c) => [c.getAttribute('cx'), c.getAttribute('cy')].join(), bones = [...document.querySelectorAll('#rig > circle')].map(at);
+    r.onJoint = [...document.querySelectorAll('#rig [data-gap] circle')].every((c) => bones.includes(at(c)));
+    document.getElementById('showBones').click();
+    r.inside = [...document.querySelectorAll('#rig [data-gap] text')].every((t) => { const b = t.getBBox(); return b.x >= 0 && b.x + b.width <= 200 && b.y >= 0 && b.y + b.height <= 280; });
+    r.exported = rigSvg(state).includes('data-gap') || motionFrames(MOTIONS.st_idle).some((f) => f.includes('data-gap'));
+    document.getElementById('btnRigPlay').click(); draw(); r.playing = dots();
+    document.getElementById('btnRigReset').click(); r.reset = [box.checked, dots()];  // (초기화: the pose, not the options)
+    box.click(); r.eyeOff = eye.classList.contains('on');
+    return r;
+  });
   process.stdout.write(JSON.stringify(out));
   await b.close();
 })().catch((e) => { process.stderr.write(String(e.stack || e)); process.exit(1); });

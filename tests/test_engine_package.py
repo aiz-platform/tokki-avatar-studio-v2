@@ -369,3 +369,7 @@ def test_the_package_tab_shows_the_build_going_and_what_was_made(built, tmp_path
     assert "iOS 엔진 빌드" in shown["going"]["message"] and "Compiling tiny-skia" in shown["going"]["log"]
     assert shown["done"]["disabled"] is False and shown["done"]["bar"] == "100%"
     assert "could not compile" in shown["failed"]["note"] and shown["failed"]["disabled"] is False
+    # the engine's reference files said here (a developer makes them in a terminal), only when missing or out of date
+    missing, old, right = shown["references"]
+    assert "이 맥에 없습니다" in missing and "fixtures.sh" in missing and "cargo test" in missing, missing
+    assert "바뀐 원본 1개: pipeline/acting.py" in old and "fixtures.sh" in old and right == "", (old, right)

@@ -130,7 +130,7 @@
     document.querySelector("main.layout").classList.toggle("wide", ["chat", "check", "lab", "package", "create", "history",
                                                                      "itemedit", "rigtest", "motionv2", "draft"].includes(mode));
     if (mode !== "chat") { stopChat(); ["me", "other"].forEach((w) => destroyAvatar($(`chat-frame-${w}`))); }
-    if (mode !== "rig") rigStopEngine();
+    if (mode !== "rig") { rigStopEngine(); rigReflectFailed = ""; }
     $("save-form").classList.remove("open");
     // thumbnails hold lottie players: free them when their panel is hidden
     if (mode !== "saved") ["saved-cards", "random-cards"].forEach((id) => $(id).querySelectorAll(".frame").forEach(destroyAvatar));

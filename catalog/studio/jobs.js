@@ -144,6 +144,7 @@
   $("btn-export-picked-gif").onclick = () => exportMotions([...rigChecked], "gif");
 
 
+  // resolves once the job is over and the tab drawn again; with why, when it could not be started
   async function startJob({ motions = null, force = false, action = "generate", sel = selection, items = null } = {}) {
     try {
       const body = { action, force, label: avatarLabel(),
@@ -157,8 +158,8 @@
       renderProgress(job);
       if (mode === "acting") renderActingNeed(); else if (mode === "chat") renderChatNeed();
       else if (mode === "rig") renderRigNeed(); else renderMotion();
-      pollJob(job.id, reset);
-    } catch (e) { toast((action === "delete" ? "초기화를" : "생성을") + " 시작하지 못했습니다: " + e.message); }
+      return pollJob(job.id, reset);
+    } catch (e) { toast((action === "delete" ? "초기화를" : "생성을") + " 시작하지 못했습니다: " + e.message); return e.message; }
   }
   async function pollJob(id, reset = false) {  // reset: the job is a 초기화 (jobOf)
     const started = performance.now();
