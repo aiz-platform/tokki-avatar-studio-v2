@@ -117,6 +117,14 @@ def test_the_groups_are_named_by_the_colours_an_app_changes():
     assert [g["nm"] for g in groups([frame, frame])[0]].count("top") == 0  # (no names told: as before)
 
 
+def test_a_shape_that_turns_into_another_colours_is_not_one_group_with_it():
+    """The bare leg of a frame and the sock over it in the next lie in one place: one group would be recoloured whole."""
+    leg = lambda fill, name="": f'<g data-v2="calfR"><path d="M0 0H9V9H0Z" fill="{fill}"{name}/></g>'  # noqa: E731
+    made = v2.build([leg("#F39F8D", ' data-color="body"'), leg("#FEFFEC"), leg("#FEFFEC")], "x", {"body": ""})
+    paints = [(g["nm"], g["it"][-2]["c"]["a"], g["it"][-2]["c"]["k"][:3]) for g in made["layers"][0]["shapes"]]
+    assert sorted(paints) == [("body", 0, [0.9529, 0.6235, 0.5529]), ("calfR", 0, [0.9961, 1, 0.9255])], paints
+
+
 def test_what_cannot_be_read_is_refused_in_korean():
     for bad in ("<path d='M0 0", '<!DOCTYPE x><path d="M0 0H9V9Z"/>', '<g transform="skewX(3)"><path d="M0 0H9V9Z"/></g>',
                 '<g clip-path="url(#gone)"><path d="M0 0H9V9Z"/></g>', '<path d="m0 0h9v9z"/>', '<rect width="3" mask="url(#r)"/>',
@@ -154,7 +162,8 @@ def test_the_page_exports_the_motion_picked(server, tmp_path, monkeypatch):  # n
     assert len(told["outlines"]) < len(told["shapes"]) / 3  # (most of its shapes are one moved)
     # (the cloth's own colour alone: not the stripes, the sleeves, the soles; an item the original names none of has none)
     assert out["names"] == [{"top": ["#77D75F"], "bottom": ["#6CAAF0"], "shoes": ["#D60000"]},
-                            {"top": ["#77D75F"], "bottom": ["#E0D2C8"], "shoes": ["#FFE100"], "socks": ["#E2742F"]}, {"socks": ["#FF6FD7"]}], out["names"]
+                            {"top": ["#77D75F"], "bottom": ["#E0D2C8"], "shoes": ["#FFE100"], "socks": ["#E2742F"]}, {"socks": ["#FF6FD7"]},
+                            {"bottom": ["#424242"]}, {"shoes": ["#4A4A4A"]}, {}], out["names"]  # (one-piece: a dress whole, its shoes, none)
     assert file.name == "v2_st_wave.json" and f"output/{file.parent.name}/v2_st_wave.json" in out["done"]["note"], out
     assert out["bones"] and not out["done"]["off"], out  # (the page as it was)
     made = json.loads(file.read_text())

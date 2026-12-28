@@ -63,10 +63,10 @@ def recolour(markup, colors):
     path's first child) moved by as much, as the studio does (catalog_rig.recolor_shapes)."""
     def one(m):
         path, color, tint = m.group(1), m.group(2), m.group(3)
-        old, new = re.search(r'\sfill="(#[0-9a-fA-F]{6})"', path), colors.get(color)
+        old, new = re.search(r'\sfill="(#[0-9a-fA-F]{6}|black|white)"', path), colors.get(color)
         if not old or not new:
             return m.group(0)
-        by = hex_rgb(new) - hex_rgb(old.group(1))
+        by = hex_rgb(new) - hex_rgb({"black": "#000000", "white": "#ffffff"}.get(old.group(1), old.group(1)))
         tint = re.sub(r'(?<=values=")[^"]*', lambda v: ";".join(
             rgb_hex((hex_rgb(c) + by).clip(0, 1)) for c in v.group(0).split(";")), tint, count=1)
         return path.replace(old.group(0), f' fill="{new}"') + tint

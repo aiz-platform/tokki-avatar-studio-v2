@@ -25,7 +25,7 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     out.data = await st();
     out.bones = await p.evaluate(() => showBones.checked);
     // the colours an app changes, named where the pieces' data does not (colour_names.json): {name: its fills} as drawn
-    out.names = await p.evaluate(() => [['top/top014', 'bottom/bottom018', 'shoes/shoes003', ''], ['top/top005', 'bottom/bottom014', 'shoes/shoes006', 'socks/socks016'], ['top/top019', 'bottom/bottom020', 'none', 'socks/socks005']].map(([top, bottom, shoes, socks]) => {
+    out.names = await p.evaluate(() => [['top/top014', 'bottom/bottom018', 'shoes/shoes003', ''], ['top/top005', 'bottom/bottom014', 'shoes/shoes006', 'socks/socks016'], ['top/top019', 'bottom/bottom020', 'none', 'socks/socks005'], ...['setup027', 'setup050', 'setup021'].map((n) => { const w = setupWorn(n); return [w.top, w.bottom, w.shoes, w.socks]; })].map(([top, bottom, shoes, socks]) => {
       wear({ top, bottom, shoes, socks }); const got = {};
       for (const [, fill, name] of rigSvg(state).matchAll(/ fill="(#\w+)"[^>]*? data-color="(top|bottom|shoes|socks)"/g)) (got[name] ||= new Set()).add(fill.toUpperCase());
       return Object.fromEntries(Object.entries(got).map(([k, v]) => [k, [...v]])); }));

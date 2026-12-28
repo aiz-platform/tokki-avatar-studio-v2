@@ -602,11 +602,15 @@ def refit(frames):
 
 
 def runs_of(track):
-    """A track [(frame, leaf)] as runs [[(frame, leaf, outlines)]]: frames in a row, the same points in each."""
+    """A track [(frame, leaf)] as runs [[(frame, leaf, outlines)]]: frames in a row, the same points in each, one colour's
+    name (the bare leg of a frame, the sock over it in the next: one group's name would recolour both)."""
+    def one(a, b):
+        return a["role"] == b["role"] or a["fill"] == b["fill"]
+
     spans = []
     for t, leaf in track:
         o = [(c, z) for c, z in outlines(leaf["p"]) if leaf["w"] or np.ptp(c[:, 0], axis=0).max() > SMALL]
-        if o and spans and spans[-1][-1][0] == t - 1:
+        if o and spans and spans[-1][-1][0] == t - 1 and one(spans[-1][-1][1], leaf):
             spans[-1].append((t, leaf, o))
         elif o:
             spans.append([(t, leaf, o)])

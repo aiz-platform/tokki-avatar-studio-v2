@@ -3125,14 +3125,14 @@ const FLARE_UP = 8, FLARE_IN = 4.6;  // px up the armhole's line and in from it 
 const BAND_ARM = [16, 27];  // degrees an arm is turned from as drawn: an off-shoulder band lies with the torso up to the first, with the arm from the second
 const HEM_DOWN = 2, HEM_ARM = [20, 80];  // px a very short sleeve's hem runs on down an arm raised, over these degrees out from the body
 // the colour of an item an app changes, where its data does not say (colour_names.json: {item: its fill}): what is painted so in
-// its drawing (markup, or an object of it) is named its slot. The original has the name on the whole item's group, or the shoes
+// its drawing (markup, or an object of it) is named its slot (or the name after the fill: a dress is one bottom, cut at the waist), nothing else of it. The original has the name on the whole item's group, or the shoes
 // and socks were drawn anew without it; what has another fill (a pattern, a sole, a collar) stays as drawn
 const COLOUR_NAMES = /*COLOUR_NAMES*/null;
 function named(id, it) {
-  const item = id.split("#")[0], fill = (COLOUR_NAMES || {})[item];
-  if (!fill) return it;
-  const find = new RegExp(`( fill="${fill}")((?: (?:fill-opacity|opacity)="[^"]*")*)(?: data-color="[^"]*")?`, "gi"), name = `$1$2 data-color="${item.split("/")[0]}"`;
-  const all = (v) => typeof v === "string" ? v.replace(find, name) : Array.isArray(v) ? v.map(all) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, all(x)])) : v;
+  const item = id.split("#")[0], [fill, slot = item.split("/")[0]] = ((COLOUR_NAMES || {})[item] || "").split(" ");
+  if (!fill && !item.includes("/setup")) return it;  // (a one-piece outfit has the table's names alone: its zip or its band is no top)
+  const find = new RegExp(`( fill="${fill}")((?: (?:fill-opacity|opacity)="[^"]*")*)(?: data-color="[^"]*")?`, "gi"), name = `$1$2 data-color="${slot}"`;
+  const all = (v) => typeof v === "string" ? ((q) => (fill ? q.replace(find, name) : q))(v.replaceAll(` data-color="${slot}"`, "")) : Array.isArray(v) ? v.map(all) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, all(x)])) : v;
   return all(it);
 }
 function v2Placed(item, warp = null) {

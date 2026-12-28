@@ -86,3 +86,10 @@ def test_a_barbells_plates_lie_on_its_bar_on_both_sides(layers):
     """(pieces of one height: the bar lay on the plates of the right)"""
     bar, plates = [l["template"] for l in layers({"bddeco": "item013"})["layers"] if l["slot"] == "bddeco"]
     assert 'id="front_bddeco_L"' in bar and 'id="front_bddeco_R"' in plates
+
+
+def test_a_colour_chosen_is_put_on_a_piece_drawn_black_or_white_too():
+    glasses = '<path d="M0 0H9V9Z" fill="{}" data-color="faceitem" />'
+    for drawn in ("black", "white", "#D9D9D9"):
+        assert parts_v2_avatar.recolour(glasses.format(drawn), {"faceitem": "#f000f0"}) == glasses.format("#f000f0")
+    assert parts_v2_avatar.recolour(glasses.format("black"), {}) == glasses.format("black")
