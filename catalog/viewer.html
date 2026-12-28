@@ -900,7 +900,10 @@
   .badge.look { background: var(--event); color: #fff; }
   /* 리깅 테스트: the pose rig lab's page (catalog/rig_test/index.html, a page of its own: no data from the studio) */
   .rigtest-frame { height: 1250px; }
-  .motionv2-frame { height: max(560px, calc(100vh - 135px)); }  /* (scrolled in itself: its preview and bar stay in sight) */
+  /* (scrolled in itself: its preview and bar stay in sight) to the window's bottom edge, as the other tabs' lists go: its height
+     the window's below its top (main.js fitMotionV2Frame; the header above may wrap), the layout's bottom padding none under it */
+  .motionv2-frame { height: max(400px, calc(100vh - 74px)); }
+  .layout.fill { padding-bottom: 0; }
   /* 작업 내역 ▾ (history.js), left of the 모션 tab's and the 아이템 tab's lists: the works not saved yet in a list under it,
      over what is below; a row's red bin deletes the work. As the 파츠 v2 maker's (tools/pose_rig_lab/page.html #worksList) */
   .works { position: relative; flex: none; }

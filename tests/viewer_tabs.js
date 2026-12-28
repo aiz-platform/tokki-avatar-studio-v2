@@ -100,6 +100,16 @@ const openTab = require('./open_tab');
       playing: eval('playing'), frame: eval('frame'), pressed: [...document.querySelectorAll('#motionBtns button[aria-pressed="true"]')].map((b) => b.dataset.m),
       sample: eval('sampleOn'), name: document.querySelector('#motionName').textContent, info: document.querySelector('#motionInfo').textContent, card: document.querySelector('#motionBtns button[data-m="st_wave"]').textContent, note2: document.querySelector('#avatarNote').textContent, canExport: !document.querySelector('#btnExport').disabled,
       hidden: ['.rig-target', '.lab-nav'].every((s) => getComputedStyle(document.querySelector(s)).display === 'none') }))) };
+    // the page as tall as the window below its top, to the window's bottom edge (the studio's page not scrolled); again
+    // when the window changes
+    const fit = () => page.evaluate(() => { const r = document.querySelector('#motionv2-frame').getBoundingClientRect();
+      return [Math.round(innerHeight - r.bottom), document.documentElement.scrollHeight - innerHeight]; });
+    motionV2.fit = await fit();
+    const viewport = page.viewport();
+    await page.setViewport({ ...viewport, height: viewport.height + 120 });
+    await new Promise((r) => setTimeout(r, 200));
+    motionV2.fitTaller = await fit();
+    await page.setViewport(viewport);
     // 헤어 · 악세사리 · 바디템 with v2: made and changed as with v1, nothing said of v1
     const itemsV2 = {};
     await openTab(page, 'edit');

@@ -313,6 +313,7 @@ def every_tab_opens(server):
     assert got["playing"] == "st_wave" and got["pressed"] == ["st_wave"] and got["frame"] > 0 and got["canExport"], got
     assert got["info"] == "st_wave · 2.0초 · v2" and "st_wave" not in got["card"], got  # (on the preview, not on the card)
     assert got["name"] == "손 흔들기" and "샘플 셔츠" in got["note2"], got  # (the bar names it; an avatar in its inner wear: said)
+    assert got["fit"] == got["fitTaller"] == [0, 0], got  # (to the window's bottom edge, the studio's page not scrolled)
     assert rig["itemsV2"] == {"헤어": False, "헤드웨어": False, "백아이템": False}, rig["itemsV2"]
     lab = rig["labV2"]  # (모아보기 with v2: the v2 outfits in every pose of the 리깅 테스트)
     assert lab["src"] == "rig_test/index.html?view=grid" and "팔짱" in lab["poses"] and len(lab["poses"]) >= 7, lab

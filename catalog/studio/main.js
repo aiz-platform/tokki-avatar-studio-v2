@@ -142,9 +142,20 @@
     // this one (also from a file: it needs no server); loaded the first time the tab is opened (5 MB)
     if (mode === "rigtest" && !$("rigtest-frame").getAttribute("src")) $("rigtest-frame").src = "rig_test/index.html";
     if (mode === "motionv2" && !$("motionv2-frame").getAttribute("src")) $("motionv2-frame").src = "rig_test/index.html?view=motions";
+    document.querySelector("main.layout").classList.toggle("fill", mode === "motionv2");
+    fitMotionV2Frame();
     if (mode === "motion" || mode === "edit") loadWorks();  // 작업 내역 read anew (history.js: the makers keep drafts meanwhile)
     renderPreview();
   }
+  // the 파츠 v2 motions' page as tall as the window below its top: to the window's bottom edge, the studio's page not
+  // scrolled (a window too short for MOTION_V2_MIN scrolls it); again when the window changes
+  const MOTION_V2_MIN = 400;
+  function fitMotionV2Frame() {
+    if (mode !== "motionv2") return;
+    const frame = $("motionv2-frame");
+    frame.style.height = `${Math.max(MOTION_V2_MIN, innerHeight - (frame.getBoundingClientRect().top + scrollY))}px`;
+  }
+  window.addEventListener("resize", fitMotionV2Frame);
   // (out of the item editor only with its card's changes given up: itemedit.js's itemEditLeaveOk)
   function openTab(tab) {
     if (mode === "itemedit" && !itemEditLeaveOk()) return;
