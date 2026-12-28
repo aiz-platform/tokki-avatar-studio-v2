@@ -186,3 +186,11 @@ def test_what_is_attached_is_checked_and_shown_to_the_ai(monkeypatch):
     monkeypatch.setattr(motion_v2.motion_ai, "_ask_claude_code", lambda system, content, *more: sent.append(content) or ({}, {}))
     motion_v2.ask("@이미지1처럼", refs=asked["refs"])
     assert sent[0][:-1] == blocks and "@이미지1처럼" in sent[0][-1]["text"]
+
+
+def test_the_walk_the_ai_is_shown_is_within_the_rig():
+    import re
+    told = motion_v2.EXAMPLES.split("turned): ")[1]
+    tracks = {c: [(int(f), float(v)) for f, v in re.findall(r"\((\d+),([-\d.]+)\)", keys)] for c, keys in re.findall(r"(\w+) ((?:\([-\d.,]+\))+)", told)}
+    got, fixes = motion_v2.clean_motion(raw(tracks, frames=84))
+    assert fixes == [] and len(got["tracks"]) == 11 and min(v for _, v in got["tracks"]["kneeL"]) < -30  # (the back foot kicked up outward)
