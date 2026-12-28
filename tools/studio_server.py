@@ -17,13 +17,16 @@ API (JSON)
                               queue; the master never in the job) downloading it into a version folder of its own,
                               its "result" {"name"}; a load that fails leaves nothing in the list. Loading does not
                               switch. 409 while a load is going
+  POST /api/catalogs/refetch  {} -> {"job": id} (202): the assets the load of the version in use could not use downloaded
+                              again (catalog_store.refetch_problems), a job as a load, its "result" {"name", "returned",
+                              "left"}; the page switches to the same version for the server to read it anew
   POST /api/catalogs/switch   {"name"} -> {"restarting": true}: catalogs/current written, the answer sent and the server
                               run again, its pin taken off (every module reads the catalog's paths as it is
                               imported); 409 "작업이 끝나면 바꿀 수 있습니다" while a job is queued or running (either
                               queue), 400 for a name not in the list
   POST /api/catalogs/delete   {"name"} -> {"versions"}: that version's folder removed with its settings and work; 409 as
                               the switch, 400 for a name not in the list, the version in use or the one current names
-                              (the three POSTs as 모션 만들기's: JSON only, from this server's page only)
+                              (the four POSTs as 모션 만들기's: JSON only, from this server's page only)
   With no catalog loaded an API that needs one answers 409 {"error": "카탈로그를 먼저 불러오세요", "noCatalog": true},
   /viewer-data.js a stub with no catalog in it (the page shows its load screen) and /assets/... 404. As it starts the
   server clears a load cut off (catalogs/.incoming-*), moves this Mac's work of before versions into catalogs/0.52.5/
@@ -1850,15 +1853,15 @@ MOTION_POSTS = ("/api/motion-ai/settings", "/api/motion-create", "/api/motion-cr
                 "/api/motion-plan", "/api/motion-create/revert", "/api/motion-create/face",
                 "/api/motion-create/import", "/api/motion-create/base-marks", "/api/motion-create/export-gif",
                 "/api/item-motion/item", "/api/item-motion/preview", "/api/item-motion/save", "/api/item-motion/plan",
-                "/api/export/reveal", "/api/export/work", "/api/catalogs/load", "/api/catalogs/switch",
-                "/api/catalogs/delete", "/api/lottie-release/check", "/api/lottie-release", "/api/export/data", "/api/import/work/check",
+                "/api/export/reveal", "/api/export/work", "/api/catalogs/load", "/api/catalogs/refetch",
+                "/api/catalogs/switch", "/api/catalogs/delete", "/api/lottie-release/check", "/api/lottie-release", "/api/export/data", "/api/import/work/check",
                 "/api/import/work", "/api/motion-reimport/check", "/api/motion-reimport/save", "/api/models/acting",
                 "/api/joint-rules", "/api/rig-test/parts/check", "/api/rig-test/build", "/api/rig-test/export", "/api/rig-test/export-data", "/api/rig-test/avatar",
                 "/api/motion-v2/create", "/api/motion-v2/save", "/api/motion-v2/trash",
                 "/api/outfit-drafts", "/api/outfit-drafts/again", "/api/outfit-drafts/note", "/api/outfit-drafts/parts",
                 "/api/outfit-drafts/trash", "/api/outfit-drafts/confirm", "/api/outfit-drafts/adopt", "/api/memos", "/api/memos/done", "/api/memos/keep")
 CREATE_ACTIONS = ("create", "plan", "itemplan", "partcheck", "motionv2")  # the jobs that ask the AI: a queue of their own, one at a time
-CATALOG_POSTS = ("/api/catalogs/load", "/api/catalogs/switch", "/api/catalogs/delete")
+CATALOG_POSTS = ("/api/catalogs/load", "/api/catalogs/refetch", "/api/catalogs/switch", "/api/catalogs/delete")
 # the Mac app (see the head's last section): the features it leaves out, answered 404 (app_blocked) and not drawn by the page
 APP_MODE = os.environ.get("AVATAR_APP") == "1"
 # the 릴리즈 tab's 엔진 빌드, shown and served only when asked for (./studio.sh --engine-build or AVATAR_ENGINE_BUILD=1 in
@@ -1993,12 +1996,17 @@ def load_catalog(body):
         if same:
             return {"same": same}, HTTPStatus.OK
     catalog_store.check_master(master)
+    return queue_catalog(f"카탈로그 불러오기: {master['version']}", {"master": master})
+
+
+def queue_catalog(label, inputs):
+    """A catalog job queued -> ({"job": id}, 202), or a 409 while another is going."""
     with catalog_lock:  # (the check and the queuing as one: two at once never both go)
         with lock:
             going = any(j["action"] == "catalog" and j["state"] in ("queued", "running") for j in jobs.values())
         if going:
             return {"error": "이미 카탈로그를 불러오고 있습니다. 끝난 뒤에 다시 해 주세요."}, HTTPStatus.CONFLICT
-        job = new_job([], None, False, f"카탈로그 불러오기: {master['version']}", "catalog", inputs={"master": master})
+        job = new_job([], None, False, label, "catalog", inputs=inputs)
     return {"job": job["id"]}, HTTPStatus.ACCEPTED
 
 
@@ -2009,6 +2017,12 @@ def run_catalog(job, progress):
     inputs = create_inputs.pop(job["id"], None)
     if inputs is None:
         raise JobFailed("불러올 카탈로그를 찾지 못했습니다. 다시 불러와 주세요")
+    if inputs.get("refetch"):  # (/api/catalogs/refetch: the items the load of the version in use left out)
+        try:
+            return catalog_store.refetch_problems(lambda done, total: progress(done, total, f"에셋 {done}/{total}"),
+                                                  say=lambda text: progress(0, 0, text), settings_lock=item_motion_lock)
+        except Exception as e:  # noqa: BLE001 - as a load's
+            raise JobFailed(f"빠진 아이템을 다시 받지 못했습니다: {e}") from None
     try:
         # (the step after the assets has no count: the page shows a job's message when it has no total)
         name = catalog_store.load_master(inputs["master"], lambda done, total: progress(done, total, f"에셋 {done}/{total}"),
@@ -6252,11 +6266,14 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json({"error": f"{type(e).__name__}: {e}"}, HTTPStatus.INTERNAL_SERVER_ERROR)
 
     def catalog_post(self, body):
-        """POST /api/catalogs/load, /switch, /delete (through motion_post: this server's page only, JSON only). A switch
+        """POST /api/catalogs/load, /refetch, /switch, /delete (through motion_post: this server's page only, JSON only). A switch
         or a delete waits for the jobs going (409); a name not in the list is a 400; a switch writes current, answers
         and runs the server again (restart)."""
         if self.path == "/api/catalogs/load":
             answer, status = load_catalog(body)
+            return self.send_json(answer, status)
+        if self.path == "/api/catalogs/refetch":
+            answer, status = queue_catalog("빠진 아이템 다시 받기", {"refetch": True})
             return self.send_json(answer, status)
         if jobs_going():
             return self.send_json({"error": JOBS_GOING}, HTTPStatus.CONFLICT)

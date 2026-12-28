@@ -405,12 +405,15 @@ def test_a_studio_without_a_catalog_loads_one_from_a_file(tmp_path):
     gone = "https://test.s3.amazonaws.com/hair/hair001.missing.svg"  # (not in the fixture: its download fails)
     other_master["slots"]["hair"]["items"][0]["layers"][1]["assets"]["svg"] = gone
     other.write_text(json.dumps(other_master))
+    source = tmp_path / "source"  # (a copy: the file missing is put in it for 「다시 받기」)
+    shutil.copytree(ROOT / "tests" / "fixtures" / "catalog" / "assets", source / "assets")
+    there = next((source / "assets" / "hair").glob("hair001.*.svg"))
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
     env = {k: v for k, v in os.environ.items() if k != "AVATAR_CATALOG_DIR"}
     env.update({"AVATAR_CATALOGS_DIR": str(tmp_path / "catalogs"),
-                "AVATAR_CATALOG_FETCH_FROM": str(ROOT / "tests" / "fixtures" / "catalog"),
+                "AVATAR_CATALOG_FETCH_FROM": str(source),
                 "AVATAR_ASSET_BASE_URL": "",  # (not this Mac's .env.local: the master's own addresses)
                 "AVATAR_REVEAL_LOG": os.devnull})
     log = tmp_path / "server.log"
@@ -428,7 +431,7 @@ def test_a_studio_without_a_catalog_loads_one_from_a_file(tmp_path):
                 assert time.time() < deadline and proc.poll() is None, log.read_text()
                 time.sleep(0.1)
         run = subprocess.run(["node", str(ROOT / "tests" / "viewer_catalogs.js"), f"http://127.0.0.1:{port}/viewer.html",
-                              str(master), str(other)], capture_output=True, text=True, cwd=ROOT, timeout=300)
+                              str(master), str(other), str(there), str(there.with_name("hair001.missing.svg"))], capture_output=True, text=True, cwd=ROOT, timeout=300)
         assert run.returncode == 0, run.stderr + log.read_text()
         got = json.loads(run.stdout)
     finally:
@@ -476,7 +479,10 @@ def test_a_studio_without_a_catalog_loads_one_from_a_file(tmp_path):
     shown = second["problems"]
     assert shown["listHidden"] and not shown["panelHidden"] and shown["items"] == ["hair/hair001"], shown
     assert "core_hair · svg: 받지 못함: failed: " in shown["text"] and gone in shown["text"], shown
-    assert "이 버전을 지우고 같은 json을 다시 불러오세요" in shown["text"], shown
+    assert "「다시 받기」는 위에 보이는 주소에서 받아 빠진 아이템만 더하고 설정과 모션은 그대로 둡니다" in shown["text"], shown
+    refetch = got["refetch"]
+    assert refetch["still"] == "아이템 1개를 아직 받을 수 없습니다" and not refetch["warn"], refetch
+    assert refetch["meta"].endswith(" · 아이템 522개"), refetch  # (hair001 is in)
     assert second["panelAfter"], second  # (the version list opened shuts the warning's panel)
     assert deleted["versions"] == ["0.53.0"] and deleted["current"] == ["0.53.0"] and deleted["deletes"] == 0, deleted
     assert (tmp_path / "catalogs" / "current").read_text().strip() == "0.53.0"

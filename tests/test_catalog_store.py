@@ -488,6 +488,95 @@ def test_an_item_whose_file_is_not_what_its_place_takes_is_left_out_and_said(loa
                          "reason": "SVG 자리에 PNG 파일"}]
 
 
+def _loaded_without(loading, urls, base=None):
+    """A version in use whose load could not download `urls`, with a setting, a fragment and a check of its own; with
+    `base`, loaded after a whole version of that name. -> its folder"""
+    def failing(url, dest, base_url=None):
+        return (url, "failed: HTTP Error 403: Forbidden") if url in urls else fake_fetch(url, dest, base_url)
+
+    if base:
+        catalog_store.set_current(catalog_store.load_master(master_of_fixture() | {"version": base}, fetch_fn=fake_fetch))
+    folder = loading / catalog_store.load_master(master_of_fixture(), fetch_fn=failing)
+    catalog_store.set_current(folder.name)
+    (folder / "hair_motion.json").write_text('{"hair002": "mine"}')
+    (folder / "rigged" / "hair").mkdir(parents=True, exist_ok=True)
+    (folder / "rigged" / "hair" / "kept.json").write_text("{}")
+    (folder / "check_runs").mkdir()
+    return folder
+
+
+def _files(folder):
+    return {p.relative_to(folder).as_posix(): p.read_bytes() for p in folder.rglob("*") if p.is_file()}
+
+
+def test_what_was_not_downloaded_is_fetched_again_into_the_version_in_use(loading):
+    """The 14 items of 0.54.9: the base URL's host (AVATAR_ASSET_BASE_URL) refused files the catalog's own addresses have."""
+    folder = _loaded_without(loading, {HAIR_SVG}, base="0.52.0")
+    before = _files(folder)
+    assert json.loads(before["meta.json"])["diff"]["removed"] == ["hair/hair001"]
+    assert catalog_store.refetch_problems(fetch_fn=fake_fetch) == {"name": folder.name, "returned": ["hair/hair001"], "left": []}
+    after = _files(folder)
+    new = {f"assets/hair/{HAIR_SVG.rsplit('/', 1)[1]}"}
+    assert set(after) - set(before) == new and set(before) <= set(after)
+    # (nothing else than the catalog's own files is written: the settings, the fragments and the checks stay)
+    assert {n for n in before if after[n] != before[n]} == {"catalog.json", "viewer-data.js", "art.json", "meta.json"}
+    meta = json.loads(after["meta.json"])
+    assert meta["problems"] == [] and meta["items"] == json.loads(before["meta.json"])["items"] + 1
+    assert meta["diff"]["removed"] == [] and meta["loadedAt"] == json.loads(before["meta.json"])["loadedAt"]
+    # the same catalog as a load that went well makes
+    whole = loading / catalog_store.load_master(master_of_fixture() | {"version": "0.52.9"}, fetch_fn=fake_fetch)
+    assert json.loads(after["catalog.json"])["slots"] == json.loads((whole / "catalog.json").read_text())["slots"]
+    assert not list(loading.glob(".incoming-*"))
+    with pytest.raises(ValueError, match="빠진 아이템이 없습니다"):
+        catalog_store.refetch_problems(fetch_fn=fake_fetch)
+
+
+def test_a_base_url_that_refuses_is_said_and_the_fetch_again_asks_the_catalogs_own_address(loading, monkeypatch):
+    monkeypatch.setenv("AVATAR_ASSET_BASE_URL", "https://dev.example.com/avatar")
+    asked = []
+
+    def by_host(url, dest, base_url=None):
+        asked.append(base_url)
+        return (url, "failed: 403") if base_url and url == HAIR_SVG else fake_fetch(url, dest, base_url)
+
+    folder = loading / catalog_store.load_master(master_of_fixture(), fetch_fn=by_host)
+    catalog_store.set_current(folder.name)
+    problem = json.loads((folder / "meta.json").read_text())["problems"][0]
+    assert problem["reason"] == "받지 못함: failed: 403 (AVATAR_ASSET_BASE_URL에 설정한 주소에서 받음)"
+    assert set(asked) == {"https://dev.example.com/avatar"}
+    asked.clear()
+    assert catalog_store.refetch_problems(fetch_fn=by_host)["returned"] == ["hair/hair001"] and set(asked) == {None}
+
+
+def test_what_still_cannot_be_fetched_stays_said_and_changes_nothing_else(loading):
+    folder = _loaded_without(loading, {HAIR_SVG})
+    before = _files(folder)
+
+    def gone(url, dest, base_url=None):
+        return (url, "failed: HTTP Error 404: Not Found") if url == HAIR_SVG else fake_fetch(url, dest, base_url)
+
+    assert catalog_store.refetch_problems(fetch_fn=gone) == {"name": folder.name, "returned": [], "left": ["hair/hair001"]}
+    after = _files(folder)
+    assert set(after) == set(before) and {n for n in before if after[n] != before[n]} == {"meta.json"}
+    assert "404" in json.loads(after["meta.json"])["problems"][0]["reason"]  # (the reason of now)
+
+
+def test_a_returned_item_that_moves_the_marks_is_refused_and_one_that_does_not_is_taken(loading, monkeypatch):
+    """hair028 is the reference avatar's (it was one of the 14): taken, as the place of the marks stays the same."""
+    import catalog_rig
+    master = master_of_fixture()
+    hair = next(i for i in master["slots"]["hair"]["items"] if i["id"] == "hair028")
+    folder = _loaded_without(loading, {hair["layers"][0]["assets"]["svg"]})
+    before = _files(folder)
+    measured, box = [], catalog_rig.reference_head_box
+    monkeypatch.setattr(catalog_rig, "reference_head_box", lambda c: [float(len(measured)), measured.append(c)][:1])
+    with pytest.raises(ValueError, match="기준 위치가 달라져"):
+        catalog_store.refetch_problems(fetch_fn=fake_fetch)
+    assert _files(folder) == before and len(measured) == 2 and not list(loading.glob(".incoming-*"))
+    monkeypatch.setattr(catalog_rig, "reference_head_box", box)
+    assert catalog_store.refetch_problems(fetch_fn=fake_fetch)["returned"] == ["hair/hair028"]
+
+
 def test_a_load_without_problems_says_none(loading):
     name = catalog_store.load_master(master_of_fixture(), fetch_fn=fake_fetch)
     assert json.loads((loading / name / "meta.json").read_text())["problems"] == []

@@ -16,7 +16,7 @@ import catalog_store
 from test_catalog_store import fake_fetch, master_of_fixture
 from test_motion_create_server import _raw, _worker, server, studio_server  # noqa: F401  (the fixture and its workers)
 
-POSTS = ("/api/catalogs/load", "/api/catalogs/switch", "/api/catalogs/delete")
+POSTS = ("/api/catalogs/load", "/api/catalogs/refetch", "/api/catalogs/switch", "/api/catalogs/delete")
 
 
 @pytest.fixture
@@ -87,6 +87,21 @@ def test_catalogs_are_listed_and_loaded(server, catalogs):  # noqa: F811
     assert [v["name"] for v in listed["versions"]] == ["0.52.5"]
     assert not (folder / "current").exists()
     assert _post(server, "/api/catalogs/load", {"master": master}) == (200, {"same": "0.52.5"})
+
+
+def test_the_items_left_out_are_fetched_again_by_a_job(server, catalogs, monkeypatch):  # noqa: F811
+    gone = "https://test.s3.amazonaws.com/hair/hair001.e8e4c011.svg"
+    catalog_store.set_current(catalog_store.load_master(master_of_fixture(), fetch_fn=lambda url, dest, base_url=None:
+                              (url, "failed: 403") if url == gone else fake_fetch(url, dest, base_url)))
+    status, out = _post(server, "/api/catalogs/refetch", {})
+    assert status == 202 and set(out) == {"job"}, (status, out)
+    job = server.wait(out["job"])
+    assert job["state"] == "done" and job["result"] == {"name": "0.52.5", "returned": ["hair/hair001"], "left": []}, job
+    assert server.get("/api/catalogs")["versions"][0]["problems"] == []
+    job = server.wait(_post(server, "/api/catalogs/refetch", {})[1]["job"])
+    assert job["state"] == "failed" and "빠진 아이템이 없습니다" in job["message"], job
+    _going(monkeypatch, "catalog", "running")
+    assert _post(server, "/api/catalogs/refetch", {})[0] == 409
 
 
 def test_a_load_after_another_reports_the_counts_of_its_diff(server, catalogs):  # noqa: F811

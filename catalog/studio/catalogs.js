@@ -17,6 +17,7 @@
 //                      불러오기 (the file box)
 //   renderCatalogProblems  before it, ⚠ 빠진 아이템 N개 when the load of the version in use took items out (an asset
 //                      not downloaded or not readable): pressed, the items with each asset's reason and address
+//   refetchCatalog     its 「다시 받기」: POST api/catalogs/refetch, a job, then the server run again on the same version
 // What came from the designer's file (the version names) only ever goes in by textContent.
 "use strict";
 
@@ -181,6 +182,27 @@
     catalogSay("서버가 돌아오지 않습니다", true);
   }
 
+  // 「다시 받기」 of the warning: the items the load took out downloaded again into the version in use (a job); when any came
+  // back the server runs itself again on the same version, to read it anew
+  async function refetchCatalog(name) {
+    if (catalogBusy) return;
+    catalogBusy = true;
+    let returned = [];
+    try {
+      const job = await catalogFollow((await catalogApi("api/catalogs/refetch", {})).job);
+      if (job.state !== "done") catalogSay(job.message || "다시 받지 못했습니다", true);
+      else {
+        returned = job.result.returned;
+        if (!returned.length) catalogSay(`아이템 ${job.result.left.length}개를 아직 받을 수 없습니다`, true);
+      }
+    } catch (e) {
+      catalogSay(`다시 받지 못했습니다: ${e.message}`, true);
+    } finally {
+      catalogBusy = false;
+    }
+    if (returned.length) await switchCatalog(name);
+  }
+
   function renderCatalogMenu() {
     const menu = document.getElementById("catalog-menu");
     if (!menu || !CATALOG_SERVER) return;  // (a page opened from file://: no server to ask)
@@ -231,8 +253,12 @@
     }
     const reasons = problems.map((p) => String(p.reason));
     if (reasons.some((r) => r.startsWith("받지 못함"))) {
-      panel.append(catalogEl("p", "catalog-problems-note", "받지 못한 파일은 네트워크 문제일 수 있습니다. 다시 받으려면 " +
-        "다른 버전으로 바꾼 뒤 이 버전을 지우고 같은 json을 다시 불러오세요"));
+      const again = catalogEl("button", "primary", "다시 받기", { type: "button", id: "btn-catalog-refetch" });
+      again.onclick = () => refetchCatalog(version.name);
+      panel.append(catalogEl("p", "catalog-problems-note", (reasons.some((r) => /HTTP Error 40[134]/.test(r))
+        ? "403 · 404는 내려받은 서버에 파일이 없거나 공개되지 않았다는 뜻입니다. 다시 받아도 같으면 카탈로그 담당자에게 알려 주세요. "
+        : "받지 못한 파일은 네트워크 문제일 수 있습니다. ")
+        + "「다시 받기」는 위에 보이는 주소에서 받아 빠진 아이템만 더하고 설정과 모션은 그대로 둡니다"), again);
     }
     if (reasons.some((r) => !r.startsWith("받지 못함"))) {
       panel.append(catalogEl("p", "catalog-problems-note", "파일 내용이 잘못된 것은 카탈로그 담당자에게 고쳐 달라고 " +

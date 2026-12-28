@@ -5,11 +5,11 @@
 // 「⚠ 빠진 아이템」 pressed shows it), and the first one deleted from the menu. The words of the switch confirm for
 // each shape of a load's diff (same scene, scene changed, no version to compare with) are read from the page.
 // Prints what it saw, the dialogs' words and the script errors met on the way.
-// usage: node tests/viewer_catalogs.js <viewer url> <master.json> <another master.json>
+// usage: node tests/viewer_catalogs.js <viewer url> <master.json> <another master.json> <a file> <where the download misses it>
 const puppeteer = require('../tools/node_modules/puppeteer-core');
 
 (async () => {
-  const [url, masterPath, otherPath] = process.argv.slice(2);
+  const [url, masterPath, otherPath, fileThere, fileMissing] = process.argv.slice(2);
   const browser = await puppeteer.launch({
     executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new' });
   try {
@@ -62,6 +62,21 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     second.problems = await problems();
     await menu();  // (the warning shut the list: open again, which shuts the panel)
     second.panelAfter = await page.$eval('#catalog-problems', (e) => e.hidden);
+    // 「다시 받기」: the file still not there says so; there, the server runs again and the item is in, no warning left
+    await page.click('#btn-catalog-problems');
+    await page.click('#btn-catalog-refetch');
+    await page.waitForFunction(() => document.getElementById('catalog-status').classList.contains('bad'), { timeout: 60000 });
+    const refetch = { still: await page.$eval('#catalog-status', (e) => e.textContent) };
+    require('fs').copyFileSync(fileThere, fileMissing);
+    const back = page.waitForNavigation({ waitUntil: 'networkidle0', timeout: 120000 });
+    await page.click('#btn-catalog-refetch');
+    await back;
+    await page.waitForFunction(() => !!window.studioSetsReady, { timeout: 30000 });
+    await page.evaluate(() => window.studioSetsReady);
+    await page.waitForNetworkIdle({ idleTime: 300, timeout: 10000 });
+    refetch.warn = await page.$('#btn-catalog-problems') !== null;
+    refetch.meta = await page.$eval('#meta', (e) => e.textContent);
+    await menu();
     await page.click('#catalog-menu .catalog-delete');
     await page.waitForFunction(() => document.querySelectorAll('#catalog-menu .catalog-version').length === 1,
       { timeout: 10000 });
@@ -73,7 +88,7 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
       scene: catalogLoadedText('0.53.0', { ...counts, carried: 0, sameBase: false }),
       none: catalogLoadedText('0.53.0', null),
     }), counts);
-    process.stdout.write(JSON.stringify({ noCatalog, button, scripts, first, second, deleted, dialogs, texts, errors }));
+    process.stdout.write(JSON.stringify({ noCatalog, button, scripts, first, second, refetch, deleted, dialogs, texts, errors }));
   } finally {
     await browser.close();
   }

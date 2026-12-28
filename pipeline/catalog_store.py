@@ -25,6 +25,7 @@ made of the tests' copy of that catalog (migrate_legacy, run by the studio as it
 usage: python pipeline/catalog_store.py load <master.json> [--use] | list | use <name>
 """
 import argparse
+import contextlib
 import hashlib
 import json
 import os
@@ -586,6 +587,9 @@ def load_master(master, progress=None, fetch_fn=None, say=None):
         (incoming / "master.json").write_text(json.dumps(master, ensure_ascii=False), encoding="utf-8")
         downloaded = fetch_catalog.download_catalog(master, incoming, base_url, progress, fetch_fn or default_fetch)
         catalog = downloaded["catalog"]
+        if base_url:  # (said: the address shown is the catalog's, not the one that failed)
+            downloaded["failed"] = {url: f"{status} ({fetch_catalog.BASE_URL_VAR}에 설정한 주소에서 받음)"
+                                    for url, status in downloaded["failed"].items()}
         problems, rest = asset_problems(master, catalog, incoming, downloaded["failed"], build_catalog_viewer.unreadable)
         if rest:
             raise ValueError(f"아이템이 아닌 에셋(기본 몸·얼굴, 그룹 썸네일 등) {len(rest)}개를 쓸 수 없습니다: "
@@ -635,6 +639,101 @@ def load_master(master, progress=None, fetch_fn=None, say=None):
         shutil.rmtree(incoming, ignore_errors=True)
         raise
     return name
+
+
+def _put(source, target):
+    """`source` in the place of `target`: copied beside it and renamed over it, so a reader sees the old file or the new."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temp = target.with_name(target.name + ".tmp")
+    shutil.copyfile(source, temp)
+    os.replace(temp, target)
+
+
+def refetch_problems(progress=None, fetch_fn=None, say=None, settings_lock=None):
+    """Download again what the load of the version in use could not use (its meta.json's problems) and put the items that
+    are whole now into it -> {"name", "returned": [item], "left": [item]}. The settings, fragments and checks of the
+    version stay as they are. Made and checked in CATALOGS/.incoming-<id>/ as a load is (load_master), then put in file
+    by file, meta.json last: a failure before that changes nothing, one midway leaves the problems said, to do again.
+    settings_lock: held while a returned item's settings are written (follow_layers, as the load does for its items)."""
+    folder = active()
+    if folder is None or not is_version(folder) or not (folder / "master.json").is_file():
+        raise ValueError("다시 받을 카탈로그 버전이 없습니다")
+    import build_catalog_viewer  # (here, not above: see load_master)
+    import catalog_art
+    meta = json.loads((folder / "meta.json").read_text(encoding="utf-8"))
+    before = meta.get("problems") or []
+    if not before:
+        raise ValueError("빠진 아이템이 없습니다")
+    master = json.loads((folder / "master.json").read_text(encoding="utf-8"))
+    again = {fetch_catalog.local_path(p["url"]) for p in before}  # (one on disk that could not be read is fetched anew)
+    incoming = catalogs_dir() / f".incoming-{uuid.uuid4().hex}"
+    incoming.mkdir()
+    try:
+        shutil.copyfile(folder / "master.json", incoming / "master.json")
+        shutil.copytree(folder / "assets", incoming / "assets")
+        for path in again:
+            (incoming / path).unlink(missing_ok=True)
+        # (from the catalog's own addresses, the ones the page shows: a base URL's host may be what refused them)
+        downloaded = fetch_catalog.download_catalog(master, incoming, None, progress, fetch_fn or default_fetch)
+        catalog = downloaded["catalog"]
+        problems, rest = asset_problems(master, catalog, incoming, downloaded["failed"], build_catalog_viewer.unreadable)
+        if rest:
+            raise ValueError(f"아이템이 아닌 에셋 {len(rest)}개를 쓸 수 없습니다: {', '.join(rest[:5])}")
+        left = {p["item"] for p in problems}
+        returned = {p["item"] for p in before} - left
+        meta["problems"] = problems
+        if returned:
+            if say:
+                say("받은 아이템을 넣는 중")
+            drop_items(catalog, left)
+            (incoming / "catalog.json").write_text(json.dumps(catalog, ensure_ascii=False, indent=1), encoding="utf-8")
+            check_whole(incoming, build_catalog_viewer.build(incoming, SEED / "fixes.json", None))
+            art = catalog_art.art_of(incoming)
+            if art["context"] != catalog_art.cached_art(folder)["context"]:  # (the reference avatar wears one of them)
+                import catalog_model
+                import catalog_rig
+                boxes = [catalog_rig.reference_head_box(catalog_model.Catalog(f / "catalog.json")) for f in (folder, incoming)]
+                if boxes[0] != boxes[1]:  # (what the fragments made so far take from that avatar: where the marks go)
+                    raise ValueError("돌아온 아이템 때문에 기호(땀 · 하트 등)의 기준 위치가 달라져 지금 버전에 더할 수 없습니다. "
+                                     "이미 만든 모션 조각과 맞지 않게 됩니다")
+            (incoming / catalog_art.ART_FILE).write_text(json.dumps(art, ensure_ascii=False, indent=1), encoding="utf-8")
+            meta["items"] = _items_of(catalog["slots"])
+            _diff_again(meta, art, returned)
+            for path in sorted(p.relative_to(incoming) for p in (incoming / "assets").rglob("*") if p.is_file()):
+                if path in again or not (folder / path).is_file():
+                    _put(incoming / path, folder / path)
+            with settings_lock or contextlib.nullcontext():
+                settings = json.loads((folder / "accessory_parts.json").read_text(encoding="utf-8"))
+                ids = {item.split("/", 1)[1] for item in returned}
+                followed = {**settings, **follow_layers({k: v for k, v in settings.items() if k in ids}, catalog["slots"])}
+                if followed != settings:
+                    (incoming / "accessory_parts.json").write_text(json.dumps(followed, ensure_ascii=False, indent=1),
+                                                                   encoding="utf-8")
+                    _put(incoming / "accessory_parts.json", folder / "accessory_parts.json")
+            for name in ("catalog.json", "viewer-data.js", catalog_art.ART_FILE):
+                _put(incoming / name, folder / name)
+        (incoming / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
+        _put(incoming / "meta.json", folder / "meta.json")
+    finally:
+        shutil.rmtree(incoming, ignore_errors=True)
+    return {"name": folder.name, "returned": sorted(returned), "left": sorted(left)}
+
+
+def _diff_again(meta, art, returned):
+    """meta's "diff" with the `returned` items in it: compared anew with the version it was loaded after, or, when that one
+    is gone or cannot be read, only no longer said removed."""
+    import catalog_art
+    diff = meta.get("diff")
+    if not isinstance(diff, dict):
+        return
+    used = catalogs_dir() / str(diff.get("from"))
+    try:
+        if not is_version(used):
+            raise ValueError
+        changes = catalog_art.diff(catalog_art.cached_art(used), art)
+        diff.update(changes, pending=_pending(used, art["items"], changes["changed"]))
+    except (OSError, ValueError, KeyError, TypeError):
+        diff["removed"] = [key for key in diff.get("removed") or [] if key not in returned]
 
 
 def _print_progress(done, total):
