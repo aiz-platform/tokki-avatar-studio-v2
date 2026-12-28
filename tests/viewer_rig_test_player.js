@@ -9,6 +9,7 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
   await p.goto(process.argv[2]);
   const st = () => p.evaluate(() => ({ btn: btnPlay.textContent, dis: scrub.disabled, max: scrub.max, v: scrub.value, t: frameLabel.textContent }));
   const top = await p.evaluate(() => ({ labels: [...document.querySelectorAll('.rig-target .rig-target-label')].map((l) => l.textContent),
+    picks: [...document.querySelectorAll('.outfit-picks label')].map((l) => l.firstChild.textContent),
     heights: ['#avatarTarget', '#btnRigPlay', '#btnRigReset'].map((s) => Math.round(document.querySelector(s).getBoundingClientRect().height)) }));
   const out = { top, start: await st(), back: await p.$eval('.lab-frame', (f) => getComputedStyle(f).backgroundColor) };
   await p.click('#labNav button[data-pane="motion"]');

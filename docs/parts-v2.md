@@ -16,7 +16,7 @@
   v1에서도 바뀐다. 저장하면 서버는 그 아이템의 v2 리그를 버리고(`rig_test_state`), 스튜디오가 페이지에 알려(`rig-test:avatar`의 `moves`) 리깅 테스트와 모션 탭이 새로 받아 그린다.
 - 연기 탭은 v1으로 보이고, 위에 그렇다고 적는다.
 - 모아보기 탭은 v2 옷 × 리깅 테스트 포즈를 한 화면에 그린다(`catalog/rig_test/index.html?view=grid`: 같은 페이지의 `rigSvg`로 그림, 고른 포즈·옷은
-  이 브라우저에 남음. 처음에는 상의·하의·일체형을 3벌씩만 그린다). 페이지를 고치면 `tools/pose_rig_lab/build.py --page-only`로 다시 만든다.
+  이 브라우저에 남음. 처음에는 포즈도 옷도 고르지 않은 채 비어 있다). 페이지를 고치면 `tools/pose_rig_lab/build.py --page-only`로 다시 만든다.
 
 지금 단계는 **시험**이다. 스튜디오의 v1 리깅·모션은 파츠 v2를 읽지 않는다. 앱의 엔진은 읽는다(「엔진이 직접 그리기」).
 
@@ -693,7 +693,7 @@
 
 ## 말로 모션 만들기
 
-모션 탭(파츠 v2) 맨 위 「+ 말로 새 모션 만들기」에 적으면 AI가 모션 데이터를 만든다(`pipeline/motion_v2.py`, `POST /api/motion-v2/create`, AI 작업 큐 `motionv2`). AI 연결은
+모션 탭(파츠 v2) 맨 위 「+ 새 모션 만들기」에 적으면 AI가 모션 데이터를 만든다(`pipeline/motion_v2.py`, `POST /api/motion-v2/create`, AI 작업 큐 `motionv2`). AI 연결은
 스튜디오 설정의 것을 쓴다.
 
 - AI는 채널마다의 키(`CHANNELS`), 얼굴 하나, 몸 앞에 그릴 팔(`over`)만 준다. 값은 쉬는 자세가 0이고 팔다리는 양쪽 모두 바깥이 +다. 얼굴은 코드 모션의 얼굴을 모션 길이만큼 늘여 재생한다

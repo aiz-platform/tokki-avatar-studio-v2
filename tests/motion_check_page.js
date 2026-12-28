@@ -41,6 +41,7 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     await frame.evaluate(() => play('st_idle'));
     await page.evaluate(() => document.getElementById('btn-memos').click());
     await page.waitForFunction(() => !document.getElementById('memos').hidden);
+    out.solid = await page.$eval('#memos > div', (e) => getComputedStyle(e).backgroundColor);
     out.memos = await page.$$eval('.memo-row', (r) => r.map((e) => [e.querySelector('b').textContent, e.querySelector('p').textContent]));
     await page.evaluate(() => document.querySelector('.memo-row button').click());
     await frame.waitForFunction(() => picked === 'disco');

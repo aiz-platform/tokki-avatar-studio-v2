@@ -285,8 +285,8 @@ def every_tab_opens(server):
                          check=True, capture_output=True, text=True, cwd=ROOT).stdout
     shown = json.loads(out)
     assert shown["errors"] == []
-    assert shown["modes"] == ["edit", "saved", "motion", "history", "acting", "lab", "check", "package", "rig"]
-    assert shown["menus"] == [["아이템", "edit"], ["모션", "motion"], ["연기", "acting"], ["검수·출시", "lab"], ["리깅", "rig"]], shown["menus"]
+    assert shown["modes"] == ["edit", "saved", "motion", "history", "rig", "acting", "lab", "check", "package"]
+    assert shown["menus"] == [["아이템", "edit"], ["모션", "motion"], ["리깅", "rig"], ["연기", "acting"], ["검수", "lab"], ["출시", "package"]], shown["menus"]
     assert shown["again"] == "saved" and all(shown["notes"].values()), shown  # (a menu opens its tab used last; a line for each tab)
     assert all(panels == [f"panel-{m}"] for m, panels in shown["tabs"].items()), shown["tabs"]
     # 연기: one tab, 대본 (the acting) or 대화 (the chat) picked on top; the one used last opened again
@@ -311,13 +311,14 @@ def every_tab_opens(server):
     assert got["panels"] == ["panel-motionv2"] and got["tab"] == "motion" and "v1과 따로" in got["note"], got
     assert got["cards"] == got["motions"] >= 62 and got["first"] == "st_idle" and got["hidden"] and not got["sample"], got
     assert got["playing"] == "st_wave" and got["pressed"] == ["st_wave"] and got["frame"] > 0 and got["canExport"], got
+    assert got["info"] == "st_wave · 2.0초 · v2" and "st_wave" not in got["card"], got  # (on the preview, not on the card)
     assert got["name"] == "손 흔들기" and "샘플 셔츠" in got["note2"], got  # (the bar names it; an avatar in its inner wear: said)
     assert rig["itemsV2"] == {"헤어": False, "헤드웨어": False, "백아이템": False}, rig["itemsV2"]
     lab = rig["labV2"]  # (모아보기 with v2: the v2 outfits in every pose of the 리깅 테스트)
     assert lab["src"] == "rig_test/index.html?view=grid" and "팔짱" in lab["poses"] and len(lab["poses"]) >= 7, lab
     assert {"top/top001", "bottom/bottom001"} <= {r[0] for r in lab["rows"]}, lab
     assert all(n == len(lab["poses"]) for _, n in lab["rows"]), lab
-    assert len(lab["shown"]) == 9 < len(lab["rows"]), lab["shown"]  # (three of each kind till more are picked)
+    assert lab["shown"] == [] and lab["none"] and lab["kept"] == ["top/top011"], lab  # (nothing picked at first; the picks kept)
     # 크게 보기's 세트에 추가: a set of the avatar on show with that top on
     assert rig["addSet"]["note"] == "'시험 조합' 세트에 추가했습니다." and rig["addSet"]["set"]["top"] == "top011", rig["addSet"]
     z = rig["addSet"]["zoomOnScreen"]  # (크게 보기 in the middle of the window, not below it)
@@ -346,9 +347,9 @@ def test_the_app_page_leaves_out_the_tabs_and_the_check_button_of_the_features_t
         out = json.loads(done.stdout)
     assert out["errors"] == [] and out["notFound"] == [], out
     assert out["app"] == {"version": "20261124-abc1234"}, out["app"]
-    assert out["modes"] == ["edit", "saved", "motion", "history", "lab", "check", "package", "rig"], out["modes"]
-    # (no 「연기」; 「검수·출시」's 릴리즈 with its 엔진 빌드 hidden; 리깅's 파츠 v2 (the 리깅 테스트) is in the app)
-    assert out["groups"] == ["아이템", "모션", "검수·출시", "리깅"], out["groups"]
+    assert out["modes"] == ["edit", "saved", "motion", "history", "rig", "lab", "check", "package"], out["modes"]
+    # (no 「연기」; 「출시」 with its 엔진 빌드 hidden; 리깅's 파츠 v2 (the 리깅 테스트) is in the app)
+    assert out["groups"] == ["아이템", "모션", "리깅", "검수", "출시"], out["groups"]
     assert all(panels == [f"panel-{m}"] for m, panels in out["tabs"].items()), out["tabs"]
     assert out["sent"] == {m: ["edit", ["panel-edit"], ["edit"]] for m in ("acting", "chat")}, out["sent"]
     flow = out["poses"].pop("flow")  # (a piece saved: no check after it, which needs Chrome)
@@ -605,7 +606,7 @@ def test_the_motion_tab_bar_edits_trashes_and_makes_a_motion(store, tmp_path, mo
     # (its box: the title, what the two marks mean and 닫기 on the first line; the button keeps its words, pressed)
     assert got["manageBar"] == {"shown": True, "buttons": ["닫기", "테스트", "릴리즈"], "actions": False, "manage": "릴리즈 표시",
                                "pressed": "true",
-                               "head": ["릴리즈 표시", "릴리즈: 서비스(엔진 패키지 · 「검수·출시」의 「내보내기」 탭)에 들어갑니다 · 테스트: 서비스에 들어가지 않습니다"],
+                               "head": ["릴리즈 표시", "릴리즈: 서비스(엔진 패키지 · 「출시」 메뉴)에 들어갑니다 · 테스트: 서비스에 들어가지 않습니다"],
                                "count": "카드를 눌러 고릅니다"}, got
     # one box at a time: 휴지통 closes 릴리즈 표시, 릴리즈 표시 closes 휴지통; the 휴지통's first line as theirs
     assert got["trashOverTag"] == {"edit": False, "trash": True, "pressed": ["btn-trash"]}, got["trashOverTag"]

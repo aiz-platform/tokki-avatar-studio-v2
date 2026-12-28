@@ -98,7 +98,7 @@ const openTab = require('./open_tab');
     const motionV2 = { ...(await shown()), note: await page.$eval('#tab-note', (e) => e.textContent), first, ...(await mf.evaluate(() => ({
       cards: document.querySelectorAll('#motionBtns button').length, motions: Object.keys(eval('MOTIONS')).length,
       playing: eval('playing'), frame: eval('frame'), pressed: [...document.querySelectorAll('#motionBtns button[aria-pressed="true"]')].map((b) => b.dataset.m),
-      sample: eval('sampleOn'), name: document.querySelector('#motionName').textContent, note2: document.querySelector('#avatarNote').textContent, canExport: !document.querySelector('#btnExport').disabled,
+      sample: eval('sampleOn'), name: document.querySelector('#motionName').textContent, info: document.querySelector('#motionInfo').textContent, card: document.querySelector('#motionBtns button[data-m="st_wave"]').textContent, note2: document.querySelector('#avatarNote').textContent, canExport: !document.querySelector('#btnExport').disabled,
       hidden: ['.rig-target', '.lab-nav'].every((s) => getComputedStyle(document.querySelector(s)).display === 'none') }))) };
     // 헤어 · 악세사리 · 바디템 with v2: made and changed as with v1, nothing said of v1
     const itemsV2 = {};
@@ -121,12 +121,14 @@ const openTab = require('./open_tab');
       const d = document.querySelector('#lab-frame').contentDocument;
       return { src: document.querySelector('#lab-frame').getAttribute('src'),
                rows: [...d.querySelectorAll('#gridRows .row')].map((r) => [r.dataset.row, r.querySelectorAll('figure svg').length]),
-               shown: [...d.querySelectorAll('#gridRows .row')].filter((r) => !r.hidden).map((r) => r.dataset.row),
+               shown: [...d.querySelectorAll('#gridRows .row')].filter((r) => !r.hidden).map((r) => r.dataset.row), none: d.querySelector('#gridNone').checkVisibility(),
                poses: [...d.querySelectorAll('#gridPicks button[data-pose]')].map((b) => b.dataset.pose) };
     });
     // 크게 보기 → 세트에 추가: the avatar 편집 has on with top011 put on, kept under the name asked
     const lab = await (await page.$('#lab-frame')).contentFrame();
+    await lab.click('#gridPicks button[data-pose]');
     await lab.click('#gridPicks button[data-outfit="top/top011"]');
+    labV2.kept = await lab.evaluate(() => JSON.parse(localStorage.getItem('pose-rig-lab.gridOn')).outfit);
     await lab.click('#gridRows .row[data-row="top/top011"] figure');
     // (opened in the middle of what the studio's window shows of the frame, not by the cell: no scrolling to it)
     const zoomOnScreen = await page.evaluate(() => {

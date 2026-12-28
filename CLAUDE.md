@@ -28,14 +28,14 @@
     새 버전은 기본 몸·얼굴, 기준 아바타, 레이어 규칙이 이전 버전과 같을 때만 그림이 같은 아이템의 모션 조각을 이전 버전에서 가져오고
     (`pipeline/catalog_art.py`), 새 아이템은 「신규」, 그림이 바뀌었는데 설정이 있는 아이템은 「다시 맞춰야 함」으로 표시한다.
     시험·엔진 기준 파일은 `tests/fixtures/catalog/`(0.52.5)로만 돈다(`AVATAR_CATALOG_DIR`, `tests/conftest.py`).
-  - 스튜디오 메뉴(2026-12-26): 아이템 [아이템 · 세트](움직임은 아이템 칸의 「움직임」 단추), 모션 [모션 · 작업 기록], 연기, 검수·출시 [모아보기 · 점검 · 내보내기], 리깅. 탭을 더하면
+  - 스튜디오 메뉴(2026-12-28): 아이템 [아이템 · 세트](움직임은 아이템 칸의 「움직임」 단추), 모션 [모션 · 작업 기록], 리깅, 연기, 검수 [모아보기 · 점검], 출시(내보내기). 탭을 더하면
     `catalog/viewer.html`의 `#modes`(메뉴는 `data-menu`)와 `main.js`의 `TAB_NOTES`(탭에 마우스를 올리면 나오는 한 줄 설명)에 함께 넣고, 시험은 `tests/open_tab.js`로 탭을 연다.
     화면에 쓰는 이름(2026-12-28): 한 벌 옷은 「셋업」(문서와 코드의 일체형), 만든 모션과 연출안은 「시안 1」(v1·v2는 파츠에만), 아이템 쪽은 「움직임」, 자세 목록은 「포즈」, 디자이너 포즈 동작01~06은
     「한 다리 들기」 같은 이름(`POSE_LABEL`: `main.js`와 `tools/pose_rig_lab/page.html`, 같아야 한다). 기록 · 메모 · 코드에는 원래 이름(동작01)이 남는다.
     화면의 모양(2026-12-28): 화면을 바꾸는 탭은 `.seg`(회색 바탕에 흰 칸), 거르기·고르기는 `.chips`(옅은 파랑, 글자는 검정) 두 가지만 쓴다. 글자 크기는 11·12·13·14·16·20px만 쓴다. 얼굴 이름은 `itemLabel`(「인상 1-01」)로 보인다.
   - 감정 모션 전체 보기: `./run.sh --open` → `output/index.html`
   - 스튜디오 **점검**: 모션 탭(이 아바타의 모든 모션)과 연기 탭 「대본」(지금 대본)의 `점검` 버튼. 프레임마다 그려 깜빡임·급변·시작/끝 자세·몸 앞 팔·입 떨림을 찾는다(`pipeline/checks.py`). 모션·액팅을 고친 뒤 한 번 누른다.
-  - 스튜디오 **점검 탭**: 공통의 모션(대표 조합 `catalog/check_combos.json`)·액팅(전체 감정 보기 × 인상 1~4, 기본 꺼짐: v2를 파이프라인으로 옮기기 전까지 v1 조합으로 본다),
+  - 스튜디오 **점검 탭**: 상단에서 고른 파츠 버전의 항목만 「점검 항목」 드롭다운에 나오고 처음에는 모두 골라져 있다(화면 이름은 `checks.js`의 `CHECK_GROUPS`: 모션 움직임 · 표정 연기 · 옷 움직임 · 앞으로 접은 팔 · 옷 외곽선 · 옷 사이 틈 · 레퍼런스와 비교, 아래와 로그 · 체크리스트는 원래 이름). 공통의 모션(대표 조합 `catalog/check_combos.json`)·액팅(전체 감정 보기 × 인상 1~4: v2를 파이프라인으로 옮기기 전까지 v1 조합으로 본다),
     파츠 v1의 의상 영역·몸 앞 팔, 파츠 v2의 모션(v2 옷 × v2 모션, `tools/pose_rig_lab/motion_check.py`: 모션 탭의 「모션 점검」과 같은 코드라 앱에서도 결과가 같다. 기준은 `docs/parts-v2.md` 「모션 점검」), 외곽선(v2 옷 × 리깅 테스트 포즈, `tools/pose_rig_lab/outline_check.py`)·조합(상의·신발 × 하의 전체, 일체형 한 벌씩 × 포즈: 허리·신발 틈과 옆으로 나온 조각, `tools/pose_rig_lab/combo_check.py`)과 확인된 그림(「기준으로 저장」한 그림 `check_base/`와 달라진 옷)을 한 번에(`tools/check_all.py`, 전체 약 30~40분(옷의 모양이 한 프레임에 튀는지 보는 데 약 20분), 빠른 점검 약 7분; 지난번과 같은 모션은 다시 그리지 않는다: `catalogs/<버전>/check_cache`). 대상만 다른 같은 문제(인상마다 같은 입 떨림, 색만 다른 옷)는 하나로 묶어 보인다. 기록마다 새로 생긴 문제를 표시하고, 문제 아님으로 숨긴 것은
     `catalog/check_ignores.json`에 남는다. 규칙·모션을 크게 바꾸면 빠른 점검, 끝낼 때 전체 점검.
     점검할 때마다 `catalogs/<버전>/check_runs/<날짜-시각>/`에 기록이 남고, 「기록」 메뉴에서 예전 것을 골라 불러온다. 남겨 둘 기록은
@@ -196,7 +196,7 @@ M/L/C/Z 경로)로만 받고 `part_check.clean_report`를 거친다. 화면은 A
 
 - 디자이너가 만든 모션은 `motions.ALL`이 아니라 `user_motions/`(git에서 빠짐, 각자 맥에만)에 있다. 시험·전체 점검·`run.sh`에는
   들어가지 않는다. `catalog_rig.all_motions()`만 스튜디오 모션 탭과 리깅 작업에 더해 준다. 시험이나 도구가 이 폴더를 보게 만들지 않는다
-  (`AVATAR_USER_MOTIONS_DIR`을 빈 폴더로). 엔진 묶음(「검수·출시」의 「내보내기」 탭의 엔진 빌드, `engine_bundle.py --all`)에는 모션 탭 「릴리즈 표시」에서 릴리즈로 표시한 것 중
+  (`AVATAR_USER_MOTIONS_DIR`을 빈 폴더로). 엔진 묶음(「출시」 메뉴의 엔진 빌드, `engine_bundle.py --all`)에는 모션 탭 「릴리즈 표시」에서 릴리즈로 표시한 것 중
   새 그림이 없는 것만 들어간다(파일의 `"release": true`, `user_motions.released`). 새로 만들거나 고친 모션은 테스트가 된다. 코드 모션은 처음에 모두 릴리즈이고,
   테스트로 바꾼 것만 `user_motions/.marks/code.json`에 남아 묶음에서 빠진다. 엔진 기준 파일은 `tests/fixtures/user_motions/`
   (`tools/user_motion_fixtures.py`로 만듦)만 읽는다.
@@ -305,7 +305,7 @@ Rust 엔진은 파이썬의 얼굴 규칙과 연기 재생, 대사에서 연기 
   `engine/scripts/build-llama-apple.sh`의 커밋을 서버 버전에 맞춘 뒤 `cd engine/apple/ActingModel && swift test`를 돌린다.
 - 유해 표현으로 걸러진 메시지는 엔진이 스튜디오보다 엄격하게 가린다(답이 깨졌어도 분류 줄이 있으면 가림, 답이 토큰 한도에
   잘리면 연기하지 않음). 이 차이는 일부러 둔 것이다. 판정 쪽을 고칠 때 느슨한 쪽으로 맞추지 않는다.
-- 앱 개발 쪽에 넘길 iOS·Android 패키지는 스튜디오 「검수·출시」의 「내보내기」 탭의 「엔진 빌드」로 만든다(`tools/engine_package.py` → `build/engine_package/`). 엔진 빌드는 `./studio.sh --engine-build`나 `.env.local`의 `AVATAR_ENGINE_BUILD=1`로 켰을 때만 보인다(앱에는 없다).
+- 앱 개발 쪽에 넘길 iOS·Android 패키지는 스튜디오 「출시」 메뉴의 「엔진 빌드」로 만든다(`tools/engine_package.py` → `build/engine_package/`). 엔진 빌드는 `./studio.sh --engine-build`나 `.env.local`의 `AVATAR_ENGINE_BUILD=1`로 켰을 때만 보인다(앱에는 없다).
   빌드 스크립트가 만드는 파일의 위치나 이름을 바꾸면 `engine_package.py`의 모으는 곳과 `tests/test_engine_package.py`도 고친다.
 - 앱 개발 쪽이 읽는 문서는 `docs/engine-app-guide.md`다(상황별로 무엇을 부르는지, 패키지를 새로 받았을 때 할 일). 앱이 부르는 함수,
   앱이 지켜야 할 것, 묶음의 내용(아이템의 위치·모양)이 바뀌면 그 문서의 해당 절과 「바뀐 것과 앱이 할 일」 표에 한 줄을 더하고, 문서

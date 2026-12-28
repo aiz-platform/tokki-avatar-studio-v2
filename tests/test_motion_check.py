@@ -39,6 +39,7 @@ def test_the_card_checks_and_a_memo_is_kept_listed_and_opened(tmp_path, app):
     assert got["errors"] == []
     assert "꼭 고칠 것 0" in got["checked"] and got["ok"] > 0
     assert got["stopped"] == ["disco", None, True] and got["saved"].startswith("저장했습니다")
+    assert got["solid"] == "rgb(255, 255, 255)"  # (the box was see-through)
     assert got["memos"] == [["모션 디스코 포인트 · 0.7초", "팔이 너무 빨라요 <b>"]]
     kind = got["finding"].split(" · ", 1)[1]
     assert got["drafted"].startswith("[") and got["drafted"].endswith(kind)

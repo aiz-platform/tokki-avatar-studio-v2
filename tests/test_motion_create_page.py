@@ -170,7 +170,7 @@ def test_opening_a_work_puts_its_drafts_in_the_history_and_plays_the_one_picked(
 def test_the_history_tab_comes_after_the_motions():
     html = (ROOT / "catalog" / "viewer.html").read_text()
     modes = re.findall(r'<button type="button" data-mode="(\w+)"', html)
-    assert modes == ["edit", "saved", "motion", "history", "acting", "lab", "check", "package", "rig"], modes  # (연기: 대본 · 대화 in one tab; 리깅: 파츠 v1 · v2 by the header's pick)
+    assert modes == ["edit", "saved", "motion", "history", "rig", "acting", "lab", "check", "package"], modes  # (연기: 대본 · 대화 in one tab; 리깅: 파츠 v1 · v2 by the header's pick)
     assert '<button type="button" data-mode="history" aria-pressed="false">작업 기록</button>' in html
     assert re.search(r'id="panel-history"[^>]*\bhidden\b', html) and 'id="history-offline"' in html
     boot = (ROOT / "catalog" / "studio" / "boot.js").read_text()  # (the scripts' order: boot.js puts them in)
@@ -1503,7 +1503,7 @@ def test_saving_in_the_item_editor_keeps_the_card():
 def test_an_item_saved_in_the_app_points_to_the_work_export_not_the_package_tab():
     """The app has no 엔진 빌드: its save says to hand the work over with 「작업 내보내기」; the studio says as before."""
     studio, app = run("itemedit-save")["after"]["toast"], run("itemedit-save", "app")["after"]["toast"]
-    assert studio.startswith("backitem004 저장함 · 아이템을 다시 생성합니다. 앱에 넣으려면 「검수·출시」의 「내보내기」 탭에서 엔진을 다시 빌드합니다"), studio
+    assert studio.startswith("backitem004 저장함 · 아이템을 다시 생성합니다. 앱에 넣으려면 「출시」 메뉴에서 엔진을 다시 빌드합니다"), studio
     assert app.startswith("backitem004 저장함 · 아이템을 다시 생성합니다. 개발자에게 넘기려면 상단 「작업 ▾」의 「작업 내보내기」를 누르세요"), app
     assert "패키지" not in app
 

@@ -10,7 +10,7 @@
     세트         저장한 세트: named combinations kept in sets/ (저장하기, set file export/import); pick one to load
                  랜덤으로 만들기: a grid of random avatars (chosen slots can stay as they are); pick one, save it as a set
   The tabs are grouped by what they are for: 아바타 (편집, 세트), 움직임 (아바타, 헤어, 악세사리, 바디템, 리깅, 모아보기, 히스토리), 연기 (액팅, 채팅),
-  검수·출시 (모아보기, 점검, 내보내기), 테스트 (리깅 테스트: the pose rig lab, catalog/rig_test/index.html, built by tools/pose_rig_lab/build.py).
+  검수 (모아보기, 점검), 출시 (내보내기), 리깅 (리깅 테스트: the pose rig lab, catalog/rig_test/index.html, built by tools/pose_rig_lab/build.py).
   The current combination is also kept in the page address (#...), so a reload
   or a bookmark reopens it.
 
@@ -264,6 +264,10 @@
               font-size: 14px; line-height: 1; color: var(--muted); background: var(--panel); }
   .zoom-btn[hidden] { display: none; }
   .zoom-btn[aria-pressed="true"] { color: var(--accent); }
+  /* the picked motion's name, length and parts, the preview's bottom left corner: as tall as 크게 보기 (the 리깅 테스트's page has the same) */
+  .motion-info { position: absolute; left: 8px; bottom: 8px; z-index: 1; height: 34px; box-sizing: border-box; max-width: calc(100% - 16px); padding: 0 10px; line-height: 32px; border: 1px solid var(--line); border-radius: 8px;
+                 font-size: 12px; color: var(--muted); background: var(--panel); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .motion-info[hidden] { display: none; }
   .chat-bar { flex-wrap: wrap; }
   /* the chat window as tall as the stage beside it: its content is laid over it (absolute), so a long log never
      makes the row taller; stacked (narrow), it has a height of its own */
@@ -417,8 +421,13 @@
   .check-opts { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin-bottom: 10px; font-size: 14px; }
   .check-opts label { display: inline-flex; gap: 5px; align-items: center; cursor: pointer; }
   .check-opts .spacer { flex: 1; }
-  .check-parts { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; flex-basis: 100%; }
-  .check-parts .check-label { width: 52px; }
+  .check-menu { position: relative; }
+  .check-menu > button.dd { padding-right: 24px; }
+  .check-list { min-width: 200px; gap: 0; }
+  .check-parts { display: grid; }
+  .check-parts label { padding: 6px 8px; border-radius: 8px; font-size: 13px; }
+  .check-parts label:hover { background: var(--chip); }
+  .check-parts[hidden] { display: none; }
   .check-log { margin: 8px 0 0; max-height: 132px; overflow-y: auto; font-size: 12px; line-height: 1.5; color: var(--muted);
                background: var(--bg); border-radius: 6px; padding: 6px 8px; white-space: pre-wrap; word-break: break-all; }
   .check-log:empty { display: none; }
@@ -501,7 +510,7 @@
   /* a line asked for in the page (askText), a yes or no (askYes), and the 설정 menu: a box over everything but the toast */
   .ask { position: fixed; inset: 0; background: rgba(0, 0, 0, .35); display: flex; align-items: center; justify-content: center; z-index: 1500; }
   .ask[hidden] { display: none; }
-  .ask form { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; width: min(420px, calc(100vw - 32px)); display: grid; gap: 10px; }
+  .ask > :is(form, div) { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; width: min(420px, calc(100vw - 32px)); display: grid; gap: 10px; }
   .ask label { font-size: 13px; color: var(--muted); }
   .ask .row { display: flex; gap: 8px; justify-content: flex-end; margin: 0; }
   #ask-yes-title { font-size: 14px; }
@@ -565,7 +574,7 @@
   .memo-answer { font-weight: 600; }
   #ask-yes { z-index: 1600; }  /* (asked over another dialog, as Lottie 다시 가져오기's 대체) */
   /* 설정 (settings.js): the AI connection of 모션 만들기 */
-  .ask form.settings-form { width: min(480px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto; }
+  .ask > .settings-form { width: min(480px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto; }
   .settings-form h2 { font-size: 16px; margin: 0; }
   .settings-form fieldset { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; margin: 0; display: grid; gap: 6px; }
   .settings-form legend { font-size: 13px; color: var(--muted); padding: 0 4px; }
@@ -962,9 +971,10 @@
   <nav class="menus" id="menus" aria-label="메뉴"><div>
   <button type="button" data-menu="items" aria-current="true">아이템</button>
   <button type="button" data-menu="motions">모션</button>
-  <button type="button" data-menu="acting">연기</button>
-  <button type="button" data-menu="release">검수·출시</button>
   <button type="button" data-menu="rig">리깅</button>
+  <button type="button" data-menu="acting">연기</button>
+  <button type="button" data-menu="review">검수</button>
+  <button type="button" data-menu="release">출시</button>
 </div></nav>
   <span id="meta" hidden></span>  <!-- (avatar.js; seen at the top of 카탈로그 ▾'s list) -->
   <div class="catalog-menu" id="catalog-menu"></div>
@@ -1004,16 +1014,17 @@
     <div class="mode-group seg" data-menu="motions" hidden>
       <button type="button" data-mode="motion" aria-pressed="false">모션</button>
       <button type="button" data-mode="history" aria-pressed="false">작업 기록</button></div>
-    <div class="mode-group seg" data-menu="acting" hidden>
-      <!-- one tab: 대본 (the 액팅, panel-acting) and 대화 (the 채팅, panel-chat) picked on top of either (.tab-view) -->
-      <button type="button" data-mode="acting" aria-pressed="false">연기</button></div>
-    <div class="mode-group seg" data-menu="release" hidden>
-      <button type="button" data-mode="lab" aria-pressed="false">모아보기</button>
-      <button type="button" data-mode="check" aria-pressed="false">점검</button>
-      <button type="button" data-mode="package" aria-pressed="false">내보내기</button></div>
     <div class="mode-group seg" data-menu="rig" hidden>
       <!-- one tab: panel-rig with 파츠 v1, panel-rigtest (the 리깅 테스트) with 파츠 v2 picked in the header (#parts-pick) -->
       <button type="button" data-mode="rig" aria-pressed="false">리깅</button></div>
+    <div class="mode-group seg" data-menu="acting" hidden>
+      <!-- one tab: 대본 (the 액팅, panel-acting) and 대화 (the 채팅, panel-chat) picked on top of either (.tab-view) -->
+      <button type="button" data-mode="acting" aria-pressed="false">연기</button></div>
+    <div class="mode-group seg" data-menu="review" hidden>
+      <button type="button" data-mode="lab" aria-pressed="false">모아보기</button>
+      <button type="button" data-mode="check" aria-pressed="false">점검</button></div>
+    <div class="mode-group seg" data-menu="release" hidden>
+      <button type="button" data-mode="package" aria-pressed="false">내보내기</button></div>
   </nav>
   <p class="tab-note" id="tab-note"></p>
   </div>
@@ -1027,6 +1038,7 @@
       <button type="button" class="create-boxes" id="btn-create-boxes" aria-pressed="true" hidden
         title="고칠 범위의 부위 박스와 사용자 설정 박스를 프리뷰에 보이거나 숨깁니다. 숨긴 동안에는 사용자 설정 박스를 그릴 수 없습니다">박스 표시</button>
       <div class="chat-now" id="acting-now" hidden><span class="said"></span><span class="come"></span></div>
+      <div class="motion-info" id="motion-info" hidden></div>
       <button type="button" class="zoom-btn" id="btn-rig-zoom" aria-pressed="false" title="프리뷰 크게 보기" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-6.5 6.5M4 20l6.5-6.5"/></svg></button>
     </div>
     <div class="player-wrap" id="player" hidden>
@@ -1115,8 +1127,8 @@
           <button type="button" class="primary" id="btn-export-picked-data" title="선택한 모션을 엔진이 읽는 데이터로 output/&lt;날짜_번호&gt;/data 에 저장합니다. 지금 아바타의 아이템만 담고, 테스트 표시인 모션도 담습니다(새 그림이 있는 모션은 엔진이 아직 그리지 못해 뺍니다)">데이터 내보내기</button>
           <button type="button" class="danger" id="btn-del-picked" title="선택한 모션의 생성된 조각을 지웁니다(모션은 목록에 남습니다)">초기화</button>
           <!-- 릴리즈 표시 (motion.js markMotions): the picked motions marked 테스트 or 릴리즈; shown in place of the ones above -->
-          <button type="button" id="btn-mark-test" hidden title="고른 모션을 테스트로 표시합니다. 「검수·출시」의 「내보내기」 탭과 엔진 패키지에 들어가지 않습니다">테스트</button>
-          <button type="button" class="primary" id="btn-mark-release" hidden title="고른 모션을 릴리즈로 표시합니다. 「검수·출시」의 「내보내기」 탭에 나오고 엔진 패키지에 들어갑니다. 새 그림이 있는 디자이너 모션은 아직 릴리즈할 수 없습니다">릴리즈</button>
+          <button type="button" id="btn-mark-test" hidden title="고른 모션을 테스트로 표시합니다. 「출시」 메뉴와 엔진 패키지에 들어가지 않습니다">테스트</button>
+          <button type="button" class="primary" id="btn-mark-release" hidden title="고른 모션을 릴리즈로 표시합니다. 「출시」 메뉴에 나오고 엔진 패키지에 들어갑니다. 새 그림이 있는 디자이너 모션은 아직 릴리즈할 수 없습니다">릴리즈</button>
         </div>
         <div class="cards" id="motion-cards"></div>
         <!-- the picked motion's actions (motion.js renderMotionActions): stuck to the panel's bottom while the cards scroll -->
@@ -1479,7 +1491,7 @@
       <div id="history-main">
         <div class="note" id="history-status"></div>
         <ul class="history-list" id="history-list"></ul>
-        <div class="note" id="history-kept"></div>
+        <div class="note" id="history-kept" style="max-width:none;text-align:right"></div>
       </div>
     </div>
 
@@ -1487,24 +1499,31 @@
       <div class="warn" id="check-offline" hidden>점검은 스튜디오 서버로 열어야 합니다(<code>./studio.sh --open</code>).</div>
       <div class="warn need-note" id="check-fail" hidden><span class="need-text"></span></div>
       <div class="check-opts">
-        <!-- the checks in rows (tools/check_all.py PARTS): 공통, what any parts system draws (run on v1's combinations till
-             v2 is in the pipeline); each parts system's own (a v1 item is not checked in v2's poses) -->
-        <div class="check-parts" data-parts="common"><b class="check-label">공통</b>
-          <label title="대표 조합마다 모든 모션을 프레임마다 그려 깜빡임·급변·시작·끝 자세·몸 앞 팔을 찾습니다. v2를 파이프라인으로 옮기기 전까지는 v1 조합으로 봅니다"><input type="checkbox" class="check-group" value="motions" checked> 모션 <span class="note" style="margin:0">(대표 조합 × 모든 모션)</span></label>
-          <label title="전체 감정 보기 대본을 인상 1~4로 연기해 깜빡임·급변·입 떨림을 찾습니다(약 15분)"><input type="checkbox" class="check-group" value="acting"> 액팅 <span class="note" style="margin:0">(전체 감정 보기 × 인상 1~4)</span></label></div>
-        <div class="check-parts" data-parts="v1"><b class="check-label">파츠 v1</b>
-          <label title="옷이 팔·다리 모션을 따라가는지: 어긋난 픽셀·가는 조각·잘린 선·옷 밖으로 나온 다리 등"><input type="checkbox" class="check-group" value="parts" checked> 의상 영역 <span class="note" style="margin:0">(163개)</span></label>
-          <label title="팔을 몸 앞으로 접을 때 켜지는 앞 팔 사본이 쉬는 자세 그림을 바꾸는지"><input type="checkbox" class="check-group" value="arm" checked> 몸 앞 팔 <span class="note" style="margin:0">(아이템 249개)</span></label></div>
-        <div class="check-parts" data-parts="v2"><b class="check-label">파츠 v2</b>
-          <label title="v2로 바꾼 옷마다 모든 v2 모션을 보고, 한 프레임에 튀는 관절, 대기와 다른 시작·끝, 몸의 앞뒤가 튀는 곳, 옷 옆으로 보이는 숨은 손, 들뜨는 발을 찾습니다. 모션 메뉴의 「모션 점검」과 같은 점검입니다"><input type="checkbox" class="check-group" value="move" checked> 모션 <span class="note" style="margin:0">(v2 옷 전체 × v2 모션)</span></label>
-          <label title="v2로 바꾼 옷을 리깅 테스트의 포즈마다 그려 외곽선에서 꺾임·턱·틈·조각·각진 곡선을 찾습니다"><input type="checkbox" class="check-group" value="outline" checked> 외곽선 <span class="note" style="margin:0">(v2 옷 전체 × 리깅 테스트 포즈)</span></label>
-          <label title="상의와 신발을 하의마다 입혀 리깅 테스트의 포즈마다 그리고, 만나는 곳에서 바탕이 보이는 틈과 옆으로 가늘게 나온 옷·신발·살을 찾습니다"><input type="checkbox" class="check-group" value="combo" checked> 조합 <span class="note" style="margin:0">(상의·신발 × 하의 전체 × 리깅 테스트 포즈, 처음 약 8분)</span></label>
-          <label title="v2로 바꾼 옷을 포즈마다 그려, 보고 「기준으로 저장」한 그림과 달라진 곳을 찾습니다. 빠른 점검에서도 모두 봅니다"><input type="checkbox" class="check-group" value="same" checked> 확인된 그림 <span class="note" style="margin:0">(기준과 비교)</span></label></div>
-        <span class="spacer"></span>
-        <label title="전에 고친 아이템, 빠른 대표 조합 3개, 짧은 대본 3개 × 인상 1, v2 상의·하의 한 벌씩, 확인된 그림 전체(약 7분)"><input type="checkbox" id="check-quick"> 빠른 점검</label>
+        <!-- what to check, all to start (checks.js): 공통, what any parts system draws (tools/check_all.py PARTS; run on v1's
+             combinations till v2 is in the pipeline: with v1), and each parts system's own -->
+        <div class="check-menu" id="check-menu">
+          <button type="button" class="dd" id="btn-check-menu" aria-expanded="false" aria-controls="check-list">점검 항목 전체</button>
+          <div class="catalog-list check-list" id="check-list" role="group" aria-label="점검 항목" hidden>
+            <div class="check-parts" data-parts="common">
+              <label title="대표 조합마다 모든 모션을 프레임마다 그려 깜빡임·급변·시작·끝 자세·몸 앞 팔을 찾습니다. v2를 파이프라인으로 옮기기 전까지는 v1 조합으로 봅니다"><input type="checkbox" class="check-group" value="motions" checked> 모션 움직임</label>
+              <label title="전체 감정 보기 대본을 인상 1~4로 연기해 깜빡임·급변·입 떨림을 찾습니다(약 15분)"><input type="checkbox" class="check-group" value="acting" checked> 표정 연기</label>
+            </div>
+            <div class="check-parts" data-parts="v1">
+              <label title="옷이 팔·다리 모션을 따라가는지: 어긋난 픽셀·가는 조각·잘린 선·옷 밖으로 나온 다리 등"><input type="checkbox" class="check-group" value="parts" checked> 옷 움직임</label>
+              <label title="팔을 몸 앞으로 접을 때 켜지는 앞 팔 사본이 쉬는 자세 그림을 바꾸는지"><input type="checkbox" class="check-group" value="arm" checked> 앞으로 접은 팔</label>
+            </div>
+            <div class="check-parts" data-parts="v2">
+              <label title="v2로 바꾼 옷마다 모든 v2 모션을 보고, 한 프레임에 튀는 관절, 대기와 다른 시작·끝, 몸의 앞뒤가 튀는 곳, 옷 옆으로 보이는 숨은 손, 들뜨는 발을 찾습니다. 모션 메뉴의 「모션 점검」과 같은 점검입니다"><input type="checkbox" class="check-group" value="move" checked> 모션 움직임</label>
+              <label title="v2로 바꾼 옷을 리깅 테스트의 포즈마다 그려 외곽선에서 꺾임·턱·틈·조각·각진 곡선을 찾습니다"><input type="checkbox" class="check-group" value="outline" checked> 옷 외곽선</label>
+              <label title="상의와 신발을 하의마다 입혀 리깅 테스트의 포즈마다 그리고, 만나는 곳에서 바탕이 보이는 틈과 옆으로 가늘게 나온 옷·신발·살을 찾습니다"><input type="checkbox" class="check-group" value="combo" checked> 옷 사이 틈</label>
+              <label title="v2로 바꾼 옷을 포즈마다 그려, 보고 「기준으로 저장」한 그림과 달라진 곳을 찾습니다. 빠른 점검에서도 모두 봅니다"><input type="checkbox" class="check-group" value="same" checked> 레퍼런스와 비교</label>
+            </div>
+          </div>
+        </div>
+        <label title="전에 고친 아이템, 빠른 대표 조합 3개, 짧은 대본 3개 × 인상 1, v2 상의·하의 한 벌씩, 레퍼런스와 비교 전체(약 7분)"><input type="checkbox" id="check-quick"> 빠른 점검</label>
         <button type="button" class="primary" id="btn-check-all">점검 실행</button>
       </div>
-      <details class="note" id="check-note"><summary>결과 보는 법</summary>전체는 약 30~40분, 빠른 점검은 약 7분 걸립니다. 대부분은 v2 옷의 「모션」과 「외곽선」이라, 필요한 것만 체크하면 짧아집니다. 지난번과 같은 v1 모션은 다시 그리지 않습니다. 묶음이 하나 끝날 때마다 결과가 먼저 나옵니다. 서버 작업으로 돌고, 끝나면 여기에 나옵니다. 모션·액팅 문제의 <b>열기</b>는 그 조합을 편집기로 가져와 그 프레임에서 멈춥니다(스튜디오에 아직 생성하지 않았으면 모션 탭에서 생성). 외곽선 문제의 그림은 파란 선이 다시 그린 외곽선, 분홍 원이 문제 자리입니다. 같은 옷의 같은 자리가 여러 포즈에 나오면 하나로 묶습니다. 확인된 그림은 왼쪽이 저장한 기준, 오른쪽이 지금입니다. 보고 맞으면 <b>기준으로 저장</b>을 누르세요.</details>
+      <details class="note" id="check-note"><summary>결과 보는 법</summary>상단 「파츠 ▾」에서 고른 버전의 항목과 결과만 나옵니다. v1과 v2를 모두 점검하면 전체는 약 30~40분, 빠른 점검은 약 7분 걸립니다. 대부분은 v2 옷의 「모션 움직임」과 「옷 외곽선」이라, 「점검 항목」에서 필요한 것만 고르면 짧아집니다. 지난번과 같은 v1 모션은 다시 그리지 않습니다. 묶음이 하나 끝날 때마다 결과가 먼저 나옵니다. 서버 작업으로 돌고, 끝나면 여기에 나옵니다. 「모션 움직임」·「표정 연기」 문제의 <b>열기</b>는 그 조합을 편집기로 가져와 그 프레임에서 멈춥니다(스튜디오에 아직 생성하지 않았으면 모션 탭에서 생성). 「옷 외곽선」 문제의 그림은 파란 선이 다시 그린 외곽선, 분홍 원이 문제 자리입니다. 같은 옷의 같은 자리가 여러 포즈에 나오면 하나로 묶습니다. 「레퍼런스와 비교」는 왼쪽이 저장한 기준, 오른쪽이 지금입니다. 보고 맞으면 <b>기준으로 저장</b>을 누르세요.</details>
       <div class="progress warn" id="check-progress" hidden><div class="bar"><i id="check-bar"></i></div><div class="msg" id="check-msg"></div>
         <pre class="check-log" id="check-log"></pre></div>
       <!-- a run's results (기록: the latest, or one picked: the runs and the ones kept), what to show of it (보기)

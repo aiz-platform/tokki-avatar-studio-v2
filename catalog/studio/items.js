@@ -558,7 +558,7 @@
         body: JSON.stringify({ item, plan: planClone(c.plan), request: c.request, ...(from ? { from } : {}) }) });
       itemMovesSaved++;
       // (the Mac app, AVATAR_APP, has no 패키지 tab: there the work goes to the developers in a 작업 내보내기 zip)
-      const next = globalThis.AVATAR_APP ? "개발자에게 넘기려면 상단 「작업 ▾」의 「작업 내보내기」를 누르세요" : "앱에 넣으려면 「검수·출시」의 「내보내기」 탭에서 엔진을 다시 빌드합니다";
+      const next = globalThis.AVATAR_APP ? "개발자에게 넘기려면 상단 「작업 ▾」의 「작업 내보내기」를 누르세요" : "앱에 넣으려면 「출시」 메뉴에서 엔진을 다시 빌드합니다";
       toast(`${item} 저장함 · 아이템을 다시 생성합니다. ${next}` +
             (got.fixes?.length ? ` · 고친 곳: ${got.fixes.join(" · ")}` : ""));
       rigJob = got.job;

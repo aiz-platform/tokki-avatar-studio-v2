@@ -171,7 +171,7 @@
     const r = rigRules, b = rigRulesBase;
     const names = { foldL: "왼팔 접기", raiseL: "왼팔 들기", raiseR: "오른팔 들기", foldR: "오른팔 접기", hipOut: "엉덩이 벌리기",
                     hipIn: "엉덩이 모으기", knee: "무릎" };
-    const changes = Object.keys(r).filter((k) => r[k] !== b[k]).map((k) => `${names[k]} ${b[k]}° → ${r[k]}°`);
+    const changes = Object.keys(r).filter((k) => r[k] !== b[k]).map((k) => `${names[k]} ${b[k]} → ${r[k]}`);
     if (!confirm(`관절 허용 범위를 저장합니다.\n\n${changes.join("\n")}\n\n` +
       "· 범위에 걸리는 모션은 조각이 낡은 것이 되어 모션 탭에서 다시 생성해야 합니다.\n" +
       "· 다리 범위를 넓히면 치마·코트 밖으로 다리가 나오는지 tools/outfit_check.py로 확인합니다.\n" +
@@ -294,7 +294,7 @@
     const v = value ?? rigState.face[name] ?? 0;
     const text = fmt ? fmt(v) : round2(v);
     return `<div class="rig-slider${Math.abs(v) > 0.001 ? " on" : ""}${blocked ? " blocked" : ""}" data-slider="${esc(name)}" title="${esc(blocked || "두 번 누르면 0으로")}">
-      <label><b>${esc(label ?? ch?.label ?? name)}</b>${deg ? `<span><input type="number" min="${lo}" max="${hi}" step="${step}" value="${v}"${blocked ? " disabled" : ""}>°</span>` : `<output>${text}</output>`}</label>
+      <label><b>${esc(label ?? ch?.label ?? name)}</b>${deg ? `<span><input type="number" min="${lo}" max="${hi}" step="${step}" value="${v}"${blocked ? " disabled" : ""}></span>` : `<output>${text}</output>`}</label>
       <input type="range" min="${lo}" max="${hi}" step="${step}" value="${v}"${blocked ? " disabled" : ""}></div>`;
   }
   function rigTiles(items, pressed, blocked = () => "") {  // items: [key, glyph, label]; blocked: why it cannot be turned on
@@ -456,7 +456,7 @@
       case "reflect": return `<h3>업데이트 필요</h3><div id="rig-reflect"><p class="note">확인하는 중…</p></div>`;
       case "rules": {
         const r = rigRules, b = rigRulesBase;
-        const rule = (k, label, hi) => rigSlider(`rule:${k}`, `${label} (저장된 값 ${b[k]}°)`, { lo: 0, hi, step: 1, value: r[k], deg: true });
+        const rule = (k, label, hi) => rigSlider(`rule:${k}`, `${label} (저장된 값 ${b[k]})`, { lo: 0, hi, step: 1, value: r[k], deg: true });
         const changed = Object.keys(r).some((k) => r[k] !== b[k]);
         const app = !!window.AVATAR_APP;
         return `<div class="warn" style="margin:0 0 10px">저장하기 전에는 미리보기입니다. 모션 생성·▶ 재생·엔진·다른 탭은 저장된 값(<code>catalog/joint_rules.json</code>)을 씁니다.${

@@ -186,7 +186,7 @@ def test_the_page_plays_as_the_studios_rig_tab():
     got = json.loads(done.stdout)
     assert got["errors"] == [], got
     out = got["out"]
-    assert out["top"]["labels"] == ["아바타", "셋업", "상의", "하의", "신발", "양말", "포즈"] and len(set(out["top"]["heights"])) == 1, out
+    assert out["top"]["labels"] == ["아바타", "포즈"] and out["top"]["picks"] == ["셋업", "상의", "하의", "신발", "양말"] and len(set(out["top"]["heights"])) == 1, out
     assert out["start"]["dis"] and out["start"]["btn"] == "▶", out
     assert out["back"] == "rgb(97, 97, 97)", out  # (the box filled with the drawing's backdrop: no white in its rounding)
     assert out["playing"]["btn"] == "❚❚" and int(out["playing"]["max"]) > 0 and int(out["playing"]["v"]) > 0, out
@@ -253,7 +253,7 @@ def test_the_page_previews_the_rules_and_draws_within_the_saved(server, tmp_path
     assert out["typed"] == ["12.5", True, "180", "180"], out["typed"]
     assert out["joint"] == [None, 33.3, "33.3", -180], out["joint"]
     assert out["saving"] == "저장됨" and json.loads((tmp_path / "joint_rules_v2.json").read_text())["upperR"][1] == 0, out
-    assert out["reloaded"]["saved"].endswith("~ 0°") and out["reloaded"]["sliderMax"] == "0" and out["drawn"] <= 0, out
+    assert out["reloaded"]["saved"].endswith("~ 0") and out["reloaded"]["sliderMax"] == "0" and out["drawn"] <= 0, out
     assert out["reflect"]["build"] and "joint_rules_v2.json" in out["reflect"]["text"] and "v2 모션" in out["reflect"]["text"], out
 
 

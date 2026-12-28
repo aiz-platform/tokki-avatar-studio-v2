@@ -28,7 +28,7 @@
     edit: "아이템을 골라 아바타에 입혀 보고, 헤어 · 악세사리 · 바디템의 움직임을 만듭니다. 여기서 만든 아바타를 다른 탭에서도 씁니다.",
     saved: "지금 아바타의 조합을 저장하고 다시 불러옵니다.",
     motion: "모션을 보고, 말로 부탁해 새로 만들고, 내보냅니다.",
-    motionv2: "모션을 보고 새로 만듭니다. 파츠 v2의 모션은 v1과 따로 저장하고, 「검수·출시」의 「내보내기」에는 아직 나오지 않습니다.",
+    motionv2: "모션을 보고 새로 만듭니다. 파츠 v2의 모션은 v1과 따로 저장하고, 「출시」에는 아직 나오지 않습니다.",
     history: "전에 만든 모션과 아이템 움직임을 다시 열어 이어서 고칩니다.",
     acting: "대본이나 대화에 맞춰 아바타가 표정과 몸짓으로 연기합니다.",
     lab: "여러 옷을 고른 포즈로 한 번에 봅니다.",
@@ -80,6 +80,7 @@
     else if (tabOf(mode) === "motion") setMode("motion");
     else renderTabNote();
     if (mode === "lab") openLab();
+    if (mode === "check") renderCheckParts();
   }
   function setMode(next) {
     if (window.AVATAR_APP && APP_LEFT_OUT_MODES.includes(next)) next = "edit";
@@ -119,6 +120,7 @@
     renderTabNote();
     $("player").hidden = !["motion", "acting", "rig", "create", "itemedit"].includes(mode);
     $("motion-perf").hidden = mode !== "motion";
+    if (mode !== "motion") $("motion-info").hidden = true;  // (shown as the tab plays one)
     $("toolbar").hidden = ["motion", "motionv2", "acting", "rig", "chat", "create", "itemedit", "rigtest", "draft"].includes(mode);  // these tabs play the avatar, not the editor
     $("frame").hidden = mode === "chat";  // (the chat's two avatars are on its panel)
     $("layers-box").hidden = $("selection-box").hidden = mode !== "edit";  // what the avatar is made of: for editing it

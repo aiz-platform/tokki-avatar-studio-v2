@@ -357,7 +357,12 @@ const sheetSelection = (base, id) => {
 };
 const SHEET_HINT = "포즈를 고르고 생성을 누르세요. 팔과 다리를 함께 고르면 둘을 합친 포즈로 그립니다.";
 const SHEET_STALE = "아바타가 바뀌었습니다. 생성을 누르면 지금 아바타로 다시 만듭니다.";
-const sheet = { picked: { arm: [], leg: [] }, poses: [], rows: {}, token: 0, base: null,  // no pose picked at first
+const SHEET_KEY = "joint-lab.picked";  // (the poses picked are kept in this browser; none at first)
+const sheetKept = () => {
+  let kept = {}; try { kept = JSON.parse(localStorage.getItem(SHEET_KEY)) || {}; } catch { /* (a private window) */ }
+  return Object.fromEntries(POSE_COLS.map(([key, , poses]) => [key, poses.map((p) => p[0]).filter((n) => (kept[key] || []).includes(n))]));
+};
+const sheet = { picked: sheetKept(), poses: [], rows: {}, token: 0, base: null,
                 colsEl: document.getElementById("pose-cols"), make: document.getElementById("sheet-make"),
                 statusEl: document.getElementById("sheet-note"), grid: document.getElementById("sheet-grid") };
 const sheetSay = (t) => { sheet.statusEl.textContent = t; };
@@ -387,6 +392,7 @@ function drawSheetPicks() {
       b.setAttribute("aria-pressed", String(on));
       b.onclick = () => {
         sheet.picked[key] = on ? sheet.picked[key].filter((n) => n !== name) : [...sheet.picked[key], name];
+        try { localStorage.setItem(SHEET_KEY, JSON.stringify(sheet.picked)); } catch { /* (for this page only) */ }
         drawSheetPicks();
       };
       col.appendChild(b);

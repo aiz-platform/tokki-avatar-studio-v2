@@ -46,6 +46,10 @@
   .zoom-btn[aria-pressed="true"] { color: var(--accent); }
   /* 보기 옵션: left of 크게 보기, its list opening above the two buttons */
   .view-btn { right: 48px; }
+  /* 모션: the picked motion's name, length and parts, in the other corner (as the studio's .motion-info) */
+  .motion-info { position: absolute; left: 8px; bottom: 8px; height: 34px; box-sizing: border-box; max-width: calc(100% - 104px); padding: 0 10px; line-height: 32px; border: 1px solid var(--line); border-radius: 8px;
+                 font-size: 12px; color: var(--muted); background: var(--panel); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .motion-info[hidden] { display: none; }
   .view-btn[aria-expanded="true"], .view-btn.on { color: var(--accent); }
   .view-opts { position: absolute; right: 8px; bottom: 50px; z-index: 2; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px;
                background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 4px 16px rgba(0, 0, 0, .08); font-size: 13px; }
@@ -78,7 +82,13 @@
   /* one height: the buttons as tall as the switch (its 2px rim around 26px buttons) */
   .rig-target .seg button { height: 26px; padding: 0 12px; line-height: 1; }
   .rig-play > button { height: 30px; padding: 0 12px; font-size: 13px; line-height: 1; margin: 0; box-sizing: border-box; }
-  .rig-target > select { height: 30px; padding-block: 0; box-sizing: border-box; }
+  .rig-target > .rig-play { margin-left: auto; }
+  /* the clothes on a line of their own: each its name over its picker, alike in width */
+  .outfit-picks { flex: 1 0 100%; box-sizing: border-box; display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px 12px; padding: 10px 14px 12px;
+                  background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+  .outfit-picks label { display: grid; gap: 4px; min-width: 0; font-size: 12px; color: var(--muted); }
+  .outfit-picks select { width: 100%; height: 30px; padding-block: 0; box-sizing: border-box; text-overflow: ellipsis; }
+  .outfit-picks select:has(option[hidden]:checked) { color: var(--muted); }  /* (a 셋업's own piece: 셋업 says it) */
   .rig-target-label { font-size: 13px; color: var(--muted); }
   .rig-play { display: inline-flex; gap: 8px; align-items: center; }  /* its label never left on the line above */
   .seg { display: inline-flex; gap: 2px; background: var(--chip); border-radius: 10px; padding: 2px; }
@@ -181,9 +191,7 @@
   body.motions-view .motion-tiles button:hover { border-color: var(--accent); }
   body.motions-view .motion-tiles button[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
   .motion-tiles img { display: block; width: 100%; aspect-ratio: 200 / 280; border-radius: 8px; background: var(--chip); }
-  .motion-tiles b, .motion-tiles small { display: block; overflow: hidden; text-overflow: ellipsis; }
-  .motion-tiles b { font-size: 13px; margin-top: 4px; }
-  .motion-tiles small { font-size: 12px; color: var(--muted); }
+  .motion-tiles b { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 13px; margin-top: 4px; }
   body.motions-view .export-bar { position: sticky; bottom: 16px; display: flex; gap: 10px; align-items: center; margin: 12px 0 !important; padding: 8px 12px;
                                   background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 12px; box-shadow: 0 4px 16px rgba(0, 0, 0, .08); }
   body.motions-view .export-bar :is(b, .note) { order: -1; }  /* (the motion's name first, as v1's bar) */
@@ -279,6 +287,7 @@
         <label title="포즈를 고르면 디자이너의 원본 동작 파일을 반투명하게 겹칩니다"><input id="ghost" type="checkbox"> 원본 포즈 겹쳐 보기</label>
         <label title="관절 자리에서 디자이너가 옮긴 만큼을 포함합니다. 끄면 각도만으로 만든 포즈를 봅니다"><input id="useOffsets" type="checkbox" checked> 관절 오프셋 포함</label>
       </div>
+      <div class="motion-info" id="motionInfo" hidden></div>
       <button type="button" class="zoom-btn" id="btnZoom" aria-pressed="false" title="프리뷰 크게 보기"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-6.5 6.5M4 20l6.5-6.5"/></svg></button>
     </div>
     <div class="player-wrap">
@@ -305,14 +314,16 @@
       <button type="button" data-target="edit" aria-pressed="true" title="스튜디오 아이템 탭에서 입힌 아바타의 상의·하의를 v2로 바꾼 것으로 봅니다(v2가 없는 옷은 샘플)">지금 아바타</button>
       <button type="button" data-target="sample" aria-pressed="false" title="샘플 셔츠·바지를 입힌 아바타로 리깅을 봅니다">샘플 의상</button>
     </div>
-    <span class="rig-target-label">셋업</span><select id="outfitSetup" aria-label="셋업" title="상의·하의·신발·양말이 한 벌인 옷입니다. 고르면 넷을 모두 그 옷의 것으로 바꿉니다. 이 화면에서만 갈아입힙니다"></select>
-    <span class="rig-target-label">상의</span><select id="outfitV2" aria-label="상의" title="이 화면에서만 갈아입힙니다. 「지금 아바타」를 누르면 아이템 탭에서 입은 옷으로 돌아갑니다"></select>
-    <span class="rig-target-label">하의</span><select id="outfitV2Bottom" aria-label="하의" title="이 화면에서만 갈아입힙니다. 「지금 아바타」를 누르면 아이템 탭에서 입은 옷으로 돌아갑니다"></select>
-    <span class="rig-target-label">신발</span><select id="outfitShoes" aria-label="신발" title="정면으로 다시 그린 신발입니다. 이 화면에서만 갈아신깁니다. 「지금 아바타」를 누르면 아이템 탭에서 신은 신발로 돌아갑니다"></select>
-    <span class="rig-target-label">양말</span><select id="outfitSocks" aria-label="양말" title="정면으로 다시 그린 양말입니다. 신발을 「신발 없음」으로 두면 양말만 신습니다"></select>
     <span class="rig-play"><span class="rig-target-label">포즈</span>
     <button type="button" class="primary" id="btnRigPlay" title="쉬는 자세에서 지금 포즈로 들어갔다 돌아오는 2초를 재생합니다">재생</button>
     <button type="button" id="btnRigReset" title="기본 자세로 되돌립니다">초기화</button></span>
+    <div class="outfit-picks">
+      <label>셋업<select id="outfitSetup" aria-label="셋업" title="상의·하의·신발·양말이 한 벌인 옷입니다. 고르면 넷을 모두 그 옷의 것으로 바꿉니다. 이 화면에서만 갈아입힙니다"></select></label>
+      <label>상의<select id="outfitV2" aria-label="상의" title="이 화면에서만 갈아입힙니다. 「지금 아바타」를 누르면 아이템 탭에서 입은 옷으로 돌아갑니다"></select></label>
+      <label>하의<select id="outfitV2Bottom" aria-label="하의" title="이 화면에서만 갈아입힙니다. 「지금 아바타」를 누르면 아이템 탭에서 입은 옷으로 돌아갑니다"></select></label>
+      <label>신발<select id="outfitShoes" aria-label="신발" title="정면으로 다시 그린 신발입니다. 이 화면에서만 갈아신깁니다. 「지금 아바타」를 누르면 아이템 탭에서 신은 신발로 돌아갑니다"></select></label>
+      <label>양말<select id="outfitSocks" aria-label="양말" title="정면으로 다시 그린 양말입니다. 신발을 「신발 없음」으로 두면 양말만 신습니다"></select></label>
+    </div>
   </div>
   <p class="note" id="avatarNote" style="margin:-4px 0 10px" hidden></p>
   <div class="lab-menu">
@@ -614,7 +625,7 @@ const MARKUP = Object.fromEntries(RIG.elements.map((e) => [e.id, e.markup]));
 
 // a range's two ends to be typed beside its sliders (data: their data- attribute), and what is typed: half degrees within them, null when blank
 const endsTyped = (data, b, v, max) => ["최소", "최대"].map((t, i) =>
-  `<input type="number" min="${-max}" max="${max}" step="0.5" value="${v[i]}" data-${data}="${b}" data-end="${i}" aria-label="${LABEL[b]} ${t} 숫자 입력">`).join(" ~ ") + "°";
+  `<input type="number" min="${-max}" max="${max}" step="0.5" value="${v[i]}" data-${data}="${b}" data-end="${i}" aria-label="${LABEL[b]} ${t} 숫자 입력">`).join(" ~ ");
 const typedDeg = (el) => el.value === "" ? null : Math.min(+el.max, Math.max(+el.min, Math.round(+el.value * 2) / 2));
 // (a table made again keeps the place of the keyboard)
 function keepFocus(box, make) {
@@ -639,7 +650,7 @@ function drawSkirtRules() {
     <td class="ends">${endsTyped("skirt", b, v, 90)}${r[b] ? "" : " (제한 없음)"}</td></tr>`; };
   box.innerHTML = `<h4 style="margin:12px 0 4px">다리 허용 범위 (이 치마)</h4>
     <p class="note" style="margin:0 0 6px">치마는 골반에 붙어 움직이지 않고, 다리는 이 범위까지만 돕니다. 각도는 기본 자세에서 돌린 양(허벅지 L은 + , 허벅지 R은 − 가 벌림)입니다.
-      ${itemRulesSaved[id] ? "이 치마에 저장된 값입니다." : `저장된 값이 없어 ${base === LONG_RULES ? "긴 셋업" : "모든 치마"}의 기본값(허벅지 ±${base.thighL[1]}°, 종아리 ±${base.calfL[1]}°)입니다.`}
+      ${itemRulesSaved[id] ? "이 치마에 저장된 값입니다." : `저장된 값이 없어 ${base === LONG_RULES ? "긴 셋업" : "모든 치마"}의 기본값(허벅지 ±${base.thighL[1]}, 종아리 ±${base.calfL[1]})입니다.`}
       ${itemRulesCanSave ? "" : "스튜디오 서버에서 열어야 저장합니다."}</p>
     <table class="rules">${ITEM_RULE_BONES.map(row).join("")}</table>
     <div class="rules-acts">
@@ -4327,7 +4338,7 @@ const motionsView = new URLSearchParams(location.search).get("view") === "motion
 function drawMotionBtns() {
   if (!$("motionBtns").firstChild) {
     const groups = ["내가 만든 모션", "동작", "감정", "운동 · 춤", "시험 샘플"], entries = Object.entries(MOTIONS);
-    const face = (k, m) => motionsView ? `<img alt=""><b>${escText(m.label)}</b><small>${k} · ${(motionEnd(m) / 30).toFixed(1)}초 · v2</small>` : escText(m.label);
+    const face = (k, m) => motionsView ? `<img alt=""><b>${escText(m.label)}</b>` : escText(m.label);
     $("motionBtns").innerHTML = groups.map((g) => {
       const list = entries.filter(([k, m]) => motionGroupOf(k, m) === g);
       return list.length ? `<h4 class="motion-group">${g}</h4><div class="motion-tiles">${list.map(([k, m]) =>
@@ -4341,6 +4352,8 @@ function drawMotionBtns() {
   $("motionBtns").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(picked === b.dataset.m)));
   $("motionSizeRow").classList.toggle("off", !picked);
   $("motionName").textContent = MOTIONS[picked]?.label || "모션을 고르세요";
+  $("motionInfo").hidden = !motionsView || !picked;
+  if (picked) $("motionInfo").textContent = $("motionInfo").title = `${picked === "draft" ? "시안" : picked} · ${(motionEnd(MOTIONS[picked]) / 30).toFixed(1)}초 · v2`;
   exportReady();
   $("btnMotionMemo").hidden = !motionsView || !picked || picked === "draft" || location.protocol === "file:";
   if (!picked) $("motionMemo").hidden = true;
@@ -4433,7 +4446,7 @@ async function api(path, body) {
 }
 function drawMade() {
   for (const id of ["btnMake", "btnMakeAgain", "btnMadeSave", "btnMadeSaveNew", "btnMadeDrop", "btnMadeEdit", "btnMadeTrash"]) $(id).disabled = making;
-  $("makeTitle").textContent = made?.name ? `「${made.label}」 고치기` : "+ 말로 새 모션 만들기";
+  $("makeTitle").textContent = made?.name ? `「${made.label}」 고치기` : "+ 새 모션 만들기";
   $("btnMadeSaveNew").hidden = !made?.name;
   $("btnMadeSave").textContent = made?.name ? "덮어쓰기" : "저장";
   $("btnMadeSave").title = made?.name ? "이전 모션은 휴지통에 남습니다" : "";
@@ -4525,7 +4538,7 @@ async function drawTrash(list) {
 }
 $("btnTrash").onclick = () => { const open = $("trashList").hidden; $("trashList").hidden = !open; $("btnTrash").setAttribute("aria-expanded", String(open)); };
 function listMotions() { reachCache = null; $("motionBtns").innerHTML = ""; drawMotionBtns(); if (motionsView) motionThumbs(); }
-// 작업 가져오기 brought motions in: the studio around this page says so (catalog/studio/work.js)
+// 작업 불러오기 brought motions in: the studio around this page says so (catalog/studio/work.js)
 async function refreshMade() { try { putMade(await api("/api/motion-v2")); drawTrash(); } catch { /* the list as it was */ } }
 async function loadMade() {
   if (location.protocol === "file:") { $("makeBox").hidden = true; return; }
@@ -4583,19 +4596,19 @@ function sliderRanges() {  // (관절 각도's sliders end where the rules do)
   }
 }
 function drawRules() {
-  const r = rules || widest(), cut = rulesCut(r), deg = (v) => `${v}°`;
+  const r = rules || widest(), cut = rulesCut(r);
   const row = (b) => `<tr><th>${LABEL[b]}</th>
     <td><input type="range" min="-180" max="180" step="5" value="${r[b][0]}" data-rule="${b}" data-end="0" aria-label="${LABEL[b]} 최소"></td>
     <td><input type="range" min="-180" max="180" step="5" value="${r[b][1]}" data-rule="${b}" data-end="1" aria-label="${LABEL[b]} 최대"></td>
     <td class="ends">${endsTyped("rule", b, r[b], 180)}</td>
-    <td class="saved">${rulesSaved?.[b] ? `저장된 값 ${deg(rulesSaved[b][0])} ~ ${deg(rulesSaved[b][1])}` : "저장된 값 없음"}</td></tr>`;
+    <td class="saved">${rulesSaved?.[b] ? `저장된 값 ${rulesSaved[b][0]} ~ ${rulesSaved[b][1]}` : "저장된 값 없음"}</td></tr>`;
   $("rulesPane").innerHTML = `<p class="warn-box">${rules && rulesChanged() ? "저장하기 전에는 미리보기입니다. " : ""}각도는 기본 자세(${POSE_NAMES[0]})에서 돌린 양(도, + 는 시계 방향)입니다.
-      ${rulesSaved ? "" : "저장된 룰이 없어 지금은 모든 관절이 자유롭게 돕니다. 처음 값은 지금 포즈·모션이 쓰는 가장 넓은 범위(5° 단위)입니다. "}
+      ${rulesSaved ? "" : "저장된 룰이 없어 지금은 모든 관절이 자유롭게 돕니다. 처음 값은 지금 포즈·모션이 쓰는 가장 넓은 범위(5도 단위)입니다. "}
       저장하면 모든 포즈·모션·모아보기가 이 범위로 그려집니다.
       ${rulesCanSave ? "" : "스튜디오 서버에서 열어야 저장합니다(앱은 보기만)."}</p>
     <table class="rules">${RULE_BONES.map(row).join("")}</table>
     ${cut.length ? `<p style="margin:10px 0 0;font-size:13px"><b>범위를 넘어 잘리는 것 ${cut.length}개</b></p>
-      <ul class="rules-over">${cut.slice(0, 12).map(([n, b, p]) => `<li>${n} · ${LABEL[b]} ${p.toFixed(1)}° 넘음</li>`).join("")}${cut.length > 12 ? `<li>…</li>` : ""}</ul>`
+      <ul class="rules-over">${cut.slice(0, 12).map(([n, b, p]) => `<li>${n} · ${LABEL[b]} ${p.toFixed(1)} 넘음</li>`).join("")}${cut.length > 12 ? `<li>…</li>` : ""}</ul>`
       : `<p class="note" style="margin:10px 0 0">지금 포즈·모션은 모두 범위 안입니다.</p>`}
     <div class="rules-acts">
       <button type="button" id="rulesBack" ${rulesChanged() ? "" : "disabled"} title="저장된 값으로 되돌립니다">저장된 값으로</button>
@@ -4784,19 +4797,16 @@ if (parent !== window) parent.postMessage({ type: "rig-test:ready" }, location.o
 // outfit whole: its own top, bottom, shoes and socks) in each
 // pose picked, drawn by rigSvg as the page draws them one at a time (the outfit selects set for the drawing, then put
 // back). The poses and the outfits picked are kept in this browser.
-const GRID_KEY = "pose-rig-lab.grid";
+const GRID_KEY = "pose-rig-lab.gridOn";
 const gridOutfits = (PARTS_V2 || []).filter((it) => !isSetup(it.id)).filter((it) => !it.kind || (it.kind === "bottom" && !it.id.includes("#")))
   .map((it) => ({ id: it.id, name: it.kind ? "하의" : "상의", worn: { ...setupWorn(""), [it.kind || "top"]: it.id } }))
   .concat((PARTS_V2 || []).filter((it) => !it.kind && isSetup(it.id)).map((it) => it.id.slice(4)).map((id) => ({ id: "setup/" + id, name: "셋업", worn: setupWorn(id) })));
-// (nothing picked in this browser yet: the first GRID_FIRST of each kind, not all 130 outfits in every pose)
-const GRID_FIRST = 3;
-const gridFirst = () => ({ outfit: gridOutfits.filter((o) => gridOutfits.filter((q) => q.name === o.name).indexOf(o) >= GRID_FIRST).map((o) => o.id) });
-let gridPick = (() => { try { return JSON.parse(localStorage.getItem(GRID_KEY)) || gridFirst(); } catch { return gridFirst(); } })();
-const gridOn = (kind, k) => !(gridPick[kind] || []).includes(k);  // (what is left out is kept: a new pose or outfit shows)
+let gridPick = (() => { try { return JSON.parse(localStorage.getItem(GRID_KEY)) || {}; } catch { return {}; } })();  // (what is picked is kept; nothing at first)
+const gridOn = (kind, k) => (gridPick[kind] || []).includes(k);
 function gridToggle(kind, k) {
-  const off = new Set(gridPick[kind] || []);
-  if (off.has(k)) off.delete(k); else off.add(k);
-  gridPick = { ...gridPick, [kind]: [...off] };
+  const on = new Set(gridPick[kind] || []);
+  if (on.has(k)) on.delete(k); else on.add(k);
+  gridPick = { ...gridPick, [kind]: [...on] };
   try { localStorage.setItem(GRID_KEY, JSON.stringify(gridPick)); } catch { /* (a private window) */ }
   drawGrid();
 }
@@ -4868,9 +4878,9 @@ document.addEventListener("keydown", (e) => {
 });
 // 전체 선택 · 전체 해제: every key of a group (포즈, 상의, 하의 or 셋업) picked or left out at once
 function gridAll(kind, keys, on) {
-  const off = new Set(gridPick[kind] || []);
-  for (const k of keys) if (on) off.delete(k); else off.add(k);
-  gridPick = { ...gridPick, [kind]: [...off] };
+  const picked = new Set(gridPick[kind] || []);
+  for (const k of keys) if (on) picked.add(k); else picked.delete(k);
+  gridPick = { ...gridPick, [kind]: [...picked] };
   try { localStorage.setItem(GRID_KEY, JSON.stringify(gridPick)); } catch { /* (a private window) */ }
   drawGrid();
 }
@@ -4914,13 +4924,13 @@ function drawGrid() {
     $("gridRows").innerHTML = gridOutfits.map((o) =>
       `<div class="row card" data-row="${o.id}"><h3>${o.id} <span style="color:var(--muted);font-weight:400">${o.name}</span></h3>` +
       `<div class="cells">${POSE_NAMES.map((n) => `<figure data-pose="${n}"><svg viewBox="0 0 200 280"></svg>${poseLabel(n)}</figure>`).join("")}</div></div>`).join("") +
-      `<p class="note" id="gridNone" hidden>고른 옷이 없습니다.</p>`;
+      `<p class="note" id="gridNone" hidden>위에서 포즈와 옷을 고르면 여기에 그립니다.</p>`;
     gridCells = [...$("gridRows").querySelectorAll(".row")].map((row, k) => ({ row, outfit: gridOutfits[k],
       cells: [...row.querySelectorAll("figure")].map((fig) => ({ fig, svg: fig.querySelector("svg"), pose: fig.dataset.pose, key: null })) }));
   }
   const todo = [];
   for (const { row, outfit, cells } of gridCells) {
-    row.hidden = !gridOn("outfit", outfit.id);
+    row.hidden = !gridOn("outfit", outfit.id) || !POSE_NAMES.some((n) => gridOn("pose", n));
     for (const c of cells) {
       c.fig.hidden = !gridOn("pose", c.pose);
       if (!row.hidden && !c.fig.hidden && c.key !== gridKey(outfit, c.pose)) todo.push([outfit, c]);

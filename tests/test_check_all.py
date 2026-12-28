@@ -373,6 +373,8 @@ def test_the_check_tab_shows_the_checks_of_each_parts_system_and_the_outlines_po
         break
     assert shown["errors"] == []
     assert shown["rows"] == {"common": ["motions", "acting"], "v1": ["parts", "arm"], "v2": ["move", "outline", "combo", "same"]}
+    assert shown["only"] == {"v1": ["common", "v1"], "v2": ["v2"]}  # (the header's parts system's)
+    assert shown["menu"] == ["점검 항목 전체", "점검 항목 3개", "점검 항목 전체"], shown["menu"]
     # 확인된 그림: no 숨기기 on its card, 기준으로 저장 keeps the picture and closes it
     assert shown["base"] == {"dismiss": False, "all": True, "left": 0}, shown["base"]
     assert (check_all.BASE / "top-top018-대기.png").read_bytes() == b"now"
