@@ -32,7 +32,7 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
       ok: [document.getElementById('reimport-ok').textContent, document.getElementById('reimport-ok').disabled] }));
     const pick = async (file) => {
       await page.click('#btn-work-menu');
-      const items = await page.evaluate(() => [...document.querySelectorAll('#work-list > button')].map((b) => b.textContent));
+      const items = await page.evaluate(() => [...document.querySelectorAll('#work-list > button')].map((b) => b.firstChild.textContent));
       const input = await page.$('#reimport-file');
       await input.uploadFile(file);
       await page.waitForFunction(() => !document.getElementById('reimport').hidden, { timeout: 20000 });

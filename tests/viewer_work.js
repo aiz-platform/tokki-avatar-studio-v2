@@ -21,7 +21,8 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     }).observe(document.getElementById('toast'), { childList: true, characterData: true, subtree: true }));
     const list = () => page.evaluate(() => ({
       open: !document.getElementById('work-list').hidden,
-      items: [...document.querySelectorAll('#work-list > button')].map((b) => b.textContent),
+      items: [...document.querySelectorAll('#work-list > button')].map((b) => b.firstChild.textContent),
+      says: [...document.querySelectorAll('#work-list > button > .catalog-when')].filter((e) => e.offsetHeight && e.textContent).length,
       recent: [...document.querySelectorAll('#work-recent > *')].map((e) => e.textContent) }));
     await page.click('#btn-work-menu');
     await page.waitForFunction(() => !document.querySelector('#work-recent').textContent.includes('읽는 중'));
