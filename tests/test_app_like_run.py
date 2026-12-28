@@ -237,7 +237,7 @@ def test_the_app_runs_from_a_read_only_copy_and_writes_only_to_its_folders(tmp_p
         values = {"top_fits": {"top/top001": {"length": "tuck"}, "top/top009": None}, "hip_widths": {"bottom/bottom001": "orig"},
                   "item_rules": {"bottom/bottom014": {"thighL": [-2, 2]}}, "part_overrides": {"top/top001": piece}}
         assert json.loads((data / "outfit_values.json").read_text()) == values
-        work = app.post("/api/export/work", {"groups": ["outfits"]})
+        work = app.post("/api/export/work", {})
         zipped = exports / work["path"].split("/")[-1]
         with zipfile.ZipFile(zipped) as z:
             assert json.loads(z.read("outfits/outfit_values.json")) == values
@@ -246,10 +246,12 @@ def test_the_app_runs_from_a_read_only_copy_and_writes_only_to_its_folders(tmp_p
         app.ask("PUT", "/api/rig-test/top-fits", {"item": "top/top009", "fit": fits["saved"]["top/top009"]})
         assert "top_fits" not in json.loads((data / "outfit_values.json").read_text())  # (as the bundle's: none of its own)
         body = {"zip": base64.b64encode(zipped.read_bytes()).decode()}
-        states = {e["key"]: e["state"] for e in app.post("/api/import/work/check", body)["entries"]}
+        states = {e["key"]: e["state"] for e in app.post("/api/import/work/check", body)["entries"] if e["group"] == "outfit"}
         assert states == {"outfit/top_fits/top/top001": "new", "outfit/top_fits/top/top009": "differs", "outfit/hip_widths/bottom/bottom001": "same",
                           "outfit/item_rules/bottom/bottom014": "same", "outfit/part_overrides/top/top001": "same"}
-        assert app.post("/api/import/work", {**body, "take": ["outfit/top_fits/top/top009"]})["added"]["outfit"] == 2
+        got = app.post("/api/import/work", body)
+        assert got["added"]["outfit"] == 2
+        (exports / got["backup"].split("/")[-1]).unlink()  # (this work as it was, saved first)
         assert json.loads((data / "outfit_values.json").read_text()) == values
         zipped.unlink()
 

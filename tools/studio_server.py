@@ -257,34 +257,28 @@ API (JSON)
                               the catalog has not got
   POST /api/motion-create/base-marks {"base"} -> {"marks": [mark, ...]}: the marks of motion_brief.IMPORTABLE the base
                               plays (in that order), for 편집 to pick one in the 기호 box; 400 for a base that is none
-  GET  /api/export/work       {"motions": [{"name", "label"}], "groups": {"catalog": bool, "types": bool, "sets": n}}:
-                              what 작업 내보내기 can hold, for its dialog to pick from (work_export_list)
-  POST /api/export/work       {} or {"motions": [names], "groups": [catalog|types|sets]} (what was picked: work_pick) ->
-                              {"path": "output/work-<YYYY-MM-DD_NN>.zip", "files": [the names in the zip]}: the
-                              designer's work in one zip for the developers (the 「작업 내보내기」 button beside 「설정」,
-                              the app and the repository's studio alike; the day's next number, taken by creating the file
-                              so two at once take two): manifest.json {"app": $APP_VERSION, else the repository's short
-                              commit hash, "" with none, "made": ISO time, "catalog": {"name": the version's folder,
-                              "version"} or null with no version in use, "files": the names in the zip}, catalog/
-                              accessory_parts.json, hair_motion.json and reviewed.json of the version in use (those
-                              there), settings/motion_types.json (when saved: the data folder's copy), user_motions/*.json
-                              and v2/*.json (not .trash/), sets/*.json. Never the API key or .env.local, the catalog and its assets,
-                              the motions' pieces (rigged/) or the drafts (build/): what it reads is settings and motions
-                              only. 400 in Korean for a file that cannot be read or written; JSON from this server's own
-                              page only, as 모션 만들기's POSTs
+  POST /api/export/work       {} -> {"path": "output/work-<YYYY-MM-DD_NN>.zip", "files": [the names in the zip]}: all of this
+                              studio's settings and work in one zip (「작업 내보내기」, the app and the repository's studio
+                              alike; the day's next number, taken by creating the file so two at once take two):
+                              manifest.json {"app": $APP_VERSION, else the repository's short commit hash, "" with none,
+                              "made": ISO time, "catalog": {"name": the version's folder, "version"} or null with no version
+                              in use, "files": the names in the zip}, catalog/ accessory_parts.json, hair_motion.json and
+                              reviewed.json of the version in use (those there), settings/ motion_types.json,
+                              code_tests.json and check_ignores.json, user_motions/*.json and v2/*.json, sets/*.json,
+                              history/ motions, items and imports, outfits/outfit_values.json, memos/, drafts/ (the SVGs
+                              uploaded). Never the API key or .env.local, the catalog and its assets, the motions' pieces
+                              (rigged/), the trashes or the check records. 400 in Korean for a file that cannot be read or
+                              written; JSON from this server's own page only, as 모션 만들기's POSTs
   POST /api/import/work/check {"zip": a work zip in base64} -> {"manifest": {"app", "made"}, "catalog": {"zip",
-                              "current", "same"}, "entries": [{"group": accessory|hair|type|motion|set, "key", "name",
-                              "state": new|same|differs|copy|skip, "note"; a motion's copy of a file here that can be read also
-                              "replaceable": true, "mine": my label}], "skipped": [names no work has]}: what
-                              작업 가져오기 would take (work_import_plan), nothing written. Item settings only from a zip
-                              made on the catalog version in use; 400 in Korean for a file that is no work zip
-  POST /api/import/work       {"zip", "take": [keys of "differs" pieces to take], "skip": [motion keys to leave out],
-                              "replace": [motion keys of "replaceable" copies]} -> {"added": {group: n}, "renamed":
-                              [{"group", "from", "to"}], "replaced": [{"name", "trashId"}], "job": the items rigged
-                              again or null, "deleteJob": the replaced motions' pieces deleted or null, "plan"}: the new
-                              pieces and the copies (a motion or a set whose name is taken: u_x_2, id-2) written but the
-                              motions skipped, the "differs" taken, a copy replaced comes in under its name with mine in
-                              the trash (and my release mark); nothing else deleted or replaced (work_import_apply).
+                              "current", "same"}, "entries": [{"group": WORK_GROUPS' keys, "key", "name", "state":
+                              new|same|differs|copy|skip, "note"}], "skipped": [names no work has]}: what 작업 불러오기
+                              would take (work_import_plan), nothing written. Item settings only from a zip made on the
+                              catalog version in use; 400 in Korean for a file that is no work zip
+  POST /api/import/work       {"zip"} -> {"backup": the work zip this studio's work went to first, or null, "added":
+                              {group: n}, "renamed": [{"group", "from", "to"}], "replaced": [{"name", "trashId"}], "job": the
+                              items rigged again or null, "deleteJob": the replaced motions' pieces deleted or null,
+                              "plan"}: all of it taken, the zip's in place of what both have (a motion or a draft of mine to
+                              its trash), what only this studio has left as it is (work_import_apply).
                               Both JSON from this server's own page only, as 모션 만들기's POSTs
   POST /api/motion-reimport/check {"lottie": a motion Lottie handed back (edited in After Effects)} -> {"label",
                               "kind", "name", "frames", "read": {"bones", "morphs", "opacity", "tints"}, "skipped",
@@ -497,6 +491,7 @@ DRAFT_ID = re.compile(r"[0-9a-f]{12}")
 IMPORTS_DIR = Path(os.environ.get("AVATAR_MOTION_IMPORTS_DIR") or app_paths.data_path("build", "motion_imports"))
 IMPORTS_KEEP = 20
 IMPORT_BASE = re.compile(r"import:[0-9a-f]{16}")
+IMPORT_ID = re.compile(r"[0-9a-f]{16}")
 IMPORT_LABEL_MAX = user_motions.LABEL_MAX   # a marker's label's characters (a motion saved is held to it: studio_marker)
 IMPORT_FRAMES_MAX = 600        # a marker's motion's frames (the longest motion of the studio's has 120)
 CREATE_REQUEST_MAX = 2000      # a request's characters
@@ -952,23 +947,33 @@ def repository_commit():
 
 
 def work_files(version):
-    """[(name in the zip, file)] of the designer's work that is there, in the zip's order: the item settings of the
+    """[(name in the zip, file)] of the designer's work kept as files, in the zip's order: the item settings of the
     catalog version folder `version` (None: no version in use), the motion-type setting the studio saved (motion_types:
-    with an AVATAR_DATA_DIR the data folder's copy, there once a save made it), the motions made (user_motions/*.json,
-    파츠 v2's in v2/: the trash is a folder of its own) and the sets. Settings and motions only: nothing here can hold the API key. A
-    motion's or a set's file that is a symbolic link is left out (it may point at any file, .env.local among them)."""
+    with an AVATAR_DATA_DIR the data folder's copy, there once a save made it), the code motions' 릴리즈 표시, the checks
+    hidden as no problem, the motions made (user_motions/*.json, 파츠 v2's in v2/: the trash is a folder of its own), the sets
+    and the 작업 기록 (history/: the motions' drafts, the items' versions, the Lotties handed in as bases). Nothing here
+    can hold the API key. A motion's, a set's or a record's file that is a symbolic link is left out (it may point at any
+    file, .env.local among them)."""
     found = []
     if version is not None:
         found += [(f"catalog/{name}", version / name) for name in (*catalog_store.SETTINGS, catalog_store.REVIEWED)]
     found.append(("settings/motion_types.json", motion_types._files()[1]))  # (the file the studio saves it to)
-    if app_paths.in_app_data():  # (from a checkout the outfits' values are git's own files)
-        found.append(("outfits/outfit_values.json", outfits_file()))
-    found += [(f"user_motions/{path.name}", path) for path in sorted(user_motions.USER_MOTIONS_DIR.glob("*.json"))
-              if not path.is_symlink()]
-    found += [(f"user_motions/v2/{path.name}", path) for path in sorted(motion_v2.folder().glob("*.json"))
-              if motion_v2.NAME.fullmatch(path.stem) and not path.is_symlink()]
-    found += [(f"sets/{path.name}", path) for path in sorted(SETS_DIR.glob("*.json")) if not path.is_symlink()]
+    found += [("settings/code_tests.json", user_motions._code_marks_path()), ("settings/check_ignores.json", check_all.IGNORES)]
+    folders = [("user_motions", user_motions.USER_MOTIONS_DIR, None), ("user_motions/v2", motion_v2.folder(), motion_v2.NAME),
+               ("sets", SETS_DIR, None), ("history/motions", DRAFTS_DIR, DRAFT_ID), ("history/items", ITEM_DRAFTS_DIR, DRAFT_ID),
+               ("history/imports", IMPORTS_DIR, IMPORT_ID)]
+    found += [(f"{name}/{path.name}", path) for name, folder, named in folders for path in sorted(folder.glob("*.json"))
+              if (named is None or named.fullmatch(path.stem)) and not path.is_symlink()]
     return [(name, path) for name, path in found if path.is_file()]
+
+
+def outfit_values_all():
+    """{kind: {item: value}} of the outfits' values: the app's own file as it is (null: back to the bundle's), from a
+    checkout git's files whole."""
+    if app_paths.in_app_data():
+        return json_object(outfits_file())
+    return {kind: got for kind, path in (("top_fits", TOP_FITS), ("hip_widths", HIP_WIDTHS), ("item_rules", ITEM_RULES_V2),
+                                         ("part_overrides", PART_OVERRIDES)) if (got := json_object(path))}
 
 
 def version_number(version):
@@ -999,9 +1004,6 @@ def work_zip_file(today=None):
     raise ValueError(f"{day}: 오늘 작업 내보내기가 너무 많습니다")
 
 
-WORK_PICK_GROUPS = {"catalog": "catalog/", "types": "settings/", "outfits": "outfits/", "sets": "sets/", "memos": "memos/"}  # a group picked -> its files' folder
-
-
 def work_version():
     """The catalog version folder in use whose item settings the work holds; None for none (a folder that is no loaded
     version, as the tests' own catalog: there is none to name)."""
@@ -1009,76 +1011,26 @@ def work_version():
     return version if version is not None and catalog_store.is_version(version) else None
 
 
-def work_export_list():
-    """GET /api/export/work: what 작업 내보내기 can hold (work_files), for its dialog: {"motions": [{"name", "label"}] in the
-    zip's order (label: the file's, "" when it has none or cannot be read), "groups": {"catalog": any item setting,
-    "types": the motion-type setting, "outfits": the outfits' values the app saved, "sets": how many, "memos" and "kept": how many (memos.py)}}."""
-    files = work_files(work_version())
-    motions = []
-    for name, path in files:
-        if not name.startswith("user_motions/"):
-            continue
-        try:
-            label = json.loads(path.read_text(encoding="utf-8")).get("label")
-        except (OSError, ValueError, AttributeError):
-            label = None
-        motions.append({"name": path.stem, "label": label.strip()[:40] if isinstance(label, str) else ""})
-    return {"motions": motions, "groups": {"catalog": any(n.startswith("catalog/") for n, _ in files),
-                                           "types": any(n.startswith("settings/") for n, _ in files),
-                                           "outfits": any(n.startswith("outfits/") for n, _ in files),
-                                           "sets": sum(n.startswith("sets/") for n, _ in files), "memos": len(memos.listed()), "kept": len(memos.kept())}}
-
-
-def work_pick(body):
-    """What the export dialog picked ({"motions": [names], "groups": [WORK_PICK_GROUPS' keys]}), or None for everything
-    (a body with neither, as before the dialog). ValueError, Korean, for a list of the wrong form and for nothing picked."""
-    if not isinstance(body, dict) or ("motions" not in body and "groups" not in body):
-        return None
-    motions, groups = body.get("motions", []), body.get("groups", [])
-    if not isinstance(motions, list) or not all(isinstance(m, str) for m in motions):
-        raise ValueError("motions: 모션 이름의 목록이어야 합니다")
-    if not isinstance(groups, list) or not all(isinstance(g, str) and g in WORK_PICK_GROUPS for g in groups):
-        raise ValueError("groups: catalog, types, outfits, sets, memos 중에서 고른 목록이어야 합니다")
-    if not motions and not groups:
-        raise ValueError("내보낼 것을 하나 이상 고르세요")
-    return {"motions": motions, "groups": groups}
-
-
-def picked_files(files, pick):
-    """work_files' [(name, file)] with what was picked only (pick None: all). ValueError, Korean, for a motion picked that
-    is not among them (a name is said only when it is a motion's name, never a path)."""
-    if pick is None:
-        return files
-    there, keep = {name for name, _ in files}, set()
-    for motion in pick["motions"]:
-        v2 = bool(motion_v2.NAME.fullmatch(motion))
-        file, is_name = f"user_motions/{'v2/' if v2 else ''}{motion}.json", v2 or user_motions.is_user_name(motion)
-        if file not in there or not is_name:
-            said = f"{motion}: " if is_name else ""
-            raise ValueError(f"{said}내보낼 수 있는 모션이 아닙니다")
-        keep.add(file)
-    folders = tuple(WORK_PICK_GROUPS[g] for g in pick["groups"])
-    return [(name, path) for name, path in files if name in keep or (folders and name.startswith(folders))]
-
-
-def export_work(today=None, pick=None):
-    """POST /api/export/work: the designer's work (work_files; only what was picked when `pick` is given: work_pick) in
-    OUTPUT_DIR/work-<YYYY-MM-DD_NN>.zip with a manifest.json that says which app (APP_VERSION, else the repository's
-    commit), when, which catalog version and what files.
-    -> {"path": "<OUTPUT_DIR's name>/work-<YYYY-MM-DD_NN>.zip", "files": [the names in the zip]}. What was picked is
-    checked and every file is read before the zip is made, and one that cannot be written leaves no zip: ValueError,
-    Korean, for any."""
+def export_work(today=None):
+    """POST /api/export/work: all of the designer's work and settings (work_files, the outfits' values, the memos, the
+    drawings uploaded) in OUTPUT_DIR/work-<YYYY-MM-DD_NN>.zip with a manifest.json that says which app (APP_VERSION, else the
+    repository's commit), when, which catalog version and what files.
+    -> {"path": "<OUTPUT_DIR's name>/work-<YYYY-MM-DD_NN>.zip", "files": [the names in the zip]}. Every file is read before
+    the zip is made, and one that cannot be written leaves no zip: ValueError, Korean, for any."""
     version = work_version()
     contents = {}
-    for name, path in picked_files(work_files(version), pick):
+    for name, path in work_files(version):
         try:
             contents[name] = path.read_bytes()
         except FileNotFoundError:  # (taken away since the list was made: no longer part of the work)
             continue
         except OSError:
             raise ValueError(f"{name}을(를) 읽지 못했습니다") from None
-    if pick is None or "memos" in pick["groups"]:
-        contents.update(memos.for_zip())
+    outfits = outfit_values_all()
+    if outfits:
+        contents["outfits/outfit_values.json"] = json.dumps(outfits, indent=1, ensure_ascii=False).encode()
+    contents.update(memos.for_zip())
+    contents.update(outfit_drafts.for_zip())
     catalog = None if version is None else {"name": version.name, "version": version_number(version)}
     names = ["manifest.json", *contents]
     manifest = {"app": os.environ.get("APP_VERSION") or repository_commit(),
@@ -1097,21 +1049,22 @@ def export_work(today=None, pick=None):
     return {"path": f"{OUTPUT_DIR.name}/{zip_name}", "files": names}
 
 
-# ---------------------------------------------------------------- 작업 가져오기: another designer's work zip taken in
+# ---------------------------------------------------------------- 작업 불러오기: a work zip taken in, all of it
 # The zip 작업 내보내기 wrote (on this Mac or another), sent by the page as base64 in JSON. Asked first (check): what is in
-# it and how each piece stands against this studio's; then taken (apply) with the pieces the person chose. Nothing is
-# ever deleted, and a motion or a set is never replaced: one whose name is taken comes in as a copy (u_x_2, id-2). An item
-# setting both sides have and that differs stays as it is here unless the person chose the zip's. Item settings come in
-# only when the zip was made on the catalog version in use (they fit the drawings of that version). A piece that cannot
-# be taken (an item the catalog has not got, a motion this studio cannot read) is left out with its reason; a zip that
-# is none, or a file in it that is not JSON, refuses it all, nothing written.
+# it and how each piece stands against this studio's; then taken (apply), all of it at once: this studio's work as it was
+# goes to a work zip of its own first, what is new comes in, what both have takes the zip's, and what only this studio has
+# stays. A motion or a draft replaced also goes to its trash. Item settings come in only when the zip was made on the
+# catalog version in use (they fit the drawings of that version). A piece that cannot be taken (an item the catalog has
+# not got, a motion this studio cannot read) is left out with its reason; a zip that is none, or a file in it that is not
+# JSON, refuses it all, nothing written.
 WORK_IMPORT_ZIP_MAX = 32 << 20     # the zip itself
-WORK_IMPORT_BODY_MAX = 44 << 20    # {"zip": its base64, "take": [...]}
+WORK_IMPORT_BODY_MAX = 44 << 20    # {"zip": its base64}
 WORK_IMPORT_FILES_MAX = 2000       # files in it
 WORK_IMPORT_FILE_MAX = 16 << 20    # one file unpacked (a motion: USER_MOTION_BODY_MAX)
 WORK_IMPORT_TOTAL_MAX = 128 << 20  # all unpacked
 WORK_GROUPS = {"accessory": "악세사리·바디템 움직임 설정", "hair": "헤어 움직임 설정", "type": "스페셜 아이템 모션 타입", "outfit": "의상 조정 · 조각 수정",
-               "motion": "내가 만든 모션", "set": "세트", "memo": "메모", "kept": "모션 점검에서 괜찮다고 한 것"}
+               "motion": "내가 만든 모션", "release": "릴리즈 표시", "set": "세트", "draft": "올린 SVG 시안", "memo": "메모",
+               "kept": "모션 점검에서 괜찮다고 한 것", "ignore": "문제 아님으로 숨긴 점검", "history": "작업 기록"}
 WORK_NOT_ZIP = "작업 zip이 아닙니다. 「작업 내보내기」로 만든 work-날짜_번호.zip을 골라 주세요"
 
 
@@ -1131,7 +1084,8 @@ def work_zip_of(body):
 
 def read_work_zip(raw):
     """What a work zip holds: {"manifest", "accessory", "hair", "types", "outfits" (dicts or None), "reviewed" (["slot/item"]),
-    "motions" ({name: record}), "sets" ({id: record}), "skipped" (names in it that are no part of a work)}. Only the
+    "motions" ({name: record}), "sets" ({id: record}), "drafts" ({key: {file: value}}), "history" ({"motions/<id>": record}),
+    "tests" and "ignores" (dicts or None), "skipped" (names in it that are no part of a work)}. Only the
     names 작업 내보내기 writes are read (no path is ever made of a name); ValueError (Korean) for a file that is no zip
     of a work, one too big, and a file in it that is not JSON."""
     try:
@@ -1156,15 +1110,16 @@ def read_work_zip(raw):
             if len(data) > WORK_IMPORT_FILE_MAX:
                 raise ValueError(f"{info.filename[:80]}: 파일이 너무 큽니다 ({WORK_IMPORT_FILE_MAX >> 20} MB까지)")
             try:
-                return json.loads(data.decode("utf-8"))
-            except (UnicodeDecodeError, ValueError):
-                raise ValueError(f"{info.filename[:80]}이(가) JSON이 아닙니다") from None
+                return data.decode("utf-8") if info.filename.endswith(".svg") else json.loads(data.decode("utf-8"))
+            except (UnicodeDecodeError, ValueError, RecursionError):
+                raise ValueError(f"{info.filename[:80]}이(가) {'SVG' if info.filename.endswith('.svg') else 'JSON'}이 아닙니다") from None
 
-        work = {"manifest": None, "accessory": None, "hair": None, "types": None, "outfits": None, "reviewed": [], "motions": {},
+        work = {"tests": None, "ignores": None, "drafts": {}, "history": {}, "manifest": None, "accessory": None, "hair": None, "types": None, "outfits": None, "reviewed": [], "motions": {},
                 "sets": {}, "memos": [], "kept": [], "skipped": []}
         single = {"manifest.json": "manifest", "catalog/accessory_parts.json": "accessory",
                   "catalog/hair_motion.json": "hair", "settings/motion_types.json": "types",
-                  "outfits/outfit_values.json": "outfits"}
+                  "outfits/outfit_values.json": "outfits", "settings/code_tests.json": "tests",
+                  "settings/check_ignores.json": "ignores"}
         for info in infos:
             name = info.filename
             folder, _, file = name.partition("/")
@@ -1186,22 +1141,92 @@ def read_work_zip(raw):
                 pass  # (the same, to read)
             elif folder == "sets" and stem and SET_ID.fullmatch(stem):
                 work["sets"][stem] = read(info)
+            elif draft := outfit_drafts.WORK_FILE.fullmatch(name):
+                work["drafts"].setdefault(draft[1], {})[draft[2]] = read(info)
+            elif folder == "history" and stem and WORK_HISTORY.fullmatch(stem):
+                work["history"][stem] = read(info)
             else:
                 work["skipped"].append(name[:120])
     if not isinstance(work["manifest"], dict):
         raise ValueError(WORK_NOT_ZIP)
-    for key in ("accessory", "hair", "types", "outfits"):
+    for key in ("accessory", "hair", "types", "outfits", "tests", "ignores"):
         if work[key] is not None and not isinstance(work[key], dict):
             raise ValueError(f"{key}: 설정 파일이 JSON 객체가 아닙니다")
     return work
 
 
 def work_entry(group, key, name, state, note=""):
-    """One piece of a work: its group (WORK_GROUPS), its key (what the person's choice names), its name, and its state:
-    "new" (this studio has none), "same" (this studio has it as it is), "differs" (an item setting both have, not the
-    same: taken only when chosen), "copy" (a motion or a set whose name is taken: comes in under another) or "skip"
-    (cannot be taken: the note says why)."""
+    """One piece of a work: its group (WORK_GROUPS), its key, its name, and its state: "new" (this studio has none), "same"
+    (this studio has it as it is), "differs" (both have it, not the same: the zip's takes its place), "copy" (a motion or a
+    set whose file here cannot be read: comes in under another name) or "skip" (cannot be taken: the note says why)."""
     return {"group": group, "key": key, "name": name, "state": state, "note": note}
+
+
+WORK_HISTORY = re.compile(r"(?:motions|items)/[0-9a-f]{12}|imports/[0-9a-f]{16}")
+
+
+def history_file(key):
+    kind, name = key.split("/")
+    return {"motions": DRAFTS_DIR, "items": ITEM_DRAFTS_DIR, "imports": IMPORTS_DIR}[kind] / f"{name}.json"
+
+
+def clean_history(key, record):
+    """A record of a work zip's 작업 기록 as this studio keeps it, its motion looked over as a file's is and its pictures drawn
+    again here (never the zip's own SVG); ValueError otherwise."""
+    kind, name = key.split("/")
+    try:
+        if kind == "imports":
+            label, of, _, motion = read_marker({"format": MARKER_FORMAT, "label": record["label"], "kind": record["kind"], "motion": record["motion"]})
+            return {"label": label, "kind": of, "motion": motion_data.motion_to_data(motion)}
+        if record["id"] != name or not 0 <= record["created"] < 1 << 33 or not isinstance(record["request"], str):
+            raise ValueError
+        if kind == "items":
+            if record["slot"] not in ITEM_SLOT_LABELS or record["kind"] not in ITEM_DRAFT_KINDS or not isinstance(record["plan"], dict) \
+                    or not isinstance(record["item"], str) or not re.fullmatch(r"[A-Za-z0-9_]{1,64}", record["item"]):
+                raise ValueError
+            return record
+        motion_data.check_motion_data(record["motion"], IMPORT_FRAMES_MAX)
+        motion = motion_data.motion_from_data(record["motion"])
+        user_motions._check_graphics(motion, record["motion"].get("graphics"))
+        if not isinstance(record["edit"], dict):
+            raise ValueError
+        clean = {**record, "graphics": [{"name": g["name"], "anchor": g["anchor"], "svg": motion_graphics.preview_svg(g, motion)}
+                                        for g in motion.graphics or []]}
+        draft_result(clean)
+        return clean
+    except Exception:  # noqa: BLE001 - whatever is wrong with it, it is one answer (never the file's words)
+        raise ValueError("작업 기록을 읽을 수 없습니다") from None
+
+
+def clean_ignores(got):
+    """{issue id: entry} of a work zip's hidden checks that read as set_ignored writes them (the rest left out)."""
+    text = lambda v, most: isinstance(v, str) and len(v) <= most  # noqa: E731
+    case = lambda v: text(v, 400) and v.count("|") >= 3  # noqa: E731 (check_all.write_checklist splits it)
+    out = {}
+    for fid, e in got.items():
+        if not text(fid, 400) or not isinstance(e, dict) or type(e.get("at")) is not int or not 0 <= e["at"] < 1 << 33 \
+                or not (case(e["case"]) if "case" in e else fid.count("|") >= 4) or not all(text(e.get(k, ""), 400) for k in ("note", "message")) \
+                or not (e.get("run") is None or isinstance(e["run"], str) and SET_ID.fullmatch(e["run"])) \
+                or not (isinstance(e.get("cases", []), list) and all(map(case, e.get("cases", [])))):
+            continue
+        out[fid] = {k: e[k] for k in ("note", "at", "run", "case", "cases", "message") if k in e}
+    return out
+
+
+def release_changes(work, entries):
+    """{motion: whether 릴리즈} of the marks a work zip has otherwise than this studio, of the motions that stay as they
+    are (one that comes in brings its own mark) and the code's."""
+    same = {e["key"].split("/", 1)[1] for e in entries if e["group"] == "motion" and e["state"] == "same"}
+    marks = user_motions.release_marks()
+    out = {n: r.get("release") is True for n, r in work["motions"].items()
+           if n in same and user_motions.is_user_name(n) and (r.get("release") is True) != (n in marks)
+           and not r["motion"].get("graphics")}
+    if work["tests"] is not None:
+        names = work["tests"].get("test")
+        tests = {n for n in names if isinstance(n, str)} if isinstance(names, list) else set()
+        code = {n for n in catalog_rig.all_motions() if not user_motions.is_user_name(n)}
+        out.update({n: n not in tests for n in sorted(code) if (n in tests) != (n in user_motions.code_tests())})
+    return out
 
 
 def work_import_plan(work):
@@ -1214,8 +1239,8 @@ def work_import_plan(work):
     active = catalog_store.active()
     current = version_number(active) if active is not None and catalog_store.is_version(active) else ""
     same_catalog = bool(zip_version) and zip_version == current
-    other_catalog = (f"카탈로그 버전이 달라 가져오지 않습니다 (zip {zip_version or '모름'}, 지금 {current or '모름'}). "
-                     "zip과 같은 버전으로 바꾼 뒤 다시 가져오세요")
+    other_catalog = (f"카탈로그 버전이 달라 불러오지 않습니다 (파일 {zip_version or '모름'}, 지금 {current or '모름'}). "
+                     "파일과 같은 버전으로 바꾼 뒤 다시 불러오세요")
     entries = []
 
     def settings(group, got, here, slot_of, check, same):
@@ -1278,10 +1303,7 @@ def work_import_plan(work):
                 continue
             mine = motion_v2.mine(name)
             taken = (motion_v2.folder() / f"{name}.json").exists()
-            entry = work_entry("motion", key, shown, "new" if not taken else "same" if mine == record else "copy")
-            if entry["state"] == "copy" and mine:
-                entry.update(replaceable=True, mine=mine["label"])
-            entries.append(entry)
+            entries.append(work_entry("motion", key, shown, "new" if not taken else "same" if mine == record else "differs" if mine else "copy"))
             continue
         try:
             if not isinstance(record, dict) or record.get("name") != name:
@@ -1295,15 +1317,15 @@ def work_import_plan(work):
             here = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
         except (OSError, ValueError):
             here = {}  # (a file of that name this studio cannot read: the zip's comes in beside it)
-        # (the release mark is this Mac's choice of what its engine package holds, not the motion: one that differs by
-        # it alone is the same, and this studio's mark stays)
-        unmarked = lambda r: {k: v for k, v in r.items() if k != "release"} if isinstance(r, dict) else r  # noqa: E731
+        # (one that differs by the release mark alone is the same motion: release_changes takes the mark; one
+        # taken in is made then, so its time says nothing)
+        unmarked = lambda r: {k: v for k, v in r.items() if k not in ("release", "created")} if isinstance(r, dict) else r  # noqa: E731
         same = here is not None and unmarked(here) == unmarked(record)
-        entry = work_entry("motion", key, shown, "new" if here is None else "same" if same else "copy")
-        mine = readable_user_motion(path, name) if entry["state"] == "copy" else None
-        if mine is not None:  # (a file of mine that reads as a motion: it can go to the trash for the zip's)
-            entry.update(replaceable=True, mine=mine["label"].strip()[:40] or name)
-        entries.append(entry)
+        entries.append(work_entry("motion", key, shown, "new" if here is None else "same" if same
+                                  else "differs" if readable_user_motion(path, name) else "copy"))
+    released = release_changes(work, entries)
+    if released:
+        entries.append(work_entry("release", "release", f"모션 {len(released)}개", "differs"))
     sets_here = {s["id"]: s for s in list_sets()}
     for set_id, record in work["sets"].items():
         key = f"set/{set_id}"
@@ -1316,11 +1338,42 @@ def work_import_plan(work):
         shown = f"{clean['name']} ({set_id})"
         if here is None and (SETS_DIR / f"{set_id}.json").exists():
             here = {}  # (a file this studio cannot read: not replaced)
-        entries.append(work_entry("set", key, shown, "new" if here is None else "same" if here == clean else "copy"))
+        entries.append(work_entry("set", key, shown, "new" if here is None else "same" if here == clean else "differs" if here else "copy"))
+    for draft, files in work["drafts"].items():
+        key = f"draft/{draft}"
+        try:
+            files = work["drafts"][draft] = outfit_drafts.clean_files(draft, files, clean_part_pieces)
+        except (ValueError, TypeError, KeyError) as e:
+            entries.append(work_entry("draft", key, draft, "skip", f"시안을 읽을 수 없습니다: {str(e)[:120]}"))
+            continue
+        state = outfit_drafts.against(draft, files)
+        entries.append(work_entry("draft", key, f"{files['draft.json']['name']} ({draft})", "skip" if state == "busy" else state,
+                                  "점검이 끝난 뒤에 다시 불러오세요" if state == "busy" else ""))
     entries += [work_entry("memo", f"memo/{key}", name, state, note) for key, name, state, note, _ in memos.against(work["memos"])]
     count, fresh = memos.kept_new(work["kept"])
     if count:
         entries.append(work_entry("kept", "kept", f"모션 점검에서 괜찮다고 한 것 {count}개", "new" if fresh else "same"))
+    if work["ignores"]:
+        ignores, mine = clean_ignores(work["ignores"]), check_all.load_ignores()
+        for state, n in (("new", sum(k not in mine for k in ignores)), ("same", sum(mine.get(k) == e for k, e in ignores.items())),
+                         ("differs", sum(k in mine and mine[k] != e for k, e in ignores.items())), ("skip", len(work["ignores"]) - len(ignores))):
+            if n:
+                entries.append(work_entry("ignore", f"ignore/{state}", f"{n}개", state, "읽을 수 없습니다" if state == "skip" else ""))
+    for name, record in work["history"].items():
+        try:
+            record = work["history"][name] = clean_history(name, record)
+        except ValueError as e:
+            entries.append(work_entry("history", f"history/{name}", name, "skip", str(e)))
+            continue
+        try:
+            mine = json.loads(history_file(name).read_text())
+        except FileNotFoundError:
+            mine = None
+        except (OSError, ValueError):
+            mine = {}
+        said = record.get("request") or record.get("label") or name
+        entries.append(work_entry("history", f"history/{name}", " ".join(said.split())[:40],
+                                  "new" if mine is None else "same" if mine == json.loads(json.dumps(record)) else "differs"))
     return {"manifest": {"app": str(manifest.get("app") or "")[:40], "made": str(manifest.get("made") or "")[:40]},
             "catalog": {"zip": zip_version, "current": current, "same": same_catalog},
             "entries": entries, "skipped": work["skipped"][:50]}
@@ -1341,29 +1394,7 @@ def free_set_id(set_id):
     return candidate
 
 
-def work_motion_choices(body, plan):
-    """(skip, replace): the sets of motion keys the import dialog chose to leave out ("skip": a motion new here or a copy)
-    and to replace mine with ("replace": a copy that is "replaceable"). Checked before anything is written: ValueError,
-    Korean, for a list of the wrong form, a key that is no such motion and a key in both."""
-    lists = {}
-    for field, said in (("skip", "가져오지 않을 모션의 키 목록이어야 합니다"), ("replace", "대체할 모션의 키 목록이어야 합니다")):
-        keys = body.get(field, []) if isinstance(body, dict) else []
-        if not isinstance(keys, list) or not all(isinstance(k, str) for k in keys):
-            raise ValueError(f"{field}: {said}")
-        lists[field] = keys
-    motions = {e["key"]: e for e in plan["entries"] if e["group"] == "motion"}
-    for key in lists["skip"]:
-        if motions.get(key, {}).get("state") not in ("new", "copy"):
-            raise ValueError(f"{key[:80]}: 가져오지 않을 수 있는 모션이 아닙니다")
-    for key in lists["replace"]:
-        if not motions.get(key, {}).get("replaceable"):
-            raise ValueError(f"{key[:80]}: 대체할 수 있는 모션이 아닙니다")
-        if key in lists["skip"]:
-            raise ValueError(f"{key[:80]}: 가져오지 않기와 대체를 함께 고를 수 없습니다")
-    return set(lists["skip"]), set(lists["replace"])
-
-
-WORK_REPLACE_UNREADABLE = "내 모션 파일을 읽지 못해 대체하지 못했습니다. 다시 가져와 주세요"
+WORK_REPLACE_UNREADABLE = "내 모션 파일을 읽지 못해 대체하지 못했습니다. 다시 불러와 주세요"
 
 
 def readable_user_motion(path, name):
@@ -1376,7 +1407,7 @@ def readable_user_motion(path, name):
 
 
 def replace_user_motions(entries, work):
-    """The copies chosen to replace mine (`entries`, of work_import_plan's), done before anything else is written: every
+    """The motions that take the place of mine (`entries`, of work_import_plan's), done before anything else is written: every
     one of mine is read again under user_motions_lock (taken away or broken since the plan: ValueError "<name>:
     WORK_REPLACE_UNREADABLE", a sentence of its own, never the file's words, and nothing written), then each goes to the
     trash for the zip's. -> [{"name", "trashId"}]."""
@@ -1396,36 +1427,32 @@ def replace_user_motions(entries, work):
 
 
 def replace_user_motion(name, record):
-    """Mine of `name` to the trash and the zip's record kept under that name, with my release mark (the mark is this
-    Mac's choice: 4단계). -> the trash id. The caller holds user_motions_lock."""
+    """Mine of `name` to the trash and the zip's record kept under that name, with the zip's release mark. -> the trash id.
+    The caller holds user_motions_lock."""
     if motion_v2.NAME.fullmatch(name):
         return motion_v2.take_in(record, name, replace=True)[1]
-    marked = name in user_motions.release_marks()
     motion = user_motions.check_import(record)
     trash_id = user_motions.trash(name)
     user_motions.save(name, record["label"], record["kind"], dataclasses.replace(motion, name=name),
-                      record.get("edit", {}), record.get("request", ""), record.get("base"), release=marked)
+                      record.get("edit", {}), record.get("request", ""), record.get("base"),
+                      release=record.get("release") is True)
     return trash_id
 
 
 def work_import_apply(body):
-    """POST /api/import/work {"zip": base64, "take": [the keys of "differs" pieces to take the zip's], "skip": [motion keys
-    to leave out], "replace": [motion keys whose copy replaces mine]} -> {"added": {group: count}, "renamed": [{"group",
-    "from", "to"}], "replaced": [{"name", "trashId"}], "job" (the items whose settings came in rigged again, a generate
-    job as a save's; None for none), "deleteJob" (the pieces of the motions replaced, deleted as 모션 탭's 삭제 does; None
-    for none), "plan" (work_import_plan's answer, read again now)}. The pieces new here and the copies come in but the
-    motions skipped; "same" and "skip" do not; "differs" only when taken; a copy replaced comes in under its own name,
-    mine going to the trash."""
-    take = body.get("take", []) if isinstance(body, dict) else []
-    if not isinstance(take, list) or not all(isinstance(k, str) for k in take):
-        raise ValueError("take: 가져올 항목의 키 목록이어야 합니다")
+    """POST /api/import/work {"zip": base64} -> {"backup": the work zip this studio's work went to first (None: nothing to
+    take), "added": {group: count}, "renamed": [{"group", "from", "to"}], "replaced": [{"name", "trashId"}], "job" (the items
+    whose settings came in rigged again, a generate job as a save's; None for none), "deleteJob" (the pieces of the motions
+    replaced, deleted as 모션 탭's 삭제 does; None for none), "plan" (work_import_plan's answer, read again now)}. All that is
+    new here, differs or can only be a copy comes in; "same" and "skip" do not."""
     work = read_work_zip(work_zip_of(body))
     plan = work_import_plan(work)
-    skip, replace = work_motion_choices(body, plan)
-    taken = [e for e in plan["entries"] if e["key"] not in skip and (
-        e["state"] in ("new", "copy") or (e["state"] == "differs" and e["key"] in take))]
+    taken = [e for e in plan["entries"] if e["state"] in ("new", "differs", "copy")]
+    released = release_changes(work, plan["entries"])
+    backup = export_work()["path"] if taken else None  # (one that cannot be written refuses it all: nothing is lost)
     # (the replacements first: the one step that may find this studio changed since the plan, so it fails before any
     # other piece is written)
+    replace = {e["key"] for e in taken if e["group"] == "motion" and e["state"] == "differs"}
     replaced = replace_user_motions([e for e in taken if e["key"] in replace], work)
     added, renamed, items = {g: 0 for g in WORK_GROUPS}, [], []
     reviewed = set(work["reviewed"])
@@ -1468,7 +1495,7 @@ def work_import_apply(body):
             renamed.append({"group": "motion", "from": name, "to": got})
     for e in picked("set"):
         set_id = e["key"].split("/", 1)[1]
-        got = free_set_id(set_id)
+        got = free_set_id(set_id) if e["state"] == "copy" else set_id
         save_set(got, {**work["sets"][set_id], "id": got})
         added["set"] += 1
         if got != set_id:
@@ -1477,15 +1504,43 @@ def work_import_apply(body):
     for e in picked("memo"):
         memos.take_in(got_memos[e["key"]])
         added["memo"] += 1
+    if picked("release"):
+        with user_motions_lock:
+            for name, on in released.items():
+                if user_motions.is_user_name(name):
+                    user_motions.set_release(name, on)
+                else:
+                    user_motions.set_code_stage(name, "release" if on else "test")
+        added["release"] = len(released)
+    for e in picked("draft"):
+        key, v = outfit_drafts.take_in(e["key"].split("/", 1)[1], work["drafts"][e["key"].split("/", 1)[1]])
+        new_job([], None, False, f"시안: {work['drafts'][key]['draft.json']['name']} v{v}", "outfitdraft", inputs={"key": key, "v": v})
+        added["draft"] += 1
+    if picked("ignore"):
+        with check_ignores_lock:
+            mine, got = check_all.load_ignores(), clean_ignores(work["ignores"])
+            added["ignore"] = sum(mine.get(k) != e for k, e in got.items())
+            check_all.save_ignores({**mine, **got})
+            check_all.write_checklist()
+    for e in picked("history"):
+        key = e["key"].split("/", 1)[1]
+        path, record = history_file(key), work["history"][key]
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(record, ensure_ascii=False))
+        if "created" in record:  # (the newest are kept by the file's time: an old record comes in old)
+            os.utime(tmp, (record["created"], record["created"]))
+        tmp.replace(path)
+        added["history"] += 1
     if picked("kept"):
         added["kept"] = len(memos.kept_new(work["kept"])[1])
         memos.take_kept(work["kept"])
-    job = new_job(items, None, True, f"작업 가져오기: 아이템 {len(items)}개") if items else None
+    job = new_job(items, None, True, f"작업 불러오기: 아이템 {len(items)}개") if items else None
     gone = [r["name"] for r in replaced]  # (their pieces are of the motions trashed: deleted, made again by the designer)
     stale = [tuple(key.split("/", 1)) for key, entry in catalog_rig.load_manifest()["items"].items()
              if any(name in entry.get("motions", {}) for name in gone)] if gone else []
-    delete_job = new_job(stale, gone, False, f"가져온 모션으로 대체: {', '.join(gone)}", "delete") if stale else None
-    return {"added": added, "renamed": renamed, "replaced": replaced, "job": summary(job) if job else None,
+    delete_job = new_job(stale, gone, False, f"불러온 모션으로 대체: {', '.join(gone)}", "delete") if stale else None
+    return {"backup": backup, "added": added, "renamed": renamed, "replaced": replaced, "job": summary(job) if job else None,
             "deleteJob": summary(delete_job) if delete_job else None, "plan": work_import_plan(work)}
 
 
@@ -6005,8 +6060,6 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json({"sets": list_sets()})
         if path == "/api/export/recent":
             return self.send_json(recent_exports())
-        if path == "/api/export/work":
-            return self.send_json(work_export_list())
         if path == "/api/chat/options":
             return self.send_json(chat_options())
         if path == "/api/motion-types":
@@ -6246,7 +6299,7 @@ class Handler(SimpleHTTPRequestHandler):
                        "/api/outfit-drafts/confirm": outfit_drafts.confirm,
                        "/api/memos": memos.save, "/api/memos/done": memos.set_done, "/api/memos/keep": memos.keep,
                        "/api/motion-v2/save": save_motion_v2, "/api/motion-v2/trash": trash_motion_v2,
-                       "/api/export/work": lambda body: export_work(pick=work_pick(body)),
+                       "/api/export/work": lambda body: export_work(),
                        "/api/import/work/check": work_import_check, "/api/import/work": work_import_apply,
                        "/api/motion-reimport/check": reimport_check, "/api/motion-reimport/save": reimport_save,
                        "/api/item-motion/item": item_motion_info, "/api/item-motion/preview": item_motion_preview,

@@ -329,7 +329,7 @@ def mine(name):
 
 
 def take_in(r, name, replace=False):
-    """작업 가져오기: a zip's motion kept under its name; with one of that name here, under a new one, or (replace) in its place,
+    """작업 불러오기: a zip's motion kept under its name; with one of that name here, under a new one, or (replace) in its place,
     mine to the trash -> (the name it got, the trash id or None)."""
     record, path, trashed_as = record_of(r, name), folder() / f"{name}.json", None
     if replace:

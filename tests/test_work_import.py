@@ -1,7 +1,6 @@
-"""작업 가져오기: another designer's work zip (작업 내보내기's) taken into this studio. Asked first (what is in it, how each
-piece stands against this studio's), then taken with the pieces chosen: nothing deleted, a motion or a set never
-replaced (a copy comes in), an item setting that differs replaced only when chosen, item settings only from a zip made
-on the catalog version in use. Every file is in a folder of the test's own; the catalog is the tests' (0.52.5)."""
+"""작업 불러오기: a work zip (작업 내보내기's) taken into this studio. Asked first (what is in it, how each piece stands
+against this studio's), then taken whole, this studio's work saved to a zip of its own first; item settings only from a
+zip made on the catalog version in use. Every file is in a folder of the test's own; the catalog is the tests' (0.52.5)."""
 import base64
 import io
 import json
@@ -17,7 +16,9 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 import accessories  # noqa: E402
 import hair_motion  # noqa: E402
+import check_all  # noqa: E402
 import motion_types  # noqa: E402
+import outfit_drafts  # noqa: E402
 import studio_server  # noqa: E402
 import user_motions  # noqa: E402
 from test_motion_create_server import _raw, server  # noqa: E402,F401  (the studio in this process, on a free port)
@@ -31,7 +32,7 @@ SET = {"id": "couple", "name": "커플", "createdAt": 1, "catalogVersion": "0.52
 
 
 @pytest.fixture
-def here(tmp_path, monkeypatch):
+def here(tmp_path, monkeypatch, work_folders):
     """This studio: a loaded catalog version v1 (0.52.5, the tests' catalog), its item settings, the motion types, the
     motions and the sets, each in a folder of the test's own; jobs recorded, not run."""
     version = tmp_path / "catalogs" / "v1"
@@ -89,60 +90,136 @@ def test_the_check_says_how_each_piece_stands_and_writes_nothing(here):
     assert plan["catalog"] == {"zip": "0.52.5", "current": "0.52.5", "same": True}
     assert plan["manifest"] == {"app": "20261207-abc1234", "made": "2026-12-07T10:00:00+09:00"}
     assert states(plan) == {"accessory/backitem004": "new", "accessory/headwear029": "differs", "hair/hair001": "new",
-                            "type/spitem001": "differs", "motion/u_hungry": "same", "set/couple": "copy"}
+                            "type/spitem001": "differs", "motion/u_hungry": "same", "set/couple": "differs"}
     assert plan["skipped"] == ["notes.txt"]
 
 
+def came(got):
+    return {g: n for g, n in got["added"].items() if n}
+
+
 @pytest.mark.parametrize("zip_released", [True, False])
-def test_a_motion_that_differs_only_by_its_release_mark_is_the_same(here, zip_released):
-    """The release mark is this Mac's choice of what its engine package holds: a zip's motion that is this studio's
-    but for the mark is the same motion (no copy comes in to ship twice), and this studio's mark stays as it is."""
+def test_a_motion_that_differs_only_by_its_release_mark_takes_the_mark_alone(here, zip_released):
     record = motion_record()
     if not zip_released:
         user_motions.set_release("u_hungry", True)
-    zipped = {**record, "release": True} if zip_released else record
-    zip64 = work_zip({"user_motions/u_hungry.json": zipped})
-    assert states(studio_server.work_import_check({"zip": zip64}))["motion/u_hungry"] == "same"
-    studio_server.work_import_apply({"zip": zip64, "take": ["motion/u_hungry"]})
-    assert sorted(p.name for p in (here["tmp"] / "user_motions").glob("*.json")) == ["u_hungry.json"]
-    assert list(user_motions.released()[0]) == ([] if zip_released else ["u_hungry"])
+    zip64 = work_zip({"user_motions/u_hungry.json": {**record, "release": True} if zip_released else record})
+    assert states(studio_server.work_import_check({"zip": zip64})) == {"motion/u_hungry": "same", "release": "differs"}
+    assert came(studio_server.work_import_apply({"zip": zip64})) == {"release": 1}
+    assert sorted(p.name for p in (here["tmp"] / "user_motions").glob("*.json")) == ["u_hungry.json"] and user_motions.trashed() == []
+    assert list(user_motions.released()[0]) == (["u_hungry"] if zip_released else [])
 
 
-def test_apply_takes_the_new_and_the_copies_and_the_differences_only_when_chosen(here):
+def test_all_of_a_zip_comes_in_and_what_was_here_is_saved_first(here):
     (here["version"] / "accessory_parts.json").write_text(json.dumps({"headwear029": EARS}))
-    motion_types.save({"spitem001": "animal", "spitem002": "tub"})
+    motion_types.save({"spitem001": "animal", "spitem003": "tub"})
     record = motion_record()
     (user_motions.USER_MOTIONS_DIR / "u_hungry.json").write_text(
         json.dumps({**record, "label": "내 배고픔"}, ensure_ascii=False))  # (this studio's own, not the zip's)
     studio_server.save_set("couple", SET)
+    studio_server.save_set("mine", {**SET, "id": "mine", "name": "내 것"})
     theirs = {**EARS, "ear_L": WINGS["flap_L"]}
     zip64 = work_zip({"catalog/accessory_parts.json": {"backitem004": WINGS, "headwear029": theirs},
                       "catalog/reviewed.json": {"items": ["bditem/backitem004"]},
-                      "settings/motion_types.json": {"spitem001": "tub", "spitem002": "animal"},
+                      "settings/motion_types.json": {"spitem001": "tub"},
                       "user_motions/u_hungry.json": record, "sets/couple.json": {**SET, "name": "다른 커플"}})
-    got = studio_server.work_import_apply({"zip": zip64, "take": ["type/spitem002"]})
-    assert got["added"] == {"accessory": 1, "hair": 0, "type": 1, "outfit": 0, "motion": 1, "set": 1, "memo": 0, "kept": 0}
-    assert got["renamed"] == [{"group": "motion", "from": "u_hungry", "to": "u_hungry_2"},
-                              {"group": "set", "from": "couple", "to": "couple-2"}]
-    assert accessories.load(accessories.ACCESSORY_PARTS) == {"headwear029": EARS, "backitem004": WINGS}  # (mine kept)
-    assert motion_types.load() == {"spitem001": "animal", "spitem002": "animal"}  # (only the one taken)
-    assert json.loads((user_motions.USER_MOTIONS_DIR / "u_hungry.json").read_text())["label"] == "내 배고픔"
-    assert json.loads((user_motions.USER_MOTIONS_DIR / "u_hungry_2.json").read_text())["label"] == "배고픔"
-    sets = {s["id"]: s["name"] for s in studio_server.list_sets()}
-    assert sets == {"couple": "커플", "couple-2": "다른 커플"}
-    assert here["jobs"] == [[("bditem", "backitem004")]] and got["job"]["id"] == "j1"
+    got = studio_server.work_import_apply({"zip": zip64})
+    assert came(got) == {"accessory": 2, "type": 1, "motion": 1, "set": 1} and got["renamed"] == []
+    assert accessories.load(accessories.ACCESSORY_PARTS) == {"headwear029": theirs, "backitem004": WINGS}
+    assert motion_types.load() == {"spitem001": "tub", "spitem003": "tub"}  # (what only this studio has stays)
+    assert json.loads((user_motions.USER_MOTIONS_DIR / "u_hungry.json").read_text())["label"] == "배고픔"
+    assert [t["label"] for t in user_motions.trashed()] == ["내 배고픔"]
+    assert {s["id"]: s["name"] for s in studio_server.list_sets()} == {"couple": "다른 커플", "mine": "내 것"}
+    assert here["jobs"] == [[("bditem", "backitem004"), ("headwear", "headwear029")]] and got["job"]["id"] == "j1"
     assert json.loads((here["version"] / "reviewed.json").read_text())["items"] == ["bditem/backitem004"]
-    assert states(got["plan"])["accessory/backitem004"] == "same"  # (read again after: taken)
+    assert {e["state"] for e in got["plan"]["entries"]} == {"same"}  # (read again after: taken)
+
+    # the zip saved first puts back what was replaced
+    before = (studio_server.OUTPUT_DIR / got["backup"].split("/")[1]).read_bytes()
+    studio_server.work_import_apply({"zip": base64.b64encode(before).decode()})
+    assert accessories.load(accessories.ACCESSORY_PARTS)["headwear029"] == EARS and motion_types.load()["spitem001"] == "animal"
+    assert json.loads((user_motions.USER_MOTIONS_DIR / "u_hungry.json").read_text())["label"] == "내 배고픔"
+    assert {s["id"]: s["name"] for s in studio_server.list_sets()} == {"couple": "커플", "mine": "내 것"}
 
 
-def test_a_difference_taken_replaces_this_studios_setting(here):
-    (here["version"] / "accessory_parts.json").write_text(json.dumps({"headwear029": EARS}))
-    theirs = {**EARS, "ear_L": WINGS["flap_L"]}
-    zip64 = work_zip({"catalog/accessory_parts.json": {"headwear029": theirs}})
-    got = studio_server.work_import_apply({"zip": zip64, "take": ["accessory/headwear029"]})
-    assert got["added"]["accessory"] == 1
-    assert accessories.load(accessories.ACCESSORY_PARTS) == {"headwear029": theirs}
-    assert here["jobs"] == [[("headwear", "headwear029")]]
+def test_nothing_is_taken_when_what_was_here_cannot_be_saved(here, monkeypatch):
+    studio_server.save_set("couple", SET)
+    zip64 = work_zip({"sets/couple.json": {**SET, "name": "다른 커플"}})
+    monkeypatch.setattr(studio_server, "OUTPUT_DIR", here["version"] / "meta.json")  # (a file: no folder to write in)
+    with pytest.raises((ValueError, OSError)):
+        studio_server.work_import_apply({"zip": zip64})
+    assert [s["name"] for s in studio_server.list_sets()] == ["커플"]
+
+
+# ---------------------------------------------------------------- all of a studio's work, to another
+TOP = "<svg xmlns='http://www.w3.org/2000/svg' width='200' height='280' viewBox='0 0 200 280'><path d='M70 130H130V190H70Z' fill='#334455'/></svg>"
+IGNORED = {"move|top001|disco|swap|3": {"note": "괜찮음", "at": 1790947271, "case": "move|top001|disco|swap", "message": "튐"}}
+
+
+def test_a_studios_whole_work_goes_to_another(here, monkeypatch):
+    """The SVG uploaded (with its memo and its change), the 작업 기록, the marks, the hidden checks and the outfits' values."""
+    motion = motion_record()["motion"]
+    monkeypatch.setattr(outfit_drafts, "_fits", lambda slot, svg: None)
+    key, v = outfit_drafts.add({"slot": "top", "name": "새 셔츠", "svg": TOP})
+    outfit_drafts._going.clear()
+    piece = {"0": {"from": "0123abcd", "paths": [{"d": "M0 0L9 0L9 9Z", "fill": "#112233"}]}}
+    outfit_drafts.set_parts(key, v, f"top/{key}", studio_server.clean_part_pieces(piece))
+    outfit_drafts.note({"key": key, "v": v, "pose": "동작01", "with": "", "memo": "소매"})
+    studio_server.write_draft({"id": "0123456789ab", "created": 1790000000.5, "request": "배고프게", "motion": motion, "edit": {}, "graphics": []})
+    studio_server.keep_item_draft("backitem004", "bditem", {"items": []}, request="크게", kind="save", from_id=None)
+    user_motions.set_code_stage("angry", "test")
+    check_all.save_ignores(IGNORED)
+    studio_server.save_top_fit({"item": "top/top001", "fit": {"length": "tuck"}})
+    zipped = (studio_server.OUTPUT_DIR / studio_server.export_work()["path"].split("/")[1]).read_bytes()
+    body = {"zip": base64.b64encode(zipped).decode()}
+    assert {e["state"] for e in studio_server.work_import_check(body)["entries"]} == {"same"}
+
+    other = here["tmp"] / "other"
+    monkeypatch.setenv("AVATAR_OUTFIT_DRAFTS_DIR", str(other / "outfit_drafts"))
+    monkeypatch.setattr(check_all, "IGNORES", other / "ignores.json")
+    monkeypatch.setattr(user_motions, "USER_MOTIONS_DIR", other / "user_motions")
+    for name in ("DRAFTS_DIR", "ITEM_DRAFTS_DIR", "TOP_FITS"):
+        monkeypatch.setattr(studio_server, name, other / name)
+    other.mkdir()
+    got = studio_server.work_import_apply(body)
+    assert came(got) == {"outfit": 1, "motion": 1, "release": 1, "draft": 1, "ignore": 1, "history": 2}
+    assert user_motions.code_tests() == {"angry"} and check_all.load_ignores() == IGNORED
+    assert studio_server.top_fits() == {"top/top001": {"length": "tuck"}}
+    draft = outfit_drafts.read(key)
+    assert (draft["name"], draft["svg"], draft["state"], draft["memos"]) == ("새 셔츠", TOP, "making", 1) and draft["parts"]
+    assert studio_server.opened_draft("0123456789ab")["request"] == "배고프게"
+    assert (studio_server.DRAFTS_DIR / "0123456789ab.json").stat().st_mtime == 1790000000.5
+    assert len(studio_server.list_item_drafts()["works"]) == 1
+    # being made now: left out, with why
+    assert [e["state"] for e in studio_server.work_import_check(body)["entries"] if e["group"] == "draft"] == ["skip"]
+    outfit_drafts._going.clear()
+    assert [e for e in studio_server.work_import_check(body)["entries"] if e["state"] != "same"] == []
+    # another drawing under that key: mine to the trash
+    at = other / "outfit_drafts" / key
+    (at / "draft.json").write_text(json.dumps({"slot": "top", "name": "내 셔츠"}, ensure_ascii=False))
+    studio_server.work_import_apply(body)
+    outfit_drafts._going.clear()
+    assert outfit_drafts.read(key)["name"] == "새 셔츠"
+    assert [json.loads((p / "draft.json").read_text())["name"] for p in (other / "outfit_drafts" / ".trash").iterdir()] == ["내 셔츠"]
+
+
+def test_what_a_zip_should_not_hold_stays_out(here):
+    motion = motion_record()["motion"]
+    good = {"id": "0123456789ab", "created": 1, "request": "x", "motion": motion, "edit": {},
+            "graphics": [{"name": "evil", "anchor": "top", "svg": "<svg onload='alert(1)'/>"}]}
+    draft = {"draft.json": {"slot": "top", "name": "셔츠"}, "v1/drawing.svg": TOP.replace("<path", "<script>1</script><path")}
+    zip64 = work_zip({**{f"drafts/top901/{n}": v for n, v in draft.items()}, "drafts/top901/v1/items.json": [], "drafts/../x/draft.json": {},
+                      "history/motions/0123456789ab.json": good, "history/motions/0123456789ac.json": {**good, "id": "0123456789ac", "created": 1e300},
+                      "history/items/0123456789ab.json": {"id": "0123456789ab"}, "history/motions/../../x.json": good,
+                      "settings/check_ignores.json": {"bad": {"at": 1}, "a|b|c|d|1": {"at": "x"}, **IGNORED},
+                      "settings/code_tests.json": {"test": ["../x", 3, "nosuch"]}})
+    plan = studio_server.work_import_check({"zip": zip64})
+    assert states(plan) == {"draft/top901": "skip", "history/motions/0123456789ab": "new", "history/motions/0123456789ac": "skip",
+                            "history/items/0123456789ab": "skip", "ignore/new": "new", "ignore/skip": "skip"}
+    assert len(plan["skipped"]) == 3
+    assert came(studio_server.work_import_apply({"zip": zip64})) == {"history": 1, "ignore": 1}
+    assert check_all.load_ignores() == IGNORED and not outfit_drafts.folder().exists()
+    assert studio_server.opened_draft("0123456789ab")["graphics"] == []  # (drawn again here, never the zip's SVG)
 
 
 def test_item_settings_of_another_catalog_version_are_left_out(here):
@@ -153,8 +230,8 @@ def test_item_settings_of_another_catalog_version_are_left_out(here):
     assert plan["catalog"]["same"] is False
     assert states(plan) == {"accessory/backitem004": "skip", "hair/hair001": "skip", "type/spitem001": "new"}
     assert "카탈로그 버전이 달라" in plan["entries"][0]["note"]
-    got = studio_server.work_import_apply({"zip": zip64, "take": ["accessory/backitem004"]})
-    assert got["added"] == {"accessory": 0, "hair": 0, "type": 1, "outfit": 0, "motion": 0, "set": 0, "memo": 0, "kept": 0}
+    got = studio_server.work_import_apply({"zip": zip64})
+    assert came(got) == {"type": 1}
     assert not accessories.ACCESSORY_PARTS.exists() and here["jobs"] == []
 
 
@@ -208,7 +285,7 @@ def test_a_file_bigger_than_it_may_be_is_refused(here, monkeypatch):
         studio_server.work_import_check({"zip": work_zip({"sets/couple.json": {**SET, "name": "x" * 200}})})
 
 
-# ---------------------------------------------------------------- a motion taken or left one by one, or replacing mine
+# ---------------------------------------------------------------- a motion in place of mine
 def mine_and_theirs(here):
     """A zip of u_hungry (this studio has one of its own of that name, labelled 내 배고픔) and u_nod (written here too by
     motion_record: the same here until a test takes it away)."""
@@ -218,29 +295,14 @@ def mine_and_theirs(here):
     return work_zip({"user_motions/u_hungry.json": record, "user_motions/u_nod.json": motion_record("u_nod", "끄덕")})
 
 
-def test_the_plan_says_which_copies_can_replace_mine(here):
-    plan = studio_server.work_import_check({"zip": mine_and_theirs(here)})
-    entry = next(e for e in plan["entries"] if e["key"] == "motion/u_hungry")
-    assert entry["state"] == "copy" and entry["replaceable"] is True and entry["mine"] == "내 배고픔"
-    assert "replaceable" not in next(e for e in plan["entries"] if e["key"] == "motion/u_nod")
-
-
-def test_a_motion_skipped_does_not_come_in(here):
-    zip64 = mine_and_theirs(here)
-    (user_motions.USER_MOTIONS_DIR / "u_nod.json").unlink()  # (new to this studio now)
-    got = studio_server.work_import_apply({"zip": zip64, "skip": ["motion/u_nod", "motion/u_hungry"]})
-    assert got["added"]["motion"] == 0 and got["replaced"] == [] and got["deleteJob"] is None
-    assert sorted(p.name for p in user_motions.USER_MOTIONS_DIR.glob("*.json")) == ["u_hungry.json"]
-
-
-def test_a_replace_trashes_mine_keeps_my_mark_and_deletes_its_pieces(here, monkeypatch):
+def test_a_motion_replaced_goes_to_the_trash_and_its_pieces_are_deleted(here, monkeypatch):
     zip64 = mine_and_theirs(here)
     user_motions.set_release("u_hungry", True)
     monkeypatch.setattr(studio_server.catalog_rig, "load_manifest",
                         lambda: {"items": {"face/face001": {"motions": {"u_hungry": {}}}, "hair/hair001": {"motions": {}}}})
-    got = studio_server.work_import_apply({"zip": zip64, "replace": ["motion/u_hungry"]})
+    got = studio_server.work_import_apply({"zip": zip64})
     saved = json.loads((user_motions.USER_MOTIONS_DIR / "u_hungry.json").read_text())
-    assert saved["label"] == "배고픔" and saved["release"] is True
+    assert saved["label"] == "배고픔" and "release" not in saved  # (the zip's mark)
     assert [t["name"] for t in user_motions.trashed()] == ["u_hungry"]
     assert [r["name"] for r in got["replaced"]] == ["u_hungry"] and got["replaced"][0]["trashId"].startswith("u_hungry-")
     assert got["deleteJob"] is not None and got["added"]["motion"] == 1 and got["renamed"] == []
@@ -248,59 +310,19 @@ def test_a_replace_trashes_mine_keeps_my_mark_and_deletes_its_pieces(here, monke
     assert not (user_motions.USER_MOTIONS_DIR / "u_hungry_2.json").exists()
 
 
-def test_a_replace_of_an_unmarked_motion_stays_unmarked(here):
-    zip64 = work_zip({"user_motions/u_hungry.json": {**motion_record(), "release": True}})
-    (user_motions.USER_MOTIONS_DIR / "u_hungry.json").write_text(
-        json.dumps({**motion_record(), "label": "내 배고픔"}, ensure_ascii=False))
-    studio_server.work_import_apply({"zip": zip64, "replace": ["motion/u_hungry"]})
-    saved = json.loads((user_motions.USER_MOTIONS_DIR / "u_hungry.json").read_text())
-    assert saved["label"] == "배고픔" and "release" not in saved
-
-
-@pytest.mark.parametrize("body, said", [
-    ({"replace": ["motion/u_nod"]}, "motion/u_nod: 대체할 수 있는 모션이 아닙니다"),  # (new here)
-    ({"replace": ["motion/u_x"]}, "motion/u_x: 대체할 수 있는 모션이 아닙니다"),     # (not in the zip)
-    ({"skip": ["set/couple"]}, "set/couple: 가져오지 않을 수 있는 모션이 아닙니다"),
-    ({"skip": ["motion/u_hungry"], "replace": ["motion/u_hungry"]},
-     "motion/u_hungry: 가져오지 않기와 대체를 함께 고를 수 없습니다"),
-    ({"replace": "motion/u_hungry"}, "replace: 대체할 모션의 키 목록이어야 합니다"),
-    ({"skip": [1]}, "skip: 가져오지 않을 모션의 키 목록이어야 합니다")])
-def test_a_wrong_choice_is_refused_and_writes_nothing(here, body, said):
-    zip64 = mine_and_theirs(here)
-    (user_motions.USER_MOTIONS_DIR / "u_nod.json").unlink()
-    before = sorted(p.relative_to(here["tmp"]) for p in here["tmp"].rglob("*"))
-    with pytest.raises(ValueError) as refused:
-        studio_server.work_import_apply({"zip": zip64, **body})
-    assert str(refused.value) == said
-    assert sorted(p.relative_to(here["tmp"]) for p in here["tmp"].rglob("*")) == before
-
-
-def test_a_file_of_mine_that_cannot_be_read_cannot_be_replaced(here):
-    record = motion_record()
-    (user_motions.USER_MOTIONS_DIR / "u_hungry.json").write_text("{not json")
-    zip64 = work_zip({"user_motions/u_hungry.json": record})
-    entry = next(e for e in studio_server.work_import_check({"zip": zip64})["entries"] if e["key"] == "motion/u_hungry")
-    assert entry["state"] == "copy" and "replaceable" not in entry and "mine" not in entry
-    with pytest.raises(ValueError, match="대체할 수 있는 모션이 아닙니다"):
-        studio_server.work_import_apply({"zip": zip64, "replace": ["motion/u_hungry"]})
-    assert (user_motions.USER_MOTIONS_DIR / "u_hungry.json").read_text() == "{not json"
-
-
-@pytest.mark.parametrize("mine", ["[1, 2]", '"text"', '{"name": "SECRET_TEXT", "label": "x"}'])
-def test_a_file_of_mine_that_is_no_motion_is_not_replaceable_and_the_check_goes_on(here, mine):
-    """A file of mine that parses as JSON but is no motion (no object, the wrong name...) cannot go to the trash
-    (user_motions.trash reads it as a motion): the check says it is a copy only, and does not fail."""
+@pytest.mark.parametrize("mine", ["{not json", "[1, 2]", '"text"', '{"name": "SECRET_TEXT", "label": "x"}'])
+def test_a_file_of_mine_that_is_no_motion_stays_and_the_zips_comes_in_beside_it(here, mine):
+    """It cannot go to the trash (user_motions.trash reads it as a motion)."""
     record = motion_record()  # (written here by user_motions.save: then mine put in its place)
     (user_motions.USER_MOTIONS_DIR / "u_hungry.json").write_text(mine)
     zip64 = work_zip({"user_motions/u_hungry.json": record})
-    entry = next(e for e in studio_server.work_import_check({"zip": zip64})["entries"] if e["key"] == "motion/u_hungry")
-    assert entry["state"] == "copy" and "replaceable" not in entry and "mine" not in entry
-    with pytest.raises(ValueError) as refused:
-        studio_server.work_import_apply({"zip": zip64, "replace": ["motion/u_hungry"]})
-    assert "SECRET_TEXT" not in str(refused.value)
+    assert states(studio_server.work_import_check({"zip": zip64})) == {"motion/u_hungry": "copy"}
+    got = studio_server.work_import_apply({"zip": zip64})
+    assert got["renamed"] == [{"group": "motion", "from": "u_hungry", "to": "u_hungry_2"}]
+    assert (user_motions.USER_MOTIONS_DIR / "u_hungry.json").read_text() == mine
 
 
-def test_a_v2_motion_comes_in_new_as_a_copy_or_in_place_of_mine(here):
+def test_a_v2_motion_comes_in_new_in_place_of_mine_or_as_a_copy(here):
     import motion_v2
     mine = motion_v2.save({"motion": motion_v2.fake_motion("", None), "label": "인사", "request": "손 흔들어 줘"})
     name, key = mine["name"], f"motion/{mine['name']}"
@@ -308,15 +330,10 @@ def test_a_v2_motion_comes_in_new_as_a_copy_or_in_place_of_mine(here):
     zip_of = lambda r, n=name: work_zip({f"user_motions/v2/{n}.json": r})  # noqa: E731
     assert states(studio_server.work_import_check({"zip": zip_of(mine)})) == {key: "same"}
     (entry,) = studio_server.work_import_check({"zip": zip_of(theirs)})["entries"]
-    assert (entry["state"], entry["replaceable"], entry["mine"], entry["name"]) == ("copy", True, "인사", f"파츠 v2 · 큰 인사 ({name})")
+    assert (entry["state"], entry["name"]) == ("differs", f"파츠 v2 · 큰 인사 ({name})")
     assert motion_v2.saved() == [mine]  # (nothing written by the check)
 
-    got = studio_server.work_import_apply({"zip": zip_of(theirs), "skip": [key]})
-    assert got["added"]["motion"] == 0 and motion_v2.saved() == [mine]
     got = studio_server.work_import_apply({"zip": zip_of(theirs)})
-    (renamed,) = got["renamed"]
-    assert renamed["from"] == name and {m["name"]: m["label"] for m in motion_v2.saved()} == {name: "인사", renamed["to"]: "큰 인사"}
-    got = studio_server.work_import_apply({"zip": zip_of(theirs), "replace": [key]})
     assert motion_v2.mine(name) == theirs and got["renamed"] == [] and got["deleteJob"] is None and here["jobs"] == []
     assert [(t["id"], t["label"]) for t in motion_v2.trashed()] == [(got["replaced"][0]["trashId"], "인사")]
     (motion_v2.folder() / f"{name}.json").unlink()
@@ -326,7 +343,7 @@ def test_a_v2_motion_comes_in_new_as_a_copy_or_in_place_of_mine(here):
 
     (motion_v2.folder() / f"{name}.json").write_text("[1]")  # (mine does not read: the zip's comes in beside it)
     (entry,) = studio_server.work_import_check({"zip": zip_of(theirs)})["entries"]
-    assert entry["state"] == "copy" and "replaceable" not in entry
+    assert entry["state"] == "copy"
     for bad in ([1], {**theirs, "name": "m2_00000000"}, {**theirs, "tracks": {"wing": [[0, 1]]}}, {**theirs, "face": ["x"]}):
         assert states(studio_server.work_import_check({"zip": zip_of(bad)})) == {key: "skip"}
     plan = studio_server.work_import_check({"zip": work_zip({"user_motions/v2/../m2_00000000.json": theirs, "user_motions/m2_00000000.json": theirs})})
@@ -348,8 +365,8 @@ def test_mine_gone_between_the_check_and_the_replace_writes_nothing(here, monkey
         return plan
     monkeypatch.setattr(studio_server, "work_import_plan", then_gone)
     with pytest.raises(ValueError) as refused:
-        studio_server.work_import_apply({"zip": zip64, "take": ["type/spitem001"], "replace": ["motion/u_hungry"]})
-    assert str(refused.value) == "u_hungry: 내 모션 파일을 읽지 못해 대체하지 못했습니다. 다시 가져와 주세요"
+        studio_server.work_import_apply({"zip": zip64})
+    assert str(refused.value) == "u_hungry: 내 모션 파일을 읽지 못해 대체하지 못했습니다. 다시 불러와 주세요"
     assert motion_types.load() == {"spitem001": "animal"}
     assert user_motions.trashed() == [] and here["jobs"] == []
 
@@ -375,10 +392,9 @@ def test_no_export_folder_is_no_recent_export(here):
 
 
 def test_the_work_menu_exports_lists_and_imports_in_the_page(tmp_path, monkeypatch):
-    """The page (tests/viewer_work.js): 작업 ▾ with 작업 내보내기 · 작업 가져오기 · the newest exports; the export asks what
-    goes in and writes what was ticked, listed after; a zip picked opens what it brings in, and the difference ticked comes
-    in with the new pieces and the copies; a motion of a taken name replaces mine (asked first, mine to the trash), a new
-    one unticked stays out. The tests' catalog is no loaded version: the item settings are left out, with the warning."""
+    """The page (tests/viewer_work.js): 작업 ▾ with 작업 내보내기 · 작업 불러오기 · the newest exports; the export writes all of
+    it, listed after; a zip picked opens what it brings in, and all of it comes in, mine saved to a zip first. The tests'
+    catalog is no loaded version: the item settings are left out, with the warning."""
     from test_viewer import run_server
     sets, out, motions = tmp_path / "sets", tmp_path / "output", tmp_path / "user_motions"
     monkeypatch.setattr(user_motions, "USER_MOTIONS_DIR", motions)
@@ -400,41 +416,36 @@ def test_the_work_menu_exports_lists_and_imports_in_the_page(tmp_path, monkeypat
     for url in run_server(tmp_path / "rigged", {"AVATAR_SETS_DIR": str(sets), "AVATAR_OUTPUT_DIR": str(out),
                                                 "AVATAR_MOTION_TYPES": str(types),
                                                 "AVATAR_USER_MOTIONS_DIR": str(motions),
-                                                "AVATAR_MOTION_DRAFTS_DIR": str(tmp_path / "drafts")}):
+                                                "AVATAR_MOTION_DRAFTS_DIR": str(tmp_path / "drafts"), "AVATAR_ITEM_DRAFTS_DIR": str(tmp_path / "items"),
+                                                "AVATAR_OUTFIT_DRAFTS_DIR": str(tmp_path / "outfit_drafts"), "AVATAR_CHECK_IGNORES": str(tmp_path / "ignores.json")}):
         done = subprocess.run(["node", str(ROOT / "tests" / "viewer_work.js"), url, str(zip_path)],
                               capture_output=True, text=True, cwd=ROOT)
         assert done.returncode == 0, done.stderr[-3000:]
         got = json.loads(done.stdout)
     assert got["errors"] == [], got["errors"]
-    assert got["first"] == {"open": True, "items": ["작업 내보내기", "메모…", "작업 가져오기…", "Lottie 다시 가져오기…"], "recent": ["아직 내보낸 것이 없습니다"]}
-    assert got["exportDialog"] == {"motions": [["u_hungry", True, "내 배고픔 · u_hungry"]],
-                                   "groups": [["types", True, "스페셜 아이템 모션 타입"], ["sets", True, "세트 1개"]],
-                                   "ok": False}, got["exportDialog"]
-    assert got["exportNoneOk"] is True and got["exportShut"] is True
+    assert got["first"] == {"open": True, "items": ["작업 내보내기", "메모…", "작업 불러오기…", "Lottie 다시 가져오기…"], "recent": ["아직 내보낸 것이 없습니다"]}
     assert got["afterExport"]["open"] is False
-    [zip_made] = out.glob("work-*.zip")
+    first, saved = sorted(out.glob("work-*.zip"))  # (the export, then what was here before the zip came in)
     import zipfile as zf
-    assert zf.ZipFile(zip_made).namelist() == ["manifest.json", "user_motions/u_hungry.json"]
-    assert len(got["second"]["recent"]) == 1 and got["second"]["recent"][0].startswith("작업 zip · work-"), got["second"]
+    for made in (first, saved):
+        assert {"settings/motion_types.json", "user_motions/u_hungry.json", "sets/couple.json"} <= set(zf.ZipFile(made).namelist())
+    assert len(got["second"]["recent"]) == 1 and got["second"]["recent"][0].startswith("작업 · work-"), got["second"]
     assert got["shut"]["open"] is False
     d = got["dialog"]
     assert d["meta"].startswith("work-2026-12-07_01.zip · 만든 때 2026-12-07 10:00"), d["meta"]
-    assert "카탈로그 버전이 달라 아이템 움직임 설정은 가져오지 않습니다" in d["warn"], d["warn"]
+    assert "카탈로그 버전이 달라 아이템 움직임 설정은 불러오지 않습니다" in d["warn"], d["warn"]
     assert d["groups"] == [
-        {"group": "accessory", "title": "악세사리·바디템 움직임 설정", "counts": "가져올 수 없음 1", "takes": []},
-        {"group": "type", "title": "스페셜 아이템 모션 타입", "counts": "내 것과 다름 1", "takes": ["type/spitem001"]},
-        {"group": "motion", "title": "내가 만든 모션", "counts": "새로 추가 2 · 이름이 겹쳐 사본으로 추가 1", "takes": []},
-        {"group": "set", "title": "세트", "counts": "새로 추가 1 · 이름이 겹쳐 사본으로 추가 1", "takes": []}], d["groups"]
-    assert d["motionTakes"] == [["motion/u_nod", True], ["motion/m2_0000000a", True]]
-    assert d["motionPicks"] == [["motion/u_hungry", "copy", ["copy", "replace", "skip"]]]
-    assert d["ok"] == ["가져오기", False]
-    assert "내 모션 '내 배고픔'을(를) 가져온 것으로 바꿉니다" in got["asked"] and "휴지통" in got["asked"], got["asked"]
-    assert "가져왔습니다: 모션 타입 1 · 모션 2 · 세트 2 (사본 1개 · 대체 1개, 내 것은 휴지통)" in got["toasts"], got["toasts"]
-    assert sorted(p.name for p in motions.glob("*.json")) == ["u_hungry.json"]
+        {"group": "accessory", "title": "악세사리·바디템 움직임 설정", "counts": "불러올 수 없음 1"},
+        {"group": "type", "title": "스페셜 아이템 모션 타입", "counts": "파일의 내용으로 바뀜 1"},
+        {"group": "motion", "title": "내가 만든 모션", "counts": "새로 추가 2 · 파일의 내용으로 바뀜 1"},
+        {"group": "set", "title": "세트", "counts": "새로 추가 1 · 파일의 내용으로 바뀜 1"}], d["groups"]
+    assert d["ok"] == ["불러오기", False]
+    assert f"불러왔습니다: 모션 타입 1 · 모션 3 · 세트 2. 이전 작업은 {saved.name}에 저장했습니다" in got["toasts"], got["toasts"]
+    assert sorted(p.name for p in motions.glob("*.json")) == ["u_hungry.json", "u_nod.json"]
     assert json.loads((motions / "u_hungry.json").read_text())["label"] == "배고픔"
     assert (motions / "v2" / "m2_0000000a.json").is_file() and got["v2"] == [[], ["인사"]], got["v2"]  # (shown with no reload)
     assert [t["name"] for t in user_motions.trashed()] == ["u_hungry"]
-    assert sorted(got["sets"]) == [["couple", "커플"], ["couple-2", "다른 커플"], ["solo", "혼자"]]
+    assert sorted(got["sets"]) == [["couple", "다른 커플"], ["solo", "혼자"]]
     assert got["types"] == {"spitem001": "tub"}
 
 

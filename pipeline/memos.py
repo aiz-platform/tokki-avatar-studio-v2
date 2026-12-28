@@ -145,7 +145,7 @@ def for_zip():
 
 def _memo_files(memos):
     out = ["# 디자이너 메모", "", "디자이너가 Avatar Studio의 파츠 v2 화면에서 남긴 메모다. 처리한 메모는 여기 없다.",
-           "스튜디오에서는 「작업 ▾ → 작업 가져오기…」로 이 zip을 고른 뒤 「작업 ▾ → 메모」에서 열어 보고 「처리함」을 누른다.",
+           "스튜디오에서는 「작업 ▾ → 작업 불러오기…」로 이 zip을 고른 뒤 「작업 ▾ → 메모」에서 열어 보고 「처리함」을 누른다.",
            "모션은 `tools/pose_rig_lab/`(운동·춤: `page.html`, 감정: `studio_motions.py`), 옷 조각은 `tools/pose_rig_lab/part_overrides.json`에 있다. 설명은 `docs/parts-v2.md`에 있다."]
     for m in memos:
         if not m["done"]:

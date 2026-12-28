@@ -11,6 +11,7 @@ import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -576,6 +577,12 @@ def adopted(key, item):
         _set_info(_dir(key), adopted=item)
 
 
+def _to_trash(path):
+    to = folder() / ".trash" / f"{path.name}-{time.strftime('%Y%m%dT%H%M%S')}"
+    to.parent.mkdir(exist_ok=True)
+    os.replace(path, to)
+
+
 def trash(body):
     """POST /api/outfit-drafts/trash {"key"}: moved to outfit_drafts/.trash (nothing is deleted) -> saved()."""
     path = _dir(body.get("key") if isinstance(body, dict) else None)
@@ -584,9 +591,7 @@ def trash(body):
             raise ValueError("점검이 끝난 뒤에 지울 수 있습니다")
         if not _info(path).get("adopted"):
             _open(path)
-        to = folder() / ".trash" / f"{path.name}-{time.strftime('%Y%m%dT%H%M%S')}"
-        to.parent.mkdir(exist_ok=True)
-        os.replace(path, to)
+        _to_trash(path)
     return saved()
 
 
@@ -595,3 +600,89 @@ def page(key, v):
     sys.path.insert(0, str(ROOT / "tools" / "pose_rig_lab"))
     import draft
     return draft.page_with({k: x for k, x in read(key, v).items() if k != "svg"})
+
+
+# ---------------------------------------------------------------- 작업 내보내기 · 불러오기: the drafts in the work file, as
+# drafts/<key>/draft.json and v<n>/{drawing.svg, parts.json, notes.json}. What the making gives (items.json, found.json) stays
+# out: it is made again where the file is taken in, so none of the page's markup comes from a file
+WORK_FILE = re.compile(r"drafts/((?:top|bottom|shoes|socks)9\d\d)/(draft\.json|v[1-9]\d{0,2}/(?:drawing\.svg|parts\.json|notes\.json))")
+ADOPTED = re.compile(r"(?:top|bottom|shoes|socks)/[a-z]+\d{3}")
+
+
+def for_zip():
+    """{name in the work file: bytes} of every draft (the trash's stay out)."""
+    out = {}
+    for path in sorted(folder().glob("*9??")):
+        if KEY.fullmatch(path.name) and (path / "draft.json").is_file():
+            files = [path / "draft.json", *(path / f"v{v}" / n for v in _versions(path) for n in ("drawing.svg", "parts.json", "notes.json"))]
+            out.update({f"drafts/{path.name}/{f.relative_to(path)}": f.read_bytes() for f in files if f.is_file() and not f.is_symlink()})
+    return out
+
+
+def _clean_note(n):
+    ok = isinstance(n, dict) and isinstance(n.get("pose"), str) and re.fullmatch(r"[^\x00-\x1f<>]{1,60}", n["pose"]) \
+        and all(isinstance(n.get(k, ""), str) and WORN.fullmatch(n.get(k, "")) for k in ("with", "worn")) and isinstance(n.get("ok"), bool) \
+        and isinstance(n.get("memo"), str) and len(n["memo"]) <= MAX_MEMO and isinstance(n.get("says"), list) and all(isinstance(x, str) and len(x) <= 200 for x in n["says"]) \
+        and isinstance(n.get("done", False), bool) and isinstance(n.get("answer", ""), str) and len(n.get("answer", "")) <= 200
+    if not ok:
+        raise ValueError("메모를 읽을 수 없습니다")
+    return {k: n[k] for k in ("pose", "with", "ok", "says", "memo", "worn", "done", "answer") if k in n}
+
+
+def clean_files(key, files, clean_pieces):
+    """A draft of a work file ({"draft.json": value, "v1/drawing.svg": text, ...}) looked over as an upload is; ValueError
+    (Korean) otherwise. clean_pieces: studio_server.clean_part_pieces."""
+    info, slot = files.get("draft.json"), key[:-3]
+    versions = sorted(int(n[1:].split("/")[0]) for n in files if n.endswith("/drawing.svg"))
+    if not isinstance(info, dict) or info.get("slot") != slot or not versions:
+        raise ValueError("시안을 읽을 수 없습니다")
+    draft = {"slot": slot, "name": clean_name(info.get("name"))}
+    if info.get("confirmed") in versions:
+        draft["confirmed"] = int(info["confirmed"])
+    if isinstance(info.get("adopted"), str) and ADOPTED.fullmatch(info["adopted"]):
+        draft["adopted"] = info["adopted"]
+    out = {"draft.json": draft}
+    for v in versions:
+        svg = clean_svg(files[f"v{v}/drawing.svg"])
+        _fits(slot, svg)
+        out[f"v{v}/drawing.svg"] = svg
+        parts, notes = files.get(f"v{v}/parts.json"), files.get(f"v{v}/notes.json")
+        if parts is not None:
+            if not isinstance(parts, dict) or slot in FEET or not all(re.fullmatch(rf"{slot}/{key}(#half|#orig)?", k) for k in parts):
+                raise ValueError("고친 조각을 읽을 수 없습니다")
+            out[f"v{v}/parts.json"] = {k: clean_pieces(p) for k, p in parts.items()}
+        if notes is not None:
+            if not isinstance(notes, list) or len(notes) > 200:
+                raise ValueError("메모를 읽을 수 없습니다")
+            out[f"v{v}/notes.json"] = [_clean_note(n) for n in notes]
+    return out
+
+
+def against(key, files):
+    """clean_files' draft against this studio's: "new", "same", "differs", or "busy" (being made here now)."""
+    if any(k == key for k, _ in _going):
+        return "busy"
+    path = folder() / key
+    if not path.exists():
+        return "new"
+    prefix = f"drafts/{key}/"
+    mine = {n[len(prefix):]: d.decode("utf-8") for n, d in for_zip().items() if n.startswith(prefix)}
+    return "same" if {n: d if n.endswith(".svg") else json.loads(d) for n, d in mine.items()} == files else "differs"
+
+
+def take_in(key, files):
+    """clean_files' draft written, mine of that key to the trash -> (key, the version to be made: 확정, else the newest)."""
+    path, tmp = folder() / key, folder() / f".{key}.new"
+    shown = files["draft.json"].get("confirmed") or max(int(n[1:].split("/")[0]) for n in files if n.endswith("/drawing.svg"))
+    with _lock:
+        if any(k == key for k, _ in _going):
+            raise ValueError("점검이 끝난 뒤에 불러올 수 있습니다")
+        shutil.rmtree(tmp, ignore_errors=True)  # (left by one cut off)
+        for name, data in files.items():
+            (tmp / name).parent.mkdir(parents=True, exist_ok=True)
+            (tmp / name).write_text(data if name.endswith(".svg") else json.dumps(data, ensure_ascii=False), encoding="utf-8", newline="")
+        if path.exists():
+            _to_trash(path)
+        os.replace(tmp, path)
+        _going.add((key, shown))
+    return key, shown

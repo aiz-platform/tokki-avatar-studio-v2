@@ -76,3 +76,17 @@ def isolated_studio_files(tmp_path_factory):
     os.environ["AVATAR_MOTION_TYPES"] = str(path)
     motion_types.MOTION_TYPES = path
     yield
+
+
+@pytest.fixture
+def work_folders(tmp_path, monkeypatch):
+    """What a work zip holds besides the motions and the sets, in folders of the test's own (nothing there yet)."""
+    import check_all
+    import studio_server
+    monkeypatch.setenv("AVATAR_OUTFIT_DRAFTS_DIR", str(tmp_path / "outfit_drafts"))
+    monkeypatch.setattr(check_all, "IGNORES", tmp_path / "check_ignores.json")
+    monkeypatch.setattr(check_all, "CHECKLIST", tmp_path / "check-checklist.md")
+    for name in ("DRAFTS_DIR", "ITEM_DRAFTS_DIR", "IMPORTS_DIR"):
+        monkeypatch.setattr(studio_server, name, tmp_path / name.lower())
+    for name in ("TOP_FITS", "HIP_WIDTHS", "ITEM_RULES_V2", "PART_OVERRIDES"):
+        monkeypatch.setattr(studio_server, name, tmp_path / getattr(studio_server, name).name)

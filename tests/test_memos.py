@@ -15,7 +15,7 @@ import studio_server  # noqa: E402
 
 
 @pytest.fixture
-def desks(tmp_path, monkeypatch):
+def desks(tmp_path, monkeypatch, work_folders):
     """Two people's studios: at(who) makes one of them this one."""
     monkeypatch.setattr(studio_server, "OUTPUT_DIR", tmp_path / "output")
     return lambda who: monkeypatch.setenv("AVATAR_OUTFIT_DRAFTS_DIR", str(tmp_path / who))
@@ -23,13 +23,13 @@ def desks(tmp_path, monkeypatch):
 
 def sent():
     """This studio's memos as the work zip holds them, as the other's import sends it."""
-    made = studio_server.export_work(pick={"motions": [], "groups": ["memos"]})
+    made = studio_server.export_work()
     raw = (studio_server.OUTPUT_DIR / made["path"].split("/")[1]).read_bytes()
-    return made["files"], zipfile.ZipFile(io.BytesIO(raw)), {"zip": base64.b64encode(raw).decode()}
+    return [f for f in made["files"] if f.startswith(("manifest", "memos/"))], zipfile.ZipFile(io.BytesIO(raw)), {"zip": base64.b64encode(raw).decode()}
 
 
 def states(body):
-    return [(e["name"], e["state"]) for e in studio_server.work_import_check(body)["entries"]]
+    return [(e["name"], e["state"]) for e in studio_server.work_import_check(body)["entries"] if e["group"] in ("memo", "kept")]
 
 
 def test_memos_go_to_the_developer_and_what_is_done_comes_back(desks):
@@ -59,7 +59,7 @@ def test_memos_go_to_the_developer_and_what_is_done_comes_back(desks):
     assert [m["done"] for m in memos.listed()] == [True, True]
     memos.save({"motion": "dance_combo", "label": "춤 이어 추기", "frame": 79, "worn": [], "memo": "아직 조금 보여요"})
     assert [m["done"] for m in memos.listed()] == [False, True]  # (said again: to do again)
-    assert states(back)[0][1] == "same" and states(back)[1][1] == "differs"  # (mine stays unless chosen)
+    assert states(back)[0][1] == "same" and states(back)[1][1] == "differs"  # (the zip's takes its place)
     memos.save({"motion": "dance_combo", "label": "춤 이어 추기", "frame": 79, "worn": [], "memo": " "})
     assert len(memos.listed()) == 1
 
@@ -118,7 +118,7 @@ def test_a_finding_said_fine_goes_in_the_zip_and_only_what_is_new_comes_in(desks
     memos.keep({**FOUND, "kind": "speed", "on": True})
     assert [f["worn"] for f in memos.kept()] == [["bottom/bottom002", "top/top001"], []]  # (a joint's speed: in any outfit)
     files, _, body = sent()
-    assert files == ["manifest.json", "memos/kept.json"] and studio_server.work_export_list()["groups"]["kept"] == 2
+    assert files == ["manifest.json", "memos/kept.json"]
     desks("developer")
     memos.keep({**FOUND, "on": True})
     assert states(body) == [("모션 점검에서 괜찮다고 한 것 2개", "new")]
