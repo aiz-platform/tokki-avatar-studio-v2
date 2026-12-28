@@ -624,6 +624,11 @@ const idle = async () => { while (vm.runInContext("createJob", sandbox)) await n
     vm.runInContext("continueDraft(1)", sandbox);
     element("btn-create-v1").onclick();
     out.backToV1 = state();
+    // what is done with a draft is seen once there is one, 시안 1로 되돌리기 once there are two
+    const seen = () => ["play", "save", "export", "gif", "v1"].filter((k) => !element(`btn-create-${k}`).hidden);
+    const all = vm.runInContext("createDrafts.slice()", sandbox);
+    out.buttons = [0, 1, 2].map((n) => { vm.runInContext(`createDrafts.length = 0; createShown = ${n || null}`, sandbox);
+      vm.runInContext("createDrafts", sandbox).push(...all.slice(0, n)); vm.runInContext("renderCreateHistory()", sandbox); return seen(); });
   } else if (scenario === "continue-switch") {
     const base = selectLike(element("create-base"), ["", "sad", "angry"]);
     const state = () => ({ chip: element("create-continue-text").textContent, hidden: element("create-continue").hidden,

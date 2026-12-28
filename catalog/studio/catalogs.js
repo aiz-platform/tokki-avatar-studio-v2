@@ -184,7 +184,7 @@
   function renderCatalogMenu() {
     const menu = document.getElementById("catalog-menu");
     if (!menu || !CATALOG_SERVER) return;  // (a page opened from file://: no server to ask)
-    const button = catalogEl("button", "dd", "카탈로그", { type: "button", id: "btn-catalog-menu", "aria-expanded": "false",
+    const button = catalogEl("button", "dd", `카탈로그 ${window.AVATAR_CATALOG?.version || ""}`.trim(), { type: "button", id: "btn-catalog-menu", "aria-expanded": "false",
       "aria-controls": "catalog-list", title: "불러온 카탈로그 버전: 바꾸기, 지우기, 다른 카탈로그 불러오기" });
     const list = catalogEl("div", "catalog-list", null, { id: "catalog-list", hidden: "" });
     const input = catalogFileBox();
@@ -284,6 +284,7 @@
     });
     const other = catalogEl("button", "", "다른 카탈로그 불러오기", { type: "button", id: "btn-catalog-other" });
     other.onclick = () => { if (catalogBusy) return; shut(); input.click(); };
-    list.replaceChildren(...(rows.length ? rows : [catalogEl("p", "catalog-empty", "불러온 버전이 없습니다")]),
+    const about = document.getElementById("meta").textContent;  // (the version in use: its slots and items)
+    list.replaceChildren(...(about ? [catalogEl("p", "catalog-empty", about)] : []), ...(rows.length ? rows : [catalogEl("p", "catalog-empty", "불러온 버전이 없습니다")]),
                          catalogEl("hr"), other);
   }

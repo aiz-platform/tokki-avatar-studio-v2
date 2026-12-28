@@ -92,7 +92,7 @@
     if (!now.every((m) => have.has(m))) return "partial";
     return "ok";
   }
-  const itemName = (slot, item) => (slot === "base" ? "기본 몸·얼굴" : `${slotLabel(slot)} · ${item}`);
+  const itemName = (slot, item) => (slot === "base" ? "기본 몸·얼굴" : `${slotLabel(slot)} · ${itemLabel(item)}`);
   function statusChip(slot, item) {  // an item as the 모션 tab shows it: a capsule, its dot the item's state
     const st = manifest ? itemStatus(slot, item) : "missing";
     return `<span class="st-${st}" title="${esc(STATUS_TEXT[st])}">${esc(itemName(slot, item))}</span>`;
@@ -396,7 +396,7 @@
     const faceOk = FACE_PREFIXES.some((p) => face.startsWith(p));
     $("motion-warn").hidden = faceOk;
     $("motion-warn").innerHTML = faceOk ? "" :
-      `이 아바타의 얼굴(<code>${esc(face || "없음")}</code>)은 아직 모션을 지원하지 않습니다. 지금은 인상 1~4(<code>faceexpression001-*</code>~<code>faceexpression004-*</code>) 얼굴만 됩니다. <b>편집</b> 탭에서 얼굴을 바꿔 주세요.`;
+      `이 아바타의 얼굴(<code>${esc(face || "없음")}</code>)은 아직 모션을 지원하지 않습니다. 지금은 인상 1~4 얼굴만 됩니다. <b>아이템</b> 탭에서 얼굴을 바꿔 주세요.`;
     renderMotionType(sel);
     const items = selectedItems(sel).map(([s, i]) => ({ slot: s, item: i, status: itemStatus(s, i) }));
     const count = (st) => items.filter((x) => x.status === st).length;

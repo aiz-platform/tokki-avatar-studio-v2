@@ -1174,6 +1174,8 @@
       });
     }
     const shown = createDrafts.find((d) => d.v === createShown);
+    for (const k of ["play", "save", "export", "gif"]) $(`btn-create-${k}`).hidden = !shown;  // (nothing made yet: nothing to do with it)
+    $("btn-create-v1").hidden = createDrafts.length < 2;
     $("btn-create-play").disabled = !shown;
     $("btn-create-save").disabled = !shown;
     $("btn-create-save").textContent = shown ? `이 모션으로 저장 (시안 ${shown.v})` : "이 모션으로 저장";

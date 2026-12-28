@@ -184,7 +184,7 @@
     });
     $("check-outfits").replaceChildren(
       button("전체", !checkFilter.items.size, () => { checkFilter.items.clear(); renderCheckIssues(); }),
-      ...keys.map((k) => { const [s, i] = k.split("/"), b = chip(i, checkFilter.items.has(k), seen.get(k), () => toggle(checkFilter.items, k));
+      ...keys.map((k) => { const [s, i] = k.split("/"), b = chip(itemLabel(i), checkFilter.items.has(k), seen.get(k), () => toggle(checkFilter.items, k));
         b.title = itemName(s, i); return b; }));
     $("check-outfits-line").hidden = !keys.length;
   }

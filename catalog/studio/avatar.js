@@ -207,6 +207,9 @@
   let loadedSetId = null;  // the saved set the editor started from (cleared on any change)
   let keepSlots = new Set(["faceexpression_palette"]), randomBatch = [];
   const itemCount = Object.values(slots).reduce((n, s) => n + s.items.length, 0);
+  // (a face as the screens name it: its own name is long, faceexpression001-01; and the catalog writes 「인상 1」 and 「인상2」)
+  const itemLabel = (id) => String(id).replace(/^faceexpression0*(\d+)-(\d+)$/, "인상 $1-$2");
+  Object.values(slots).forEach((s) => s.itemGroups.forEach((g) => { g.label = g.label.replace(/^인상(?=\d)/, "인상 "); }));
   $("meta").textContent = `카탈로그 ${catalog.version} · 슬롯 ${Object.keys(slots).length}개 · 아이템 ${itemCount}개`;
 
   // the box over a tab for what went wrong there (text only: the tab's own buttons do it again); "" hides it
@@ -433,7 +436,7 @@
       const id = `${slot.key}/${item.id}`, opens = SERVER && POSE_SLOTS[slot.key] && v2Items.has(id), memos = opens && itemMemos[id];
       const memoBadge = memos ? `<span class="badge draft" title="개발자에게 남긴 메모">메모 ${+memos}</span>` : "";
       const locked = isDisabled(locks, slot.key, item.id);
-      const c = cell(item.id, `${visual}<div class="name">${esc(item.id)}</div><span class="badge ${esc(badgeClass)}" title="${badgeClass === "v2" ? "파츠 v2로 변환한 옷: 리깅 테스트에서 v2로 입습니다" : badgeClass === "v1" ? "파츠 v1 옷: 리깅 테스트에서는 샘플 의상으로 봅니다" : ""}">${esc(badge)}</span>${ownBadge}${motionBadge}${moves ? itemsBadges(slot.key, item.id) : ""}${memoBadge}`,
+      const c = cell(item.id, `${visual}<div class="name">${esc(itemLabel(item.id))}</div><span class="badge ${esc(badgeClass)}" title="${badgeClass === "v2" ? "파츠 v2로 변환한 옷: 리깅 테스트에서 v2로 입습니다" : badgeClass === "v1" ? "파츠 v1 옷: 리깅 테스트에서는 샘플 의상으로 봅니다" : ""}">${esc(badge)}</span>${ownBadge}${motionBadge}${moves ? itemsBadges(slot.key, item.id) : ""}${memoBadge}`,
                   locked);
       if (moves && (current === item.id || locked)) {  // (one locked cannot be worn now but moves all the same: shown as it is pointed at)
         const open = button("움직임", null, (e) => { e.stopPropagation(); openItemEditor(item.id); });

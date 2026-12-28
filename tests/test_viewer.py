@@ -467,6 +467,7 @@ def test_a_studio_without_a_catalog_loads_one_from_a_file(tmp_path):
     first, second, deleted = got["first"], got["second"], got["deleted"]
     assert first["meta"].startswith("카탈로그 0.52.5 · 슬롯 "), first
     assert first["versions"] == ["0.52.5"] and first["current"] == ["0.52.5"] and first["deletes"] == 0, first
+    assert first["button"] == "카탈로그 0.52.5" and first["about"] == first["meta"], first  # (the list's first line)
     assert first["other"] == "다른 카탈로그 불러오기"
     assert second["meta"].startswith("카탈로그 0.53.0 · 슬롯 "), second
     assert second["versions"] == ["0.53.0", "0.52.5"] and second["current"] == ["0.53.0"] and second["deletes"] == 1, second

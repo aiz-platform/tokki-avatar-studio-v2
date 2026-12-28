@@ -30,14 +30,14 @@
 <style>
   :root {
     --bg: #f5f5f3; --panel: #ffffff; --fg: #1f1f22; --muted: #696971; --line: #e4e4e0;
-    --accent: #3b6ff5; --accent-soft: #e6edff; --chip: #efefec; --lock: rgba(245, 245, 243, .72);
+    --accent: #3b6ff5; --accent-soft: #e6edff; --chip: #efefec; --tab: #ffffff; --lock: rgba(245, 245, 243, .72);
     --free: #2e8b57; --event: #c2410c; --buy: #3b6ff5; --danger: #c93636;
     --key: #7a4fd6;  /* the plan's 핵심 items */
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
       --bg: #17171a; --panel: #212125; --fg: #ececf0; --muted: #9a9aa3; --line: #34343a;
-      --accent: #7c9cff; --accent-soft: #28324d; --chip: #2c2c31; --lock: rgba(23, 23, 26, .72);
+      --accent: #7c9cff; --accent-soft: #28324d; --chip: #2c2c31; --tab: #45454d; --lock: rgba(23, 23, 26, .72);
       --free: #6fcf97; --event: #f59e62; --buy: #7c9cff; --danger: #ff7b7b;
       --key: #b69cff;
     }
@@ -52,7 +52,7 @@
   select, button.dd { background-image: var(--dd-arrow); background-repeat: no-repeat; background-position: right 10px center; background-size: 8px 5px; }
   body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.45 system-ui, -apple-system, "Apple SD Gothic Neo", sans-serif; }
   header { padding: 6px 20px; border-bottom: 1px solid var(--line); display: flex; gap: 2px; align-items: center; flex-wrap: wrap; }
-  header h1 { font-size: 17px; margin: 0 8px 0 0; }
+  header h1 { font-size: 16px; margin: 0 8px 0 0; }
   header span { color: var(--muted); font-size: 13px; }
   .layout { display: grid; grid-template-columns: minmax(280px, 360px) 1fr; gap: 20px; padding: 20px; max-width: 1400px; margin: 0 auto; }
   @media (max-width: 760px) { .layout { grid-template-columns: 1fr; padding: 16px; } }
@@ -91,29 +91,25 @@
   .layers { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 12px; }
   .layers td { padding: 3px 4px; border-top: 1px solid var(--line); vertical-align: top; }
   .layers td:first-child { color: var(--muted); text-align: right; width: 34px; }
-  code { font-size: 11.5px; }
-  pre { margin: 6px 0 0; max-height: 220px; overflow: auto; font-size: 11.5px; background: var(--chip); border-radius: 6px; padding: 8px; }
+  code { font-size: 12px; }
+  pre { margin: 6px 0 0; max-height: 220px; overflow: auto; font-size: 12px; background: var(--chip); border-radius: 6px; padding: 8px; }
 
   .editor { min-width: 0; }
-  /* the menu, in the header's row; a menu's tabs as pills in the row under it (what a tab is for: its tooltip) */
+  /* the menu, in the header's row; a menu's tabs (.seg) in the row under it (what a tab is for: its tooltip) */
   .menus > div { display: flex; gap: 2px; margin-right: 10px; }
-  #meta { margin-right: 6px; }
-  @media (max-width: 1100px) { #meta { display: none; } }
-  .menus button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 9px 13px 7px; font-size: 15px; font-weight: 600; color: var(--muted); }
+  .menus button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 9px 13px 7px; font-size: 16px; font-weight: 600; color: var(--muted); }
   .menus button:hover { color: var(--fg); }
   .menus button[aria-current="true"] { color: var(--fg); border-bottom-color: var(--accent); }
   .menu-row { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin: -6px 0; min-height: 32px; }
-  .modes button { border: 0; border-radius: 99px; background: none; padding: 5px 13px; font-weight: 600; color: var(--muted); }
-  .modes button:hover { background: var(--chip); }
-  .modes button[aria-pressed="true"] { color: var(--bg); background: var(--fg); }
-  .mode-group { display: flex; align-items: center; gap: 4px; }
+  .modes button { font-weight: 600; }
   .mode-group[hidden], .modes:not(:has(.mode-group:not([hidden]))) { display: none; }
   .menu-row:not(:has(.mode-group:not([hidden]))):not(:has(.tab-note.warns)) { display: none; }  /* (a menu of one tab) */
   .tab-note { margin: 0; font-size: 13px; color: var(--muted); }
   .tab-note:not(.warns) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }  /* (read aloud; seen as the tab's tooltip) */
   .panel[hidden] { display: none; }
-  /* what is picked among a few looks alike everywhere: a grey chip, blue once picked */
-  .subtabs, .groups, .chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: thin; }
+  /* two looks for what is picked, everywhere: a view of the page is a white tab in a grey tray (.seg), a filter or a
+     choice a grey chip, light blue once picked (its text dark) */
+  .groups, .chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: thin; }
   .chips { flex-wrap: wrap; overflow: visible; }
   .groups:empty { display: none; }
   .slot-items .filter-row:not(:has(button)) { display: none; }
@@ -123,21 +119,21 @@
   .slot-nav { position: sticky; top: 16px; flex: none; width: 116px; max-height: calc(100vh - 32px); overflow-y: auto; scrollbar-width: thin; }
   .slot-nav, .slot-nav > div { display: flex; flex-direction: column; gap: 2px; }
   .slot-nav > div:empty { display: none; }
-  .slot-nav button { border: 0; border-radius: 8px; background: none; padding: 7px 12px; font-size: 13.5px; font-weight: 600; text-align: left; white-space: nowrap; }
+  .slot-nav button { border: 0; border-radius: 8px; background: none; padding: 7px 12px; font-size: 14px; font-weight: 600; text-align: left; white-space: nowrap; }
   .slot-nav > div button { padding-left: 26px; font-weight: 500; color: var(--muted); }
   .slot-nav button:hover { background: var(--chip); }
-  .slot-nav button[aria-pressed="true"]:not([aria-expanded]) { background: var(--accent-soft); color: var(--accent); }
-  .slot-nav button[data-count]::after { content: attr(data-count); margin-left: 6px; font-size: 11.5px; font-weight: 400; }
+  .slot-nav button[aria-pressed="true"]:not([aria-expanded]) { background: var(--accent-soft); }
+  .slot-nav button[data-count]::after { content: attr(data-count); margin-left: 6px; font-size: 12px; font-weight: 400; }
   @media (max-width: 760px) {
     .slots { flex-direction: column; align-items: stretch; }
     .slot-nav { position: static; width: auto; }
     .slot-nav, .slot-nav > div { flex-direction: row; overflow-x: auto; flex: none; }
     .slot-nav > div button { padding-left: 12px; }
   }
-  .subtabs button, .groups button, .chips button, .check-sum button { font-size: 13px; background: var(--chip); border-color: transparent; white-space: nowrap; }
-  :is(.subtabs, .groups, .chips, .check-sum) button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+  .groups button, .chips button, .check-sum button { font-size: 13px; background: var(--chip); border-color: transparent; white-space: nowrap; }
+  :is(.groups, .chips, .check-sum) button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
   .groups img { width: 18px; height: 18px; vertical-align: -4px; margin-right: 4px; border-radius: 4px; }
-  .note { color: var(--muted); font-size: 12.5px; margin: 6px 0 10px; }
+  .note { color: var(--muted); font-size: 13px; margin: 6px 0 10px; }
   /* a tab's information or log line: a capsule with a dot, like the 모션 tab's item chips */
   .note.info { width: fit-content; max-width: 100%; box-sizing: border-box; background: var(--chip);
                border-radius: 14px; padding: 4px 12px; }
@@ -145,7 +141,7 @@
   .note.info::before { content: ""; display: inline-block; width: 5px; height: 5px; border-radius: 50%;
                        background: currentColor; vertical-align: middle; margin: -2px 7px 0 0; }
   .note.info:empty { display: none; }
-  .tab-view { margin-bottom: 10px; }
+  .tab-view, #sets-view { margin-bottom: 10px; }
   .model-note { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }  /* one line: the models that act the tab */
   /* 엔진 불러오기 (the acting model loaded from here: tools/model_loader.py): a line, the form under it when opened */
   .engine-load { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin: 4px 0 8px; font-size: 13px; }
@@ -170,13 +166,13 @@
   .none { width: 100%; aspect-ratio: 1; display: grid; place-items: center; border-radius: 8px; background: var(--chip); color: var(--muted); }
   .swatch { width: 100%; aspect-ratio: 1; border-radius: 8px; display: flex; overflow: hidden; border: 1px solid var(--line); }
   .swatch i { flex: 1; }
-  .name { font-size: 11.5px; margin-top: 4px; word-break: break-all; }
+  .name { font-size: 12px; margin-top: 4px; word-break: break-all; }
   .card .name { font-size: 13px; font-weight: 600; }
-  .card .sub { font-size: 11.5px; color: var(--muted); }
+  .card .sub { font-size: 12px; color: var(--muted); }
   .card .sub.missing { color: var(--event); }
   .card .actions { display: flex; flex-wrap: wrap; gap: 3px; justify-content: center; margin-top: 6px; }
   .card .actions button { padding: 3px 6px; font-size: 12px; white-space: nowrap; }
-  .badge { display: inline-block; font-size: 10.5px; padding: 0 6px; border-radius: 99px; margin-top: 3px; border: 1px solid currentColor; }
+  .badge { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 99px; margin-top: 3px; border: 1px solid currentColor; }
   .badge.motion { color: #fff; background: var(--accent); border-color: var(--accent); margin-left: 3px; }
   /* 헤어 · 악세사리 · 바디템's list: an item the catalog version in use added, one whose settings may not fit its new drawing */
   .badge.new { color: var(--free); margin-left: 3px; } .badge.realign { color: var(--event); margin-left: 3px; }
@@ -202,12 +198,12 @@
   .player-gear[aria-expanded="true"] svg { transform: rotate(45deg); }
   .player-more { padding: 6px 14px 6px 12px; }
   .player-more .spacer { flex: 1; }
-  .player-more-label { font-size: 12.5px; color: var(--muted); }
+  .player-more-label { font-size: 13px; color: var(--muted); }
   .speed-options { display: inline-flex; gap: 2px; background: var(--chip); border-radius: 10px; padding: 2px; }
-  .speed-options button { border: 0; background: transparent; border-radius: 8px; padding: 4px 10px; font-size: 12.5px;
+  .speed-options button { border: 0; background: transparent; border-radius: 8px; padding: 4px 10px; font-size: 13px;
                           color: var(--muted); font-variant-numeric: tabular-nums; }
-  .speed-options button[aria-pressed="true"] { background: var(--panel); color: var(--fg); box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
-  .player .loop { display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; font-size: 12.5px; color: var(--muted); }
+  .speed-options button[aria-pressed="true"] { background: var(--tab); color: var(--fg); box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
+  .player .loop { display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; font-size: 13px; color: var(--muted); }
   .player .loop input { margin: 0; accent-color: var(--accent); }
   #rig-limits::before { display: none; }  /* a list: its own bullets */
   .player .frame-label { flex: none; text-align: right; font-size: 12px; color: var(--muted);
@@ -217,7 +213,7 @@
   .progress .bar { height: 8px; border-radius: 99px; background: var(--chip); overflow: hidden; margin-bottom: 6px; }
   .progress .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s; }
   .progress.failed .bar i { background: var(--danger); }
-  .progress .msg { font-size: 12.5px; color: var(--muted); }
+  .progress .msg { font-size: 13px; color: var(--muted); }
   .status-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 12px; }
   .status-chips[hidden] { display: none; }
   .status-chips span { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: var(--chip); }
@@ -231,7 +227,7 @@
   .st-missing::before { color: var(--muted); } .st-error::before { color: var(--danger); }
   .warn { background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px; }
   .warn[hidden] { display: none; }
-  .card .dur { font-size: 11.5px; color: var(--muted); }
+  .card .dur { font-size: 12px; color: var(--muted); }
   .card .pick { position: absolute; top: 6px; left: 6px; z-index: 1001; display: grid; place-items: center;
                 width: 26px; height: 26px; background: transparent; cursor: pointer; }
   #motion-cards:not(.editing) .pick { display: none; }
@@ -265,7 +261,7 @@
   .layout.zoom { grid-template-columns: 480px 1fr; }
   @media (max-width: 760px) { .layout.zoom { grid-template-columns: 1fr; } }
   .zoom-btn { position: absolute; right: 8px; bottom: 8px; z-index: 1; width: 34px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px;
-              font-size: 15px; line-height: 1; color: var(--muted); background: var(--panel); }
+              font-size: 14px; line-height: 1; color: var(--muted); background: var(--panel); }
   .zoom-btn[hidden] { display: none; }
   .zoom-btn[aria-pressed="true"] { color: var(--accent); }
   .chat-bar { flex-wrap: wrap; }
@@ -278,12 +274,12 @@
                  overflow: hidden; }
   .chat-window-in { position: absolute; inset: 0; display: flex; flex-direction: column; }
   @media (max-width: 900px) { .chat-main { grid-template-columns: 1fr; } .chat-window { height: 480px; } }
-  .help summary { font-size: 12.5px; color: var(--muted); cursor: pointer; width: fit-content; }
+  .help summary { font-size: 13px; color: var(--muted); cursor: pointer; width: fit-content; }
   .help[open] summary { margin-bottom: 4px; }
   .help.dev { margin-bottom: 10px; }
   .help.dev[open] .row { margin: 6px 0 0; }
   .chat-log li[data-t] .bubble { cursor: pointer; }  /* a said line: pressed, the chat plays from it */
-  .chat-source { font-size: 11.5px; color: var(--muted); padding: 8px 12px 0; }
+  .chat-source { font-size: 12px; color: var(--muted); padding: 8px 12px 0; }
   .chat-source:empty { display: none; }
   .chat-stage { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0 0 12px; }
   .chat-stage figure { margin: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
@@ -291,11 +287,11 @@
   .chat-av { position: relative; }
   /* who it is, small in a white box at the preview's top left */
   .chat-stage figcaption { position: absolute; top: 8px; left: 8px; z-index: 1000; padding: 2px 8px; border-radius: 6px;
-                           background: #fff; color: #555; font-size: 11.5px; box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
+                           background: #fff; color: #555; font-size: 12px; box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
   /* the line being said, in a box under the speaker's feet (the 채팅: moved into the speaking avatar's .chat-av;
      the 액팅: over the preview, in .frame-holder) */
   .chat-now { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 1000; padding: 6px 10px; border-radius: 8px;
-              background: rgba(255, 255, 255, .92); color: #222; font-size: 17px; line-height: 1.45; text-align: center;
+              background: rgba(255, 255, 255, .92); color: #222; font-size: 16px; line-height: 1.45; text-align: center;
               box-shadow: 0 1px 3px rgba(0, 0, 0, .15); }
   .chat-now[hidden] { display: none; }
   .chat-now .said { font-weight: 600; }
@@ -320,7 +316,6 @@
   /* 연기 지시: the presets as chips, and 직접 만들기 folded under them */
   .direct-box { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; }
   .direct-head { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 8px; }
-  .direct-head .subtabs { padding-bottom: 0; }
   .direct-head .spacer, .direct-row .spacer { flex: 1; }
   .direct-head .chat-who { padding-bottom: 0; }
   #chat-direct-presets { max-height: 132px; overflow-y: auto; }
@@ -337,7 +332,7 @@
   .direct-slider input { width: 180px; accent-color: var(--accent); }
   .direct-slider output { min-width: 96px; font-variant-numeric: tabular-nums; color: var(--fg); }
   /* what is picked, in order: a chip each, × takes it out */
-  .direct-seq:empty::before { content: attr(data-empty); font-size: 12.5px; color: var(--muted); }
+  .direct-seq:empty::before { content: attr(data-empty); font-size: 13px; color: var(--muted); }
   .direct-seq button { background: var(--accent-soft); border-color: var(--accent); }
   .direct-seq button i { font-style: normal; color: var(--muted); margin-left: 6px; }
   /* where to look: the screen as the avatar sees it (up is up), the named places as dots on it */
@@ -347,9 +342,9 @@
   .look-pad::before { left: 50%; top: 8px; bottom: 8px; width: 1px; }
   .look-pad::after { top: 50%; left: 8px; right: 8px; height: 1px; }
   .look-pad button { position: absolute; z-index: 1; width: 44px; height: 26px; margin: -13px 0 0 -22px; padding: 0;
-                     font-size: 11.5px; border-radius: 99px; }
+                     font-size: 12px; border-radius: 99px; }
   .look-pad .spot { position: absolute; z-index: 2; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%;
-                    background: var(--accent); color: #fff; font-size: 10.5px; font-weight: 700; display: grid; place-items: center;
+                    background: var(--accent); color: #fff; font-size: 11px; font-weight: 700; display: grid; place-items: center;
                     pointer-events: none; }
   .direct-more { border: 0; padding: 0; background: none; margin-bottom: 12px; }
   .direct-more > summary { font-size: 13px; font-weight: 400; color: var(--muted); width: fit-content; }
@@ -360,12 +355,12 @@
   .chat-log li.wait { align-self: center; align-items: center; }
   .beats { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
   .beats li { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; padding: 6px 10px; border-radius: 8px; background: var(--panel);
-              border: 1px solid var(--line); cursor: pointer; font-size: 13.5px; }
+              border: 1px solid var(--line); cursor: pointer; font-size: 14px; }
   .beats li.now { border-color: var(--accent); background: var(--accent-soft); color: var(--fg); }
-  .beats .who { font-size: 11.5px; color: var(--muted); min-width: 36px; }
+  .beats .who { font-size: 12px; color: var(--muted); min-width: 36px; }
   .beats .text { flex: 1; }
-  .beats .emo { font-size: 11.5px; white-space: nowrap; color: var(--accent); }
-  .beats .at { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .beats .emo { font-size: 12px; white-space: nowrap; color: var(--accent); }
+  .beats .at { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
   .beats .detail { flex-basis: 100%; font-size: 11px; color: var(--muted); padding-left: 44px; }  /* the model's word, the recipe */
   .beats .detail:empty { display: none; }
   .pick-count { font-size: 13px; color: var(--muted); }
@@ -386,15 +381,15 @@
   .tool-head .spacer { flex: 1; }
   .tool-head .note { margin: 0; font-size: 13px; color: var(--muted); }
   /* the row's 내보내기 · 릴리즈 표시 · 휴지통: the one open pressed (one at a time) */
-  .filter-row > button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+  .filter-row > button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
   /* not generated yet: dimmed as before; the "생성 필요" badge (outside the frame) stays crisp */
   .card.pending .frame, .card.pending .name, .card.pending .dur { opacity: .5; }
   .card .thumbwrap { position: relative; }
   .card .thumbwrap .need { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 1000;
-                       font-size: 11.5px; padding: 2px 8px; border-radius: 99px; background: var(--fg); color: var(--bg);
+                       font-size: 12px; padding: 2px 8px; border-radius: 99px; background: var(--fg); color: var(--bg);
                        white-space: nowrap; }
   /* 릴리즈 표시's mark of every motion, top right of its card: 릴리즈 (the engine bundle's, the 내보내기 tab's) or 테스트 */
-  .card .thumbwrap .stage { position: absolute; right: 6px; top: 6px; z-index: 1000; font-size: 11.5px; padding: 1px 7px;
+  .card .thumbwrap .stage { position: absolute; right: 6px; top: 6px; z-index: 1000; font-size: 12px; padding: 1px 7px;
                             border-radius: 99px; color: #fff; white-space: nowrap; }
   .card .thumbwrap .stage.release { background: var(--accent); }
   .card .thumbwrap .stage.test { background: var(--muted); }
@@ -413,35 +408,35 @@
   .checks li:hover { border-color: var(--accent); }
   .checks li img { width: 240px; height: auto; border-radius: 6px; border: 1px solid var(--line); background: #fff; flex: none; }
   .checks li .what { display: flex; flex-direction: column; gap: 2px; }
-  .checks li .where { font-size: 11.5px; color: var(--muted); }
-  .card .thumbwrap .check { position: absolute; right: 6px; top: 6px; z-index: 1000; font-size: 11.5px; padding: 1px 7px;
+  .checks li .where { font-size: 12px; color: var(--muted); }
+  .card .thumbwrap .check { position: absolute; right: 6px; top: 6px; z-index: 1000; font-size: 12px; padding: 1px 7px;
                             border-radius: 99px; background: var(--free); color: #fff; }
   .card .thumbwrap .check.bad { background: var(--danger); }
   .beats li.has-issue .at::after { content: " ⚠"; color: var(--danger); }
   /* 점검 tab (tools/check_all.py): runs, a summary a group, the issues as cards */
-  .check-opts { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin-bottom: 10px; font-size: 13.5px; }
+  .check-opts { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin-bottom: 10px; font-size: 14px; }
   .check-opts label { display: inline-flex; gap: 5px; align-items: center; cursor: pointer; }
   .check-opts .spacer { flex: 1; }
   .check-parts { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; flex-basis: 100%; }
   .check-parts .check-label { width: 52px; }
-  .check-log { margin: 8px 0 0; max-height: 132px; overflow-y: auto; font-size: 11.5px; line-height: 1.5; color: var(--muted);
+  .check-log { margin: 8px 0 0; max-height: 132px; overflow-y: auto; font-size: 12px; line-height: 1.5; color: var(--muted);
                background: var(--bg); border-radius: 6px; padding: 6px 8px; white-space: pre-wrap; word-break: break-all; }
   .check-log:empty { display: none; }
   /* 패키지 tab (tools/engine_package.py): what was made, a platform a box */
   .release-section { margin-bottom: 22px; }
-  .release-section > h3 { margin: 0 0 6px; font-size: 15px; }
+  .release-section > h3 { margin: 0 0 6px; font-size: 16px; }
   #release-cards:empty::before { content: "릴리즈로 표시한 모션이 없습니다. 모션 탭의 「릴리즈 표시」에서 표시하세요"; color: var(--muted); font-size: 13px; }
   .package-result { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
   .package-platform { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
   .package-platform h3 { margin: 0 0 4px; font-size: 14px; }
-  .package-platform table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 8px; }
+  .package-platform table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
   .package-platform td { padding: 3px 0; border-top: 1px solid var(--line); word-break: break-all; }
   .package-platform td:last-child { text-align: right; color: var(--muted); white-space: nowrap; padding-left: 12px; }
-  #package-path { font-size: 12.5px; word-break: break-all; }
+  #package-path { font-size: 13px; word-break: break-all; }
   .check-results { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; padding: 10px 12px; background: var(--panel);
                    border: 1px solid var(--line); border-radius: 10px; }
   .check-line { display: flex; gap: 10px; align-items: center; min-width: 0; }
-  .check-label { flex: none; width: 32px; font-size: 12.5px; color: var(--muted); }
+  .check-label { flex: none; width: 32px; font-size: 13px; color: var(--muted); }
   .check-line select { flex: 1; min-width: 0; max-width: 480px; }
   .check-line .chips { padding-bottom: 0; }
   .check-sum { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -468,7 +463,7 @@
   .check-issue .shot { flex: none; width: 260px; }
   .check-issue .shot img { width: 100%; height: auto; border-radius: 6px; border: 1px solid var(--line); background: #fff; display: block; }
   @media (max-width: 700px) { .check-issue { flex-wrap: wrap; } .check-issue .shot { width: 100%; } }
-  .check-issue .tags { display: flex; flex-wrap: wrap; gap: 4px; font-size: 11.5px; }
+  .check-issue .tags { display: flex; flex-wrap: wrap; gap: 4px; font-size: 12px; }
   .check-issue .tags span { padding: 1px 7px; border-radius: 99px; background: var(--chip); }
   .check-issue .tags .new { background: var(--danger); color: #fff; }
   .check-issue .tags .was { background: none; border: 1px solid var(--line); color: var(--muted); }  /* hidden before */
@@ -498,9 +493,9 @@
               border-radius: 10px; box-shadow: 0 4px 16px rgba(0, 0, 0, .18); overflow: hidden; }
   .note-bar button { border: 0; border-radius: 0; background: none; color: inherit; cursor: pointer; }
   .note-bar .note-open { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 8px 12px;
-                         text-align: left; font-size: 12.5px; line-height: 1.4; }
+                         text-align: left; font-size: 13px; line-height: 1.4; }
   .note-bar .note-open:hover, .note-bar .note-x:hover { background: color-mix(in srgb, var(--bg) 14%, var(--fg)); }
-  .note-path { font-family: ui-monospace, Menlo, monospace; font-size: 11.5px; overflow-wrap: anywhere; }
+  .note-path { font-family: ui-monospace, Menlo, monospace; font-size: 12px; overflow-wrap: anywhere; }
   .note-hint { font-size: 11px; opacity: .7; }
   .note-bar .note-x { flex: 0 0 auto; padding: 0 12px; font-size: 12px; opacity: .75; }
   /* a line asked for in the page (askText), a yes or no (askYes), and the 설정 menu: a box over everything but the toast */
@@ -509,7 +504,7 @@
   .ask form { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; width: min(420px, calc(100vw - 32px)); display: grid; gap: 10px; }
   .ask label { font-size: 13px; color: var(--muted); }
   .ask .row { display: flex; gap: 8px; justify-content: flex-end; margin: 0; }
-  #ask-yes-title { font-size: 14.5px; }
+  #ask-yes-title { font-size: 14px; }
   #ask-yes-text { margin: 0; font-size: 13px; line-height: 1.6; white-space: pre-line; }
   header .header-end { margin-left: auto; }
   header .header-actions { display: flex; gap: 2px; align-items: center; }
@@ -535,15 +530,15 @@
   .catalog-version { display: flex; gap: 6px; align-items: center; }
   .catalog-pick { flex: 1; text-align: left; border-color: transparent; overflow-wrap: anywhere; }
   .catalog-version[aria-current="true"] .catalog-pick { background: var(--accent-soft); border-color: var(--accent); cursor: default; }
-  .catalog-when, .catalog-in-use { color: var(--muted); font-size: 12.5px; }
+  .catalog-when, .catalog-in-use { color: var(--muted); font-size: 13px; }
   .catalog-empty { color: var(--muted); font-size: 13px; margin: 4px 6px; }
   .catalog-list hr { border: 0; border-top: 1px solid var(--line); margin: 2px 0; width: 100%; }
   /* ⚠ 빠진 아이템 N개 (catalogs.js renderCatalogProblems): the items the load took out, listed when pressed */
   .catalog-menu > button.catalog-warn { color: var(--event); border-color: var(--event); }
   .catalog-problems { width: min(440px, calc(100vw - 32px)); max-height: 60vh; overflow-y: auto; gap: 8px; padding: 10px; }
-  .catalog-problems-note { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+  .catalog-problems-note { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
   .catalog-problem { display: grid; gap: 2px; font-size: 13px; overflow-wrap: anywhere; }
-  .catalog-problem-url { color: var(--muted); font-size: 11.5px; user-select: all; }
+  .catalog-problem-url { color: var(--muted); font-size: 12px; user-select: all; }
   /* 카탈로그 없음 (catalogs.js showNoCatalog): the whole page, till a master catalog is loaded */
   .no-catalog { max-width: 520px; margin: 12vh auto 0; padding: 0 16px; text-align: center; display: grid; gap: 14px; justify-items: center; }
   .no-catalog h1 { font-size: 20px; margin: 0; }
@@ -554,12 +549,12 @@
   .work-list { left: auto; right: 0; min-width: 300px; }
   .work-recent-title { color: var(--muted); font-size: 12px; margin: 2px 6px 0; }
   .work-recent { display: grid; gap: 2px; max-height: 40vh; overflow-y: auto; }
-  .work-recent-item { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; }
+  .work-recent-item { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
   .work-import-body { display: grid; gap: 8px; }
-  .work-import-group .note { font-size: 12.5px; }
+  .work-import-group .note { font-size: 13px; }
   .work-import-take { font-size: 13px; }
-  .work-import-warn { font-size: 12.5px; line-height: 1.5; }
-  .work-import-skips summary { font-size: 12.5px; color: var(--muted); cursor: pointer; }
+  .work-import-warn { font-size: 13px; line-height: 1.5; }
+  .work-import-skips summary { font-size: 13px; color: var(--muted); cursor: pointer; }
   .work-motion-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
   .memo-row { padding: 10px 12px; border: 1px solid var(--border, var(--line)); border-radius: 8px; font-size: 13px; }
   .memo-row p { margin: 6px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -574,7 +569,7 @@
   #ask-yes { z-index: 1600; }  /* (asked over another dialog, as 작업 가져오기's 대체) */
   /* 설정 (settings.js): the AI connection of 모션 만들기 */
   .ask form.settings-form { width: min(480px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto; }
-  .settings-form h2 { font-size: 15px; margin: 0; }
+  .settings-form h2 { font-size: 16px; margin: 0; }
   .settings-form fieldset { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; margin: 0; display: grid; gap: 6px; }
   .settings-form legend { font-size: 13px; color: var(--muted); padding: 0 4px; }
   .settings-form fieldset label { color: var(--fg); display: flex; gap: 6px; align-items: baseline; }
@@ -640,7 +635,7 @@
   button.link { border: 0; background: none; padding: 0; color: var(--accent); font-size: inherit; text-decoration: underline; }
   .create-stage { width: 100%; max-width: 440px; justify-self: center; }
   .create-history { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 60vh; overflow-y: auto; }
-  .create-history li { background: var(--panel); border: 1.5px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: 12.5px;
+  .create-history li { background: var(--panel); border: 1.5px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: 13px;
                        cursor: pointer; display: flex; flex-direction: column; gap: 4px; }
   .create-history li:hover { border-color: var(--accent); }
   .create-history li.selected { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
@@ -653,9 +648,9 @@
   .create-sub b { font-weight: 600; font-size: 12px; }
   .create-sub ul { margin: 2px 0 0; padding-left: 16px; color: var(--muted); }
   .create-sub.warns b, .create-sub.warns ul { color: var(--danger); }
-  .create-usage { color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+  .create-usage { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
   .create-usage:empty { display: none; }
-  .create-continue { display: inline-flex; align-self: flex-start; align-items: center; gap: 2px; max-width: 100%; font-size: 12.5px;
+  .create-continue { display: inline-flex; align-self: flex-start; align-items: center; gap: 2px; max-width: 100%; font-size: 13px;
                      background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 999px; padding: 3px 4px 3px 10px; }
   .create-continue[hidden] { display: none; }
   .create-continue button { border: 0; background: none; padding: 0 6px; color: var(--muted); }
@@ -674,22 +669,22 @@
   /* 고칠 범위 under the base, the two make buttons, a draft's 범위 밖 변경 */
   .create-scope { display: flex; flex-direction: column; gap: 6px; }
   .create-scope[hidden] { display: none; }
-  .create-chip { font-size: 12.5px; padding: 3px 10px; border-radius: 999px; }
-  .create-chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+  .create-chip { font-size: 13px; padding: 3px 10px; border-radius: 999px; }
+  .create-chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
   /* 고칠 범위: the list's button and, open, the list under it (over what follows); 사용자 설정 beside it */
   .create-scope-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .create-scope-drop { position: relative; flex: 1; min-width: 160px; }
-  .create-scope-toggle { width: 100%; text-align: left; font-size: 12.5px; padding: 4px 24px 4px 10px; display: flex; gap: 6px; }
+  .create-scope-toggle { width: 100%; text-align: left; font-size: 13px; padding: 4px 24px 4px 10px; display: flex; gap: 6px; }
   .create-scope-summary { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .create-scope-menu { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 20; display: flex; flex-direction: column;
                        background: var(--panel); border: 1.5px solid var(--line); border-radius: 10px; padding: 6px;
                        box-shadow: 0 6px 18px rgba(0, 0, 0, .12); }
   .create-scope-menu[hidden] { display: none; }
-  .create-scope-item { display: flex; align-items: center; gap: 6px; font-size: 12.5px; padding: 3px 6px; border-radius: 6px; cursor: pointer; }
+  .create-scope-item { display: flex; align-items: center; gap: 6px; font-size: 13px; padding: 3px 6px; border-radius: 6px; cursor: pointer; }
   .create-scope-item:hover { background: var(--chip); }
   .create-scope-item.all { border-bottom: 1px solid var(--line); border-radius: 6px 6px 0 0; margin-bottom: 2px; padding-bottom: 6px; font-weight: 600; }
   .create-scope-none { font-size: 12px; color: var(--danger); }
-  .create-chip-box { margin-left: 4px; padding: 0 4px; border-radius: 4px; font-size: 10.5px; background: var(--accent); color: #fff; }
+  .create-chip-box { margin-left: 4px; padding: 0 4px; border-radius: 4px; font-size: 11px; background: var(--accent); color: #fff; }
   .create-make { display: flex; gap: 8px; }
   .create-make .primary { flex: 1; }
   .create-sub.outside .create-outside-item { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin-top: 2px; color: var(--muted); }
@@ -700,10 +695,10 @@
      on, dots when one), a comment; an item the designer changed from the AI's is marked (.changed), one the AI rewrote
      from a comment has 「코멘트 반영」. Everything wraps inside the column: nothing goes past its right edge */
   .create-plan { display: flex; flex-direction: column; gap: 6px; background: var(--panel); border: 1.5px solid var(--accent);
-                 border-radius: 10px; padding: 10px 12px; font-size: 12.5px; min-width: 0; overflow-wrap: anywhere; }
+                 border-radius: 10px; padding: 10px 12px; font-size: 13px; min-width: 0; overflow-wrap: anywhere; }
   .create-plan[hidden] { display: none; }
   .plan-head { display: flex; gap: 8px; align-items: baseline; }
-  .plan-head b { flex: 1; font-size: 13.5px; }
+  .plan-head b { flex: 1; font-size: 14px; }
   .plan-read { color: var(--fg); line-height: 1.5; }
   .plan-item { display: flex; flex-direction: column; gap: 4px; min-width: 0; border-top: 1px dashed var(--line); padding: 8px 4px; }
   .plan-item.removed > :not(.plan-item-head) { opacity: .55; }
@@ -713,10 +708,10 @@
   .plan-item-head { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; min-width: 0; }
   .plan-item-head b { font-size: 13px; min-width: 0; }
   .plan-item-acts { margin-left: auto; display: inline-flex; gap: 10px; white-space: nowrap; }
-  .plan-item-acts button.link { text-decoration: none; font-size: 11.5px; }
+  .plan-item-acts button.link { text-decoration: none; font-size: 12px; }
   .plan-item-acts .plan-x { color: var(--muted); }
   .plan-cm-link.on { background: var(--accent-soft); border-radius: 999px; padding: 0 8px; }
-  .plan-badge { font-size: 10.5px; color: var(--free); background: color-mix(in srgb, var(--free) 14%, var(--panel)); border-radius: 999px;
+  .plan-badge { font-size: 11px; color: var(--free); background: color-mix(in srgb, var(--free) 14%, var(--panel)); border-radius: 999px;
                 padding: 0 7px; white-space: nowrap; }
   /* going on from a draft: an item not as in the draft's plan (바뀜), one it had not (새 항목); a title row folds and opens its item */
   /* (the page's accent, not the yellow of the designer's own changes: 바뀜 soft, 새 항목 solid; dark mode by the tokens) */
@@ -728,20 +723,20 @@
   .plan-badge.plan-key { color: var(--panel); background: var(--key); font-weight: 600; }
   .plan-item-head[data-fold] { cursor: pointer; }
   .plan-item-head .plan-fold { text-decoration: none; font-size: 11px; color: var(--muted); width: 1.2em; padding: 0; flex: 0 0 auto; }
-  .plan-tag { font-size: 10.5px; color: var(--muted); background: var(--chip); border-radius: 6px; padding: 0 6px; white-space: nowrap; }
+  .plan-tag { font-size: 11px; color: var(--muted); background: var(--chip); border-radius: 6px; padding: 0 6px; white-space: nowrap; }
   .plan-sum { line-height: 1.5; }
   .plan-desc { margin: 0; padding-left: 18px; color: var(--fg); line-height: 1.55; }
   .plan-desc li { margin: 1px 0; }
-  .plan-desc button.link { font-size: 11.5px; }
+  .plan-desc button.link { font-size: 12px; }
   .plan-t { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .plan-src { align-self: flex-start; max-width: 100%; box-sizing: border-box; font-size: 11px; color: var(--accent);
               background: var(--accent-soft); border-radius: 6px; padding: 3px 7px; }
-  .plan-hint { margin: 0; font-size: 11.5px; color: var(--muted); }
+  .plan-hint { margin: 0; font-size: 12px; color: var(--muted); }
   .plan-ck, .plan-rd { display: flex; gap: 8px; align-items: flex-start; min-width: 0; border: 1px solid var(--line); border-radius: 6px;
-                       padding: 5px 8px; font-size: 11.5px; line-height: 1.45; color: var(--muted); cursor: pointer; background: var(--panel); }
+                       padding: 5px 8px; font-size: 12px; line-height: 1.45; color: var(--muted); cursor: pointer; background: var(--panel); }
   .plan-ck input, .plan-rd input { flex: 0 0 auto; margin: 2px 0 0; }
   .plan-ck > span, .plan-rd > span { min-width: 0; }
-  .plan-ck b, .plan-rd b { color: var(--fg); font-size: 12.5px; }
+  .plan-ck b, .plan-rd b { color: var(--fg); font-size: 13px; }
   .plan-ck.on, .plan-rd.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent-soft) 60%, var(--panel)); }
   .plan-lengths { display: flex; flex-wrap: wrap; gap: 6px; }
   .plan-lengths .plan-rd { align-items: center; }
@@ -752,7 +747,7 @@
   .plan-shape.on { border: 2px solid var(--accent); padding: 3px; }
   .plan-shape input { margin: 0; }
   .plan-shape img { width: 72px; height: 72px; object-fit: contain; background: #c8cad2; border-radius: 6px; }
-  .plan-shape small { font-size: 10.5px; color: var(--muted); line-height: 1.35; }
+  .plan-shape small { font-size: 11px; color: var(--muted); line-height: 1.35; }
   .plan-shape small b { color: var(--fg); }
   .plan-warn { color: var(--event); background: color-mix(in srgb, var(--event) 12%, var(--panel)); border-radius: 6px; padding: 5px 8px; }
   .plan-offer { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
@@ -760,7 +755,7 @@
   .plan-ask { display: flex; flex-direction: column; gap: 4px; min-width: 0; color: var(--fg); border-radius: 6px;
               background: color-mix(in srgb, var(--danger) 10%, var(--panel)); padding: 6px 8px; margin-top: 4px; line-height: 1.5; }
   .plan-ask > b { color: var(--danger); }
-  .plan-need { margin-left: 6px; font-size: 10.5px; color: #fff; background: var(--danger); border-radius: 999px; padding: 0 7px; white-space: nowrap; }
+  .plan-need { margin-left: 6px; font-size: 11px; color: #fff; background: var(--danger); border-radius: 999px; padding: 0 7px; white-space: nowrap; }
   .plan-cm { display: flex; flex-direction: column; gap: 3px; margin-top: 4px; border-left: 3px solid var(--accent);
              background: color-mix(in srgb, var(--accent-soft) 50%, var(--panel)); border-radius: 0 6px 6px 0; padding: 6px 8px; }
   .plan-cm-label { font-size: 11px; color: var(--accent); font-weight: 600; }
@@ -797,7 +792,7 @@
   .scope-tag[data-big] { fill: #ff40ff; }
   .scope-name { font-size: 20px; font-weight: 700; fill: #000; }
   /* 박스 표시: over the preview's top right corner, while the maker is open */
-  .create-boxes { position: absolute; top: 8px; right: 8px; z-index: 6; font-size: 11.5px; padding: 2px 8px; border-radius: 999px;
+  .create-boxes { position: absolute; top: 8px; right: 8px; z-index: 6; font-size: 12px; padding: 2px 8px; border-radius: 999px;
                   background: var(--panel); opacity: .92; }
   .create-boxes[aria-pressed="true"] { border-color: #00f900; color: #138a37; }
   .create-boxes[hidden] { display: none; }
@@ -811,10 +806,10 @@
   /* one height: the buttons as tall as the switch (its 2px rim around 26px buttons) */
   .rig-target .seg button { height: 26px; padding: 0 12px; line-height: 1; }
   .rig-target > button { height: 30px; padding: 0 12px; font-size: 13px; line-height: 1; margin: 0; box-sizing: border-box; }
-  .rig-target-label { font-size: 12.5px; color: var(--muted); }
+  .rig-target-label { font-size: 13px; color: var(--muted); }
   .seg { display: inline-flex; gap: 2px; background: var(--chip); border-radius: 10px; padding: 2px; }
   .seg button { border: 0; background: transparent; border-radius: 8px; padding: 4px 12px; font-size: 13px; color: var(--muted); margin: 0; }
-  .seg button[aria-pressed="true"] { background: var(--panel); color: var(--fg); box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
+  .seg button[aria-pressed="true"] { background: var(--tab); color: var(--fg); box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
   .rig-summary { display: flex; flex-wrap: wrap; gap: 6px; min-height: 28px; margin: 10px 0; }
   .rig-summary span { background: var(--accent-soft); border-radius: 99px; padding: 2px 4px 2px 10px; font-size: 12px; display: inline-flex; gap: 4px; align-items: center; }
   .rig-summary button { border: 0; background: none; padding: 0 6px; color: var(--muted); }
@@ -845,13 +840,13 @@
   .rig-pane h3:not(:first-child) { margin-top: 28px; }
   .rig-row { display: flex; gap: 22px; flex-wrap: wrap; align-items: flex-start; }
   .rig-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 8px; }
-  .rig-tiles button { height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: var(--chip); border: 2px solid transparent; border-radius: 12px; font-size: 11.5px; color: var(--muted); padding: 4px; }
-  .rig-tiles button b { font-size: 19px; color: var(--fg); font-weight: 500; line-height: 1.1; white-space: nowrap; }
+  .rig-tiles button { height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: var(--chip); border: 2px solid transparent; border-radius: 12px; font-size: 12px; color: var(--muted); padding: 4px; }
+  .rig-tiles button b { font-size: 20px; color: var(--fg); font-weight: 500; line-height: 1.1; white-space: nowrap; }
   .rig-tiles.text { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
-  .rig-tiles.text button { height: 34px; font-size: 12.5px; color: var(--fg); border-radius: 10px; }
+  .rig-tiles.text button { height: 34px; font-size: 13px; color: var(--fg); border-radius: 10px; }
   .rig-tiles.text button b { display: none; }
   .rig-motion-group { margin: 12px 0 6px; font-size: 12px; color: var(--muted); font-weight: 600; }
-  .rig-tiles button[aria-pressed="true"] { border-color: var(--accent); background: var(--panel); color: var(--fg); }
+  .rig-tiles button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--fg); }
   .rig-tiles button:disabled, .rig-slider.blocked { opacity: .35; cursor: not-allowed; }
   .rig-sliders { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px 24px; }
   .rig-slider { display: grid; gap: 4px; font-size: 12px; }
@@ -868,7 +863,7 @@
   .rig-head button { font-size: 12px; font-weight: 500; padding: 4px 10px; }
   .joys { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 260px)); gap: 12px; }
   .joy { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 12px 14px 14px; border: 1px solid var(--line); border-radius: 12px; }
-  .joy > b { align-self: flex-start; font-size: 12.5px; font-weight: 600; }
+  .joy > b { align-self: flex-start; font-size: 13px; font-weight: 600; }
   .joy .rig-slider { align-self: stretch; }
   .joy-pad { position: relative; width: 168px; height: 168px; border-radius: 50%; background: var(--chip); border: 1px solid var(--line); touch-action: none; cursor: grab; }
   .joy-pad::before, .joy-pad::after { content: ""; position: absolute; background: var(--line); }
@@ -883,14 +878,14 @@
   .joy-end.right { right: 6px; top: 50%; margin-top: -6px; transform: rotate(90deg); }
   .rig-side { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
   .rig-side > div { display: grid; gap: 14px; align-content: start; }  /* the sliders spaced as in 세부 조정 */
-  .rig-side h4 { margin: 0; font-size: 12.5px; }
+  .rig-side h4 { margin: 0; font-size: 13px; }
   @media (max-width: 760px) { .rig-main { grid-template-columns: 1fr; } .rig-nav { flex-direction: row; flex-wrap: wrap; } .rig-side { grid-template-columns: 1fr; } }
   /* 모아보기: its own page in a frame (tools/joint_split/page.html) */
   .lab-frame { display: block; width: 100%; height: 1180px; border: 0; }  /* then as tall as its page says */
   .lab-frame[hidden] { display: none; }
   .draft-views { display: flex; gap: 8px 18px; flex-wrap: wrap; margin: 10px 0; }
   .draft-views > [hidden] { display: none; }
-  .cell.upload .none { border: 1.5px dashed var(--line); font-size: 22px; }
+  .cell.upload .none { border: 1.5px dashed var(--line); font-size: 20px; }
   .cell.upload:hover .none { color: var(--accent); border-color: var(--accent); }
   .cell .cell-open { display: block; width: 100%; margin-top: 6px; padding: 5px 2px; font-size: 12px; }
   .cell.locked .cell-open { position: relative; z-index: 1; opacity: 0; }
@@ -922,9 +917,9 @@
   /* 아이템 tab: the list, the request, the brief card. The card keeps the look the motion maker's old brief card had
      (.create-brief, .brief-row, .brief-chip…): the maker's own card is the plan card now (.plan-*), these are the item
      tab's only */
-  .brief-chip { font-size: 12.5px; padding: 3px 10px; border-radius: 999px; }
+  .brief-chip { font-size: 13px; padding: 3px 10px; border-radius: 999px; }
   .brief-chip[aria-pressed="true"], .brief-acts button[aria-pressed="true"] { background: var(--accent-soft);
-    border-color: var(--accent); color: var(--accent); }
+    border-color: var(--accent); }
   .brief-chips { display: flex; flex-wrap: wrap; gap: 4px; }
   .create-brief { display: flex; flex-direction: column; gap: 8px; background: var(--panel); border: 1.5px solid var(--accent);
                   border-radius: 10px; padding: 10px 12px; font-size: 13px; }
@@ -932,7 +927,7 @@
   .brief-head { display: flex; gap: 8px; align-items: baseline; }
   .brief-head .brief-hint { flex: 1; }
   .brief-note { color: var(--muted); font-style: italic; overflow-wrap: anywhere; }
-  .brief-hint { font-size: 11.5px; color: var(--muted); }
+  .brief-hint { font-size: 12px; color: var(--muted); }
   .brief-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 2px 4px; border-radius: 6px; }
   .brief-row > .brief-hint { flex-basis: 100%; }
   .brief-key { flex: 0 0 64px; font-size: 12px; color: var(--muted); }
@@ -951,15 +946,14 @@
   /* the item's plan card (items.js: .create-plan's look): where a part moves, and the server's sentence of a choice */
   .item-where { font-size: 12px; }
   /* the item editor (itemedit.js): the preview's switch over it, the item in the right column */
-  .itemedit-views { display: flex; gap: 6px; justify-content: flex-end; }
-  .itemedit-views button { font-size: 12px; padding: 3px 10px; }
+  .itemedit-views { align-self: flex-end; }
   #itemedit-motion { font-size: 12px; max-width: 100%; }  /* (a hair's: the motion it is previewed in) */
   .itemedit-item { display: flex; gap: 10px; align-items: center; background: var(--panel); border: 1.5px solid var(--line);
                    border-radius: 10px; padding: 8px 10px; font-size: 13px; min-width: 0; overflow-wrap: anywhere; }
   .itemedit-item .thumb { width: 56px; height: 56px; object-fit: contain; flex: 0 0 auto; }
   .itemedit-item .note { margin: 2px 0 0; font-size: 12px; }
   #itemedit-block { text-align: left; }
-  .item-where button.link { font-size: 11.5px; margin-left: 4px; }
+  .item-where button.link { font-size: 12px; margin-left: 4px; }
   .item-said { color: var(--muted); font-size: 11px; }
   .item-overlay .el { fill: transparent; stroke: #9aa3ad; stroke-width: 1.2; stroke-dasharray: 4 3; }
   .item-overlay .el.on { fill: rgba(0, 249, 0, 0.12); stroke: #00b800; stroke-width: 2; stroke-dasharray: none; }
@@ -975,7 +969,7 @@
   <button type="button" data-menu="release">검수·출시</button>
   <button type="button" data-menu="rig">리깅</button>
 </div></nav>
-  <span id="meta"></span>
+  <span id="meta" hidden></span>  <!-- (avatar.js; seen at the top of 카탈로그 ▾'s list) -->
   <div class="catalog-menu" id="catalog-menu"></div>
   <!-- 파츠 ▾ (avatar.js partsSystem, main.js setParts): the parts the motions are made and kept with, one checked -->
   <!-- 파츠 ▾ (avatar.js partsSystem, main.js setParts): the parts the motions are made and kept with, one checked -->
@@ -1007,20 +1001,20 @@
   <!-- the tabs over both columns: each tab's preview and panel under them -->
   <div class="menu-row">
   <nav class="modes" id="modes" aria-label="탭">
-    <div class="mode-group" data-menu="items">
+    <div class="mode-group seg" data-menu="items">
       <button type="button" data-mode="edit" aria-pressed="true">아이템</button>
       <button type="button" data-mode="saved" aria-pressed="false">세트 <span id="saved-count"></span></button></div>
-    <div class="mode-group" data-menu="motions" hidden>
+    <div class="mode-group seg" data-menu="motions" hidden>
       <button type="button" data-mode="motion" aria-pressed="false">모션</button>
       <button type="button" data-mode="history" aria-pressed="false">작업 기록</button></div>
-    <div class="mode-group" data-menu="acting" hidden>
+    <div class="mode-group seg" data-menu="acting" hidden>
       <!-- one tab: 대본 (the 액팅, panel-acting) and 대화 (the 채팅, panel-chat) picked on top of either (.tab-view) -->
       <button type="button" data-mode="acting" aria-pressed="false">연기</button></div>
-    <div class="mode-group" data-menu="release" hidden>
+    <div class="mode-group seg" data-menu="release" hidden>
       <button type="button" data-mode="lab" aria-pressed="false">모아보기</button>
       <button type="button" data-mode="check" aria-pressed="false">점검</button>
       <button type="button" data-mode="package" aria-pressed="false">내보내기</button></div>
-    <div class="mode-group" data-menu="rig" hidden>
+    <div class="mode-group seg" data-menu="rig" hidden>
       <!-- one tab: panel-rig with 파츠 v1, panel-rigtest (the 리깅 테스트) with 파츠 v2 picked in the header (#parts-pick) -->
       <button type="button" data-mode="rig" aria-pressed="false">리깅</button></div>
   </nav>
@@ -1208,7 +1202,7 @@
     </div>
 
     <div class="panel" id="panel-acting" hidden>
-      <div class="chips tab-view" role="group" aria-label="연기 방식">
+      <div class="seg tab-view" role="group" aria-label="연기 방식">
         <button type="button" data-view="acting" title="편집 중인 아바타가 대본을 혼자 말합니다(인상 1~4 비교, 새 대사, 점검)">대본</button>
         <button type="button" data-view="chat" title="나와 상대, 두 아바타가 대화 창에서 실시간으로 연기합니다(중단, 대기, 연기 지시)">대화</button>
       </div>
@@ -1277,7 +1271,7 @@
     </div>
 
     <div class="panel" id="panel-chat" hidden>
-      <div class="chips tab-view" role="group" aria-label="연기 방식">
+      <div class="seg tab-view" role="group" aria-label="연기 방식">
         <button type="button" data-view="acting" title="편집 중인 아바타가 대본을 혼자 말합니다(인상 1~4 비교, 새 대사, 점검)">대본</button>
         <button type="button" data-view="chat" title="나와 상대, 두 아바타가 대화 창에서 실시간으로 연기합니다(중단, 대기, 연기 지시)">대화</button>
       </div>
@@ -1435,7 +1429,7 @@
         <div class="create-col create-stage" id="itemedit-stage">
           <select id="itemedit-motion" hidden aria-label="프리뷰 모션"
             title="이 모션을 재생하며 머리 움직임을 봅니다(머리는 고개와 몸을 따라 움직입니다)"></select>
-          <div class="itemedit-views" id="itemedit-views" role="group" aria-label="프리뷰">
+          <div class="seg itemedit-views" id="itemedit-views" role="group" aria-label="프리뷰">
             <button type="button" id="btn-itemedit-alone" aria-pressed="true" title="아이템만 크게 봅니다">아이템만</button>
             <button type="button" id="btn-itemedit-avatar" aria-pressed="false">아바타에 입혀 보기</button>
           </div>
@@ -1596,7 +1590,7 @@
       <div class="warn need-note" id="draft-done" role="status" hidden><span class="need-text"></span>
         <span class="need-acts"><a class="button" id="btn-draft-svg">SVG 내려받기</a> <button type="button" class="primary" id="btn-draft-adopt"></button>
           <button type="button" id="btn-draft-unlock">확정 풀기</button></span></div>
-      <div class="draft-views"><nav class="chips" id="draft-view" aria-label="보기"></nav><nav class="chips" id="draft-versions" aria-label="버전"></nav></div>
+      <div class="draft-views"><nav class="seg" id="draft-view" aria-label="보기"></nav><nav class="chips" id="draft-versions" aria-label="버전"></nav></div>
       <iframe class="lab-frame" id="draft-frame" title="시안"></iframe>
       <input type="file" id="draft-file" accept=".svg,image/svg+xml" hidden>
     </div>
@@ -1604,7 +1598,7 @@
     <div class="panel" id="panel-saved" hidden>
       <div class="warn need-note" id="saved-fail" hidden><span class="need-text"></span></div>
       <!-- the sets saved, or random avatars to pick from and save -->
-      <nav class="subtabs" id="sets-view">
+      <nav class="seg" id="sets-view">
         <button type="button" data-view="saved" aria-pressed="true">저장한 세트</button>
         <button type="button" data-view="random" aria-pressed="false">랜덤으로 만들기</button>
       </nav>

@@ -202,6 +202,8 @@ def test_going_on_from_a_draft_fixes_the_base_and_clears_after_the_make():
                               "base": {"value": "", "disabled": True}}, out
     assert out["cancelled"] == out["start"], out
     assert out["backToV1"] == {"chip": {"hidden": True, "text": ""}, "base": {"value": "angry", "disabled": False}}, out
+    made = ["play", "save", "export", "gif"]
+    assert out["buttons"] == [[], made, made + ["v1"]], out["buttons"]  # (no draft: nothing to do with one)
 
 
 def test_a_make_the_server_refuses_keeps_the_draft_being_continued():

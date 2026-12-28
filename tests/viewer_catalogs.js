@@ -53,6 +53,8 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
           .map((e) => e.textContent),
         deletes: document.querySelectorAll('#catalog-menu .catalog-delete').length,
         other: document.getElementById('btn-catalog-other').textContent,
+        button: document.getElementById('btn-catalog-menu').textContent,
+        about: document.querySelector('#catalog-list > .catalog-empty')?.textContent,
       }));
     };
     const first = await loadFrom(masterPath);
