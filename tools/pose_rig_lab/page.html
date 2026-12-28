@@ -198,67 +198,142 @@
   .make-acts { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
   .make-box [hidden] { display: none; }
   #makeBox { margin: 0 0 14px; }
-  #makeBox[hidden], body.making section[data-pane="motion"] > :not(#maker, #makeProgress), body.making #avatarNote { display: none !important; }
-  .maker-cols { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 14px; align-items: start; margin-top: 12px; }
+  #makeBox[hidden], body.making section[data-pane="motion"] > :not(#maker), body.making #avatarNote { display: none !important; }
+  .maker-cols { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 14px; align-items: start; margin-top: 12px; }
   .maker-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
   .maker-col p { margin: 0; }
-  .maker-col p:empty, .maker-col .note:empty { display: none; }
+  .maker-col .note:empty { display: none; }
   .maker-label { font-size: 13px; color: var(--muted); margin-left: 4px; }
-  .maker-col :is(input:not([type="radio"]), select, textarea) { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: 10px; background-color: var(--panel); color: inherit; }
+  .maker-col :is(input:not([type="radio"]), select) { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: 10px; background-color: var(--panel); color: inherit; }
   .maker-col select { padding-right: 24px; }
-  .maker-col textarea { line-height: 1.6; resize: vertical; }
-  .maker-col .make-acts .primary { flex: 1; }
   .maker-col [hidden] { display: none; }
-  /* 연출안: v1's card (viewer.html .create-plan, .plan-*) */
-  .plan-card { display: flex; flex-direction: column; gap: 6px; background: var(--panel); border: 1.5px solid var(--accent); border-radius: 10px; padding: 12px; font-size: 13px; line-height: 1.5; }
-  .plan-item { display: flex; flex-direction: column; gap: 4px; border-top: 1px dashed var(--line); padding: 8px 4px; }
-  .plan-item.key { background: color-mix(in srgb, #e0a100 9%, var(--panel)); border-radius: 6px; }
-  .plan-item.removed > :not(.plan-item-head) { opacity: .55; }
-  .plan-item.removed .plan-item-head b { color: var(--muted); text-decoration: line-through; }
-  .plan-item-head { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
-  .plan-item-head > :last-child { margin-left: auto; display: inline-flex; gap: 10px; }
-  .plan-item-head button { border: 0; background: none; padding: 0; margin: 0; font-size: 12px; color: var(--accent); }
-  .plan-badge { font-size: 11px; color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 0 7px; }
-  .plan-card ul { margin: 0; padding-left: 18px; }
-  .plan-rd { display: flex; gap: 8px; align-items: flex-start; border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; cursor: pointer; }
-  .plan-rd.on { border-color: var(--accent); background: var(--accent-soft); }
-  .plan-card textarea { font-size: 13px; padding: 4px 6px; }
-  .plan-warn { background: color-mix(in srgb, #e0a100 14%, var(--panel)); border-radius: 6px; padding: 5px 8px; }
   @media (max-width: 900px) { .maker-cols { grid-template-columns: minmax(0, 1fr); } }
-  /* 이력: a dot a version, a line to the one before when it goes on from it, the way to the one picked in the accent colour */
-  #makeHistory { display: grid; max-height: 320px; overflow: auto; }
-  #makeHistory .was { position: relative; padding: 3px 0 3px 18px; min-width: 0; }
-  #makeHistory .was::before { content: ""; position: absolute; left: 3px; top: 14px; width: 9px; height: 9px; border-radius: 50%; background: var(--line); z-index: 1; }
-  #makeHistory .was.linked::after { content: ""; position: absolute; left: 7px; top: calc(14px - 100%); height: 100%; width: 2px; background: var(--line); }
-  #makeHistory .was.way::before, #makeHistory .was.way.linked::after { background: var(--accent); }
-  #makeHistory button { width: 100%; margin: 0; text-align: left; }
-  #makeHistory button > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #makeHistory .from { font-size: 12px; color: var(--muted); }
-  #makeHistory .now { padding: 4px 10px; border: 1px dashed var(--accent); border-radius: 8px; font-size: 13px; }
-  /* 첨부 */
-  .ref-zone { border: 1.5px dashed var(--line); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
-  body.ref-over .ref-zone { border-color: var(--accent); background: var(--accent-soft); }
-  .ref-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-  .ref-row .note { flex: 1; min-width: 180px; }
-  .maker-col .ref-row input[type="url"] { flex: 1; width: auto; min-width: 160px; font-size: 13px; padding: 5px 10px; }
-  #refChips { display: flex; gap: 6px; flex-wrap: wrap; }
-  #refChips > span { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 4px; background: var(--panel); }
-  #refChips img { width: 44px; height: 44px; object-fit: contain; background: #fff; border-radius: 4px; }
-  #refChips .of { max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; }
-  #refChips button { border: 0; background: none; margin: 0; padding: 4px; color: var(--accent); }
-  /* 만드는 중: over the maker and over the list, in sight as they are scrolled */
-  #makeProgress { position: sticky; top: 0; z-index: 5; margin: 0 0 12px; padding: 12px 14px; border: 1.5px solid var(--accent); border-radius: 12px; background: var(--accent-soft); }
-  #makeProgress b { font-size: 16px; }
-  #makeProgress .bar { height: 6px; margin: 8px 0; border-radius: 3px; overflow: hidden; background: var(--panel); }
-  #makeProgress .bar::before { content: ""; display: block; width: 35%; height: 100%; border-radius: 3px; background: var(--accent); animation: make-going 1.4s ease-in-out infinite alternate; }
+  /* 기록: each version on the way to the one picked, as asked, planned and made; the card being worked on and the one being made at its end */
+  .make-main { position: relative; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .make-main [hidden] { display: none !important; }
+  #makeThread { display: flex; flex-direction: column; gap: 10px; max-height: calc(100vh - 360px); min-height: 160px; overflow: auto; padding: 2px 4px 6px 2px; }
+  #makeThread:empty { display: none; }  /* (nothing yet: the box right under the title) */
+  .ask { align-self: flex-end; max-width: 82%; background: var(--accent-soft); border-radius: 12px 12px 4px 12px; padding: 8px 12px; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .ask .from, .ask .refs { display: block; font-size: 12px; color: var(--muted); white-space: normal; }
+  .ask.gone { background: none; border: 1px dashed var(--line); color: var(--muted); }
+  .ver-card { display: flex; flex-direction: column; gap: 4px; background: var(--panel); border: 1.5px solid var(--line); border-radius: 10px; padding: 8px 12px; font-size: 13px; cursor: pointer; }
+  .ver-card.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent-soft) 45%, var(--panel)); cursor: default; }
+  .ver-card.gone, .ver-card.pending { cursor: default; border-style: dashed; background: none; }
+  .ver-card.pending { border-color: var(--accent); }
+  .ver-card.failed { cursor: default; border-color: #c0392b; color: #c0392b; background: none; }
+  .ver-card .h { display: flex; gap: 8px; align-items: center; }
+  .ver-card .h b { font-size: 14px; }
+  .ver-card .h .note { margin-left: auto; font-size: 12px; }
+  .ver-card .says { white-space: pre-line; }
+  .ver-card .fix { font-size: 12px; color: var(--muted); white-space: pre-line; }
+  .ver-card .make-acts button.del { margin-left: auto; }
+  .thin { height: 3px; border-radius: 2px; background: var(--accent-soft); overflow: hidden; }
+  .thin::before { content: ""; display: block; width: 35%; height: 100%; background: var(--accent); animation: make-going 1.4s ease-in-out infinite alternate; }
+  .spin { display: inline-block; width: 10px; height: 10px; border: 2px solid var(--accent-soft); border-top-color: var(--accent); border-radius: 50%; animation: make-spin .9s linear infinite; vertical-align: -1px; box-sizing: border-box; }
   @keyframes make-going { from { transform: translateX(0); } to { transform: translateX(186%); } }
-  @media (prefers-reduced-motion: reduce) { #makeProgress .bar::before { width: 100%; animation: none; } }
+  @keyframes make-spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .thin::before { width: 100%; animation: none; } .spin { animation: none; } }
+  .stopped-note { align-self: center; font-size: 12px; color: var(--muted); background: var(--chip); border-radius: 999px; padding: 3px 12px; }
+  /* 연출안: a line an item ([★name][summary][▸ 💬 ✕]), its choices as chips; a version's own read only (folded to one line till opened) */
+  .plan { display: flex; flex-direction: column; background: var(--panel); border: 1.5px solid var(--accent); border-radius: 10px; padding: 10px 12px; font-size: 13px; line-height: 1.5; }
+  .plan.past { border-color: var(--line); }
+  .plan-head { display: flex; align-items: baseline; gap: 8px; padding-bottom: 6px; }
+  .plan-head b { font-size: 14px; }
+  .plan-head .note { font-size: 12px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .plan-head button { margin-left: auto; border: 0; background: none; padding: 0 2px; font-size: 12px; color: var(--accent); }
+  .plan.folded .plan-head { padding: 0; }
+  .plan-warn { background: color-mix(in srgb, #e0a100 14%, var(--panel)); border-radius: 6px; padding: 4px 8px; margin-bottom: 4px; font-size: 12px; }
+  .plan-row { display: grid; grid-template-columns: 82px minmax(0, 1fr) auto; gap: 2px 8px; border-top: 1px solid var(--line); padding: 7px 0; align-items: baseline; }
+  .plan-row .t { font-weight: 600; color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .plan-row .t .star { color: #d19a00; }
+  .plan-row .tools { display: inline-flex; gap: 6px; }
+  .plan-row .tools button { border: 0; background: none; padding: 0 2px; margin: 0; font-size: 12px; color: var(--muted); }
+  .plan-row .tools button:hover, .plan-row .tools button[aria-pressed="true"] { color: var(--accent); }
+  .plan-row .more { grid-column: 2 / 4; }
+  .plan-row ul { margin: 2px 0 0; padding-left: 16px; color: var(--muted); font-size: 12px; }
+  .plan-row.removed .s { text-decoration: line-through; color: var(--muted); }
+  .plan-row.removed .t { opacity: .5; }
+  .plan-row textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 13px; padding: 4px 6px; border: 1.5px solid var(--line); border-radius: 8px; background: var(--panel); color: inherit; resize: vertical; }
+  .plan-badge { font-size: 11px; color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 0 6px; margin-left: 4px; font-weight: 400; }
+  .plan-chips { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
+  .plan-chips button { font-size: 12px; padding: 1px 9px; margin: 0; border-radius: 999px; background: none; }
+  .plan-chips button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+  .plan.past .plan-chips button { cursor: default; }
+  .plan .make-acts { border-top: 1px solid var(--line); padding-top: 8px; }
+  .plan .make-acts .primary { flex: 1; }
+  /* 입력창 */
+  #makeComposer { position: relative; display: flex; flex-direction: column; gap: 6px; background: var(--panel); border: 1.5px solid var(--line); border-radius: 12px; padding: 8px; }
+  #makeComposer:focus-within { border-color: var(--accent); }
+  /* the box's words drawn again under it (#makeRequestShow), the mentions (@이미지1) in the accent colour: a textarea has one colour, so its own
+     text is clear and only its caret, selection and placeholder show. Both lay the words out alike (font, padding, wrapping) */
+  .req-box { position: relative; }
+  #makeComposer textarea, #makeRequestShow { box-sizing: border-box; width: 100%; margin: 0; border: 0; padding: 4px 6px; font: inherit; font-size: 14px; line-height: 1.6;
+                                             letter-spacing: normal; white-space: pre-wrap; overflow-wrap: break-word; word-break: normal; }
+  #makeComposer textarea { position: relative; display: block; resize: vertical; background: none; color: transparent; caret-color: var(--fg); outline: none; }
+  #makeComposer textarea::placeholder { color: var(--muted); }
+  #makeComposer textarea::selection { color: transparent; background: color-mix(in srgb, var(--accent) 28%, transparent); }
+  #makeRequestShow { position: absolute; inset: 0; overflow: hidden; color: var(--fg); pointer-events: none; }
+  #makeRequestShow .mention { color: var(--accent); }
+  #makeFrom { font-size: 12px; color: var(--muted); padding: 0 6px; }
+  #makeFrom button { border: 0; background: none; padding: 0 4px; margin: 0; font-size: 12px; color: var(--muted); }
+  #makeComposer .make-acts .grow { flex: 1; }
+  #makeComposer #makeState { font-size: 12px; }
+  #btnStop { background: var(--fg); border-color: var(--fg); color: var(--panel); }
+  #refUrlRow { display: flex; gap: 6px; padding: 0 4px; }
+  #refUrlRow input { flex: 1; min-width: 0; font: inherit; font-size: 13px; padding: 5px 10px; border: 1.5px solid var(--line); border-radius: 8px; background: var(--panel); color: inherit; }
+  #refChips { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 4px; }
+  #refChips:empty { display: none; }
+  #refChips > span { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 2px 4px; background: var(--panel); }
+  #refChips img { width: 28px; height: 28px; object-fit: contain; background: #fff; border-radius: 4px; }
+  #refChips .of { max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; }
+  #refChips button { border: 0; background: none; margin: 0; padding: 2px 4px; color: var(--accent); }
+  /* 끌어다 놓기: the input under a box while a file or link is dragged over the page (where to let it go; dropped anywhere, as before) */
+  #refDrop { display: none; position: absolute; inset: -1.5px; z-index: 6; border: 2px dashed var(--accent); border-radius: 12px; box-sizing: border-box; background: color-mix(in srgb, var(--accent-soft) 97%, transparent);
+             flex-direction: column; gap: 6px; align-items: center; justify-content: center; color: var(--accent); font-size: 16px; pointer-events: none; }
+  body.ref-over #refDrop { display: flex; }
+  #refDrop .note { font-size: 13px; }
   #makeState.failed, #listSays.failed, #refSays { color: #c0392b; }
-  @media (prefers-color-scheme: dark) { #makeState.failed, #listSays.failed, #refSays { color: #ff8f80; } }
-  #makeHistory button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
-  #madeAbout { white-space: pre-line; }
+  @media (prefers-color-scheme: dark) { #makeState.failed, #listSays.failed, #refSays { color: #ff8f80; } .ver-card.failed { color: #ff8f80; border-color: #ff8f80; } }
+  /* 시안 이력: a row a version under the one it goes on from, joined by lines that bend round; the way to the one picked in the accent colour */
+  #makeHistory .empty { position: relative; display: flex; align-items: center; min-height: 22px; padding-left: 14px; }  /* (a small dot where the labels begin, .maker-label's 4px) */
+  #makeHistory .empty .dot { top: calc(50% - 2px); left: 4px; width: 4px; height: 4px; background: var(--muted); }  /* (the colour of its words, .note) */
+  #makeHistory { display: grid; grid-template-columns: minmax(0, 1fr); max-height: 360px; overflow: auto; }
+  #makeHistory .trow { position: relative; padding: 3px 0; min-width: 0; }
+  #makeHistory .ln { position: absolute; background: var(--line); }
+  #makeHistory .ln.way { background: var(--accent); z-index: 1; }
+  #makeHistory .ln.cv, #makeHistory .ln.cv.way { background: none; border-left: 2px solid var(--line); border-bottom: 2px solid var(--line); border-bottom-left-radius: 9px; box-sizing: border-box; }
+  #makeHistory .ln.cv.way { border-color: var(--accent); }
+  #makeHistory .ln.cv.dash { border-left-style: dashed; border-bottom-style: dashed; border-color: var(--accent); }
+  #makeHistory .dot { position: absolute; top: 13px; width: 9px; height: 9px; border-radius: 50%; background: var(--line); z-index: 2; box-sizing: border-box; }
+  #makeHistory .dot.way { background: var(--accent); }
+  #makeHistory .dot.gone { background: var(--bg); border: 2px solid var(--line); }
+  #makeHistory .dot.pending { background: var(--panel); border: 2px dashed var(--accent); }
+  #makeHistory .ver { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; margin: 0; padding: 5px 26px 5px 8px; text-align: left; border-radius: 8px; }
+  #makeHistory .ver > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #makeHistory .ver .sub { font-size: 12px; color: var(--muted); }
+  #makeHistory .ver[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+  #makeHistory .ver.gone { border-style: dashed; background: none; color: var(--muted); cursor: default; }
+  #makeHistory .ver.gone b { text-decoration: line-through; }
+  #makeHistory .ver.pending { border-style: dashed; border-color: var(--accent); color: var(--muted); cursor: default; }
+  #makeHistory .del { position: absolute; right: 4px; top: 8px; z-index: 3; border: 0; background: none; margin: 0; padding: 2px 5px; font-size: 12px; color: var(--muted); visibility: hidden; }
+  #makeHistory .trow:hover .del, #makeHistory .trow:has(.ver[aria-pressed="true"]) .del { visibility: visible; }
+  #makeHistory .del:hover { color: #c0392b; }
+  /* 작업 내역 (the list): the works being made, newest first, each opened, or thrown away with its red bin */
+  .works { position: relative; }
+  #btnWorks { padding-right: 24px; background-image: url("../studio/icons/dropdown.svg"); background-repeat: no-repeat; background-position: right 10px center; background-size: 8px 5px; }  /* (the chevron of the page's select) */
+  #worksList[hidden] { display: none; }
+  #btnWorks .count { font-size: 11px; background: var(--chip); border-radius: 999px; padding: 0 6px; margin-left: 4px; }
+  #worksList { position: absolute; left: 0; top: calc(100% + 4px); width: 340px; max-height: 380px; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+               box-shadow: 0 6px 20px rgba(0, 0, 0, .12); padding: 4px; z-index: 8; display: grid; }
+  #worksList .work { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; align-items: center; padding: 7px 8px; border-radius: 8px; cursor: pointer; }
+  #worksList .work:hover, #worksList .work:focus-visible { background: var(--accent-soft); outline: none; }
+  #worksList .wt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+  #worksList .wk { font-size: 11px; border-radius: 999px; padding: 0 6px; background: var(--chip); color: var(--muted); margin-left: 4px; }
+  #worksList .ws { grid-column: 1; font-size: 12px; color: var(--muted); }
+  #worksList .trash { grid-row: 1 / 3; grid-column: 2; border: 0; background: none; margin: 0; color: #d93a3a; padding: 6px; border-radius: 8px; display: grid; place-items: center; }
+  #worksList .trash:hover { background: #fde8e8; }
+  #worksList .trash:disabled { color: var(--muted); background: none; }
   #trashList { margin: 6px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; max-height: 220px; overflow: auto; }
-  #madeAbout { white-space: pre-line; margin: 8px 0; }
   body.grid-view > .lab-main { display: none; }
   #grid { display: none; }
   body.grid-view #grid { display: block; }
@@ -406,30 +481,31 @@
         <p class="note" style="margin:8px 0 0">포즈를 고르면 관절 각도가 그 포즈로 맞춰지고, 슬라이더로 바꾸면 그 자리에서 고쳐 봅니다. 각도는 부모 뼈에 대한 회전(도, + 는 시계 방향)입니다. 팔·다리는 화면에 보이는 쪽에 맞춰 왼쪽·오른쪽 열에 놓았습니다.</p></section>
       <section data-pane="motion" hidden><h3>모션 (하나씩, 누르면 재생)</h3>
         <!-- 새 모션 만들기 and 편집: a screen of its own in the list's place (body.making) -->
-        <div id="makeProgress" hidden><span role="status"><b id="makeDoing"></b></span> <b id="makeSecs"></b><div class="bar"></div><div class="note" id="makeStep"></div></div>
         <div id="maker" hidden>
           <div class="make-acts"><button type="button" id="btnMakeBack">← 모션 목록</button><b id="makeTitle"></b></div>
           <div class="maker-cols">
-            <div class="maker-col"><label class="maker-label" for="makeRequest">요청<span id="makeFrom"></span></label>
-              <textarea id="makeRequest" rows="6" maxlength="4000"></textarea>
-              <div class="ref-zone" id="refZone"><div id="refChips"></div>
-                <div class="ref-row"><button type="button" id="btnRefFile">파일 고르기</button><span class="note">참고할 이미지나 Lottie(.json)를 여기에 끌어다 놓으세요. 캡처한 그림은 요청 칸에 붙여넣어도 됩니다.</span></div>
-                <div class="ref-row"><input type="url" id="refUrl" maxlength="2000" placeholder="https:// 참고할 링크" aria-label="참고할 링크"><button type="button" id="btnRefUrl">링크 첨부</button></div>
+            <div class="make-main" id="makeMain">
+              <div id="makeThread" aria-live="polite"></div>
+              <div id="makeComposer"><div id="refDrop" aria-hidden="true"><b>여기에 놓으면 첨부합니다</b><span class="note">이미지(PNG · JPEG · WebP · GIF) · Lottie(.json) · 링크 · 5개까지</span></div><span id="makeFrom"></span>
+                <div id="refChips"></div>
+                <div class="req-box"><div id="makeRequestShow" aria-hidden="true"></div><textarea id="makeRequest" rows="2" maxlength="4000" aria-label="요청"></textarea></div>
+                <div id="refUrlRow" hidden><input type="url" id="refUrl" maxlength="2000" placeholder="https:// 참고할 링크" aria-label="참고할 링크"><button type="button" id="btnRefUrl">첨부</button></div>
                 <input type="file" id="refFile" accept=".json,application/json,image/png,image/jpeg,image/webp,image/gif" multiple hidden>
-                <span class="note" id="refSays" role="status"></span></div>
-              <div class="make-acts"><button type="button" class="primary" id="btnPlan" title="만들기 전에 AI가 어떻게 만들지 문장으로 먼저 보여 줍니다. 고르고, 빼고, 코멘트한 뒤 만듭니다">연출안 받기</button>
-                <button type="button" id="btnMake">바로 만들기</button><button type="button" id="btnMakeAgain">이 시안에서 고치기</button></div>
-              <span class="note" id="makeState" role="status"></span>
-              <p class="note" id="madeAbout"></p>
-              <div class="plan-card" id="planCard" hidden></div></div>
+                <span class="note" id="refSays" role="status"></span>
+                <div class="make-acts"><button type="button" id="btnRefFile" title="참고할 이미지나 Lottie(.json). 화면에 끌어다 놓거나 요청 칸에 붙여넣어도 됩니다">📎 파일</button>
+                  <button type="button" id="btnRefLink" aria-expanded="false">🔗 링크</button><span class="note grow" id="makeState" role="status"></span>
+                  <button type="button" id="btnPlan" title="만들기 전에 AI가 어떻게 만들지 문장으로 먼저 보여 줍니다. 고르고, 빼고, 코멘트한 뒤 만듭니다">연출안 받기</button>
+                  <button type="button" class="primary" id="btnMake">바로 만들기</button><button type="button" id="btnStop" hidden>■ 중지</button></div></div></div>
             <div class="maker-col"><label class="maker-label" for="makeBase">베이스</label>
               <select id="makeBase" title="고른 모션의 움직임을 남기고 요청한 점만 바꿉니다. 고르지 않으면 처음부터 만듭니다"></select>
-              <span class="maker-label">이력</span><div id="makeHistory"></div>
+              <span class="maker-label">시안</span><div id="makeHistory"></div>
+              <span class="note" id="makeTreeNote"></span>
               <label class="maker-label" for="madeName">모션 이름</label><input id="madeName" maxlength="40">
               <button type="button" class="primary" id="btnMadeSave">저장</button><button type="button" id="btnMadeSaveNew">새 모션으로 저장</button>
-              <button type="button" id="btnMadeDrop">시안 버리기</button></div></div></div>
+              <button type="button" id="btnMadeDrop">모두 삭제</button></div></div></div>
         <div class="make-acts" id="makeBox" hidden><button type="button" class="primary" id="btnNewMotion">+ 새 모션 만들기</button>
-          <button type="button" id="btnDraftOpen" hidden></button><span class="note" id="listSays" role="status"></span><span style="flex:1"></span>
+          <span class="works"><button type="button" id="btnWorks" aria-expanded="false" aria-controls="worksList">작업 내역</button><div id="worksList" role="menu" hidden></div></span>
+          <span class="note" id="listSays" role="status"></span><span style="flex:1"></span>
           <button type="button" id="btnTrash" aria-expanded="false">휴지통</button></div>
         <div class="make-box" id="trashList" hidden></div>
         <div id="motionCheck"><button type="button" id="btnMotionCheck" title="지금 입은 옷으로 모든 모션을 봅니다: 한 프레임에 튀는 관절, 대기와 다른 시작·끝, 몸의 앞뒤가 튀는 곳, 옷 옆으로 보이는 숨은 손, 들뜨는 발">모션 점검</button>
@@ -4581,57 +4657,133 @@ async function exportMotion(path, body) {
 }
 $("motionSize").addEventListener("dblclick", () => { $("motionSize").value = "1"; $("motionSize").dispatchEvent(new Event("input")); });
 // 말로 모션 만들기 and 편집 (모션's view), on a screen of their own (#maker): the request asked as a job of the studio's AI
-// (POST /api/motion-v2/create), each answer a draft played and listed (kept in this browser till one is saved: they were paid for)
-const DRAFT_KEY = "pose-rig-lab.motion-draft", DRAFTS_MAX = 12;
+// (POST /api/motion-v2/create, /plan), each answer a version of the work it was asked in. A work is one maker's screen: a new
+// motion, or one motion changed. Its versions, the 연출안 being worked on, the request and what is attached are kept in this
+// browser, a work under a key of its own (작업 내역), till it is saved or thrown away: they were paid for
+const WORKS_KEY = "pose-rig-lab.motion-works", WORK_KEY = (id) => `pose-rig-lab.motion-work.${id}`, OLD_DRAFT_KEY = "pose-rig-lab.motion-draft", DRAFTS_MAX = 20;
 const PLAN_TITLES = { flow: "흐름", face: "얼굴", head: "고개와 시선", arms: "팔과 손", body: "몸과 다리" };  // (motion_v2.PLAN_ITEMS)
-// {card?: the 연출안 on show {plan, request, was: the motion it changes, or null, from: as a version's, refs: the names attached}, refs: what is attached (below), base?: the page's own motion changed, name?: the kept one changed, label: its name, request, versions: [{motion, fixes, request, n: its number,
-//  from: the number of the one it goes on from (0: 원본, null: from nothing), refs: [{name, title}]}],
-//  at: the one on show (-1: 원본, or none yet)}
-let made = null, making = false, pending = null;  // (pending: the version being made, {n, from, request, refs})
+const PART_OF = { hop: "몸", shiftX: "몸", lean: "몸", torso: "몸", head: "고개", faceTurn: "고개", facePitch: "고개", arm: "팔", elbow: "팔", leg: "다리", knee: "다리", lift: "다리" };  // (motion_v2.CHANNELS, a side's without L/R)
+// a work: {id, touched, label, base?: the page's own motion changed, name?: the kept one changed, request: the box's words, refs: what is
+//  attached (below), versions: [{motion, fixes, request, n: its number, from: the number of the one it goes on from (0: 원본, null: from
+//  nothing), refs: [{name, title}], plan?: the 연출안 it was made from, as the designer left it, gone?: thrown away with versions going on
+//  from it: its words only}], at: the index of the one on show (-1: none, 원본 in 편집), card?: the 연출안 being worked on {plan, request,
+//  was: the motion it changes, or null, from: as a version's, refs: the names attached}}
+// works: what 작업 내역 lists, newest first [{id, touched, title, edit, name, base, drafts, last}]
+let works = [], made = null, going = null;
+const notes = new Map();  // (a work's id -> what is said at the end of its record till its next ask {text, failed}: a failure or a stop, kept while another work is open)
+// going: the ask running, one at a time {work, plan: a 연출안's, n, from, request, refs, card: the 연출안 made, before: {request, card}, id, began,
+// stopped}
+const shownPlans = new Set();  // (the numbers of the versions whose 연출안 is opened in the record)
 const makeSay = (text, failed = false) => { for (const id of ["makeState", "listSays"]) { $(id).textContent = text; $(id).classList.toggle("failed", failed); } };
-const fromNow = () => made.versions[made.at]?.n ?? (made.base || made.name ? 0 : null);
-const nextN = () => Math.max(0, ...made.versions.map((v) => v.n)) + 1;
+const isEdit = (w = made) => !!(w?.base || w?.name);
+const fromNow = () => made.versions[made.at]?.n ?? (isEdit() ? 0 : null);
+const nextN = (w = made) => Math.max(w.lastN || 0, ...w.versions.map((v) => v.n), ...(going?.work === w && !going.plan ? [going.n] : [])) + 1;  // (a number never used again)
 const fromSays = (from) => (from === 0 ? "원본에서 이어서" : from ? `시안 ${from}에서 이어서` : "");
 const madeNow = () => made?.versions[made.at]?.motion || (made?.name && kept2[made.name]) || null;  // (a motion of the page's own as it is: none)
+const liveOf = (w) => w.versions.filter((v) => !v.gone);
+const secsOf = (job) => `${Math.round((Date.now() - job.began) / 1000)}초`;
+const partsOf = (m) => [...new Set(Object.keys(m?.tracks || {}).map((c) => PART_OF[c.replace(/[LR]$/, "")]).filter(Boolean))].join(" · ");
+// the versions from the first to the one numbered n, each the one it goes on from
+const pathTo = (n, w = made) => { const out = []; for (let x = n; x != null && x !== 0;) { const d = w.versions.find((v) => v.n === x); if (!d || out.includes(d)) break; out.unshift(d); x = d.from; } return out; };
 async function api(path, body) {
   const res = await fetch(path, body && { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const got = await res.json();
   if (!res.ok) throw new Error(got.error || res.status);
   return got;
 }
+// ---- the works kept: a work under its own key, the list under another; the pictures of the oldest works go first when there is no room
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const newWork = (fields = {}) => ({ id: newId(), label: "", request: "", refs: [], versions: [], at: -1, ...fields });
+const hasAny = (w) => !!(w && (w.versions.length || w.card || going?.work === w));
+function workRow(w) {
+  const live = liveOf(w), last = live.at(-1);
+  return { id: w.id, touched: w.touched, edit: isEdit(w), name: w.name || "", base: w.base || "", title: isEdit(w) ? `「${w.label}」 편집` : w.title || last?.motion.label || "새 모션",
+           drafts: live.length, last: last ? `시안 ${last.n}` : "" };
+}
+function readWorks() { try { const list = JSON.parse(localStorage.getItem(WORKS_KEY)); return Array.isArray(list) ? list.filter((x) => x && typeof x.id === "string") : []; } catch { return []; } }
+function writeWorks() { try { localStorage.setItem(WORKS_KEY, JSON.stringify(works)); } catch { /* (the list is small: room was made for the works) */ } }
+function thinOldest(except) {
+  for (const row of [...works].reverse()) {
+    if (row.id === except) continue;
+    try {
+      const w = JSON.parse(localStorage.getItem(WORK_KEY(row.id)));
+      if (w?.refs?.length) { w.refs = []; localStorage.setItem(WORK_KEY(row.id), JSON.stringify(w)); return true; }  // (their names stay in its versions)
+    } catch { /* the next */ }
+  }
+  return false;
+}
+function keepWork(w = made, touch = true) {
+  if (!w) return;
+  if (!hasAny(w)) { if (works.some((x) => x.id === w.id)) dropWork(w.id); return; }
+  if (touch || !w.touched) w.touched = Date.now();
+  works = [workRow(w), ...works.filter((x) => x.id !== w.id)];
+  for (const text = JSON.stringify(w); ;) {
+    try { localStorage.setItem(WORK_KEY(w.id), text); break; } catch {
+      if (thinOldest(w.id)) continue;
+      try { localStorage.setItem(WORK_KEY(w.id), JSON.stringify({ ...w, refs: [] })); } catch { makeSay("저장 공간이 부족합니다. 작업 내역에서 오래된 작업을 지워 주세요", true); }
+      break;
+    }
+  }
+  writeWorks(); drawWorks();
+}
+function dropWork(id) {
+  try { localStorage.removeItem(WORK_KEY(id)); } catch { /* (none kept) */ }
+  works = works.filter((x) => x.id !== id); writeWorks(); drawWorks();
+}
+// a work as it was kept, made fit to the page as it is now -> it, or an Error (its motion gone, a version that does not play)
+function fitWork(w) {
+  if (!w || !Array.isArray(w.versions)) throw new Error("no work");
+  if (w.before) { w.card = w.before.card; w.request = w.before.request; delete w.before; }  // (the page opened anew while it was being made: as it was before the ask)
+  w.refs ||= []; w.request ||= ""; w.label ||= "";
+  w.versions.forEach((v, i) => { v.n ??= i + 1; v.from ??= null; });  // (kept before there were any)
+  if (w.base && !MOTIONS[w.base]) throw new Error("its motion is gone");
+  w.versions.forEach((v) => { if (!v.gone) madeMotion(v.motion); });
+  if (w.name && !kept2[w.name]) { delete w.name; if (w.versions.length) w.at = Math.max(0, w.at); }
+  if (!(w.at >= -1 && w.at < w.versions.length) || w.versions[w.at]?.gone) w.at = w.versions.findLastIndex((v) => !v.gone);
+  return w;
+}
+function readWork(id) {
+  if (going?.work.id === id) return going.work;  // (the one being made into: that very one)
+  if (made?.id === id) return made;
+  try { return fitWork(JSON.parse(localStorage.getItem(WORK_KEY(id)))); } catch { return null; }
+}
+// ---- the versions: one thrown away goes, or stays as its words when others go on from it; such a one goes when none goes on from it any more
+function dropVersion(w, d) {
+  const keep = w.versions[w.at]?.n, comesFrom = (n) => w.versions.some((x) => x.from === n) || (going?.work === w && going.from === n) || w.card?.from === n || w.before?.card?.from === n;
+  if (comesFrom(d.n)) { d.gone = true; delete d.motion; delete d.fixes; } else w.versions.splice(w.versions.indexOf(d), 1);
+  for (let x; (x = w.versions.find((v) => v.gone && !comesFrom(v.n)));) w.versions.splice(w.versions.indexOf(x), 1);
+  const at = w.versions.findIndex((v) => v.n === keep && !v.gone);
+  w.at = at >= 0 ? at : w.versions.findLastIndex((v) => !v.gone);
+}
+function deleteVersion(i) {
+  const d = made.versions[i], kids = made.versions.filter((x) => x.from === d.n).map((x) => `시안 ${x.n}`);
+  if (going?.work === made && going.from === d.n) kids.push(going.plan ? "쓰고 있는 연출안" : `만들고 있는 시안 ${going.n}`);
+  if (made.card?.from === d.n) kids.push("연출안");
+  if (!confirm(kids.length ? `시안 ${d.n}을(를) 삭제할까요?\n이어서 만든 ${kids.join(" · ")}은(는) 남고, 시안 ${d.n}은(는) 요청 글만 남습니다.` : `시안 ${d.n}을(를) 삭제할까요? 되돌릴 수 없습니다.`)) return;
+  dropVersion(made, d); shownPlans.delete(d.n); keepWork(); showMade();
+}
+// ---- the screen
 function drawMade() {
-  const edit = !!(made?.base || made?.name), n = made?.versions.length || 0;
-  for (const id of ["btnPlan", "makeBase", "btnMake", "btnMakeAgain", "btnMadeSaveNew", "btnMadeDrop", "btnMadeEdit", "btnMadeTrash", "btnNewMotion"]) $(id).disabled = making;
-  $("btnMadeSave").disabled = making || !madeNow();
+  const edit = isEdit(), mine = !!going && going.work === made, busy = !!going;
   $("makeTitle").textContent = edit ? `「${made.label}」 편집` : "새 모션 만들기";
-  $("makeRequest").placeholder = edit ? "바꿀 점만 적습니다. 예: 팔을 더 높이 들고, 고개는 덜 움직여요" : "예: 두 손을 허리에 얹고 뿌듯해하며 고개를 두 번 끄덕여요";
-  $("btnMake").hidden = edit; $("btnMake").textContent = n ? "처음부터 새로 만들기" : "바로 만들기"; $("btnPlan").textContent = made?.card ? "연출안 새로 받기" : "연출안 받기";
-  $("btnMakeAgain").hidden = !edit && !(made?.at >= 0); $("btnMakeAgain").textContent = made?.at >= 0 ? `시안 ${made.versions[made.at].n}에서 이어서 고치기` : "바로 수정하기";
-  $("makeFrom").textContent = made && fromSays(fromNow()) ? ` · ${fromSays(fromNow())} (이력에서 바꿉니다)` : "";
-  $("btnMakeAgain").title = "이력에서 고른 것을 두고 적은 내용만 고칩니다";
-  $("btnMadeSave").textContent = made?.name ? "이 모션에 저장" : made?.base ? "새 모션으로 저장" : "저장";
-  $("btnMadeSave").title = made?.name ? "이전 모션은 휴지통에 남습니다" : "";
-  $("btnMadeSaveNew").hidden = !made?.name; $("btnMadeDrop").hidden = !n;
-  $("btnDraftOpen").hidden = !unsaved(); $("btnDraftOpen").textContent = unsaved() ? `만들던 시안 이어서 하기 (${edit ? `「${made.label}」 편집` : "새 모션"})` : "";
-  const v = made?.versions[made.at];
-  $("madeAbout").textContent = v ? [v.motion.about, v.motion.cannot && `못 한 것: ${v.motion.cannot}`, v.fixes?.length && `맞춘 것: ${v.fixes.join(" · ")}`].filter(Boolean).join("\n") : "";
-  const way = new Set();  // (the numbers from the one picked back to where it began)
-  for (let x = pending ? pending.from : made && fromNow(); x != null && !way.has(x); x = made.versions.find((d) => d.n === x)?.from) way.add(x);
-  let before = null;
-  const row = (at, d, text) => {
-    const box = document.createElement("div"), b = document.createElement(at === null ? "div" : "button"), says = [d.from != null && `↳ ${fromSays(d.from)}`, d.refs?.length && d.refs.map((x) => `@${x.name}`).join(" ")].filter(Boolean).join(" · ");
-    box.className = `was${d.from != null && d.from === before ? " linked" : ""}${way.has(d.n) || at === null ? " way" : ""}`; before = d.n;
-    for (const [cls, words] of [["", text], ["from", says]]) if (words) { const s = document.createElement("span"); s.className = cls; s.textContent = words; b.append(s); }
-    b.title = [text, says, ...(d.refs || []).map((x) => `@${x.name}: ${x.title}`)].filter(Boolean).join("\n");
-    if (at === null) b.className = "now";
-    else { b.type = "button"; b.disabled = making; b.setAttribute("aria-pressed", String(made.at === at)); b.onclick = () => { made.at = at; keepDraft(); showMade(); }; }
-    box.append(b); return box; };
-  $("makeHistory").replaceChildren(...(edit ? [row(-1, { n: 0 }, "원본")] : []), ...(made?.versions || []).map((d, i) => row(i, d, `시안 ${d.n} · ${d.request}`)),
-    ...(pending ? [row(null, pending, `시안 ${pending.n} 만드는 중… · ${pending.request}`)] : []));
-  if (!edit && !n && !pending) $("makeHistory").textContent = "아직 시안이 없습니다";
+  $("makeRequest").placeholder = made?.card ? "연출안을 바꿀 점을 적고 「다시 다듬기」를 누르거나, 항목에 💬 코멘트를 남깁니다" :
+    edit || made?.at >= 0 ? "바꿀 점만 적습니다. 예: 팔을 더 높이 들고, 고개는 덜 움직여요" : "예: 두 손을 허리에 얹고 뿌듯해하며 고개를 두 번 끄덕여요. 그림 · Lottie는 끌어다 놓거나 붙여넣으면 첨부됩니다";
+  for (const id of ["btnPlan", "btnMake"]) { $(id).disabled = busy; $(id).title = busy && !mine ? "다른 작업을 만드는 중입니다. 끝난 뒤에 할 수 있습니다" : id === "btnPlan" ? "만들기 전에 AI가 어떻게 만들지 문장으로 먼저 보여 줍니다. 고르고, 빼고, 코멘트한 뒤 만듭니다" : ""; }
+  $("btnMake").hidden = mine; $("btnStop").hidden = !mine;
+  if (mine) $("makeState").innerHTML = `${going.plan ? "연출안 쓰는 중" : `시안 ${going.n} 만드는 중`} · <span class="going-secs">${secsOf(going)}</span>`;
+  for (const id of ["makeBase", "btnMadeSaveNew", "btnMadeDrop"]) $(id).disabled = mine;
+  $("btnMadeTrash").disabled = busy;  // (편집 opens a work while another is being made into: the result goes to the one it was asked in)
+  $("btnMadeSave").disabled = mine || !madeNow();
+  $("btnMadeSave").textContent = made?.name ? "이 모션에 저장" : made?.base ? "새 모션으로 저장" : made?.at >= 0 ? `시안 ${made.versions[made.at].n} 저장` : "저장";
+  $("btnMadeSave").title = made?.name ? "이전 모션은 휴지통에 남습니다. 저장하면 이 작업은 작업 내역에서 지워집니다" : "저장하면 이 작업은 작업 내역에서 지워집니다";
+  $("btnMadeSaveNew").hidden = !made?.name; $("btnMadeDrop").hidden = !made?.versions.length;
+  const from = made && fromNow();
+  $("makeFrom").innerHTML = !made ? "" : from != null ? `↳ ${fromSays(from)}${edit ? "" : ` <button type="button" data-do="fresh" title="고른 시안 없이 처음부터 새로 만듭니다" aria-label="처음부터 새로 만들기">✕</button>`}` :
+    made.versions.length ? "처음부터 새로 만듭니다 (이어서 고치려면 시안을 고릅니다)" : "";
+  $("makeFrom").querySelector("button")?.addEventListener("click", () => { made.at = -1; keepWork(); showMade(); $("makeRequest").focus(); });
+  $("makeTreeNote").textContent = made?.versions.length ? "누른 시안에서 이어서 고칩니다." : "";
   if (made) drawBases();
-  drawRefs();
-  drawPlan();
+  drawThread(); drawTree(); drawRefs(); drawWorks();
 }
 function drawBases() {
   const groups = Map.groupBy(Object.entries(MOTIONS).filter(([k, m]) => m.tracks && k !== "draft"), ([k, m]) => motionGroupOf(k, m));
@@ -4639,138 +4791,316 @@ function drawBases() {
     list.map(([k, m]) => `<option value="${k}">${escText(m.label)}</option>`).join("")}</optgroup>`).join("");
   $("makeBase").value = made.name || made.base || "";
 }
-// the 연출안: each item's words, the choice of it, a comment, ✕; 다시 다듬기 asks again with the comments, 이대로 만들기 makes it
-function drawPlan() {
-  const card = made?.card, box = $("planCard"), off = making ? " disabled" : "";
-  box.hidden = !card;
-  if (!card) { box.innerHTML = ""; return; }
-  const p = card.plan, left = p.items.filter((x) => !x.removed && x.kind !== "flow").length, said = canRefine(card);
-  box.innerHTML = `<b>연출안 · ${(p.frames / 30).toFixed(1)}초</b><div>${escText(p.read)}</div>` + (p.cannot ? `<div class="plan-warn">그대로 만들 수 없는 것: ${escText(p.cannot)}</div>` : "") +
-    p.items.map((x, i) => `<div class="plan-item${x.key ? " key" : ""}${x.removed ? " removed" : ""}" data-i="${i}"><div class="plan-item-head"><b>${PLAN_TITLES[x.kind]}</b>${
-      x.key ? `<span class="plan-badge" title="AI가 이 요청의 핵심으로 고른 항목입니다. 먼저 확인해 보세요">핵심</span>` : ""}${x.revised ? `<span class="plan-badge">코멘트 반영</span>` : ""}<span>
-      <button type="button" data-do="comment" aria-expanded="${!!x.open}"${off}>💬 코멘트${x.comment.trim() ? " 1" : ""}</button>${
-      x.kind === "flow" ? "" : `<button type="button" data-do="remove" aria-label="${PLAN_TITLES[x.kind]} ${x.removed ? "되돌리기" : "빼기"}"${off}>${x.removed ? "되돌리기" : "✕"}</button>`}</span></div>
-      <div>${escText(x.summary)}</div>${x.removed ? `<div class="note">${card.was || made.base ? "이 부분은 원래 모션 그대로 둡니다" : "이 부분은 움직이지 않습니다"}</div>` : `${
-      x.details.length ? `<ul>${x.details.map((d) => `<li>${escText(d)}</li>`).join("")}</ul>` : ""}${
-      x.options.map((o, k) => `<label class="plan-rd${k === x.picked ? " on" : ""}"><input type="radio" name="plan-${x.kind}" value="${k}"${k === x.picked ? " checked" : ""}${off}><span><b>${escText(o.label)}</b> ${escText(o.about)}</span></label>`).join("")}`}${
-      x.open ? `<textarea rows="2" maxlength="300" aria-label="${PLAN_TITLES[x.kind]} 코멘트" placeholder="이 항목을 어떻게 바꾸면 좋을지 적습니다"${off}>${escText(x.comment)}</textarea>` : ""}</div>`).join("") +
-    `<div class="note">코멘트를 적고 「다시 다듬기」를 누르면 그 항목만 고쳐 씁니다. 「이대로 만들기」에도 함께 반영됩니다.</div>
-     <div class="make-acts"><button type="button" data-do="close"${off}>연출안 닫기</button><button type="button" data-do="refine"${said ? off : " disabled"}>다시 다듬기</button>
-     <button type="button" class="primary" data-do="make"${left ? off : ` disabled title="만들 항목이 없습니다. 뺀 항목을 되돌려 주세요"`}>이대로 만들기</button></div>`;
-  box.querySelectorAll(".plan-item").forEach((el) => {
-    const x = p.items[el.dataset.i], set = (change) => { Object.assign(x, change); keepDraft(); drawPlan(); };
-    el.querySelector('[data-do="comment"]').onclick = () => { set({ open: !x.open }); box.querySelector(`[data-i="${el.dataset.i}"] textarea`)?.focus(); };
-    const cross = el.querySelector('[data-do="remove"]'); if (cross) cross.onclick = () => set({ removed: !x.removed });
-    el.querySelectorAll("input").forEach((r) => { r.onchange = () => { set({ picked: Number(r.value) }); box.querySelector(`[data-i="${el.dataset.i}"] input:checked`).focus(); }; });
-    const text = el.querySelector("textarea");
-    if (text) text.oninput = () => { x.comment = text.value; keepDraft(); refineReady(); };
+// the record: each version on the way to the one picked (asked, its 연출안 folded to a line, made); the 연출안 being worked on, the ask
+// running and what was last said at its end
+const askHtml = (request, from, refs) => `<div class="ask">${from != null && fromSays(from) ? `<span class="from">↳ ${fromSays(from)}</span>` : ""}${escText(request)}${
+  refs?.length ? `<span class="refs">${refs.map((x) => `@${escText(x)}`).join(" ")}</span>` : ""}</div>`;
+function turnHtml(d) {
+  const i = made.versions.indexOf(d), on = i === made.at, m = d.motion, mine = going?.work === made;
+  if (d.gone) return askHtml(d.request, d.from, d.refs?.map((x) => x.name)).replace('class="ask"', 'class="ask gone"') +
+    `<div class="ver-card gone"><div class="h"><b>시안 ${d.n}</b><span class="plan-badge">삭제함</span><span class="note">이어서 만든 시안이 있어 요청 글만 남깁니다</span></div></div>`;
+  const parentGone = d.from && made.versions.find((v) => v.n === d.from)?.gone;
+  return askHtml(d.request, d.from, d.refs?.map((x) => x.name)) + (d.plan ? planHtml(d.plan, { past: d.n }) : "") +
+    `<div class="ver-card${on ? " on" : ""}" data-at="${i}"><div class="h"><span aria-hidden="true">${on ? "▶" : "▷"}</span><b>시안 ${d.n}</b><span class="note">${(m.frames / 30).toFixed(1)}초${partsOf(m) ? ` · ${partsOf(m)}` : ""}</span></div>
+      ${m.about ? `<div class="says">${escText(m.about)}</div>` : ""}${m.cannot ? `<div class="fix">못 한 것: ${escText(m.cannot)}</div>` : ""}${d.fixes?.length ? `<div class="fix">맞춘 것: ${escText(d.fixes.join(" · "))}</div>` : ""}
+      ${on ? `<div class="make-acts"><button type="button" data-do="go">이어서 고치기</button>${d.plan ? `<button type="button" data-do="replan"${mine || parentGone ? " disabled" : ""}${
+        parentGone ? ' title="이어 온 시안을 삭제해 이 연출안으로 다시 만들 수 없습니다"' : ' title="이 시안을 만든 연출안을 고쳐 다시 만듭니다"'}>연출안 고치기</button>` : ""}<button type="button" class="del" data-do="del">삭제</button></div>` : ""}</div>`;
+}
+// a 연출안: `live` the one being worked on (each item's ▸, 💬, ✕ and choices); `past` a version's own, read only, folded till opened
+function planHtml(p, { live, past }) {
+  const head = `${(p.frames / 30).toFixed(1)}초 · ${p.items.length}개 항목`;
+  if (past && !shownPlans.has(past)) return `<div class="plan past folded"><div class="plan-head"><b>연출안</b><span class="note">${head} · ${escText(p.items[0]?.summary || "")}</span><button type="button" data-fold="${past}">펼치기</button></div></div>`;
+  const off = going ? " disabled" : "", left = p.items.filter((x) => !x.removed && x.kind !== "flow").length;
+  return `<div class="plan${live ? " live" : " past"}"${live ? ' id="planCard"' : ""}><div class="plan-head"><b>연출안</b><span class="note">${head}</span>${
+    live ? `<button type="button" data-do="close"${off}>닫기</button>` : `<button type="button" data-fold="${past}">접기</button>`}</div>${
+    p.cannot ? `<div class="plan-warn">⚠ 못 하는 것: ${escText(p.cannot)}</div>` : ""}${
+    p.items.map((x, i) => `<div class="plan-row${x.removed ? " removed" : ""}" data-i="${i}"><span class="t">${x.key ? '<span class="star" title="AI가 고른 이 요청의 핵심입니다. 먼저 확인해 보세요">★</span>' : ""}${PLAN_TITLES[x.kind]}</span>
+      <span class="s">${escText(x.summary)}${x.revised ? '<span class="plan-badge">코멘트 반영</span>' : ""}</span>
+      <span class="tools">${live ? `${x.details.length ? `<button type="button" data-do="more" aria-pressed="${!!x.more}" aria-label="${PLAN_TITLES[x.kind]} 자세히" title="자세히">${x.more ? "▾" : "▸"}</button>` : ""}<button type="button" data-do="comment" aria-pressed="${!!x.open || !!x.comment.trim()}" aria-label="${PLAN_TITLES[x.kind]} 코멘트" title="코멘트"${off}>💬</button>${
+        x.kind === "flow" ? "" : `<button type="button" data-do="remove" aria-label="${PLAN_TITLES[x.kind]} ${x.removed ? "되돌리기" : "빼기"}" title="${x.removed ? "되돌리기" : "빼기"}"${off}>${x.removed ? "↺" : "✕"}</button>`}` : ""}</span>
+      ${x.removed ? `<div class="more note">${live && !(made.card.was || made.base) ? "이 부분은 움직이지 않습니다" : "이 부분은 원래 모션 그대로 둡니다"}</div>` : `${x.options.length ? `<div class="more plan-chips">${
+        (live ? x.options.map((o, k) => [o, k]) : [[x.options[x.picked], x.picked]]).map(([o, k]) => `<button type="button" data-k="${k}" aria-pressed="${k === x.picked}" title="${escText(o.about)}"${live ? off : " disabled"}>${escText(o.label)}</button>`).join("")}</div>` : ""}${
+        live && x.more ? `<div class="more"><ul>${x.details.map((d) => `<li>${escText(d)}</li>`).join("")}</ul></div>` : ""}`}${
+      live && x.open ? `<div class="more"><textarea rows="2" maxlength="300" aria-label="${PLAN_TITLES[x.kind]} 코멘트" placeholder="이 항목을 어떻게 바꿀지 적습니다"${off}>${escText(x.comment)}</textarea></div>` : ""}</div>`).join("")}${
+    live ? `<div class="make-acts"><button type="button" data-do="refine" title="코멘트를 적은 항목만 고쳐 씁니다. 「이대로 만들기」에도 코멘트가 함께 반영됩니다"${canRefine(made.card) ? off : " disabled"}>다시 다듬기</button>
+      <button type="button" class="primary" data-do="make"${left ? off : ' disabled title="만들 항목이 없습니다. 뺀 항목을 되돌려 주세요"'}>이대로 만들기</button></div>` : ""}</div>`;
+}
+function pendingHtml(job) {
+  return askHtml(job.request, job.from, job.refs.map((x) => x.name)) + `<div class="ver-card pending"><div class="h"><span class="spin" aria-hidden="true"></span><b>${job.plan ? "연출안 쓰는 중" : `시안 ${job.n} 만드는 중`}</b>
+    <span class="note going-secs">${secsOf(job)}</span><button type="button" data-do="stop"${job.stopped ? " disabled" : ""}>중지</button></div><div class="thin" aria-hidden="true"></div>
+    <div class="fix">목록으로 나가 있어도 계속 만듭니다. 새로고침하지 마세요.</div></div>`;
+}
+function drawThread(toEnd = false) {
+  const box = $("makeThread"), top = box.scrollTop;
+  if (!made) { box.innerHTML = ""; return; }
+  const v = made.versions[made.at], parts = (v ? pathTo(v.n) : []).map(turnHtml);
+  if (made.card) parts.push(askHtml(made.card.request, made.card.from, made.card.refs ? made.card.refs.split(",") : []) + planHtml(made.card.plan, { live: true }));
+  if (going?.work === made) parts.push(pendingHtml(going));
+  const note = notes.get(made.id);
+  if (note) parts.push(note.failed ? `<div class="ver-card failed">${escText(note.text)}</div>` : `<div class="stopped-note">${escText(note.text)}</div>`);
+  box.innerHTML = parts.join("");
+  box.querySelectorAll(".ver-card[data-at]:not(.on)").forEach((el) => el.addEventListener("click", () => { made.at = Number(el.dataset.at); keepWork(); showMade(); }));
+  box.querySelectorAll("[data-fold]").forEach((b) => b.addEventListener("click", () => { const n = Number(b.dataset.fold); shownPlans.has(n) ? shownPlans.delete(n) : shownPlans.add(n); drawThread(); }));
+  box.querySelector('[data-do="go"]')?.addEventListener("click", () => $("makeRequest").focus());
+  box.querySelector('[data-do="del"]')?.addEventListener("click", () => deleteVersion(made.at));
+  box.querySelector('[data-do="replan"]')?.addEventListener("click", () => replan(made.versions[made.at]));
+  box.querySelector('[data-do="stop"]')?.addEventListener("click", stopGoing);
+  wireCard(box);
+  box.scrollTop = toEnd ? box.scrollHeight : top;
+}
+// the 연출안 being worked on: each item's choice, details, comment and ✕; 다시 다듬기 asks again with the comments, 이대로 만들기 makes it
+function wireCard(box) {
+  const el = box.querySelector("#planCard"), card = made.card;
+  if (!el) return;
+  const p = card.plan;
+  el.querySelectorAll(".plan-row").forEach((row) => {
+    const x = p.items[row.dataset.i], set = (change) => { Object.assign(x, change); keepWork(); drawThread(); };
+    row.querySelector('[data-do="more"]')?.addEventListener("click", () => set({ more: !x.more }));
+    row.querySelector('[data-do="comment"]')?.addEventListener("click", () => { set({ open: !x.open }); $("planCard")?.querySelector(`[data-i="${row.dataset.i}"] textarea`)?.focus(); });
+    row.querySelector('[data-do="remove"]')?.addEventListener("click", () => set({ removed: !x.removed }));
+    row.querySelectorAll(".plan-chips button").forEach((b) => b.addEventListener("click", () => set({ picked: Number(b.dataset.k) })));
+    const text = row.querySelector("textarea");
+    if (text) { text.oninput = () => { x.comment = text.value; refineReady(); }; text.onchange = () => keepWork(); }
   });
-  box.querySelector('[data-do="close"]').onclick = () => { made.card = null; keepDraft(); drawMade(); };
-  box.querySelector('[data-do="refine"]').onclick = () => askPlan(card);
-  box.querySelector('[data-do="make"]').onclick = () => make(true, card);
+  el.querySelector('[data-do="close"]').onclick = () => { made.card = null; keepWork(); drawMade(); };
+  el.querySelector('[data-do="refine"]').onclick = () => askPlan(card);
+  el.querySelector('[data-do="make"]').onclick = () => make(card);
 }
-// (다시 다듬기 has something to go by: a comment, or the request changed; without drawing the card a comment is being typed in)
+// (다시 다듬기 has something to go by: a comment, words in the box other than the card's, or what is attached changed)
 function refineReady() {
-  const card = made?.card, b = $("planCard").querySelector('[data-do="refine"]');
-  if (b) b.disabled = making || !canRefine(card);
+  const b = $("planCard")?.querySelector('[data-do="refine"]');
+  if (b) b.disabled = !!going || !canRefine(made.card);
 }
-const canRefine = (card) => card.plan.items.some((x) => x.comment.trim()) || $("makeRequest").value.trim() !== card.request || refsChanged(card);
-$("makeRequest").addEventListener("input", refineReady);
-// the draft picked in 이력 played (원본: the motion as it is)
+const typedNow = () => $("makeRequest").value.trim();
+const canRefine = (card) => card.plan.items.some((x) => x.comment.trim()) || (!!typedNow() && typedNow() !== card.request) || refsChanged(card);
+// (the mentions the box can say: the names attachments are given, motion_v2.clean_refs)
+const MENTION = /@(?:이미지|로티|링크)\d+/g;
+function drawRequest() {
+  const t = $("makeRequest"), show = $("makeRequestShow");
+  show.innerHTML = escText(t.value).replace(MENTION, (m) => `<span class="mention">${m}</span>`) + "\n";  // (a last empty line drawn too)
+  show.scrollTop = t.scrollTop;
+}
+{ // (set by code too, as the page does in many places: drawn again each time)
+  const t = $("makeRequest"), own = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value");
+  Object.defineProperty(t, "value", { get() { return own.get.call(this); }, set(v) { own.set.call(this, v); drawRequest(); } });
+  t.addEventListener("scroll", () => { $("makeRequestShow").scrollTop = t.scrollTop; });
+}
+$("makeRequest").addEventListener("input", () => { drawRequest(); if (made) made.request = $("makeRequest").value; refineReady(); });
+$("makeRequest").addEventListener("change", () => keepWork());
+// 시안 이력: a row a version, under the one it goes on from (원본 first in 편집), joined by lines bending round; the way from the first to the
+// one picked in the accent colour; the one being made dashed under the one it goes on from
+function drawTree() {
+  const box = $("makeHistory");
+  if (!made) { box.innerHTML = ""; return; }
+  const list = made.versions, nodes = [...(isEdit() ? [{ n: 0, root: true }] : []), ...list, ...(going?.work === made && !going.plan ? [{ n: going.n, from: going.from, pending: true }] : [])];
+  const by = (n) => nodes.find((x) => x.n === n), up = (d) => (d.root || d.from == null || !by(d.from) ? null : d.from), kidsOf = (n) => nodes.filter((x) => up(x) === n);
+  const later = (d) => { const s = kidsOf(up(d)); return s.slice(s.indexOf(d) + 1); };
+  const order = [], walk = (n) => { for (const d of kidsOf(n)) { if (order.includes(d)) continue; order.push(d); walk(d.n); } };
+  walk(null);
+  const pick = list[made.at], way = new Set(pick ? pathTo(pick.n).map((d) => d.n) : []), onWay = (x) => way.has(x.n);
+  if (isEdit()) way.add(0);
+  const X = (k) => (k - 1) * 16 + 7;  // (the middle of the dots of depth k - 1, where the lines down to depth k run)
+  box.innerHTML = order.map((d) => {
+    const chain = []; for (let x = d; x; x = up(x) == null ? null : by(up(x))) chain.unshift(x);
+    const k0 = chain.length - 1, lines = [], ln = (on, style, cls = "") => lines.push(`<i class="ln${cls}${on ? " way" : ""}" style="${style}"></i>`);
+    for (let k = 1; k < k0; k++) { const rest = later(chain[k]); if (rest.length) ln(rest.some(onWay), `left:${X(k)}px;top:0;bottom:0;width:2px`); }  // (on past it, to the next from the same one)
+    if (k0) {
+      const rest = later(d);
+      ln(onWay(d) || rest.some(onWay), `left:${X(k0)}px;top:0;height:9px;width:2px`);  // (down from the one before)
+      if (rest.length) ln(rest.some(onWay), `left:${X(k0)}px;top:8px;bottom:0;width:2px`);
+      ln(onWay(d), `left:${X(k0)}px;top:7px;height:11px;width:13px`, d.pending ? " cv dash" : " cv");  // (the bend to its dot)
+    }
+    const kids = kidsOf(d.n);
+    if (kids.length) ln(kids.some(onWay), `left:${X(k0 + 1)}px;top:18px;bottom:0;width:2px`);
+    const i = list.indexOf(d), on = d.root ? made.at === -1 : i === made.at, off = d.gone || d.pending;
+    const dot = `<i class="dot${onWay(d) ? " way" : ""}${d.gone ? " gone" : ""}${d.pending ? " pending" : ""}" style="left:${k0 * 16 + 3}px"></i>`;
+    const head = d.root ? "<b>원본</b>" : d.pending ? `<b>시안 ${d.n}</b> · 만드는 중…` : `<b>시안 ${d.n}</b> · ${escText(d.request)}`;
+    const sub = d.root ? escText(made.label) : d.pending ? `<span class="going-secs">${secsOf(going)}</span>` : d.gone ? "삭제함" :
+      [`${(d.motion.frames / 30).toFixed(1)}초`, partsOf(d.motion), d.plan && "연출안"].filter(Boolean).join(" · ");
+    return `<div class="trow" style="padding-left:${k0 * 16 + 18}px">${lines.join("")}${dot}<button type="button" class="ver${d.gone ? " gone" : d.pending ? " pending" : ""}" data-at="${d.root ? -1 : i}" aria-pressed="${on}"${off ? " disabled" : ""}${
+      d.gone ? ' title="삭제함: 이어서 만든 시안이 있어 요청 글만 남깁니다"' : d.root ? "" : ` title="${escText(d.request || "")}"`}><span>${head}</span><span class="sub">${sub}</span></button>${
+      !d.root && !off ? `<button type="button" class="del" data-del="${i}" aria-label="시안 ${d.n} 삭제" title="삭제">✕</button>` : ""}</div>`;
+  }).join("") || '<div class="empty"><i class="dot" aria-hidden="true"></i><span class="note">아직 시안이 없습니다</span></div>';
+  box.querySelectorAll(".ver:not(:disabled)").forEach((b) => b.addEventListener("click", () => { made.at = Number(b.dataset.at); notes.delete(made.id); keepWork(); showMade(); }));
+  box.querySelectorAll(".del").forEach((b) => b.addEventListener("click", () => deleteVersion(Number(b.dataset.del))));
+}
+// the version picked played (원본: the motion as it is)
 function showMade() {
   const v = made.versions[made.at];
   delete MOTIONS.draft; reachCache = null;
   if (v) MOTIONS.draft = madeMotion(v.motion);
   play(v ? "draft" : MOTIONS[made.name] ? made.name : MOTIONS[made.base] ? made.base : "st_idle"); drawMade();
 }
-const unsaved = () => !!(made?.versions.length || made?.card);
-function keepDraft() {
-  if (!unsaved()) { try { localStorage.removeItem(DRAFT_KEY); } catch { /* (none kept) */ } return; }
-  try { localStorage.setItem(DRAFT_KEY, JSON.stringify(made)); } catch {
-    try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...made, refs: [] })); } catch { /* (this page only) */ }  // (no room for the pictures: the drafts at least)
-  }
-}
-const nameFor = () => (made.name ? made.label : made.base ? `${made.label} 수정`.slice(0, 40) : madeNow()?.label || "");
+const nameFor = () => made.title || (made.name ? made.label : made.base ? `${made.label} 수정`.slice(0, 40) : madeNow()?.label || "");
+$("madeName").addEventListener("change", () => { if (made) { made.title = $("madeName").value.trim(); keepWork(); } });
 const makerOpen = () => document.body.classList.contains("making");
+// the maker opened on `next` (a work; the one open kept first), or as it is
 function openMaker(next) {
-  if (next) {
-    made = next; keepDraft(); makeSay("");
+  if (next && next !== made) {
+    if (made) keepWork(made);
+    made = next; shownPlans.clear(); makeSay("");
     $("makeRequest").value = made.request || "";
     $("madeName").value = nameFor();
   }
-  $("motionMemo").hidden = true;
+  $("motionMemo").hidden = true; $("worksList").hidden = true; $("btnWorks").setAttribute("aria-expanded", "false");
   document.body.classList.add("making"); $("maker").hidden = false;
-  showMade(); $("maker").scrollIntoView({ block: "start" }); $("makeRequest").focus({ preventScroll: true });
+  showMade(); drawThread(true); $("maker").scrollIntoView({ block: "start" }); $("makeRequest").focus({ preventScroll: true });
 }
 function closeMaker() {
   if (!makerOpen()) return;
   document.body.classList.remove("making"); $("maker").hidden = true;
-  if (!making && !unsaved()) made = null;
+  if (made) { made.request = $("makeRequest").value; keepWork(made); }
   if (picked === "draft") play(MOTIONS[made?.name] ? made.name : MOTIONS[made?.base] ? made.base : "st_idle");
+  if (made && !hasAny(made)) made = null;
   drawMade();
 }
 $("btnMakeBack").onclick = closeMaker;
-$("btnDraftOpen").onclick = () => openMaker();
-$("btnNewMotion").onclick = () => { if (mayDrop()) openMaker({ label: "", request: "", refs: [], versions: [], at: -1 }); };
-const makerFor = (key, request = "", refs = []) => { const m = kept2[key]; return { ...(m ? { name: key, base: m.base } : key && { base: key }), label: MOTIONS[key]?.label || "", request, refs, versions: [], at: -1 }; };
-$("makeBase").onchange = () => { if (mayDrop()) openMaker(makerFor($("makeBase").value, $("makeRequest").value, made.refs)); else drawBases(); };
-// a job of the studio's AI asked and waited for, how long said meanwhile -> its result; `done` gets it before the buttons are back
-async function askAI(path, body, doing, failed, done) {
-  making = true; makeSay(""); drawMade();
-  const began = Date.now(), secs = () => { $("makeSecs").textContent = `${Math.round((Date.now() - began) / 1000)}초`; }, tick = setInterval(secs, 500);
-  const step = (job) => { $("makeStep").textContent = [job?.message, "목록으로 나가 있어도 계속 만듭니다. 이 페이지를 새로고침하지 마세요."].filter(Boolean).join(" · "); };
-  $("makeDoing").textContent = doing; secs(); step(); $("makeProgress").hidden = false;
+$("btnNewMotion").onclick = () => openMaker(newWork());
+const makerFor = (key, request = "", refs = []) => { const m = kept2[key]; return newWork({ ...(m ? { name: key, base: m.base } : key && { base: key }), label: MOTIONS[key]?.label || "", request, refs }); };
+$("makeBase").onchange = () => { made.request = $("makeRequest").value; openMaker(makerFor($("makeBase").value, made.request, made.refs)); };
+// a job of the studio's AI asked and waited for, its seconds counted on the record, the tree and 작업 내역 -> `done` gets its result.
+// A failure or a stop puts the work back as it was before (restoreJob)
+async function askAI(path, body, job, done) {
+  job.work.before = job.before;  // (kept with the work till the ask ends: the page opened anew meanwhile puts it back, fitWork)
+  going = job; job.began = Date.now(); notes.delete(job.work.id); makeSay(""); keepWork(job.work); drawMade(); if (job.work === made) drawThread(true);
+  if (settling) await settling;
+  const tick = setInterval(() => document.querySelectorAll(".going-secs").forEach((e) => { e.textContent = secsOf(job); }), 500);
   try {
-    let job = await api(path, body);
-    while (job.state !== "done" && job.state !== "failed") {
+    let got = await api(path, body);
+    job.id = got.id;
+    if (job.stopped) { settling = api("/api/motion-v2/cancel", { job: got.id }).catch(() => {}).finally(() => { settling = null; }); }  // (stopped before the studio had it)
+    while (!job.stopped && !["done", "failed", "stopped"].includes(got.state)) {
       await new Promise((ok) => setTimeout(ok, 800));
-      job = await api(`/api/jobs/${job.id}`); step(job);
+      if (!job.stopped) got = await api(`/api/jobs/${got.id}`);
     }
-    if (job.state === "failed") throw new Error(job.failures?.[0]?.error || job.message);
-    done(job.result);
-  } catch (e) { makeSay(`${failed}: ${e.message}`, true); }
-  clearInterval(tick); $("makeProgress").hidden = true; making = false; pending = null; drawMade();
+    if (!job.stopped) {
+      if (got.state === "failed") throw new Error(got.failures?.[0]?.error || got.message);
+      if (got.state === "stopped") { job.stopped = true; restoreJob(job); notes.set(job.work.id, { text: stopSays(job) }); }
+      else done(got.result);
+    }
+  } catch (e) {
+    if (!job.stopped) {
+      restoreJob(job);
+      const text = `${job.plan ? "연출안을 받지 못했습니다" : "만들지 못했습니다"}: ${e.message}`;
+      notes.set(job.work.id, { failed: true, text });
+      makeSay(job.work === made ? text : `「${workRow(job.work).title}」 ${text}`, true);  // (another work open: said there too)
+    }
+  }
+  clearInterval(tick); delete job.work.before;
+  if (going === job) going = null;
+  keepWork(job.work); drawMade(); if (job.work === made) drawThread(true);
 }
-function requestNow() {
-  const request = $("makeRequest").value.trim();
+const stopSays = (job) => (job.plan ? "연출안 받기를 멈췄습니다. 요청을 받기 전 그대로 되돌렸습니다." : "만들기를 멈췄습니다. 요청과 연출안을 만들기 전 그대로 되돌렸습니다.");
+// (the work as it was before the ask: the words in its box, the 연출안 it had)
+function restoreJob(job) {
+  const w = job.work;
+  w.card = job.before.card; w.request = job.before.request; delete w.before;
+  if (w === made) $("makeRequest").value = job.before.request;
+  keepWork(w);
+}
+// 중지: the ask let go at once (its answer thrown away if it comes), the work as it was before it
+let settling = null;  // (the studio told of a stop: an ask after it waits for that, so as not to find the studio still busy)
+async function stopGoing() {
+  const job = going;
+  if (!job || job.stopped) return;
+  job.stopped = true; going = null; restoreJob(job); notes.set(job.work.id, { text: stopSays(job) });
+  makeSay(job.work === made ? "" : stopSays(job)); drawMade(); if (job.work === made) drawThread(true);
+  if (job.id) { settling = api("/api/motion-v2/cancel", { job: job.id }).catch(() => {}); await settling; settling = null; }
+}
+$("btnStop").onclick = stopGoing;
+// the words to ask with: written, every @name in them attached, nothing being read in -> them, or "" (said why)
+function requestOk(request) {
   const gone = [...request.matchAll(/@((?:이미지|로티|링크)\d+)/g)].map((m) => m[1]).filter((name) => !made.refs.some((x) => x.name === name));
-  if (!request) { makeSay("어떤 모션인지 적어 주세요.", true); $("makeRequest").focus(); }
+  if (!request) { makeSay("어떤 모션인지 적어 주세요.", true); $("makeRequest").focus(); return ""; }
   if (gone.length) { makeSay(`요청에 적은 @${gone[0]}이(가) 첨부에 없습니다. 다시 첨부하거나 글에서 지워 주세요.`, true); return ""; }
   if (attaching) { makeSay("첨부를 읽는 중입니다. 다 읽은 뒤 다시 눌러 주세요.", true); return ""; }
   return request;
 }
 // what the AI goes on from: a motion of the page's own told as its channels, with what is changed over it
-const toldOf = (was) => (made.base ? { base: made.base, previous: channelsOf(was ? madeMotion(was) : MOTIONS[made.base]) } : was ? { previous: was } : {});
-// 연출안 받기, of the request over the motion on show; `card`: 다시 다듬기, that plan over the motion it was for
+const toldOf = (was, w = made) => (w.base ? { base: w.base, previous: channelsOf(was ? madeMotion(was) : MOTIONS[w.base]) } : was ? { previous: was } : {});
+// 연출안 받기, of the words over the motion on show; `card`: 다시 다듬기, that 연출안 over the motion it was for (the box's words, if any, the request now)
 async function askPlan(card) {
-  const request = requestNow(), was = card ? card.was : madeNow(), from = card ? card.from : fromNow(), refs = made.refs.map((x) => x.name).join();
+  const request = requestOk(card ? typedNow() || card.request : typedNow()), to = made;
   if (!request) return;
-  await askAI("/api/motion-v2/plan", { request, refs: made.refs, ...toldOf(was), ...(card && { plan: card.plan, planRequest: card.request, refsChanged: refsChanged(card) }) }, "연출안을 쓰는 중", "연출안을 받지 못했습니다", ({ plan }) => {
-    made.card = { plan, request, was, from, refs }; made.request = request; keepDraft();
-    makeSay(makerOpen() ? "연출안을 확인하고 「이대로 만들기」를 누릅니다." : "연출안이 완성됐습니다.");
+  const was = card ? card.was : madeNow(), from = card ? card.from : fromNow(), refs = to.refs.map((x) => x.name).join();
+  const job = { work: to, plan: true, request, from, refs: to.refs.map(({ name, title }) => ({ name, title })), before: { request: $("makeRequest").value, card: to.card } };
+  const body = { request, refs: to.refs, ...toldOf(was, to), ...(card && { plan: card.plan, planRequest: card.request, refsChanged: refsChanged(card) }) };
+  to.card = null; to.request = ""; $("makeRequest").value = "";
+  await askAI("/api/motion-v2/plan", body, job, ({ plan }) => {
+    to.card = { plan, request, was, from, refs };
+    if (to === made) makeSay(makerOpen() ? "연출안을 확인하고 「이대로 만들기」를 누릅니다." : "연출안이 완성됐습니다.");
+    else makeSay(`「${workRow(to).title}」의 연출안이 완성됐습니다.`);
   });
 }
 $("btnPlan").onclick = () => { if (!made.card || confirm("지금 연출안을 버리고 새로 받을까요?")) askPlan(); };
-// `again`: from the draft on show; `card`: as that plan tells, over the motion it was for
-async function make(again, card) {
-  const request = card ? card.request : requestNow(), base = made.base, was = card ? card.was : base || again ? madeNow() : null;
+// 바로 만들기: the box's words over the version picked (none: from nothing; 원본 in 편집); `card`: as that 연출안 tells, over the motion it was for
+async function make(card) {
+  const to = made, request = card ? card.request : requestOk(typedNow());
   if (!request) return;
-  pending = { n: nextN(), from: card ? card.from ?? null : base || again ? fromNow() : null, request, refs: made.refs.map(({ name, title }) => ({ name, title })) };
-  const version = pending;
-  await askAI("/api/motion-v2/create", { request, refs: made.refs, ...toldOf(was), ...(card && { plan: card.plan }) }, `시안 ${version.n} 만드는 중`, "만들지 못했습니다", ({ motion, fixes }) => {
+  const base = to.base, was = card ? card.was : madeNow(), from = card ? card.from ?? null : fromNow(), sent = [...to.refs];
+  const job = { work: to, n: nextN(to), from, request, refs: sent.map(({ name, title }) => ({ name, title })), card, before: { request: $("makeRequest").value, card: to.card } };
+  const body = { request, refs: sent, ...toldOf(was, to), ...(card && { plan: card.plan }) };
+  to.card = null;
+  if (!card) { to.request = ""; $("makeRequest").value = ""; }
+  await askAI("/api/motion-v2/create", body, job, ({ motion, fixes }) => {
     if (base && was) {  // (the channels changed before, stretched with the rest, under the ones changed now)
       const k = motion.frames / was.frames;
       motion.tracks = { ...Object.fromEntries(Object.entries(was.tracks).map(([ch, keys]) => [ch, keys.map(([f, v]) => [Math.round(f * k), v])])), ...motion.tracks };
     }
-    made.versions.push({ motion, fixes, ...version }); made.versions = made.versions.slice(-DRAFTS_MAX);
-    made.at = made.versions.length - 1; made.request = request;
-    if (!made.base && !made.name) $("madeName").value = motion.label;
-    keepDraft();
-    if (makerOpen()) showMade();
-    makeSay(makerOpen() ? "시안을 재생합니다. 저장해야 목록에 남습니다." : "시안이 완성됐습니다.");
+    to.versions.push({ motion, fixes, n: job.n, from, request, refs: job.refs, ...(card && { plan: card.plan }) }); to.lastN = Math.max(to.lastN || 0, job.n);
+    to.at = to.versions.length - 1;
+    while (liveOf(to).length > DRAFTS_MAX) dropVersion(to, liveOf(to)[0]);
+    to.at = to.versions.findIndex((v) => v.n === job.n);
+    to.refs = to.refs.filter((x) => !sent.includes(x));  // (sent with it: what was attached meanwhile stays)
+    if (to === made) {
+      if (!to.base && !to.name && !to.title) $("madeName").value = motion.label;
+      if (makerOpen()) showMade();
+      makeSay(makerOpen() ? "시안을 재생합니다. 저장해야 목록에 남습니다." : "시안이 완성됐습니다.");
+    } else makeSay(`「${workRow(to).title}」의 시안 ${job.n}이(가) 완성됐습니다.`);
   });
 }
-$("btnMake").onclick = () => make(false);
+$("btnMake").onclick = () => make();
+// 연출안 고치기: the 연출안 a version was made from, back as the one being worked on, over the motion that version went on from
+function replan(v) {
+  if (made.card && !confirm("지금 연출안을 버리고 이 시안의 연출안을 고칠까요?")) return;
+  const parent = made.versions.find((x) => x.n === v.from);
+  made.card = { plan: structuredClone(v.plan), request: v.request, was: parent ? parent.motion : (v.from === 0 && made.name && kept2[made.name]) || null, from: v.from, refs: (v.refs || []).map((x) => x.name).join() };
+  made.at = parent ? made.versions.indexOf(parent) : -1;
+  keepWork(); showMade(); drawThread(true);
+}
+// ---- 작업 내역: the works kept, newest first; one opened, or thrown away (its red bin, asked first)
+const BIN = `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5M6.8 7v4M9.2 7v4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+function agoOf(t) {
+  const m = Math.floor((Date.now() - t) / 60000);
+  return m < 1 ? "방금" : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : new Date(t).toLocaleDateString("ko-KR", { month: "long", day: "numeric" });
+}
+function drawWorks() {
+  const n = works.length;
+  $("btnWorks").innerHTML = `${going ? '<span class="spin" aria-hidden="true"></span> ' : ""}작업 내역${n ? ` <span class="count">${n}</span>` : ""}`;
+  $("btnWorks").title = n ? "만들던 작업을 엽니다" : "만들던 작업이 없습니다";
+  const list = $("worksList");
+  if (list.hidden) return;
+  list.innerHTML = n ? works.map((row) => { const mine = going?.work.id === row.id;
+    return `<div class="work" role="menuitem" tabindex="0" data-id="${escText(row.id)}"><span class="wt"><b>${escText(row.title)}</b><span class="wk">${row.edit ? "편집" : "새 모션"}</span></span>
+      <span class="ws">${mine ? `<span class="spin" aria-hidden="true"></span> ${going.plan ? "연출안 쓰는 중" : `시안 ${going.n} 만드는 중`} · <span class="going-secs">${secsOf(going)}</span>` :
+        `${row.drafts ? `시안 ${row.drafts}개 · 마지막 ${row.last}` : "연출안만 받음"} · ${agoOf(row.touched)}`}</span>
+      <button type="button" class="trash" data-trash aria-label="${escText(row.title)} 작업 삭제" title="${mine ? "만드는 중인 작업은 끝난 뒤 지울 수 있습니다" : "작업 삭제"}"${mine ? " disabled" : ""}>${BIN}</button></div>`; }).join("")
+    : '<p class="note" style="margin:0;padding:10px 12px">만들던 작업이 없습니다</p>';
+  list.querySelectorAll(".work").forEach((el) => {
+    const row = works.find((x) => x.id === el.dataset.id), open = () => { const w = readWork(row.id); if (w) openMaker(w); else { dropWork(row.id); makeSay("이 작업을 열지 못했습니다. 그 모션이 없어졌을 수 있습니다.", true); } };
+    el.addEventListener("click", (e) => { if (!e.target.closest("[data-trash]")) open(); });
+    el.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target === el) open(); });
+    el.querySelector("[data-trash]").addEventListener("click", () => {
+      if (!confirm(`「${row.title}」 작업을 삭제할까요?\n${row.drafts ? `시안 ${row.drafts}개와 연출안이 모두` : "받은 연출안이"} 지워지며 되돌릴 수 없습니다.\n(저장한 모션은 지워지지 않습니다)`)) return;
+      if (made?.id === row.id) made = null;
+      dropWork(row.id); makeSay(`「${row.title}」 작업을 삭제했습니다.`);
+    });
+  });
+}
+$("btnWorks").onclick = () => { const open = $("worksList").hidden; $("worksList").hidden = !open; $("btnWorks").setAttribute("aria-expanded", String(open)); drawWorks(); };
+document.addEventListener("click", (e) => { if (!$("worksList").hidden && !e.target.closest(".works")) { $("worksList").hidden = true; $("btnWorks").setAttribute("aria-expanded", "false"); } });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("worksList").hidden) { $("worksList").hidden = true; $("btnWorks").setAttribute("aria-expanded", "false"); $("btnWorks").focus(); } });
+$("btnRefLink").onclick = () => { const open = $("refUrlRow").hidden; $("refUrlRow").hidden = !open; $("btnRefLink").setAttribute("aria-expanded", String(open)); if (open) $("refUrl").focus(); };
 // 첨부: what the AI is to look at (motion_v2.clean_refs): [{name: said in the request as @이미지1, title, text?, mediaType?, data?: base64}].
 // A picture is made small here; a moving one (a GIF, a Lottie) becomes a sheet of its moments, as the AI sees still pictures only
 const REFS_MAX = 5, REF_PX = 1568, REF_FILE_MAX = 24 * 1024 * 1024, MOMENTS = 6, REF_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
@@ -4784,9 +5114,9 @@ function drawRefs() {
     if (x.data) put("img", { alt: "", src: `data:${x.mediaType};base64,${x.data}` });
     put("button", { type: "button", textContent: `@${x.name}`, title: "누르면 요청 글에 이 첨부를 적습니다", onclick: () => {
       const t = $("makeRequest"), at = t.selectionStart, pad = at && !/\s/.test(t.value[at - 1]) ? " " : "";
-      t.setRangeText(`${pad}@${x.name} `, at, t.selectionEnd, "end"); t.focus(); refineReady(); } });
+      t.setRangeText(`${pad}@${x.name} `, at, t.selectionEnd, "end"); drawRequest(); if (made) made.request = t.value; t.focus(); refineReady(); } });
     put("span", { className: "of", textContent: x.title });
-    put("button", { type: "button", textContent: "✕", ariaLabel: `${x.name} 빼기`, onclick: () => { made.refs = made.refs.filter((y) => y !== x); keepDraft(); drawRefs(); refineReady(); } });
+    put("button", { type: "button", textContent: "✕", ariaLabel: `${x.name} 빼기`, onclick: () => { made.refs = made.refs.filter((y) => y !== x); keepWork(); drawRefs(); refineReady(); } });
     return chip;
   }));
 }
@@ -4795,7 +5125,7 @@ function addRef(to, kind, ref) {
   if (to.refs.length >= REFS_MAX) throw new Error(`첨부는 ${REFS_MAX}개까지 할 수 있습니다`);
   const used = [...to.refs, ...to.versions.flatMap((v) => v.refs || [])].filter((x) => x.name.startsWith(kind)).map((x) => Number(x.name.slice(kind.length)));
   to.refs.push({ name: `${kind}${Math.max(0, ...used) + 1}`, ...ref });
-  if (to === made) { keepDraft(); drawRefs(); refineReady(); }
+  keepWork(to, false); if (to === made) { drawRefs(); refineReady(); }
 }
 function drawnOn(w, h, draw) {
   const c = Object.assign(document.createElement("canvas"), { width: Math.max(1, Math.round(w)), height: Math.max(1, Math.round(h)) }), g = c.getContext("2d");
@@ -4871,7 +5201,7 @@ async function attach(things) {
   return !bad.length;
 }
 $("btnRefFile").onclick = () => $("refFile").click();
-$("refFile").onchange = () => { const files = [...$("refFile").files]; $("refFile").value = ""; attach(files); };
+$("refFile").onchange = () => { const files = [...$("refFile").files]; $("refFile").value = ""; attachMentioned(files); };
 $("btnRefUrl").onclick = async () => {
   const url = $("refUrl").value.trim();
   if (!url) return $("refUrl").focus();
@@ -4880,7 +5210,7 @@ $("btnRefUrl").onclick = async () => {
   $("btnRefUrl").disabled = false;
 };
 $("refUrl").onkeydown = (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); if (!$("btnRefUrl").disabled) $("btnRefUrl").click(); } };
-$("makeRequest").addEventListener("paste", (e) => { const files = [...e.clipboardData.files]; if (files.length && !e.clipboardData.types.includes("text/plain")) { e.preventDefault(); attach(files); } });
+$("makeRequest").addEventListener("paste", (e) => { const files = [...e.clipboardData.files]; if (files.length && !e.clipboardData.types.includes("text/plain")) { e.preventDefault(); attachMentioned(files); } });
 // (dropped anywhere on the maker's page: a file let go beside the box would open in the page's place)
 const refDrag = (e) => makerOpen() && ["Files", "text/uri-list"].some((t) => e.dataTransfer?.types.includes(t));
 document.addEventListener("dragover", (e) => { if (refDrag(e)) { e.preventDefault(); document.body.classList.add("ref-over"); } });
@@ -4890,21 +5220,41 @@ document.addEventListener("drop", (e) => {
   if (!refDrag(e)) return;
   e.preventDefault();
   const files = [...e.dataTransfer.files], url = e.dataTransfer.getData("text/uri-list").split(/\r?\n/).find((x) => /^https?:/i.test(x));
-  if (files.length) attach(files); else if (url) attach([url]);
+  if (files.length) attachMentioned(files); else if (url) attachMentioned([url]);
 });
-$("btnMakeAgain").onclick = () => make(true);
+// attached by a drop, the 파일 button or a paste: each mentioned in the words once it is read
+async function attachMentioned(things) {
+  const to = made;
+  if (!to) return;
+  const had = new Set(to.refs);
+  await attach(things);
+  mentionRefs(to, to.refs.filter((x) => !had.has(x)).map((x) => x.name));
+}
+// names attached (attachMentioned), mentioned in `to`'s words: after them and a space, or first if there are none, a space after each to go on typing
+function mentionRefs(to, names) {
+  if (!names.length) return;
+  let words = to === made ? $("makeRequest").value : to.request;
+  for (const name of names) words = words.trim() ? `${words}${/\s$/.test(words) ? "" : " "}@${name} ` : `@${name} `;
+  to.request = words;
+  if (to === made) { $("makeRequest").value = words; refineReady(); }
+  keepWork(to, false);
+}
 async function saveMade(name) {
+  const w = made;
   try {
-    const kept = await api("/api/motion-v2/save", { motion: madeNow(), label: $("madeName").value, request: made.versions[made.at]?.request || made.request, ...(name ? { name } : {}) });
+    const kept = await api("/api/motion-v2/save", { motion: madeNow(), label: $("madeName").value, request: w.versions[w.at]?.request || w.request, ...(name ? { name } : {}) });
     dropMade(); putMade(await api("/api/motion-v2")); closeMaker(); play(kept.name);
     makeSay(`「${kept.label}」을(를) 「내가 만든 모션」에 저장했습니다.`); drawTrash();
-  } catch (e) { makeSay(`저장하지 못했습니다: ${e.message}`); }
+  } catch (e) { makeSay(`저장하지 못했습니다: ${e.message}`, true); }
 }
 $("btnMadeSave").onclick = () => saveMade(made.name);
 $("btnMadeSaveNew").onclick = () => saveMade(null);
-function dropMade() { if (picked === "draft") stopMotion(); delete MOTIONS.draft; made = null; keepDraft(); drawMade(); }
-const mayDrop = () => !unsaved() || confirm("저장하지 않은 시안이나 연출안이 있습니다. 버릴까요?");
-$("btnMadeDrop").onclick = () => { if (!mayDrop()) return; Object.assign(made, { versions: [], at: -1 }); if (made.card) made.card.from = null; keepDraft(); makeSay(""); showMade(); };
+// (the work open thrown away, from 작업 내역 too)
+function dropMade() { if (picked === "draft") stopMotion(); delete MOTIONS.draft; const w = made; made = null; if (w) dropWork(w.id); drawMade(); }
+$("btnMadeDrop").onclick = () => {
+  if (!confirm("이 작업의 시안과 연출안을 모두 삭제할까요? 되돌릴 수 없습니다.")) return;
+  Object.assign(made, { versions: [], at: -1, card: null }); notes.delete(made.id); shownPlans.clear(); keepWork(); makeSay(""); showMade();
+};
 // the kept motions as the studio has them now, in place of the ones listed
 let kept2 = {};
 function putMade(list) {
@@ -4914,11 +5264,12 @@ function putMade(list) {
   if (picked && !MOTIONS[picked]) stopMotion();  // (the one on show put in the trash)
   listMotions();
 }
+// 편집: the work that changes this motion, if there is one; a new one if not
+const workOf = (key) => works.find((x) => (kept2[key] ? x.name === key : x.base === key && !x.name));
 $("btnMadeEdit").onclick = () => {
-  const m = kept2[picked], key = picked;
-  if (unsaved() && (m ? made.name === key : made.base === key && !made.name)) return openMaker();  // (its drafts, gone on with)
-  if (!mayDrop()) return;
-  openMaker(makerFor(key));
+  const key = picked, row = workOf(key);
+  if (made && (kept2[key] ? made.name === key : made.base === key && !made.name)) return openMaker();
+  openMaker((row && readWork(row.id)) || makerFor(key));
 };
 async function trashDo(body, say) {
   try {
@@ -4926,12 +5277,15 @@ async function trashDo(body, say) {
     if (body.do !== "purge") putMade(got.motions);
     if (!MOTIONS[was]) play("st_idle");
     drawTrash(got.trash); makeSay(say);
-  } catch (e) { makeSay(`하지 못했습니다: ${e.message}`); }
+  } catch (e) { makeSay(`하지 못했습니다: ${e.message}`, true); }
 }
 $("btnMadeTrash").onclick = () => {
-  const m = kept2[picked];
+  const m = kept2[picked], row = m && workOf(m.name);
   if (!m) return;
-  if (made?.name === m.name) { if (!mayDrop()) return; dropMade(); }
+  if (row) {  // (the work changing it goes with it)
+    if (!confirm(`「${m.label}」을(를) 고치던 작업(시안 ${row.drafts}개)이 있습니다. 작업도 함께 삭제할까요?`)) return;
+    if (made?.id === row.id) dropMade(); else dropWork(row.id);
+  }
   trashDo({ do: "trash", name: m.name }, `「${m.label}」을(를) 휴지통으로 옮겼습니다.`);
 };
 async function drawTrash(list) {
@@ -4950,6 +5304,24 @@ $("btnTrash").onclick = () => { const open = $("trashList").hidden; $("trashList
 function listMotions() { reachCache = null; $("motionBtns").innerHTML = ""; drawMotionBtns(); if (motionsView) motionThumbs(); }
 // 작업 불러오기 brought motions in: the studio around this page says so (catalog/studio/work.js)
 async function refreshMade() { try { putMade(await api("/api/motion-v2")); drawTrash(); } catch { /* the list as it was */ } }
+// the works kept in this browser, made fit to the page as it is: one that cannot be opened is let go; the one work kept before there
+// were many (OLD_DRAFT_KEY) becomes one of them
+function loadWorks() {
+  works = readWorks();
+  try {
+    const was = JSON.parse(localStorage.getItem(OLD_DRAFT_KEY));
+    if (was) {
+      const w = fitWork(newWork(was.motion ? { name: was.name, label: was.label || "", request: was.request, versions: [was], at: 0 } : was));  // (one draft alone, as it was kept before)
+      w.id = newId(); keepWork(w);
+    }
+  } catch { /* (one that does not play: let go) */ }
+  try { localStorage.removeItem(OLD_DRAFT_KEY); } catch { /* (none) */ }
+  for (const row of [...works]) {
+    const w = readWork(row.id);
+    if (!w || !hasAny(w)) dropWork(row.id); else keepWork(w, false);  // (its row as the work is now: a motion it changed gone, …)
+  }
+  works.sort((a, b) => b.touched - a.touched); writeWorks();
+}
 async function loadMade() {
   if (location.protocol === "file:") { $("makeBox").hidden = true; return; }
   try {
@@ -4958,18 +5330,7 @@ async function loadMade() {
     if (motionsView) drawTrash();
   } catch { /* (another server's page: the ones built in) */ }
   if (!motionsView) return;
-  try {
-    const was = JSON.parse(localStorage.getItem(DRAFT_KEY));
-    made = was?.motion ? { name: was.name, label: was.label || "", request: was.request, versions: [was], at: 0 } : was;  // (one draft alone, as it was kept before)
-    if (made) {
-      made.refs ||= []; made.versions.forEach((v, i) => { v.n ??= i + 1; v.from ??= null; });  // (kept before there were any)
-      if (made.base && !MOTIONS[made.base]) throw new Error("its motion is gone");
-      made.versions.forEach((v) => madeMotion(v.motion));  // (one that does not play: let go)
-      if (made.name && !kept2[made.name]) { delete made.name; if (made.versions.length) made.at = Math.max(0, made.at); }
-      $("makeRequest").value = made.request; $("madeName").value = nameFor();
-    }
-  } catch { made = null; keepDraft(); }
-  drawMade();
+  loadWorks(); drawMade();
 }
 drawPoseBtns(); drawMotionBtns(); toSliders(); draw(); drawPlayer();
 drawFace();

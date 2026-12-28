@@ -11,24 +11,32 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     await page.waitForFunction(() => /휴지통 0/.test($('btnTrash').textContent), { timeout: 30000 });
     out.screen = await page.evaluate(() => { const seen = (id) => !!$(id).offsetHeight, list = [seen('maker'), seen('motionBtns')];
       $('btnNewMotion').click(); return [list, [seen('maker'), seen('motionBtns')], $('makeTitle').textContent, $('btnMadeSave').disabled]; });
+    // (an empty record: the box right under its hint, not pushed down)
+    out.emptyGap = await page.evaluate(() => [Math.round($('makeComposer').getBoundingClientRect().top - $('btnMakeBack').getBoundingClientRect().bottom), $('makeThread').offsetHeight,
+      (() => { const d = $('makeHistory').querySelector('.empty .dot')?.getBoundingClientRect(), t = $('makeHistory').querySelector('.empty .note').getBoundingClientRect(), l = document.querySelector('label.maker-label[for="makeBase"]').getBoundingClientRect().left;
+        const c = getComputedStyle($('makeHistory').querySelector('.empty .dot'));
+        return d ? [Math.round(d.left - l), t.left > d.right, Math.abs((d.top + d.bottom) / 2 - (t.top + t.bottom) / 2) < 2, Math.round(d.width), c.backgroundColor === getComputedStyle($('makeHistory').querySelector('.empty .note')).color] : null; })()]);
     await page.evaluate(() => { $('makeRequest').value = '손 흔들어 줘'; $('btnMake').click(); });
     await said('시안을 재생');
-    await page.evaluate(() => { $('makeState').textContent = ''; $('makeRequest').value = '덜'; $('btnMakeAgain').click(); });
+    await page.evaluate(() => { $('makeState').textContent = ''; $('makeRequest').value = '덜'; $('btnMake').click(); });
     await said('시안을 재생');
     out.draft = await page.evaluate(() => ({ playing, group: !!document.querySelector('[data-m="draft"]'), face: MOTIONS.draft.studioFace,
-      kept: !!localStorage.getItem(DRAFT_KEY), again: Math.max(...madeNow().tracks.elbowR.map((k) => k[1])) === 100,
-      history: [...document.querySelectorAll('#makeHistory button')].map((b) => [b.textContent, b.getAttribute('aria-pressed')]) }));
-    out.first = await page.evaluate(() => { document.querySelector('#makeHistory button').click(); const v = Math.max(...madeNow().tracks.elbowR.map((k) => k[1]));
-      document.querySelectorAll('#makeHistory button')[1].click(); $('btnMakeBack').click(); return [v, !!$('maker').offsetHeight, $('btnDraftOpen').textContent]; });
+      kept: !!localStorage.getItem(WORK_KEY(made.id)), again: Math.max(...madeNow().tracks.elbowR.map((k) => k[1])) === 100,
+      history: [...document.querySelectorAll('#makeHistory .trow')].map((r) => [r.querySelector('.ver span').textContent, r.querySelector('.ver').getAttribute('aria-pressed'), r.style.paddingLeft]),
+      box: $('makeRequest').value, thread: [...document.querySelectorAll('#makeThread .ask')].map((e) => e.textContent) }));
+    out.first = await page.evaluate(() => { document.querySelector('#makeHistory .ver').click(); const v = Math.max(...madeNow().tracks.elbowR.map((k) => k[1]));
+      const thread = document.querySelectorAll('#makeThread .ask').length;
+      document.querySelectorAll('#makeHistory .ver')[1].click(); $('btnMakeBack').click(); return [v, thread, !!$('maker').offsetHeight, $('btnWorks').textContent]; });
+    const openWork = () => page.evaluate(() => { $('btnWorks').click(); document.querySelector('#worksList .work').click(); });
     await page.reload();
-    await page.waitForFunction(() => $('btnDraftOpen').offsetHeight, { timeout: 30000 });
-    await page.evaluate(() => $('btnDraftOpen').click());
-    out.reloaded = await page.evaluate(() => ({ about: $('madeAbout').textContent, playing }));
+    await page.waitForFunction(() => works.length && $('btnWorks').offsetHeight, { timeout: 30000 });
+    await openWork();
+    out.reloaded = await page.evaluate(() => ({ about: document.querySelector('#makeThread .ver-card.on .says')?.textContent, playing, list: $('worksList').hidden }));
     await page.evaluate(() => { $('madeName').value = '<b>인사</b>'; $('btnMadeSave').click(); });
     await said('저장했습니다');
     out.saved = await page.evaluate(() => { const b = document.querySelector('#motionBtns button[data-m]');
       return { first: b.querySelector('b').textContent, bold: b.querySelectorAll('b b').length, group: document.querySelector('.motion-group').textContent,
-               playing, kept: !!localStorage.getItem(DRAFT_KEY) }; });
+               playing, kept: works.length + Object.keys(localStorage).filter((k) => k.startsWith('pose-rig-lab.motion-work.')).length }; });
     // 운동·춤 wearing a studio face: as long as the motion, at rest at both ends, the face's own motion still listed
     // the most an elbow turns in a frame, a motion each; and how far a swaying figure's feet tilt and leave the floor
     out.elbows = await page.evaluate(() => Object.entries(MOTIONS).filter(([, m]) => m.tracks && m.group !== 'made').map(([k, m]) => [k, Math.max(...Array.from({ length: m.frames }, (_, f) => {
@@ -64,8 +72,8 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     // (the bar: 편집 right after 메모; the row of poses has no channels to change)
     out.bar = await page.evaluate(() => { play('poses'); return [$('btnMotionMemo').nextElementSibling.id, $('btnMadeEdit').hidden]; });
     out.edit = await page.evaluate(() => { document.querySelector('[data-m^="m2_"]').click(); $('btnMadeEdit').click();
-      return { title: $('makeTitle').textContent, save: $('btnMadeSave').textContent, name: $('madeName').value, history: $('makeHistory').textContent }; });
-    await page.evaluate(() => { $('makeRequest').value = '덜'; $('btnMakeAgain').click(); });
+      return { title: $('makeTitle').textContent, save: $('btnMadeSave').textContent, name: $('madeName').value, history: $('makeHistory').querySelector('.ver span').textContent }; });
+    await page.evaluate(() => { $('makeRequest').value = '덜'; $('btnMake').click(); });
     await said('시안을 재생');
     await page.evaluate(() => { $('makeState').textContent = ''; $('btnMadeSave').click(); });
     await said('저장했습니다');
@@ -94,35 +102,42 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
       return [trackState(m, n / 2).angles.head, Math.abs(a.angles.upperL - c.angles.upperL) < 0.5, Math.abs(a.root.move[1] - c.root.move[1]) < 0.5, m.studioFace === b.studioFace, m.raised.length === b.raised.length]; });
     await page.evaluate(() => { play('auto_celebrate'); $('btnMadeEdit').click(); });
     out.ownBefore = await page.evaluate(() => ({ title: $('makeTitle').textContent, save: [$('btnMadeSave').textContent, $('btnMadeSave').disabled, $('btnMadeSaveNew').hidden], picked }));
-    await page.evaluate(() => { $('makeState').textContent = ''; $('makeRequest').value = '팔을 덜'; $('btnMakeAgain').click(); });
+    await page.evaluate(() => { $('makeState').textContent = ''; $('makeRequest').value = '팔을 덜'; $('btnMake').click(); });
     await said('시안을 재생');
-    await page.evaluate(() => { window.askedWith = made.base; document.querySelector('#makeHistory button').click(); });
+    await page.evaluate(() => { window.askedWith = made.base; document.querySelector('#makeHistory .ver').click(); });
     out.ownOrigin = await page.evaluate(() => [picked, $('btnMadeSave').disabled]);
-    await page.evaluate(() => { document.querySelectorAll('#makeHistory button')[1].click(); $('makeState').textContent = ''; $('btnMadeSave').click(); });
+    await page.evaluate(() => { document.querySelectorAll('#makeHistory .ver')[1].click(); $('makeState').textContent = ''; $('btnMadeSave').click(); });
     await said('저장했습니다');
     out.ownSaved = await page.evaluate(() => { const r = Object.values(kept2).find((x) => x.base); return [r.base, r.label, Object.keys(r.tracks).sort(), !!MOTIONS.auto_celebrate, picked === r.name, cards()]; });
     // 연출안: read, a choice picked, a comment answered by 다시 다듬기 (what has none stays as left), an item out, made as it stands
     await page.evaluate(() => { $('btnNewMotion').click(); $('makeState').textContent = ''; $('makeRequest').value = '<i>인사</i>'; $('btnPlan').click(); });
     await said('연출안을 확인');
-    const card = () => page.evaluate(() => ({ items: [...document.querySelectorAll('.plan-item')].map((e) => [e.querySelector('b').textContent, e.classList.contains('removed'), [...e.querySelectorAll('.plan-badge')].map((b) => b.textContent).join()]),
-      picked: $('planCard').querySelector('.plan-rd.on b')?.textContent, off: ['refine', 'make'].map((d) => $('planCard').querySelector(`[data-do="${d}"]`).disabled), tags: $('planCard').querySelectorAll('i').length }));
+    const card = () => page.evaluate(() => ({ items: [...$('planCard').querySelectorAll('.plan-row')].map((e) => [e.querySelector('.t').textContent.replace('★', ''), e.classList.contains('removed'),
+        [e.querySelector('.star') && '핵심', ...[...e.querySelectorAll('.plan-badge')].map((b) => b.textContent)].filter(Boolean).join()]),
+      picked: $('planCard').querySelector('.plan-chips button[aria-pressed="true"]')?.textContent, off: ['refine', 'make'].map((d) => $('planCard').querySelector(`[data-do="${d}"]`).disabled), tags: $('planCard').querySelectorAll('i').length,
+      read: $('planCard').textContent.includes('가짜 연결'), details: $('planCard').querySelectorAll('li').length, box: $('makeRequest').value }));
     out.plan = await card();
-    await page.evaluate(() => { const at = (i, s) => document.querySelector(`.plan-item[data-i="${i}"] ${s}`); at(1, 'input[value="1"]').click(); at(2, '[data-do="comment"]').click();
+    out.planMore = await page.evaluate(() => { document.querySelector('#planCard [data-do="more"]')?.click(); return $('planCard').querySelectorAll('li').length > 0; });
+    await page.evaluate(() => { const at = (i, s) => document.querySelector(`#planCard .plan-row[data-i="${i}"] ${s}`); at(1, '.plan-chips button[data-k="1"]').click(); at(2, '[data-do="comment"]').click();
       const t = at(2, 'textarea'); t.value = '더 높이'; t.dispatchEvent(new Event('input')); $('makeState').textContent = ''; $('planCard').querySelector('[data-do="refine"]').click(); });
     await said('연출안을 확인');
     out.refined = await card();
-    out.arms = await page.evaluate(() => document.querySelector('.plan-item[data-i="2"] > div:nth-child(2)').textContent);
-    await page.evaluate(() => document.querySelector('.plan-item[data-i="1"] [data-do="remove"]').click());
+    out.arms = await page.evaluate(() => document.querySelector('#planCard .plan-row[data-i="2"] .s').childNodes[0].textContent);
+    await page.evaluate(() => document.querySelector('#planCard .plan-row[data-i="1"] [data-do="remove"]').click());
     await page.reload();
-    await page.waitForFunction(() => $('btnDraftOpen').offsetHeight, { timeout: 30000 });
-    await page.evaluate(() => { $('btnDraftOpen').click(); });
+    await page.waitForFunction(() => works.length && $('btnWorks').offsetHeight, { timeout: 30000 });
+    await openWork();
     out.keptPlan = await card();
     await page.evaluate(() => { $('makeState').textContent = ''; $('planCard').querySelector('[data-do="make"]').click(); });
     await said('시안을 재생');
-    out.planMade = await page.evaluate(() => [picked, made.versions.length, !$('planCard').hidden]);
-    // 베이스 picked there: the same screen on that motion, the request kept
-    out.base = await page.evaluate(() => { window.confirm = () => true; $('makeBase').value = 'auto_celebrate'; $('makeBase').dispatchEvent(new Event('change'));
-      return [$('makeTitle').textContent, $('makeRequest').value, picked, $('planCard').hidden, $('makeBase').value]; });
+    out.planMade = await page.evaluate(() => [picked, made.versions.length, !!$('planCard'), !!made.versions[0].plan, !!document.querySelector('#makeThread .plan.past.folded'),
+      !!document.querySelector('#makeThread .ver-card.on [data-do="replan"]'), !!$('makeHistory').querySelector('.ver').textContent.includes('연출안')]);
+    // 연출안 고치기: the card back as it was made from, at the end of the record; closed again
+    out.replan = await page.evaluate(() => { document.querySelector('#makeThread [data-do="replan"]').click(); const back = [...$('planCard').querySelectorAll('.plan-row.removed')].length;
+      $('planCard').querySelector('[data-do="close"]').click(); return [back, !!$('planCard')]; });
+    // 베이스 picked there: the same screen on that motion, the request kept (a new work; the one before stays in 작업 내역)
+    out.base = await page.evaluate(() => { window.confirm = () => true; $('makeRequest').value = '<i>인사</i>'; $('makeRequest').dispatchEvent(new Event('input')); $('makeBase').value = 'auto_celebrate'; $('makeBase').dispatchEvent(new Event('change'));
+      return [$('makeTitle').textContent, $('makeRequest').value, picked, !!$('planCard'), $('makeBase').value, works.length]; });
     // 첨부: a picture, a Lottie and a moving GIF dropped, what is none refused; said in the request, sent, kept with the version and over a reload
     await page.evaluate(async () => {
       const c = Object.assign(document.createElement('canvas'), { width: 3000, height: 1500 }); c.getContext('2d').fillRect(0, 0, 900, 900);
@@ -133,31 +148,95 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
       const dt = new DataTransfer();
       for (const [b, n, t] of [[png, '<b>포즈</b>.png', 'image/png'], [JSON.stringify({ v: '5', w: 100, h: 100, ip: 0, op: 30, fr: 30, layers: [rect] }), '걷기.json', 'application/json'], [gif, 'g.gif', 'image/gif'], ['{}', '빈.json', 'application/json'], ['x', 'a.mp4', 'video/mp4']]) dt.items.add(new File([b], n, { type: t }));
       for (const type of ['dragover', 'drop']) { const e = new DragEvent(type, { dataTransfer: dt, bubbles: true, cancelable: true }); $('makeHistory').dispatchEvent(e);
-        if (type === 'dragover') window.over = [e.defaultPrevented, document.body.classList.contains('ref-over')]; }
+        if (type === 'dragover') { const d = $('refDrop').getBoundingClientRect(), c = $('makeComposer').getBoundingClientRect();
+          window.over = [e.defaultPrevented, document.body.classList.contains('ref-over'), ['top', 'bottom', 'left', 'right'].every((k) => Math.abs(d[k] - c[k]) <= 2)]; } }  // (over the input, its border within a pixel or two as it is drawn)
     });
     await page.waitForFunction(() => /a.mp4/.test($('refSays').textContent), { timeout: 30000 });
     out.refs = await page.evaluate(async () => { const size = async (x) => { const i = new Image(); i.src = `data:${x.mediaType};base64,${x.data}`; await i.decode(); return [i.width, i.height]; };
       const red = async (x, w, h) => { const i = new Image(); i.src = `data:${x.mediaType};base64,${x.data}`; await i.decode(); const c = Object.assign(document.createElement('canvas'), { width: i.width, height: i.height }), g = c.getContext('2d'); g.drawImage(i, 0, 0);
         return [0, 1, 2].map((k) => { const d = g.getImageData(k * 512, 24, 512, 512).data; let sum = 0, n = 0; for (let p = 0; p < d.length; p += 4) if (d[p] > 200 && d[p + 1] < 80) { sum += (p / 4) % 512; n++; } return n ? sum / n : -1; }); };
       const xs = await red(made.refs[1]);
-      return { over, names: made.refs.map((x) => x.name), sizes: await Promise.all(made.refs.map(size)), moves: xs[0] >= 0 && xs[0] < xs[1] && xs[1] < xs[2], text: made.refs[1].text, says: $('refSays').textContent.split('\n').length, tags: $('refChips').querySelectorAll('b').length, off: document.body.classList.contains('ref-over') }; });
-    await page.evaluate(() => { $('makeRequest').value = '손 흔들기 @이미지9'; $('btnMakeAgain').click(); });
-    out.gone = await page.evaluate(() => [$('makeState').textContent, making]);
+      return { over, names: made.refs.map((x) => x.name), sizes: await Promise.all(made.refs.map(size)), moves: xs[0] >= 0 && xs[0] < xs[1] && xs[1] < xs[2], text: made.refs[1].text, says: $('refSays').textContent.split('\n').length, tags: $('refChips').querySelectorAll('b').length, off: document.body.classList.contains('ref-over'),
+      box: $('makeRequest').value, blue: [...$('makeRequestShow').querySelectorAll('.mention')].map((e) => [e.textContent, getComputedStyle(e).color === getComputedStyle($('btnMake')).backgroundColor]),
+      shown: $('makeRequestShow').textContent.trim() === $('makeRequest').value.trim(), clear: getComputedStyle($('makeRequest')).color }; });
+    // (dropped on an empty box: the mention first; the box written in again shows it)
+    out.dropEmpty = await page.evaluate(async () => { const t = $('makeRequest'), was = t.value; t.value = ''; const dt = new DataTransfer();
+      dt.items.add(new File(['{"v":"5","w":10,"h":10,"ip":0,"op":10,"fr":10,"layers":[]}'], '빈 장면.json', { type: 'application/json' }));
+      made.refs.splice(3); const said = $('refSays').textContent; document.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+      await new Promise((ok) => { const w = () => (!attaching && made.refs.length > 3 ? ok() : setTimeout(w, 50)); w(); }); await new Promise((ok) => setTimeout(ok, 50)); $('refSays').textContent = said;
+      const got = [t.value, $('makeRequestShow').querySelectorAll('.mention').length]; made.refs.splice(3); t.value = was; return got; });
+    // (the 파일 button and a paste mention theirs the same way)
+    out.pickPaste = await page.evaluate(async () => { const t = $('makeRequest'), was = t.value, said = $('refSays').textContent, done = () => new Promise((ok) => { const w = () => (!attaching ? ok() : setTimeout(w, 50)); setTimeout(w, 50); });
+      const file = (n) => { const dt = new DataTransfer(); dt.items.add(new File(['{"v":"5","w":10,"h":10,"ip":0,"op":10,"fr":10,"layers":[]}'], n, { type: 'application/json' })); return dt; };
+      made.refs.splice(3); t.value = ''; $('refFile').files = file('고른.json').files; $('refFile').dispatchEvent(new Event('change')); await done(); const picked = t.value;
+      made.refs.splice(3); t.value = '붙여'; t.dispatchEvent(new ClipboardEvent('paste', { clipboardData: file('붙인.json'), bubbles: true, cancelable: true })); await done(); const pasted = t.value;
+      made.refs.splice(3); t.value = was; $('refSays').textContent = said; return [picked, pasted]; });
+    await page.evaluate(() => { $('makeRequest').value = '손 흔들기 @이미지9'; $('btnMake').click(); });
+    out.gone = await page.evaluate(() => [$('makeState').textContent, !!going]);
     await page.evaluate(() => { const t = $('makeRequest'); t.value = '이렇게'; t.setSelectionRange(3, 3); $('refChips').querySelector('button').click();
-      const real = window.fetch; window.fetch = async (u, o) => { if (/create/.test(u)) await new Promise((ok) => setTimeout(ok, 700)); return real(u, o); }; window.made0 = made.versions.length; $('btnMakeAgain').click(); });
-    out.going = await page.evaluate(() => [$('makeRequest').value, !!$('makeProgress').offsetHeight, $('makeDoing').textContent, /초$/.test($('makeSecs').textContent), $('makeHistory').querySelector('.now')?.textContent]);
-    out.goingList = await page.evaluate(() => { $('btnMakeBack').click(); return [!!$('maker').offsetHeight, !!$('makeProgress').offsetHeight]; });
+      const real = window.fetch; window.fetch = async (u, o) => { if (/create/.test(u)) await new Promise((ok) => setTimeout(ok, 700)); return real(u, o); }; window.made0 = made.versions.length; $('btnMake').click(); });
+    out.going = await page.evaluate(() => [$('makeRequest').value, document.querySelector('#makeThread .ver-card.pending b')?.textContent, /초$/.test(document.querySelector('#makeThread .going-secs').textContent),
+      $('makeHistory').querySelector('.ver.pending span')?.textContent, $('btnStop').hidden, $('btnMake').hidden, $('btnPlan').disabled, /시안 1 만드는 중 · \d+초/.test($('makeState').textContent)]);
+    out.goingList = await page.evaluate(() => { $('btnMakeBack').click(); $('btnWorks').click(); const row = document.querySelector('#worksList .work');
+      const got = [!!$('maker').offsetHeight, !!$('btnWorks').querySelector('.spin'), row.querySelector('.ws').textContent.includes('시안 1 만드는 중'), row.querySelector('.trash').disabled];
+      document.body.click(); return [...got, $('worksList').hidden]; });
     await said('시안이 완성');
     await page.reload();
-    await page.waitForFunction(() => $('btnDraftOpen').offsetHeight, { timeout: 30000 });
+    await page.waitForFunction(() => works.length && $('btnWorks').offsetHeight, { timeout: 30000 });
     // (a second from the first, then one more from the first again: each says which it goes on from, the way to the one picked marked)
-    for (let i = 0; i < 2; i++) { await page.evaluate(() => { if (!makerOpen()) $('btnDraftOpen').click(); made.at = 0; showMade(); $('makeState').textContent = ''; $('makeRequest').value = '덜'; $('btnMakeAgain').click(); }); await said('시안을 재생'); }
-    out.linked = await page.evaluate(() => ({ done: !$('makeProgress').offsetHeight, about: made.versions[0].motion.about, refs: made.refs.length, from: $('makeFrom').textContent,
-      rows: [...document.querySelectorAll('#makeHistory .was')].map((b) => [b.querySelector('.from')?.textContent || '', b.classList.contains('linked'), b.classList.contains('way')]) }));
+    for (let i = 0; i < 2; i++) { await page.evaluate(() => { if (!makerOpen()) { $('btnWorks').click(); document.querySelector('#worksList .work').click(); } made.at = 0; showMade(); $('makeState').textContent = ''; $('makeRequest').value = '덜'; $('btnMake').click(); }); await said('시안을 재생'); }
+    out.linked = await page.evaluate(() => ({ done: !document.querySelector('.ver-card.pending'), about: made.versions[0].motion.about, refs: made.refs.length, from: $('makeFrom').textContent,
+      thread: document.querySelectorAll('#makeThread .ask').length, bends: [$('makeHistory').querySelectorAll('.ln.cv').length, $('makeHistory').querySelectorAll('.ln.cv.way').length],
+      rows: [...document.querySelectorAll('#makeHistory .trow')].map((r) => [r.querySelector('.ver span').textContent, r.style.paddingLeft, r.querySelector('.dot').classList.contains('way')]) }));
     // a link: what the studio says is there, attached; one it cannot read said
     out.link = await page.evaluate(async () => { const real = window.fetch; window.fetch = async (u, o) => (/link/.test(u) ? new Response(JSON.stringify({ kind: 'page', title: '<i>걷기</i>', text: '느리게' })) : real(u, o));
       $('refUrl').value = 'https://example.com/a'; await $('btnRefUrl').onclick(); window.fetch = real; const x = made.refs.at(-1), got = [x.name, x.title, x.text, $('refUrl').value, $('refChips').querySelectorAll('i').length];
       $('refUrl').value = 'http://127.0.0.1/a'; await $('btnRefUrl').onclick(); return [...got, $('refSays').textContent, $('refUrl').value]; });
+    // 중지: let go at once, the work as it was before it (the words back in the box), the answer thrown away when it comes
+    await page.evaluate(() => { $('makeState').textContent = ''; window.n0 = made.versions.length; const real = window.fetch;
+      window.fetch = async (u, o) => { if (/create/.test(u)) await new Promise((ok) => setTimeout(ok, 1200)); return real(u, o); };
+      $('makeRequest').value = '더 크게'; $('btnMake').click(); $('btnStop').click(); });
+    out.stopped = await page.evaluate(() => [!!document.querySelector('.ver-card.pending'), $('makeRequest').value, document.querySelector('.stopped-note')?.textContent, $('btnStop').hidden, $('btnMake').disabled, !!going]);
+    await new Promise((ok) => setTimeout(ok, 2500));
+    out.stoppedLater = await page.evaluate(() => [made.versions.length - n0, !!document.querySelector('.ver-card.pending')]);
+    // 삭제: one others go on from stays as its words; it goes with the last of them
+    out.deleted = await page.evaluate(() => { const asked = []; window.confirm = (s) => { asked.push(s); return true; }; const del = (n) => [...$('makeHistory').querySelectorAll('.del')].find((b) => b.getAttribute('aria-label') === `시안 ${n} 삭제`).click();
+      del(1); const first = [$('makeHistory').querySelectorAll('.trow').length, $('makeHistory').querySelectorAll('.ver.gone').length, !$('makeHistory').querySelector('[aria-label="시안 1 삭제"]')];
+      del(2); del(3); return [first, $('makeHistory').querySelectorAll('.trow').length, asked, works.length]; });
+    // 작업 내역: a work thrown away with its red bin, asked first
+    out.binWork = await page.evaluate(() => { const asked = []; window.confirm = (s) => { asked.push(s); return true; }; $('btnMakeBack').click(); $('btnWorks').click();
+      const rows = $('worksList').querySelectorAll('.work').length; document.querySelector('#worksList .trash').click();
+      return [rows, asked[0], works.length, Object.keys(localStorage).filter((k) => k.startsWith('pose-rig-lab.motion-work.')).length, $('btnWorks').textContent]; });
+    // the one work kept before there were many: a work of its own once the page is opened
+    await page.evaluate(() => localStorage.setItem(OLD_DRAFT_KEY, JSON.stringify({ label: '', request: '옛 요청', refs: [], at: 0, versions: [{ motion: { label: '옛 모션', about: '', cannot: '', frames: 60, face: '', over: '', tracks: { head: [[0, 0], [30, 5], [60, 0]] } }, fixes: [], request: '옛 요청' }] })));
+    await page.reload();
+    await page.waitForFunction(() => works.length, { timeout: 30000 });
+    out.old = await page.evaluate(() => [works.length, works[0].title, works[0].drafts, localStorage.getItem(OLD_DRAFT_KEY)]);
+    // (review) a 연출안 going on from a version thrown away keeps it as its words: the version made from it numbered anew, the record and the tree whole
+    await page.evaluate(() => { $('btnWorks').click(); document.querySelector('#worksList .work').click(); window.confirm = () => true; $('makeState').textContent = ''; $('makeRequest').value = '크게'; $('btnPlan').click(); });
+    await said('연출안을 확인');
+    await page.evaluate(() => { document.querySelector('#makeHistory [aria-label="시안 1 삭제"]').click(); $('makeState').textContent = ''; $('planCard').querySelector('[data-do="make"]').click(); });
+    await said('시안을 재생');
+    out.cardFrom = await page.evaluate(() => [made.versions.map((v) => [v.n, v.from, !!v.gone]), document.querySelectorAll('#makeThread .ask').length, $('makeHistory').querySelectorAll('.trow').length]);
+    // (review) a failure while another work is open: said there, and on the record of its own work when it is opened again
+    await page.evaluate(() => { const real = window.fetch; window.fetch = async (u, o) => { if (/create/.test(u)) { await new Promise((ok) => setTimeout(ok, 600)); return new Response(JSON.stringify({ error: '시험 실패' }), { status: 500 }); } return real(u, o); };
+      window.failWork = made.id; $('makeRequest').value = '실패해'; $('btnMake').click(); $('btnMakeBack').click(); $('btnNewMotion').click(); });
+    await page.waitForFunction(() => !going, { timeout: 30000 });
+    out.failElsewhere = await page.evaluate(() => { const list = $('listSays').textContent; $('btnMakeBack').click(); $('btnWorks').click(); document.querySelector(`#worksList .work[data-id="${failWork}"]`).click();
+      return [/시험 실패/.test(list) || /시험 실패/.test($('makeState').textContent), document.querySelector('#makeThread .ver-card.failed')?.textContent.includes('시험 실패'), $('makeRequest').value]; });
+    // (review) the page opened anew while a 연출안 is being made: the card and the words back as they were before it
+    await page.evaluate(() => { $('makeState').textContent = ''; $('makeRequest').value = '다시'; $('btnPlan').click(); });
+    await said('연출안을 확인');
+    await page.evaluate(() => { const real = window.fetch; window.fetch = async (u, o) => { if (/create/.test(u)) await new Promise((ok) => setTimeout(ok, 5000)); return real(u, o); };
+      $('makeRequest').value = '남은 글'; $('planCard').querySelector('[data-do="make"]').click(); });
+    await page.reload();
+    await page.waitForFunction(() => works.length && $('btnWorks').offsetHeight, { timeout: 30000 });
+    await page.evaluate(() => { $('btnWorks').click(); document.querySelector(`#worksList .work[data-id="${localStorage.getItem('x') || works[0].id}"]`).click(); });
+    out.reloadedMaking = await page.evaluate(() => [!!$('planCard'), $('makeRequest').value]);
+    // 작업 내역 opened and closed again by its own button; its chevron the one of the page's select
+    out.worksToggle = await page.evaluate(() => { $('btnMakeBack').click(); const shown = () => getComputedStyle($('worksList')).display !== 'none';
+      const closed = shown(); $('btnWorks').click(); const open = shown(); $('btnWorks').click();
+      return [closed, open, shown(), getComputedStyle($('btnWorks')).backgroundImage.includes('dropdown.svg')]; });
     console.log(JSON.stringify(out));
   } finally { await browser.close(); }
 })().catch((e) => { console.error(e); process.exit(1); });

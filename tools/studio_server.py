@@ -119,6 +119,7 @@ API (JSON)
   POST /api/motion-v2/create  {"plan"?, "request", "previous"?: the motion on show, "base"?: the page's own motion changed} -> 202 a job (the AI's queue): its "result" is
                               {"motion", "fixes", "usage", "mode"}
                               ("refs"?: what the AI is to look at (motion_v2.clean_refs), of either)
+  POST /api/motion-v2/cancel  {"job"} -> {"state"}: a v2 make or plan stopped (중지): "stopped", or as it already ended; 400 for any other job
   POST /api/motion-v2/link    {"url"} -> what is at a link, to be attached: a picture, a Lottie or a page's words and picture (ref_link)
   POST /api/motion-v2/save    {"motion", "label", "request", "name"?: over that one} -> its record, kept in user_motions/v2/
   GET  /api/motion-v2/trash   [{"id", "label", "trashed"}]
@@ -1895,7 +1896,7 @@ MOTION_POSTS = ("/api/motion-ai/settings", "/api/motion-create", "/api/motion-cr
                 "/api/import/work", "/api/models/acting",
                 "/api/joint-rules", "/api/rig-test/parts/check", "/api/rig-test/build", "/api/rig-test/export", "/api/rig-test/export-data", "/api/rig-test/avatar",
                 "/api/motion-v2/create", "/api/motion-v2/plan", "/api/motion-v2/save", "/api/motion-v2/trash", "/api/motion-v2/link",
-                "/api/outfit-drafts", "/api/outfit-drafts/again", "/api/outfit-drafts/note", "/api/outfit-drafts/parts",
+                "/api/motion-v2/cancel", "/api/outfit-drafts", "/api/outfit-drafts/again", "/api/outfit-drafts/note", "/api/outfit-drafts/parts",
                 "/api/outfit-drafts/trash", "/api/outfit-drafts/confirm", "/api/outfit-drafts/adopt", "/api/memos", "/api/memos/done", "/api/memos/keep")
 CREATE_ACTIONS = ("create", "plan", "itemplan", "partcheck", "motionv2", "motionv2plan")  # the jobs that ask the AI: a queue of their own, one at a time
 CATALOG_POSTS = ("/api/catalogs/load", "/api/catalogs/refetch", "/api/catalogs/switch", "/api/catalogs/delete")
@@ -3703,6 +3704,8 @@ def run_motion_v2(job, progress):
     progress(0, 2, "Claude가 모션을 만드는 중")
     try:
         got = motion_v2.ask(inputs["request"], inputs["previous"], inputs["base"], inputs["plan"], inputs["refs"])
+    except motion_ai.Stopped:
+        raise
     except motion_ai.MotionAIError as e:
         raise JobFailed(f"Claude에게 모션을 받지 못했습니다: {e}") from None
     job["usage"] = got["usage"]
@@ -3723,6 +3726,8 @@ def run_motion_v2_plan(job, progress):
     progress(0, 1, "Claude가 연출안을 쓰는 중")
     try:
         got = motion_v2.ask_plan(**inputs)
+    except motion_ai.Stopped:
+        raise
     except motion_ai.MotionAIError as e:
         raise JobFailed(f"Claude에게 연출안을 받지 못했습니다: {e}") from None
     except ValueError as e:
@@ -3746,6 +3751,30 @@ def link_motion_v2(body):
 def trash_motion_v2(body):
     """POST /api/motion-v2/trash -> motion_v2.trash."""
     return motion_v2.trash(body)
+
+
+STOPPABLE = ("motionv2", "motionv2plan")  # the AI jobs the maker can stop (중지)
+job_stops = {}                            # job id -> threading.Event: set, its ask stops (motion_ai.stopper)
+
+
+def cancel_motion_v2(body):
+    """POST /api/motion-v2/cancel {"job"} -> {"state"}: a v2 make or plan stopped. One still queued never runs; one
+    running is stopped (claude -p killed, the API's stream closed) and waited for a moment, so the AI's queue takes the
+    next at once. One already ended is left as it is. ValueError (400) for no such job or one of another kind."""
+    job_id = body.get("job") if isinstance(body, dict) else None
+    job = jobs.get(job_id) if isinstance(job_id, str) else None
+    if not job or job["action"] not in STOPPABLE:
+        raise ValueError("멈출 작업이 없습니다")
+    with lock:
+        if job["state"] == "queued":
+            job.update(state="stopped", finished=time.time(), message="멈춤")
+            create_inputs.pop(job_id, None)
+        stop = job_stops.setdefault(job_id, threading.Event())
+    stop.set()
+    deadline = time.time() + 5
+    while job["state"] == "running" and time.time() < deadline:
+        time.sleep(0.05)
+    return {"state": job["state"]}
 
 
 def run_item_plan(job, progress):
@@ -5161,6 +5190,9 @@ def worker(source=None):
         if not job:
             create_inputs.pop(job_id, None)  # (dropped from the list before it ran)
             continue
+        if job["state"] == "stopped":  # (stopped while it waited: cancel_motion_v2)
+            job_stops.pop(job_id, None)
+            continue
         job.update(state="running", started=time.time(), message="시작")
         action = {"delete": "삭제", "create": "모션 만들기", "plan": "모션 연출안",
                   "itemplan": "아이템 연출안", "partcheck": "조각 검사", "motionv2": "v2 모션 만들기", "motionv2plan": "v2 모션 연출안", "catalog": "카탈로그 불러오기",
@@ -5189,12 +5221,14 @@ def worker(source=None):
                 print(f"[job {job_id}] 시안 점검 완료 ({time.time() - job['started']:.1f}s)", flush=True)
                 continue
             if job["action"] == "motionv2":
-                job["result"] = run_motion_v2(job, progress)
+                with motion_ai.stopper(job_stops.setdefault(job_id, threading.Event())):
+                    job["result"] = run_motion_v2(job, progress)
                 job.update(state="done", finished=time.time(), message="시안 완료")
                 print(f"[job {job_id}] v2 모션 만들기 완료 ({time.time() - job['started']:.1f}s)", flush=True)
                 continue
             if job["action"] == "motionv2plan":
-                job["result"] = run_motion_v2_plan(job, progress)
+                with motion_ai.stopper(job_stops.setdefault(job_id, threading.Event())):
+                    job["result"] = run_motion_v2_plan(job, progress)
                 job.update(state="done", finished=time.time(), message="연출안 완료")
                 print(f"[job {job_id}] v2 모션 연출안 완료 ({time.time() - job['started']:.1f}s)", flush=True)
                 continue
@@ -5256,6 +5290,9 @@ def worker(source=None):
                        message="완료" if not failures else f"완료 (실패 {len(failures)}개)")
             print(f"[job {job_id}] 완료: 실패 {len(failures)}개 "
                   f"({time.time() - job['started']:.1f}s)", flush=True)
+        except motion_ai.Stopped:  # (중지: cancel_motion_v2)
+            job.update(state="stopped", finished=time.time(), message="멈춤")
+            print(f"[job {job_id}] 멈춤", flush=True)
         except JobFailed as e:  # (a reason the page shows as it is: no traceback)
             job.update(state="failed", finished=time.time(), message=f"실패: {e}")
             job["log"].append(str(e))
@@ -5266,6 +5303,7 @@ def worker(source=None):
             print(f"[job {job_id}] 실패: {e}", flush=True)
             traceback.print_exc()
         finally:  # how long it waited behind other jobs, how long it ran, and (a generation) its steps
+            job_stops.pop(job_id, None)
             ran = job.get("finished", time.time()) - job["started"]
             timing(f"job:{job['action']}", ran * 1000, label=job["label"], state=job["state"],
                    waited=round(job["started"] - job["created"], 2), items=len(job["items"]),
@@ -6172,7 +6210,7 @@ class Handler(SimpleHTTPRequestHandler):
                        "/api/outfit-drafts/confirm": outfit_drafts.confirm,
                        "/api/memos": memos.save, "/api/memos/done": memos.set_done, "/api/memos/keep": memos.keep,
                        "/api/motion-v2/save": save_motion_v2, "/api/motion-v2/trash": trash_motion_v2,
-                       "/api/motion-v2/link": link_motion_v2,
+                       "/api/motion-v2/link": link_motion_v2, "/api/motion-v2/cancel": cancel_motion_v2,
                        "/api/export/work": lambda body: export_work(only_memos=isinstance(body, dict) and body.get("only") == "memos"),
                        "/api/import/work/check": work_import_check, "/api/import/work": work_import_apply,
                        "/api/item-motion/item": item_motion_info, "/api/item-motion/preview": item_motion_preview,

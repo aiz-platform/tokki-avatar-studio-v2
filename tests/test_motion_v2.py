@@ -89,12 +89,14 @@ def test_the_page_makes_plays_and_saves_one(server):  # noqa: F811
     assert done.returncode == 0, done.stderr
     got = json.loads(done.stdout)
     assert got["errors"] == [], got
-    assert got["draft"] == {"playing": "draft", "group": False, "face": "smile", "kept": True, "again": True,
-                            "history": [["시안 1 · 손 흔들어 줘", "false"], ["시안 2 · 덜↳ 시안 1에서 이어서", "true"]]}, got
+    assert got["draft"] == {"playing": "draft", "group": False, "face": "smile", "kept": True, "again": True, "box": "",  # (the box emptied once it is made)
+                            "history": [["시안 1 · 손 흔들어 줘", "false", "18px"], ["시안 2 · 덜", "true", "34px"]],  # (the second under the first it goes on from)
+                            "thread": ["손 흔들어 줘", "↳ 시안 1에서 이어서덜"]}, got
     assert got["screen"] == [[False, True], [True, False], "새 모션 만들기", True], got
-    assert got["first"] == [140, False, "만들던 시안 이어서 하기 (새 모션)"], got
-    assert got["reloaded"]["about"] and got["reloaded"]["playing"] == "draft", got  # (not lost with the page: it was paid for)
-    assert got["saved"]["first"] == "<b>인사</b>" and got["saved"]["group"] == "내가 만든 모션" and not got["saved"]["kept"], got
+    assert got["emptyGap"][0] < 30 and got["emptyGap"][1:] == [0, [0, True, True, 4, True]], got["emptyGap"]  # (nothing yet: the box right under the title, no hint; 「아직 시안이 없습니다」 after a small dot of its words' colour where the labels begin, in line with it)
+    assert got["first"] == [140, 1, False, "작업 내역 1"], got  # (the record: the way to the one picked only)
+    assert got["reloaded"]["about"] and got["reloaded"]["playing"] == "draft" and got["reloaded"]["list"], got  # (not lost with the page: it was paid for)
+    assert got["saved"]["first"] == "<b>인사</b>" and got["saved"]["group"] == "내가 만든 모션" and got["saved"]["kept"] == 0, got  # (saved: gone from 작업 내역)
     assert got["saved"]["bold"] == 0 and got["saved"]["playing"].startswith("m2_"), got  # (the name shown as text)
     assert got["feet"] == [246, 258] and got["rest"] is True, got
     assert got["worn"] == [[k, True, True, 0, True] for k in ("squat", "jump_squat", "lunge", "disco", "dance_combo", "hi_step", "knee_dance")], got
@@ -105,21 +107,39 @@ def test_the_page_makes_plays_and_saves_one(server):  # noqa: F811
     assert got["laid"] == [9, True, True, True, True], got["laid"]
     assert got["ownBefore"] == {"title": "「축하 · 만세」 편집", "save": ["새 모션으로 저장", True, True], "picked": "auto_celebrate"}, got["ownBefore"]
     assert got["ownOrigin"] == ["auto_celebrate", True], got["ownOrigin"]
-    assert got["plan"] == {"items": [["흐름", False, ""], ["얼굴", False, ""], ["팔과 손", False, "핵심"]], "picked": "미소", "off": [True, False], "tags": 0}, got["plan"]
+    assert got["plan"] == {"items": [["흐름", False, ""], ["얼굴", False, ""], ["팔과 손", False, "핵심"]], "picked": "미소", "off": [True, False], "tags": 0,
+                           "read": False, "details": 0, "box": ""}, got["plan"]  # (short: no reading, the details folded)
+    assert got["planMore"] is True, got
     assert got["refined"]["items"][2] == ["팔과 손", False, "핵심,코멘트 반영"] and got["refined"]["picked"] == "윙크", got["refined"]
     assert got["arms"] == "더 높이: 반영했습니다" and got["keptPlan"]["items"][1] == ["얼굴", True, ""], got  # (kept over a reload: it was paid for)
-    assert got["planMade"] == ["draft", 1, True], got["planMade"]
-    assert got["base"] == ["「축하 · 만세」 편집", "<i>인사</i>", "auto_celebrate", True, "auto_celebrate"], got["base"]
+    assert got["planMade"] == ["draft", 1, False, True, True, True, True], got["planMade"]  # (the card gone into the version, folded in the record)
+    assert got["replan"] == [1, False], got["replan"]
+    assert got["base"] == ["「축하 · 만세」 편집", "<i>인사</i>", "auto_celebrate", False, "auto_celebrate", 1], got["base"]
     refs = got["refs"]
-    assert refs["over"] == [True, True] and not refs["off"] and refs["names"] == ["이미지1", "로티1", "이미지2"] and refs["says"] == 2 and refs["tags"] == 0, refs
+    assert refs["over"] == [True, True, True] and not refs["off"] and refs["names"] == ["이미지1", "로티1", "이미지2"] and refs["says"] == 2 and refs["tags"] == 0, refs
     assert refs["sizes"][:2] == [[1568, 784], [1536, 1072]] and refs["moves"] and refs["text"].startswith("1.0초 길이의 움직이는 그림, 순간 6개"), refs
+    assert refs["box"] == "<i>인사</i> @이미지1 @로티1 @이미지2 " and refs["shown"] and refs["clear"] == "rgba(0, 0, 0, 0)", refs  # (dropped: a space, then each mention)
+    assert [x[0] for x in refs["blue"]] == ["@이미지1", "@로티1", "@이미지2"] and all(x[1] is True for x in refs["blue"]), refs["blue"]
+    assert got["pickPaste"] == ["@로티2 ", "붙여 @로티2 "], got["pickPaste"]  # (picked into an empty box, pasted after words)
+    assert got["dropEmpty"][1] == 1 and got["dropEmpty"][0].startswith("@") and got["dropEmpty"][0].endswith(" "), got["dropEmpty"]  # (an empty box: the mention first)
     assert "@이미지9" in got["gone"][0] and got["gone"][1] is False, got["gone"]
-    assert got["going"] == ["이렇게 @이미지1 ", True, "시안 1 만드는 중", True, "시안 1 만드는 중… · 이렇게 @이미지1↳ 원본에서 이어서 · @이미지1 @로티1 @이미지2"], got["going"]
-    assert got["goingList"] == [False, True], got["goingList"]
-    linked = got["linked"]
-    assert linked["done"] and "@이미지1(그림), @로티1(그림), @이미지2(그림)" in linked["about"] and linked["refs"] == 3 and "시안 3에서 이어서" in linked["from"], linked
-    assert linked["rows"] == [["", False, True], ["↳ 원본에서 이어서 · @이미지1 @로티1 @이미지2", True, True], ["↳ 시안 1에서 이어서 · @이미지1 @로티1 @이미지2", True, False],
-                              ["↳ 시안 1에서 이어서 · @이미지1 @로티1 @이미지2", False, True]], linked["rows"]
+    assert got["going"] == ["", "시안 1 만드는 중", True, "시안 1 · 만드는 중…", False, True, True, True], got["going"]
+    assert got["goingList"] == [False, True, True, True, True], got["goingList"]
+    linked = got["linked"]  # (what was attached sent with the first and gone from the box)
+    assert linked["done"] and "@이미지1(그림), @로티1(그림), @이미지2(그림)" in linked["about"] and linked["refs"] == 0 and "시안 3에서 이어서" in linked["from"], linked
+    assert linked["rows"] == [["원본", "18px", True], ["시안 1 · 이렇게 @이미지1", "34px", True], ["시안 2 · 덜", "50px", False], ["시안 3 · 덜", "50px", True]], linked["rows"]
+    assert linked["thread"] == 2 and linked["bends"] == [3, 2], linked
+    assert got["stopped"] == [False, "더 크게", "만들기를 멈췄습니다. 요청과 연출안을 만들기 전 그대로 되돌렸습니다.", True, False, False], got["stopped"]
+    assert got["stoppedLater"] == [0, False], got["stoppedLater"]  # (the answer that came after thrown away)
+    first, left, asked, n = got["deleted"]
+    assert first == [4, 1, True] and left == 1 and n == 1, got["deleted"]  # (시안 1 stays as its words while 2 and 3 go on from it, and goes with them)
+    assert "이어서 만든 시안 2 · 시안 3은(는) 남고" in asked[0] and asked[1].endswith("되돌릴 수 없습니다."), asked
+    assert got["binWork"][0] == 1 and "작업을 삭제할까요?" in got["binWork"][1] and got["binWork"][2:] == [0, 0, "작업 내역"], got["binWork"]
+    assert got["old"] == [1, "옛 모션", 1, None], got["old"]
+    assert got["cardFrom"] == [[[1, None, True], [2, 1, False]], 2, 2], got["cardFrom"]
+    assert got["failElsewhere"] == [True, True, "실패해"], got["failElsewhere"]
+    assert got["reloadedMaking"] == [True, "남은 글"], got["reloadedMaking"]
+    assert got["worksToggle"] == [False, True, False, True], got["worksToggle"]
     assert got["link"][:5] == ["링크1", "<i>걷기</i>", "https://example.com/a · 느리게", "", 0] and "사내망" in got["link"][5] and got["link"][6], got["link"]
     assert got["ownSaved"] == ["auto_celebrate", "축하 · 만세 수정", ["elbowR", "head"], True, True, 2], got["ownSaved"]
     assert got["over"] == {"cards": 1, "trash": "휴지통 1", "less": True}, got
@@ -194,3 +214,31 @@ def test_the_walk_the_ai_is_shown_is_within_the_rig():
     tracks = {c: [(int(f), float(v)) for f, v in re.findall(r"\((\d+),([-\d.]+)\)", keys)] for c, keys in re.findall(r"(\w+) ((?:\([-\d.,]+\))+)", told)}
     got, fixes = motion_v2.clean_motion(raw(tracks, frames=84))
     assert fixes == [] and len(got["tracks"]) == 11 and min(v for _, v in got["tracks"]["kneeL"]) < -30  # (the back foot kicked up outward)
+
+
+def test_a_v2_job_is_stopped_and_the_queue_goes_on(server, monkeypatch):  # noqa: F811
+    import threading
+    import time
+    import motion_ai
+    asked = threading.Event()
+
+    def slow(request, previous, base=None):  # (an answer that waits till it is stopped, as claude -p would)
+        asked.set()
+        for _ in range(600):
+            if motion_ai.stopping():
+                raise motion_ai.Stopped("멈췄습니다")
+            time.sleep(0.05)
+        return motion_v2.fake_motion(request, previous, base)
+    monkeypatch.setattr(motion_v2, "fake_motion", slow)
+    job = server.post("/api/motion-v2/create", {"request": "천천히"}, expect=202)
+    assert asked.wait(30)
+    assert server.get(f"/api/jobs/{job['id']}")["state"] == "running"
+    assert server.post("/api/motion-v2/cancel", {"job": job["id"]})["state"] == "stopped"
+    assert server.get(f"/api/jobs/{job['id']}")["state"] == "stopped"
+    monkeypatch.undo()
+    nxt = server.post("/api/motion-v2/plan", {"request": "이제"}, expect=202)  # (the queue free at once: no 409)
+    assert server.wait(nxt["id"])["state"] == "done"
+    assert server.post("/api/motion-v2/cancel", {"job": nxt["id"]})["state"] == "done"  # (one already done: as it is)
+    v1 = server.post("/api/jobs", {"items": [["hair", "hair001"]], "motions": ["idle"], "action": "delete"}, expect=202)
+    for bad in ({"job": "0" * 12}, {"job": v1["id"]}, {"job": 3}, {}, []):
+        server.post("/api/motion-v2/cancel", bad, expect=400)

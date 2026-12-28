@@ -1412,3 +1412,32 @@ def test_a_bad_plan_request_is_refused_before_calling_and_not_quoted(monkeypatch
         with pytest.raises(motion_ai.MotionAIError, match="요청"):
             motion_ai.ask_plan(request, None, None)
     assert calls == []
+
+
+def test_claude_code_is_killed_when_stopped(monkeypatch):
+    """A stop asked while claude -p answers (motion_ai.stopper): the process ended, Stopped raised."""
+    import time
+    killed = []
+
+    class Slow:
+        returncode = None
+
+        def __init__(self, *a, **k):
+            pass
+
+        def communicate(self, input=None, timeout=None):
+            if killed:
+                return "", ""
+            time.sleep(timeout or 0)
+            raise subprocess.TimeoutExpired("claude", timeout)
+
+        def kill(self):
+            killed.append(True)
+            self.returncode = -9
+    monkeypatch.setattr(local_settings, "claude_path", lambda: "/bin/echo")
+    monkeypatch.setattr(motion_ai.subprocess, "Popen", Slow)
+    stop = threading.Event()
+    threading.Timer(0.5, stop.set).start()
+    with motion_ai.stopper(stop), pytest.raises(motion_ai.Stopped):
+        motion_ai._ask_claude_code("system", [{"type": "text", "text": "hi"}], "claude-opus-5-5", "high")
+    assert killed

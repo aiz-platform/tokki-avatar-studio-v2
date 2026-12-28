@@ -27,6 +27,7 @@ MOTION_AI_MAX_TOKENS; Claude Code runs on the user's own plan, so its cost is sh
 asked within that many tokens: claude -p takes no such option).
 """
 import base64
+import contextlib
 import binascii
 import copy
 import functools
@@ -36,6 +37,8 @@ import re
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 from datetime import date, datetime
 from pathlib import Path
 
@@ -82,6 +85,57 @@ STYLE_TEXT = {"reuse": "use the marks, effects and gestures there are wherever t
 
 class MotionAIError(Exception):
     """Asking failed; the message is for the designer (Korean) and never carries the key."""
+
+
+class Stopped(MotionAIError):
+    """The designer stopped the ask (중지) while it ran: no answer, nothing more to say."""
+
+
+# ---- stopping an ask: the job's thread holds an event (stopper); the call ends when it is set (claude -p killed, the
+# API's stream closed). An ask with no stopper is the same as before (subprocess.run, the stream read to its end)
+_stop = threading.local()
+
+
+@contextlib.contextmanager
+def stopper(event):
+    """The asks on this thread stop (Stopped) once `event` is set."""
+    _stop.event = event
+    try:
+        yield
+    finally:
+        _stop.event = None
+
+
+def stopping():
+    """A stop asked of the ask running on this thread."""
+    event = getattr(_stop, "event", None)
+    return bool(event and event.is_set())
+
+
+def _run_claude(argv, exe, stdin, env):
+    """claude -p run to its end -> CompletedProcess; with a stopper (an ask that may be stopped) it is waited for a
+    little at a time, killed and Stopped once a stop is asked. MotionAIError when it takes over CLAUDE_TIMEOUT."""
+    kw = {"executable": exe, "text": True, "env": env, "cwd": tempfile.gettempdir(), "shell": False}
+    if getattr(_stop, "event", None) is None:
+        try:
+            return subprocess.run(argv, input=stdin, capture_output=True, timeout=CLAUDE_TIMEOUT, **kw)
+        except subprocess.TimeoutExpired:
+            raise MotionAIError("Claude Code의 답이 너무 늦어 멈췄습니다. 다시 해 주세요") from None
+    proc = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **kw)
+    deadline, given = time.monotonic() + CLAUDE_TIMEOUT, stdin
+    while True:
+        try:
+            out, err = proc.communicate(given, timeout=0.25)
+            return subprocess.CompletedProcess(argv, proc.returncode, out, err)
+        except subprocess.TimeoutExpired:
+            given = None  # (written already: the retry only reads)
+            late = time.monotonic() > deadline
+            if stopping() or late:
+                proc.kill()
+                proc.communicate()
+                if late:
+                    raise MotionAIError("Claude Code의 답이 너무 늦어 멈췄습니다. 다시 해 주세요") from None
+                raise Stopped("멈췄습니다") from None
 
 
 # ---- the usage record
@@ -1092,7 +1146,13 @@ def _ask_api(system, content, model, effort, schema=None, max_tokens=None):
                                           "schema": motion_edit.EDIT_SCHEMA if schema is None else schema},
                                "effort": effort},
                 betas=[FALLBACK_BETA], fallbacks="default") as stream:
+            if getattr(_stop, "event", None) is not None:  # (read as it comes, so a stop closes it: _run_claude)
+                for _ in stream:
+                    if stopping():
+                        raise Stopped("멈췄습니다")
             r = stream.get_final_message()
+    except Stopped:
+        raise
     except Exception as e:  # (the SDK's own errors, and what it lets through once the answer streams: _api_error)
         raise MotionAIError(_api_error(e, model)) from None
     u = r.usage
@@ -1175,10 +1235,7 @@ def _ask_claude_code(system, content, model, effort, schema=None):
     argv = claude_argv(system, model, effort, imaged, schema)
     env = _claude_env(exe)
     try:
-        done = subprocess.run(argv, executable=exe, input=stdin, capture_output=True, text=True, env=env,
-                              cwd=tempfile.gettempdir(), timeout=CLAUDE_TIMEOUT, shell=False)
-    except subprocess.TimeoutExpired:
-        raise MotionAIError("Claude Code의 답이 너무 늦어 멈췄습니다. 다시 해 주세요") from None
+        done = _run_claude(argv, exe, stdin, env)
     except OSError as e:
         raise MotionAIError(f"Claude Code를 실행하지 못했습니다 ({e.__class__.__name__})") from None
     result = None
