@@ -1,7 +1,7 @@
 # electron-builder: the .app of Avatar Studio. app/build.sh runs it (--mac dir --arm64) and then signs the app ad hoc
 # and makes the .dmg itself: electron-builder signs nothing (identity: null) and downloads nothing (electronDist).
-appId: com.avatarstudio.app
-productName: Avatar Studio
+appId: com.avatarstudio.app.v2
+productName: Avatar Studio v2
 electronVersion: 45.4.1
 electronDist: node_modules/electron/dist
 npmRebuild: false
@@ -31,6 +31,6 @@ mac:
   identity: null
   hardenedRuntime: false
   gatekeeperAssess: false
-  # the exports go to ~/Documents/Avatar Studio/Exports: macOS asks the user once, with this sentence
+  # the exports go to ~/Documents/Avatar Studio v2/Exports: macOS asks the user once, with this sentence
   extendInfo:
-    NSDocumentsFolderUsageDescription: "Avatar Studio가 Lottie · GIF와 작업 내보내기 파일을 문서 폴더의 Avatar Studio/Exports에 저장합니다."
+    NSDocumentsFolderUsageDescription: "Avatar Studio v2가 Lottie · GIF와 작업 내보내기 파일을 문서 폴더의 Avatar Studio v2/Exports에 저장합니다."

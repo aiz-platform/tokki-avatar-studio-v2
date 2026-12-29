@@ -3,7 +3,7 @@
 작성일: 2026-11-24. 설계: `docs/superpowers/specs/2026-11-24-studio-mac-app-design.md`. 코드: `app/`(Electron 창), `pipeline/app_paths.py`(쓰는 곳),
 `tools/studio_server.py`의 앱 모드(`AVATAR_APP=1`).
 
-Avatar Studio 앱은 저장소 · Python · 터미널 없이 스튜디오를 쓰게 하는 맥 앱이다. `.dmg` 하나를 설치하면 창 하나에 스튜디오 화면이 뜬다. Python과 패키지는
+Avatar Studio v2 앱은 저장소 · Python · 터미널 없이 스튜디오를 쓰게 하는 맥 앱이다. `.dmg` 하나를 설치하면 창 하나에 스튜디오 화면이 뜬다. Python과 패키지는
 앱 안에 들어 있다. 앱을 새 버전으로 바꿔도 작업은 앱 밖의 사용자 폴더에 남는다.
 
 - 1~10절: 디자이너용(설치와 사용)
@@ -19,8 +19,8 @@ Avatar Studio 앱은 저장소 · Python · 터미널 없이 스튜디오를 쓰
 
 ### 2. 설치
 
-1. `Avatar Studio-<버전>.dmg`를 연다.
-2. `Avatar Studio` 앱을 옆의 `Applications` 폴더로 끌어 넣는다.
+1. `Avatar Studio v2-<버전>.dmg`를 연다.
+2. `Avatar Studio v2` 앱을 옆의 `Applications` 폴더로 끌어 넣는다.
 3. 앱을 연다. 처음에는 3절처럼 맥이 막는다.
 
 ### 3. 처음 열 때 막히면
@@ -29,13 +29,13 @@ Avatar Studio 앱은 저장소 · Python · 터미널 없이 스튜디오를 쓰
 막는 창의 문구와 단추 이름은 macOS 버전마다 다르다. 아래 순서는 macOS 14 · 15에서 확인하지 않았다.
 
 1. 막는 창을 닫는다(「완료」).
-2. 「시스템 설정 → 개인정보 보호 및 보안」을 열고 아래로 내려가 「Avatar Studio」 항목의 「그래도 열기」를 누른다.
+2. 「시스템 설정 → 개인정보 보호 및 보안」을 열고 아래로 내려가 「Avatar Studio v2」 항목의 「그래도 열기」를 누른다.
 3. 암호나 Touch ID를 물으면 입력하고, 확인 창이 다시 뜨면 「열기」를 누른다.
 
 「그래도 열기」가 나타나지 않거나 앱이 「손상되었습니다」로 막히면 터미널에서 아래 명령을 실행하고 앱을 다시 연다.
 
 ```
-xattr -dr com.apple.quarantine "/Applications/Avatar Studio.app"
+xattr -dr com.apple.quarantine "/Applications/Avatar Studio v2.app"
 ```
 
 ### 4. 쓰는 법
@@ -46,13 +46,13 @@ xattr -dr com.apple.quarantine "/Applications/Avatar Studio.app"
 - 앱은 하나만 뜬다. 앱을 한 번 더 열면 열려 있는 창이 앞으로 온다.
 - **창을 닫으면 앱이 끝나고, 서버와 돌고 있던 작업(생성 · AI 요청)도 함께 멈춘다.** 작업이 끝난 뒤에 닫는다.
 - 카탈로그를 전환하면 서버가 스스로 다시 켜지고 화면이 새로 읽힌다. 창은 그대로다.
-- 「Lottie 내보내기」 · GIF는 `~/Documents/Avatar Studio/Exports/<날짜_NN>/`에 쓴다. 저장하면 「Lottie를 저장했습니다」 같은 알림 막대가 뜨고,
+- 「Lottie 내보내기」 · GIF는 `~/Documents/Avatar Studio v2/Exports/<날짜_NN>/`에 쓴다. 저장하면 「Lottie를 저장했습니다」 같은 알림 막대가 뜨고,
   그 막대(「클릭하면 Finder에서 엽니다」)를 누르면 Finder가 그 파일을 보여 준다.
 - 모든 아이템의 Lottie 내보내기(「출시」 메뉴, 형식 Lottie)도 앱에서 쓴다. 앱의 이 탭에는 「엔진 빌드」가 없다. 파이썬만 쓰고 Node나 Chrome이 필요 없어서 앱 모드에서 막지 않는다. 같은 내보내기 폴더에 `<날짜_NN>/lottie-release/`
   (모든 아이템의 파츠 Lottie · `release.json` · 보기 페이지)를 쓰고, 알림 막대는 `<날짜_NN>` 폴더를 연다. 몇 분 걸린다. 사용법과 한계는 `docs/lottie-release.md`다.
   앱을 빌드해 실제로 돌려 본 적은 없다(엔드포인트가 앱 모드에서 열려 있다는 시험만 있다).
-- 처음 내보낼 때(Lottie · GIF · 작업 내보내기) 맥이 Avatar Studio의 문서 폴더 접근을 묻는다. 허용한다. 허용하지 않았으면 내보내기가 「내보내기 폴더(…)에 쓸 수
-  없습니다」로 멈춘다. 그때는 「시스템 설정 → 개인정보 보호 및 보안 → 파일 및 폴더」에서 Avatar Studio의 「문서 폴더」를 켠다.
+- 처음 내보낼 때(Lottie · GIF · 작업 내보내기) 맥이 Avatar Studio v2의 문서 폴더 접근을 묻는다. 허용한다. 허용하지 않았으면 내보내기가 「내보내기 폴더(…)에 쓸 수
+  없습니다」로 멈춘다. 그때는 「시스템 설정 → 개인정보 보호 및 보안 → 파일 및 폴더」에서 Avatar Studio v2의 「문서 폴더」를 켠다.
 - 세트 파일 내보내기처럼 브라우저가 내려받던 것은 저장 창이 뜬다.
 - 바깥 주소의 링크는 기본 브라우저로 열린다. 앱 창에는 스튜디오만 보인다.
 - 서버가 예기치 않게 멈추거나 켠 지 60초가 지나도 답하지 않으면 창에 「스튜디오 서버가 멈췄습니다」, 로그 파일 위치, 「다시 시작」이 뜬다.
@@ -65,9 +65,9 @@ xattr -dr com.apple.quarantine "/Applications/Avatar Studio.app"
 
 | 무엇 | 위치 |
 |---|---|
-| 작업 전체(데이터 폴더) | `~/Library/Application Support/Avatar Studio/` |
-| 내보내기 | `~/Documents/Avatar Studio/Exports/` |
-| 로그 | `~/Library/Logs/Avatar Studio/server.log` |
+| 작업 전체(데이터 폴더) | `~/Library/Application Support/Avatar Studio v2/` |
+| 내보내기 | `~/Documents/Avatar Studio v2/Exports/` |
+| 로그 | `~/Library/Logs/Avatar Studio v2/server.log` |
 
 데이터 폴더 안:
 
@@ -82,26 +82,26 @@ xattr -dr com.apple.quarantine "/Applications/Avatar Studio.app"
 | `electron/` | 앱 창(Electron)이 스스로 쓰는 파일. 작업이 아니다 |
 
 내보내기 폴더에는 `<날짜_NN>/`(Lottie · GIF, 릴리즈는 그 안의 `lottie-release/`)과 `work-<날짜_NN>.zip`(8절)이 쌓인다. 로그는 10 MB를 넘으면 앱을 켤 때 `server.log.1`로 넘어가고
-새 `server.log`가 시작된다. 앱은 자기 묶음(`Avatar Studio.app`) 안에는 아무것도 쓰지 않는다.
+새 `server.log`가 시작된다. 앱은 자기 묶음(`Avatar Studio v2.app`) 안에는 아무것도 쓰지 않는다.
 
 ### 6. 새 버전 설치
 
 1. 앱을 끝낸다(창을 닫는다).
-2. 새 `.dmg`를 열고 `Avatar Studio`를 `Applications`로 끌어 넣어 기존 앱을 바꾼다.
+2. 새 `.dmg`를 열고 `Avatar Studio v2`를 `Applications`로 끌어 넣어 기존 앱을 바꾼다.
 3. 앱을 연다. 3절처럼 다시 막히면 같은 방법으로 연다.
 
-작업은 데이터 폴더에 있으므로 그대로 이어진다. 앱의 버전은 「Avatar Studio」 메뉴 → 「Avatar Studio 정보」에서 본다. 저장한 적 없는 설정(예:
+작업은 데이터 폴더에 있으므로 그대로 이어진다. 앱의 버전은 「Avatar Studio v2」 메뉴 → 「Avatar Studio v2 정보」에서 본다. 저장한 적 없는 설정(예:
 `catalog/motion_types.json`)은 새 버전이 가진 시작 설정을 따른다.
 
 ### 7. 앱과 작업 지우기
 
-- 앱만 지우기: `Applications`의 `Avatar Studio`를 휴지통으로 옮긴다. 작업은 남는다. 같은 버전이든 새 버전이든 다시 설치하면 이어진다.
+- 앱만 지우기: `Applications`의 `Avatar Studio v2`를 휴지통으로 옮긴다. 작업은 남는다. 같은 버전이든 새 버전이든 다시 설치하면 이어진다.
 - 작업까지 지우기: 앱을 끝내고 아래 세 폴더를 휴지통으로 옮긴다. 데이터 폴더에는 앱 창의 자체 파일(`electron/`)도 있어서 폴더 하나를 지우면 모두 지워진다.
-  - `~/Library/Application Support/Avatar Studio/`
-  - `~/Documents/Avatar Studio/`
-  - `~/Library/Logs/Avatar Studio/`
+  - `~/Library/Application Support/Avatar Studio v2/`
+  - `~/Documents/Avatar Studio v2/`
+  - `~/Library/Logs/Avatar Studio v2/`
 - **데이터 폴더를 지우면 불러온 카탈로그, 내가 만든 모션, 세트, 아이템 움직임 설정, 저장한 API 키가 모두 사라진다. 되돌릴 수 없다.** 지우기 전에 8절의 작업 내보내기로
-  zip을 만든다. 그 zip은 `~/Documents/Avatar Studio/` 안에 생기므로 위 폴더와 함께 지워진다. 지우기 전에 zip을 그 밖(예: 바탕화면)으로 옮기거나 개발자에게 보낸다.
+  zip을 만든다. 그 zip은 `~/Documents/Avatar Studio v2/` 안에 생기므로 위 폴더와 함께 지워진다. 지우기 전에 zip을 그 밖(예: 바탕화면)으로 옮기거나 개발자에게 보낸다.
   쓰던 API 키는 따로 적어 둔다(zip에는 키가 없다).
 
 ### 8. 작업 내보내기 · 불러오기
@@ -109,7 +109,7 @@ xattr -dr com.apple.quarantine "/Applications/Avatar Studio.app"
 이 맥의 설정과 내가 만든 것을 파일 하나에 모두 저장하고, 그 파일을 다른 맥이나 앱에서 한 번에 불러온다. 스튜디오와 맥 앱의 파일은 서로 통한다.
 상단 「설정」 옆의 「작업 ▾」 메뉴에 「작업 내보내기」, 「작업 불러오기…」, 「최근 내보낸 것」(최근 10개, 누르면 Finder에서 연다)이 있다.
 
-「작업 내보내기」를 누르면 묻지 않고 모두 담아 `~/Documents/Avatar Studio/Exports/work-<YYYY-MM-DD_NN>.zip`(저장소 스튜디오는 `output/`)을 만들고 Finder에서 보여 준다.
+「작업 내보내기」를 누르면 묻지 않고 모두 담아 `~/Documents/Avatar Studio v2/Exports/work-<YYYY-MM-DD_NN>.zip`(저장소 스튜디오는 `output/`)을 만들고 Finder에서 보여 준다.
 같은 날 다시 누르면 번호가 `_02`, `_03`으로 올라간다.
 
 담기는 것(있는 것만):
@@ -153,7 +153,7 @@ xattr -dr com.apple.quarantine "/Applications/Avatar Studio.app"
 
 ### 9. 앱에 없는 것
 
-- 연기 메뉴, 점검 탭의 「액팅」, v1 모션 탭의 `점검` 버튼(점검 탭의 「모션」으로 본다), 「출시」 메뉴의 「엔진 빌드」. 저장소 스튜디오(`./studio.sh`)에는 모두 있다(엔진 빌드는 `--engine-build`로 켰을 때).
+- 「출시」 메뉴의 「엔진 빌드」. 저장소 스튜디오(`./studio.sh`)에는 있다(`--engine-build`로 켰을 때).
 - 시안의 「반영」(저장소의 파일을 바꾼다). 「+ SVG 올리기」부터 점검, 고치기, 「확정」까지는 앱에도 있다: 점검할 그림을 앱이 직접 그려서(`app/page_script.js`) Node와 Chrome이 없어도 결과가 스튜디오와 같다. 확정한 SVG는 내려받아 어드민에 올리고, 고친 조각과 메모는 「메모 N개 내보내기」로 개발자에게 준다.
 - 카탈로그 옷의 조각을 저장한 뒤의 자동 점검과 「Claude 검사」(시안에는 둘 다 있다). 「의상 조정」 · 「조각 수정」 저장은 앱에도 있다. 저장한 뒤에는 「포즈 보기」에서 눈으로 확인한다.
 - 점검 탭의 「확인된 그림」은 기준 그림이 이 맥에만 저장된다(`check_base/`). 앱을 처음 쓰면 모든 옷이 「기준 없음」으로 나오고, 보고 「기준으로 저장」한 뒤부터 비교한다. 「문제 아님」으로 숨긴 것은 `catalog/check_ignores.json`에 담기고 작업 파일로 전해진다. 기준 그림은 전해지지 않는다.
@@ -163,19 +163,19 @@ xattr -dr com.apple.quarantine "/Applications/Avatar Studio.app"
 
 개발자에게 아래를 함께 보낸다.
 
-1. **앱 버전**: 메뉴 「Avatar Studio」 → 「Avatar Studio 정보」에 보이는 값(`<날짜>-<커밋 해시>` 형태, 예: `20261124-e1b6ec1`).
-2. **로그**: `~/Library/Logs/Avatar Studio/server.log`. 문제가 생긴 직후의 마지막 100줄 정도면 된다. 「스튜디오 서버가 멈췄습니다」 화면에도 이 경로가 적혀 있다. 로그에는 API 키가 들어가지 않는다.
+1. **앱 버전**: 메뉴 「Avatar Studio v2」 → 「Avatar Studio v2 정보」에 보이는 값(`<날짜>-<커밋 해시>` 형태, 예: `20261124-e1b6ec1`).
+2. **로그**: `~/Library/Logs/Avatar Studio v2/server.log`. 문제가 생긴 직후의 마지막 100줄 정도면 된다. 「스튜디오 서버가 멈췄습니다」 화면에도 이 경로가 적혀 있다. 로그에는 API 키가 들어가지 않는다.
 3. 무엇을 하다가 어떻게 됐는지(누른 탭 · 단추, 화면에 뜬 문구).
 
 앱이 아예 열리지 않으면 3절의 명령을 먼저 해 본다. 그래도 안 되면 앱 버전과 맥 버전(macOS 14 이상인지)을 알려 준다.
 
-## 파츠 버전별 앱
+## 예전 앱(「Avatar Studio」)에서 옮기기
 
-「Avatar Studio v1」과 「Avatar Studio v2」는 파츠 버전 하나만 쓰는 앱이다. 상단에 「파츠 ▾」가 없고, 다른 버전의 화면이 나오지 않는다.
+「Avatar Studio v2」는 예전 앱과 이름 · 폴더 · 번들 id가 달라 나란히 설치된다. 새로 설치한 앱은 비어 있다.
 
-- v1 앱에는 「포즈 보기」 · 「SVG 올리기」 · 「메모」가 없다(모두 v2 옷의 기능). v2 앱의 「출시」 메뉴에는 「아이템별 Lottie 내보내기」만 있다(`docs/item-lottie-v2.md`).
-- 세 앱(「Avatar Studio」, v1, v2)은 나란히 설치할 수 있다. 이 문서의 폴더 이름 `Avatar Studio`는 앱 이름을 따라 `Avatar Studio v1` · `Avatar Studio v2`가 된다.
-- 새로 설치한 앱은 비어 있다. 쓰던 작업은 예전 앱의 「작업 내보내기」로 저장하고 새 앱의 「작업 불러오기」로 넣는다. 카탈로그는 새 앱에서 다시 불러온다.
+1. 예전 앱의 「작업 내보내기」로 zip을 만든다.
+2. 새 앱에서 카탈로그를 불러온 뒤 「작업 불러오기」로 그 zip을 넣는다.
+3. 옮긴 것을 확인하고 예전 앱을 지운다. 파츠 v1의 모션은 새 앱에서 쓰지 않는다.
 
 ## 개발자용
 
@@ -183,7 +183,7 @@ xattr -dr com.apple.quarantine "/Applications/Avatar Studio.app"
 
 - `app/main.js` · `lib.js`가 창을 만들고 빈 포트에 서버(`tools/studio_server.py`)를 앱 안의 Python으로 띄운다. 창을 닫으면 서버의 프로세스 그룹을 통째로 끝낸다.
   동작과 파일은 `app/README.md`의 「동작」 · 「파일」에 있다.
-- 서버 환경은 `AVATAR_APP=1`, `AVATAR_DATA_DIR=~/Library/Application Support/Avatar Studio`, `AVATAR_OUTPUT_DIR=~/Documents/Avatar Studio/Exports`,
+- 서버 환경은 `AVATAR_APP=1`, `AVATAR_DATA_DIR=~/Library/Application Support/Avatar Studio v2`, `AVATAR_OUTPUT_DIR=~/Documents/Avatar Studio v2/Exports`,
   `PYTHONDONTWRITEBYTECODE=1`(`app/lib.js`의 `serverEnv`)이다. `AVATAR_DATA_DIR`와 `AVATAR_OUTPUT_DIR`는 앱이 직접 정해서, 앱을 연 환경에 같은 이름이 있어도
   앱의 값을 쓴다. 그 밖의 `AVATAR_*_DIR`(`AVATAR_CATALOGS_DIR`, `AVATAR_SETS_DIR` 등)는 환경에 있으면 그대로 서버에 넘어가 데이터 폴더보다 먼저 쓰인다.
 - 앱에는 `.env.local`을 환경에 넣어 주는 `./studio.sh`가 없다. 서버가 켜질 때 데이터 폴더의 `.env.local`에서 설정 화면의 값(`MOTION_AI`, `ANTHROPIC_API_KEY`,
@@ -202,10 +202,9 @@ Apple Silicon 맥에서 한다. 명령과 개발 실행(`npm start`)은 `app/REA
 
 ```
 (cd app && npm install)          # 처음 한 번
-./app/build.sh                   # → dist/Avatar Studio-<YYYYMMDD>-<git 짧은 해시>.dmg
-./app/build.sh --parts=v2        # 파츠 v2만 쓰는 앱 「Avatar Studio v2」 (v1도 같다)
+./app/build.sh                   # → dist/Avatar Studio v2-<YYYYMMDD>-<git 짧은 해시>.dmg
 ./app/build.sh --dirty           # 커밋하지 않은 변경이 있어도 빌드, 버전 끝에 -dirty
-./app/verify.sh "app/build/electron/mac-arm64/Avatar Studio.app"   # 만든 앱 확인 (build.sh가 마지막에 돌린다)
+./app/verify.sh "app/build/electron/mac-arm64/Avatar Studio v2.app"   # 만든 앱 확인 (build.sh가 마지막에 돌린다)
 (cd app && npm test)             # lib.js 시험 (node:test)
 ```
 

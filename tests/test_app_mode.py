@@ -18,7 +18,6 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import studio_server  # noqa: E402
 from studio_fixtures import server  # noqa: E402,F401  (the studio without the app mode, in this process)
-from studio_fixtures import run_server  # noqa: E402
 
 VERSION = "20261124-abc1234"
 REFUSAL = {"error": "앱에 없는 기능입니다"}
@@ -231,30 +230,3 @@ def test_the_checks_read_a_page_with_the_apps_own_outfit_values(tmp_path, monkey
     read = lambda var: json.JSONDecoder().raw_decode(text, text.index(f"const {var} = ") + len(f"const {var} = "))[0]  # noqa: E731
     assert read("TOP_FITS")["top/top001"] == {"length": "tuck"} and read("HIP_WIDTHS")["bottom/bottom001"] == "orig"
     assert read("PART_OVERRIDES") == studio_server.part_overrides()
-
-
-@pytest.mark.parametrize("parts, app, menus, top, memos", [
-    ("v1", "", ["아이템", "모션", "리깅", "연기", "검수", "출시"], [None, False], False),
-    ("v2", "", ["아이템", "모션", "리깅", "검수", "출시"], ["포즈 보기", True], True),
-    ("v2", "1", ["아이템", "모션", "리깅", "검수", "출시"], ["포즈 보기", True], True)])
-def test_a_studio_of_one_parts_system_shows_that_one_alone(tmp_path, parts, app, menus, top, memos):
-    """AVATAR_PARTS (./studio.sh --parts=, the app built with it): its name in the title, no pick, none of the other's
-    screens (v1: no 포즈 보기, SVG 올리기, 메모; v2: no 연기), whatever this browser had picked before."""
-    env = {"AVATAR_PARTS": parts, "AVATAR_APP": app, "AVATAR_DATA_DIR": str(tmp_path / "data"), "AVATAR_ENGINE_BUILD": ""}
-    for url in run_server(tmp_path / "rigged", env):
-        done = subprocess.run(["node", str(ROOT / "tests" / "viewer_parts.js"), url, "v1" if parts == "v2" else "v2"], capture_output=True, text=True, cwd=ROOT)
-        assert done.returncode == 0, done.stderr[-3000:]
-        out = json.loads(done.stdout)
-    assert out["errors"] == [] and out["title"] == out["head"] == f"Avatar Studio {parts}", out
-    assert out["pick"] is False and out["memos"] is memos and out["menus"] == menus and out["top"] == top, out
-    assert out["tabs"]["motion"] == ("motionv2" if parts == "v2" else "motion"), out
-    assert out["tabs"]["rig"] == ("rigtest" if parts == "v2" else "rig"), out
-    assert set(out["v1"]) == ({"undefined"} if parts == "v2" else {"function"}), out  # (v2 alone loads none of v1's screens)
-    assert out["item"] == ["itemedit", True], out
-    assert out["sent"] == [parts, "edit" if parts == "v2" else "acting"], out
-
-
-def test_a_parts_system_the_studio_has_not_is_refused():
-    done = subprocess.run([sys.executable, "tools/studio_server.py", "--port", "1"], cwd=ROOT, env={**os.environ, "AVATAR_PARTS": "v3"},
-                          capture_output=True, text=True, timeout=60)
-    assert done.returncode == 2 and "AVATAR_PARTS" in done.stderr, done.stderr

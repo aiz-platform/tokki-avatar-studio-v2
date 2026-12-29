@@ -85,7 +85,6 @@
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       closeSettings();
       toast(`설정을 저장했습니다 · ${AI_MODE_TEXT[aiSettings.mode] || aiSettings.mode}`);
-      if (mode === "create") renderCreateSend();
       if (mode === "itemedit") renderItemsAsk();  // (자동 추천, 연출안 받기)
     } catch (err) {
       noteBox("settings-fail", "저장하지 못했습니다: " + err.message + (key ? " (키는 다시 넣어 주세요)" : ""));

@@ -1,10 +1,7 @@
 #!/usr/bin/env bash
-# Builds the Mac app (Apple Silicon, macOS 14+): dist/Avatar Studio-<YYYYMMDD>-<git short hash>.dmg.
+# Builds the Mac app (Apple Silicon, macOS 14+): dist/Avatar Studio v2-<YYYYMMDD>-<git short hash>.dmg.
 #
-# usage: ./app/build.sh [--parts=v1|v2] [--dirty]
-#
-# --parts: the app of that parts system alone, "Avatar Studio v1" / "Avatar Studio v2": a name, an id and folders of its own, so it is
-# installed beside the others and shares no work with them. Without it "Avatar Studio", both picked in its header.
+# usage: ./app/build.sh [--dirty]
 #
 #   1. the working tree has no uncommitted change to a file git keeps (else it stops; --dirty builds it, "-dirty" in the
 #      version); files git does not keep never go in the app, so they do not count
@@ -24,12 +21,10 @@
 set -euo pipefail
 
 DIRTY=0
-PARTS=
 for arg in "$@"; do
   case "$arg" in
     --dirty) DIRTY=1 ;;
-    --parts=v1 | --parts=v2) PARTS="${arg#--parts=}" ;;
-    *) echo "usage: $0 [--parts=v1|v2] [--dirty]" >&2; exit 2 ;;
+    *) echo "usage: $0 [--dirty]" >&2; exit 2 ;;
   esac
 done
 
@@ -40,7 +35,7 @@ WORK="$APPDIR/build/package"
 PYDIR="$WORK/python"
 STUDIO="$WORK/studio"
 DIST="$REPO/dist"
-NAME="Avatar Studio${PARTS:+ $PARTS}"
+NAME="Avatar Studio v2"
 cd "$REPO"
 
 step() { echo; echo "== $*"; }
@@ -59,7 +54,7 @@ fi
 VERSION="$(date +%Y%m%d)-$(git rev-parse --short HEAD)"
 [ -n "$changed" ] && VERSION="$VERSION-dirty"
 echo "$NAME, version $VERSION"
-printf '{"version": "%s", "parts": "%s"}\n' "$VERSION" "$PARTS" >"$APPDIR/version.json"
+printf '{"version": "%s"}\n' "$VERSION" >"$APPDIR/version.json"
 
 # ---------------------------------------------------------------- 3. the Python
 step "Python (app/python.lock)"
@@ -153,10 +148,7 @@ find "$WORK" -name '*.pyc' -type f -delete
 step "electron-builder (arm64 .app)"
 OUT="$APPDIR/build/electron"
 rm -rf "$OUT"
-own=()  # (one parts system's: what tells it from the other apps, over electron-builder.yml's)
-[ -z "$PARTS" ] || own=("-c.productName=$NAME" "-c.appId=com.avatarstudio.app.$PARTS"
-  "-c.mac.extendInfo.NSDocumentsFolderUsageDescription=${NAME}가 Lottie · GIF와 작업 내보내기 파일을 문서 폴더의 $NAME/Exports에 저장합니다.")
-(cd "$APPDIR" && ./node_modules/.bin/electron-builder --mac dir --arm64 --config electron-builder.yml ${own[@]+"${own[@]}"} --publish never)
+(cd "$APPDIR" && ./node_modules/.bin/electron-builder --mac dir --arm64 --config electron-builder.yml --publish never)
 BUNDLE="$OUT/mac-arm64/$NAME.app"
 [ -d "$BUNDLE" ] || die "$BUNDLE가 없습니다"
 RES="$BUNDLE/Contents/Resources"

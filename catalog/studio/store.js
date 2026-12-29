@@ -1,6 +1,5 @@
 // Avatar Studio (what the tabs share: the server asked, the rigged store and an item's layers from it, the items that
-// move in the editor, the player under the preview). Neither parts system's own: a studio of
-// 파츠 v2 alone runs it without the v1 screens (boot.js V1_SCRIPTS).
+// move in the editor, the player under the preview).
 // One of the studio's scripts (catalog/viewer.html loads them in order): they share one scope, so what one
 // declares at its top level the others use.
 "use strict";
@@ -46,15 +45,6 @@
     manifest = await fetchJson("api/manifest");
     jsonCache.clear();
   }
-  function selectedItems(sel) {  // catalog_model.Catalog.selected_items
-    const out = [["base", "-"]];
-    for (const [key, slot] of Object.entries(slots)) {
-      if (slot.kind !== "asset" || key === "emoji") continue;
-      const id = selectedItemId(key, sel);
-      if (id && findItem(key, id)) out.push([key, id]);
-    }
-    return out;
-  }
   // accessories with a secondary motion (manifest "accessories": item -> kinds, from the studio server)
   const ACCESSORY_KINDS = { flap: "날개 파닥임", ear: "귀 까딱임", spin: "회전", flash: "번쩍임", flicker: "일렁임", swing: "흔들기", sparkle: "반짝이",
                            whirl: "돌리기", tap: "탁탁 치기", ripple: "물결",
@@ -73,7 +63,6 @@
   }
   // the store key of an item: a face's colorings share one rig (manifest "sharedRigs", catalog_rig.shared_rigs)
   const rigKey = (slot, item) => manifest?.sharedRigs?.[`${slot}/${item}`] || `${slot}/${item}`;
-  const itemReady = (slot, item) => new Set(manifest?.items?.[rigKey(slot, item)]?.ready || []);  // up-to-date motions
   const itemName = (slot, item) => (slot === "base" ? "기본 몸·얼굴" : `${slotLabel(slot)} · ${itemLabel(item)}`);
   function loadJson(path, stamp) {  // a store file; stamp: when it was made (so a remade file is fetched again)
     const key = `${path}?t=${encodeURIComponent(stamp || "")}`;
@@ -150,7 +139,6 @@
     return parts.length ? { v: "5.7.0", fr: tracks.fr, ip: 0, op: tracks.op, w, h, ddd: 0, nm: name,
                             assets: [], layers: [...parts.map((p) => p.layer), ...bones] } : null;
   }
-  const motionLabel = (name) => (manifest?.motions?.[name]?.label || [])[1] || name;
 
   // ---------------------------------------------------------------- the editor's moving items
   // An item that moves on its own (the 움직임 mark) plays in the editor's preview: its rigged layers
@@ -217,21 +205,18 @@
       await refreshManifest();
       noteBox("edit-fail", "");
     } catch (e) { noteBox("edit-fail", "미리보기 모션을 준비하지 못했습니다: " + e.message); return; }
-    if (mode !== "motion") renderPreview();
+    renderPreview();
   }
 
   // ---------------------------------------------------------------- the player under the preview
   const currentPlayer = () => ($("frame")._anims || [])[$("frame")._active || 0];
   $("btn-play").onclick = () => {
     const a = currentPlayer();
-    // (the 리깅 tab's held pose is the engine's canvas, nothing to play: ▶ plays the pose in and out, as 재생 does)
-    if (!a && mode === "rig") { rigSend("play"); return; }
     if (!a) return;
     rigPaused = !rigPaused;
     if (rigPaused) a.pause();
     else { if (a.currentFrame >= a.totalFrames - 1) a.goToAndPlay(0, true); else a.play(); }
     $("btn-play").textContent = rigPaused ? "▶" : "❚❚";
-    if (mode === "acting" && rigPaused && actingRunning) { actingStop(); renderActingNeed(); }  // paused here: 중지 too
   };
   $("scrub").oninput = () => {
     const a = currentPlayer();

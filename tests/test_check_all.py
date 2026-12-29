@@ -188,30 +188,21 @@ def test_the_full_check_never_makes_or_checks_a_motion_designers_made(tmp_path, 
 
 
 @pytest.mark.skipif(not CHROME.exists() or not shutil.which("node"), reason="needs Chrome and node")
-def test_the_check_tab_lists_dismisses_and_opens(runs, catalog, tmp_path):
-    """A run made beforehand: its issues listed as cards, one dismissed (to the ignores) and shown again, one opened
-    in the motion tab stopped at its frame."""
+def test_the_check_tab_lists_and_dismisses(runs, tmp_path):
+    """A run made beforehand: its issues listed as cards, one dismissed (to the ignores) and shown again."""
     from studio_fixtures import run_server
-    old = catalog_rig.RIGGED
-    catalog_rig.RIGGED = tmp_path / "rigged"
-    try:
-        _, failures = catalog_rig.generate(catalog.selected_items(SEL), ["idle", "wave"], catalog=catalog)
-        assert not failures
-        make_run("20260101-000000", [issue(20)])
-        make_run("20260102-000000", [issue(21), issue(40, "jump", sel={**SEL, "top": "top004"})])
-        env = {"AVATAR_CHECK_RUNS": str(check_all.RUNS), "AVATAR_CHECK_KEPT": str(check_all.KEPT),
-               "AVATAR_CHECK_IGNORES": str(check_all.IGNORES),
-               "AVATAR_CHECK_FIXED": str(check_all.FIXED), "AVATAR_CHECKLIST": str(check_all.CHECKLIST)}
-        for url in run_server(tmp_path / "rigged", env):
-            out = subprocess.run(["node", str(ROOT / "tests" / "viewer_check_tab.js"), url], check=True,
-                                 capture_output=True, text=True, cwd=ROOT, timeout=300).stdout
-            shown = json.loads(out)
-            break
-    finally:
-        catalog_rig.RIGGED = old
-    assert shown["errors"] == [] and shown["listed"] == 2 and shown["fresh"] == 1 and "모션" in shown["summary"]
+    make_run("20260101-000000", [outline("top/top003", "베이직", [81, 196])], groups=("outline",))
+    make_run("20260102-000000", [outline("top/top003", "베이직", [81, 196]), outline("top/top004", "팔짱", [81, 196])], groups=("outline",))
+    env = {"AVATAR_CHECK_RUNS": str(check_all.RUNS), "AVATAR_CHECK_KEPT": str(check_all.KEPT),
+           "AVATAR_CHECK_IGNORES": str(check_all.IGNORES),
+           "AVATAR_CHECK_FIXED": str(check_all.FIXED), "AVATAR_CHECKLIST": str(check_all.CHECKLIST)}
+    for url in run_server(tmp_path / "rigged", env):
+        out = subprocess.run(["node", str(ROOT / "tests" / "viewer_check_tab.js"), url], check=True,
+                             capture_output=True, text=True, cwd=ROOT, timeout=300).stdout
+        shown = json.loads(out)
+        break
+    assert shown["errors"] == [] and shown["listed"] == 2 and shown["fresh"] == 1 and "외곽선" in shown["summary"]
     assert shown["afterDismiss"] == 1 and shown["hidden"] == 1 and shown["back"] == 2
-    assert shown["frame"] == "21"  # the first issue opened: wave stopped at its frame
     # 부위 · 의상 (several at once): 상의 of both; top003 alone its one; top003 and top004 both; 전체 back
     assert shown["picks"]["parts"][:1] == ["전체"] and "상의 2" in shown["picks"]["parts"], shown["picks"]
     assert shown["picks"]["outfits"] == ["전체", "top003 1", "top004 1"], shown["picks"]  # (상의 picked: its outfits only)
@@ -355,9 +346,8 @@ def test_the_outline_check_runs_on_the_v2_outfits(runs):
 
 
 @pytest.mark.skipif(not CHROME.exists() or not shutil.which("node"), reason="needs Chrome and node")
-def test_the_check_tab_shows_the_checks_of_each_parts_system_and_the_outlines_poses(runs, tmp_path):
-    """The groups to check in a row for each parts system; an outline problem names its pose and the other poses
-    with it, and has no 열기 (no combination to open)."""
+def test_the_check_tab_shows_its_checks_and_the_outlines_poses(runs, tmp_path):
+    """The groups to check; an outline problem names its pose and the other poses with it."""
     from studio_fixtures import run_server
     make_run("20260101-000000", [outline("bottom/bottom001", "베이직", [80.5, 195.9]),
                                  outline("bottom/bottom001", "팔짱", [81.2, 196.4]),
@@ -372,15 +362,14 @@ def test_the_check_tab_shows_the_checks_of_each_parts_system_and_the_outlines_po
         shown = json.loads(out)
         break
     assert shown["errors"] == []
-    assert shown["rows"] == {"common": ["motions", "acting"], "v1": ["parts", "arm"], "v2": ["move", "outline", "combo", "same"]}
-    assert shown["only"] == {"v1": ["common", "v1"], "v2": ["v2"]}  # (the header's parts system's)
+    assert shown["groups"] == ["move", "outline", "combo", "same"]
     assert shown["menu"] == ["점검 항목 전체", "점검 항목 3개", "점검 항목 전체"], shown["menu"]
     # 확인된 그림: no 숨기기 on its card, 기준으로 저장 keeps the picture and closes it
     assert shown["base"] == {"dismiss": False, "all": True, "left": 0}, shown["base"]
     assert (check_all.BASE / "top-top018-대기.png").read_bytes() == b"now"
     assert shown["cards"] == 2 and "외곽선" in shown["summary"]
     assert "꺾임" in shown["tags"] and shown["where"] == "리깅 테스트 · 베이직 포즈"
-    assert "팔짱 포즈" in shown["also"] and not shown["open"]
+    assert "팔짱 포즈" in shown["also"]
 
 
 def test_a_type_stands_for_its_items_plain_and_patterned_apart(monkeypatch):

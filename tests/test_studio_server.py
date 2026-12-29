@@ -391,7 +391,7 @@ def test_an_export_the_mac_does_not_let_the_studio_write_says_where_to_allow_it(
     from PIL import Image
     out = tmp_path / "Avatar Studio" / "Exports"
     monkeypatch.setattr(studio_server, "OUTPUT_DIR", out)
-    said = f"내보내기 폴더({out})에 쓸 수 없습니다. 시스템 설정 → 개인정보 보호 및 보안 → 파일 및 폴더에서 Avatar Studio의 '문서 폴더'를 켜 주세요."
+    said = f"내보내기 폴더({out})에 쓸 수 없습니다. 시스템 설정 → 개인정보 보호 및 보안 → 파일 및 폴더에서 Avatar Studio v2의 '문서 폴더'를 켜 주세요."
     assert studio_server.export_denied() == said
     lottie = {"v": "5.7.0", "fr": 30, "ip": 0, "op": 60, "w": 545, "h": 763, "nm": "x", "assets": [],
               "layers": [{"ty": 3, "ind": 1, "ip": 0, "op": 60, "st": 0, "ks": {}}]}

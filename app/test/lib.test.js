@@ -46,8 +46,8 @@ test('serverEnv: the four variables, the Python settings and the version, the ba
   const env = lib.serverEnv('/Users/joel', base, '20261124-abc1234', ['/Applications/Avatar Studio.app/x']);
   assert.equal(env.AVATAR_PAGE_RUNNER, '["/Applications/Avatar Studio.app/x"]');
   assert.equal(env.AVATAR_APP, '1');
-  assert.equal(env.AVATAR_DATA_DIR, '/Users/joel/Library/Application Support/Avatar Studio');
-  assert.equal(env.AVATAR_OUTPUT_DIR, '/Users/joel/Documents/Avatar Studio/Exports');
+  assert.equal(env.AVATAR_DATA_DIR, '/Users/joel/Library/Application Support/Avatar Studio v2');
+  assert.equal(env.AVATAR_OUTPUT_DIR, '/Users/joel/Documents/Avatar Studio v2/Exports');
   assert.equal(env.PYTHONDONTWRITEBYTECODE, '1');
   assert.equal(env.PYTHONNOUSERSITE, '1');
   assert.equal(env.PYTHONUNBUFFERED, '1');
@@ -73,23 +73,14 @@ test('serverEnv: what would send the app\'s Python or Node tools elsewhere is no
 });
 
 test('dataDir: the app\'s data folder under the home', () => {
-  assert.equal(lib.dataDir('/Users/joel'), '/Users/joel/Library/Application Support/Avatar Studio');
+  assert.equal(lib.dataDir('/Users/joel'), '/Users/joel/Library/Application Support/Avatar Studio v2');
 });
 
 test('serverEnv: a home with spaces and Korean letters is used as it is', () => {
   const home = '/Users/김 조엘/내 폴더';
   const env = lib.serverEnv(home, {}, 'dev');
-  assert.equal(env.AVATAR_DATA_DIR, path.join(home, 'Library', 'Application Support', 'Avatar Studio'));
-  assert.equal(env.AVATAR_OUTPUT_DIR, path.join(home, 'Documents', 'Avatar Studio', 'Exports'));
-});
-
-test('serverEnv: an app of one parts system has a name and folders of its own, and tells the server which', () => {
-  assert.deepEqual([lib.appName(''), lib.appName('v1'), lib.appName('v2')], ['Avatar Studio', 'Avatar Studio v1', 'Avatar Studio v2']);
-  const env = lib.serverEnv('/h', { AVATAR_PARTS: 'v1' }, 'v', [], 'v2');
-  assert.equal(env.AVATAR_PARTS, 'v2');
-  assert.equal(env.AVATAR_DATA_DIR, '/h/Library/Application Support/Avatar Studio v2');
-  assert.equal(env.AVATAR_OUTPUT_DIR, '/h/Documents/Avatar Studio v2/Exports');
-  assert.equal('AVATAR_PARTS' in lib.serverEnv('/h', {}, 'v', [], ''), false);
+  assert.equal(env.AVATAR_DATA_DIR, path.join(home, 'Library', 'Application Support', 'Avatar Studio v2'));
+  assert.equal(env.AVATAR_OUTPUT_DIR, path.join(home, 'Documents', 'Avatar Studio v2', 'Exports'));
 });
 
 test('serverEnv: its own values win over the same names in the base', () => {
@@ -98,8 +89,8 @@ test('serverEnv: its own values win over the same names in the base', () => {
     PYTHONDONTWRITEBYTECODE: '', PYTHONNOUSERSITE: '0', PYTHONUNBUFFERED: '', APP_VERSION: 'old',
   }, 'new');
   assert.equal(env.AVATAR_APP, '1');
-  assert.equal(env.AVATAR_DATA_DIR, '/h/Library/Application Support/Avatar Studio');
-  assert.equal(env.AVATAR_OUTPUT_DIR, '/h/Documents/Avatar Studio/Exports');
+  assert.equal(env.AVATAR_DATA_DIR, '/h/Library/Application Support/Avatar Studio v2');
+  assert.equal(env.AVATAR_OUTPUT_DIR, '/h/Documents/Avatar Studio v2/Exports');
   assert.equal(env.PYTHONDONTWRITEBYTECODE, '1');
   assert.equal(env.PYTHONNOUSERSITE, '1');
   assert.equal(env.PYTHONUNBUFFERED, '1');

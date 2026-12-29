@@ -23,17 +23,17 @@ if (toRun) {
   return;
 }
 
-// version.json {"version": "<YYYYMMDD>-<git short hash>", "parts": "" | "v1" | "v2"}: written by the build
+// version.json {"version": "<YYYYMMDD>-<git short hash>"}: written by the build
 function builtAs() {
-  if (DEV) return { version: 'dev', parts: '' };  // (AVATAR_PARTS=v2 npm start: the environment's own goes to the server)
+  if (DEV) return 'dev';
   try {
-    const { version, parts } = JSON.parse(fs.readFileSync(path.join(__dirname, 'version.json'), 'utf8'));
-    return { version: typeof version === 'string' && version ? version : 'unknown', parts: ['v1', 'v2'].includes(parts) ? parts : '' };
+    const { version } = JSON.parse(fs.readFileSync(path.join(__dirname, 'version.json'), 'utf8'));
+    if (typeof version === 'string' && version) return version;
   } catch (e) { /* none: the build did not write it */ }
-  return { version: 'unknown', parts: '' };
+  return 'unknown';
 }
-const { version: VERSION, parts: PARTS } = builtAs();
-const NAME = lib.appName(PARTS);
+const VERSION = builtAs();
+const NAME = lib.APP_NAME;
 
 const READY_TIMEOUT_MS = 60000;
 const READY_POLL_MS = 200;
@@ -49,10 +49,10 @@ const PID_FILE = path.join(LOG_DIR, 'server.pid');  // the running server's pid:
 // Electron's own state (Chromium's caches, ...) in a folder of its own: by default it would be the data folder itself,
 // the designers' work, and deleting that folder now removes everything.
 app.setName(NAME);
-app.setPath('userData', DEV ? path.join(DEV_BUILD, 'dev-electron') : path.join(lib.dataDir(HOME, PARTS), 'electron'));
+app.setPath('userData', DEV ? path.join(DEV_BUILD, 'dev-electron') : path.join(lib.dataDir(HOME), 'electron'));
 
 function serverEnvironment() {
-  const env = lib.serverEnv(HOME, process.env, VERSION, DEV ? [process.execPath, __dirname] : [process.execPath], PARTS);
+  const env = lib.serverEnv(HOME, process.env, VERSION, DEV ? [process.execPath, __dirname] : [process.execPath]);
   if (DEV) {
     env.AVATAR_DATA_DIR = path.join(DEV_BUILD, 'dev-data');
     env.AVATAR_OUTPUT_DIR = path.join(DEV_BUILD, 'dev-exports');

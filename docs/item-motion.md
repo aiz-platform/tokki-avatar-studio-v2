@@ -178,7 +178,7 @@ revised}`, 선택지 하나 = `{id, label, about, on, move, said}`. `move`는 �
 - 시험: `tests/test_accessories.py`(움직임), `tests/test_item_plan.py`(연출안: 저장된 58개의 되돌림, 맞추기와 거절, 다듬기, AI에게 보내는 것),
   `tests/test_item_brief.py`(지시서), `tests/test_item_motion_server.py`(엔드포인트: 설정 파일은 시험의 사본에 쓰고 생성 작업은 기록만 한다; 아이템만
   프리뷰의 영역 · 자르기와 휴대폰 재생 검사, 버전의 기록 · 작업 묶기 · 다른 아이템과 섞이지 않음 · 50개 · Origin 403),
-  `tests/test_motion_create_page.py`(node `item-filter` · `item-delete` · `item-recommend` · `item-card` · `item-acts` · `item-ask` · `itemedit-open` · `itemedit-leave` · `itemedit-save` ·
+  `tests/test_item_page.py`(node `item-filter` · `item-delete` · `item-recommend` · `item-card` · `item-acts` · `item-ask` · `itemedit-open` · `itemedit-leave` · `itemedit-save` ·
   `itemedit-versions` · `itemedit-export` · `history-items`: 거르기와 배지, 삭제, 추천, 카드, 고르기 · 빼기 · 박스 고르기의 프리뷰, 저장 막기, 연출안 받기 · 다시 연출안
   생성하기 · 다시 다듬기, 편집 화면 열기 · 나가기 · 저장 뒤 카드, 이력, 내보내기, 작업 내역), `tests/test_viewer.py`(실제 Chrome `tests/viewer_items.js`:
   목록 → 「움직임」 → 편집 화면, 카드 조작, 나가기 확인).
@@ -254,7 +254,7 @@ revised}`, 선택지 하나 = `{id, label, about, on, move, said}`. `move`는 �
 
 ### 6.4 알려진 한계
 
-- 리깅 탭의 브라우저 엔진(`catalog/rig_engine.js`)은 헤어를 휘지 않는다(`docs/engine-app-guide.md` 6절).
+- 리깅 탭의 브라우저 엔진(`engine/fixtures/rig_engine.js`)은 헤어를 휘지 않는다(`docs/engine-app-guide.md` 6절).
 - 헤어는 몸 종류별 조각(`@suit` 등)이 없다. 통형 · 동물형 · 고양이 · 동물 옷 조합의 전용 모션 6개(wave · surprised · scared · angry · hop · celebrate)는
   머리의 위아래 움직임이 사람 모션과 최대 6~9.5px 다른데, 구운 헤어 조각은 사람 모션으로 계산한 늦음을 써서 출렁이는 때가 조금 어긋난다(실시간
   합성은 그 조합의 모션으로 계산한다). 어색하다는 말이 나오면 그때 종류별로 굽는다.

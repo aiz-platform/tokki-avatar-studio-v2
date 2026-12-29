@@ -1,8 +1,4 @@
 """pipeline/checks.py: what the studio's 점검 finds, and the studio's buttons for it."""
-import json
-import shutil
-import subprocess
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -11,7 +7,6 @@ import acting
 import catalog_rig
 import checks
 
-ROOT = Path(__file__).resolve().parent.parent
 H, W = 60, 60
 
 
@@ -79,31 +74,6 @@ def test_a_trembling_mouth_is_found_and_a_spoken_line_is_not():
 
 
 # ---------------------------------------------------------------- the studio's buttons
-CHROME = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
-SEL = {"faceexpression": "faceexpression001-01", "hair": "hair001", "top": "top003", "bottom": "bottom001"}
-
-
-@pytest.fixture(scope="module")
-def check_store(tmp_path_factory, catalog):
-    root = tmp_path_factory.mktemp("checks")
-    old = catalog_rig.RIGGED
-    catalog_rig.RIGGED = root / "rigged"
-    _, failures = catalog_rig.generate(catalog.selected_items(SEL), ["idle", "wave", "think", "talk"], catalog=catalog)
-    assert not failures
-    yield root
-    catalog_rig.RIGGED = old
-
-
-@pytest.mark.skipif(not CHROME.exists() or not shutil.which("node"), reason="needs Chrome and node")
-def test_the_acting_tab_checks_its_script(check_store):
-    """액팅 tab: 점검 acts the script and checks it (the 모션 tab has no 점검 of its own: the 점검 tab checks the motions)."""
-    from studio_fixtures import run_server
-    for url in run_server(check_store / "rigged"):
-        out = subprocess.run(["node", str(ROOT / "tests" / "viewer_checks.js"), url, json.dumps(SEL), "안녕! 반가워."],
-                             check=True, capture_output=True, text=True, cwd=ROOT, timeout=1200).stdout
-        shown = json.loads(out)
-        assert shown["acting"]["duration"] > 0 and "문제" in shown["acting"]["head"]
-        break
 
 
 def test_what_was_found_is_kept_for_the_same_animation(tmp_path, monkeypatch):

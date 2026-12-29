@@ -31,40 +31,13 @@ const openTab = require('./open_tab');
     await openTab(page, 'rig');
     await page.click('#menus button[data-menu="items"]');
     const again = await pressedTab();
-    // the 연기 tab: 대화 picked on top, the tab still pressed; another tab and back: 대화 again
     const shown = () => page.evaluate(() => ({
       panels: [...document.querySelectorAll('.panel')].filter((p) => !p.hidden).map((p) => p.id),
-      tab: document.querySelector('#modes button[aria-pressed="true"]').dataset.mode,
-      view: [...document.querySelectorAll('.panel:not([hidden]) .tab-view button[aria-pressed="true"]')].map((b) => b.dataset.view) }));
-    await openTab(page, 'acting');
-    const script = await shown();
-    await page.click('#panel-acting .tab-view button[data-view="chat"]');
-    await new Promise((r) => setTimeout(r, 400));
-    const talk = await shown();
-    await openTab(page, 'motion');
-    await openTab(page, 'acting');
-    await new Promise((r) => setTimeout(r, 400));
-    const back = await shown();
-    // 파츠 시스템 (the header): v1 at first; v2 shows the 리깅 tab's 리깅 테스트, says the motion tabs show v1 alone and
-    // shuts their makes; kept over a reload; v1 again opens them
-    const parts = () => page.evaluate(() => ({
-      pressed: [...document.querySelectorAll('#parts-list .parts-option[aria-checked="true"]')].map((b) => b.dataset.parts),
-      button: document.querySelector('#btn-parts-menu').textContent,
-      open: !document.querySelector('#parts-list').hidden,
-      plus: document.querySelector('#motion-cards .card.new-motion')?.classList.contains('blocked') ?? null }));
+      tab: document.querySelector('#modes button[aria-pressed="true"]').dataset.mode }));
+    // 리깅: the 리깅 테스트 in a frame, its preview's 크게 보기 480px
     await openTab(page, 'rig');
     await new Promise((r) => setTimeout(r, 400));
-    const v1 = { ...(await shown()), ...(await parts()) };
-    // the preview: 파츠 v1's column and the 리깅 테스트's the same size; 크게 보기 (its bottom right) 480px in both, kept
-    const box = (el) => { const r = el.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.width)]; };
-    const sizes = { v1: await page.$eval('#frame', box) };
-    await page.click('#btn-rig-zoom');
-    sizes.v1Zoom = await page.$eval('#frame', box);
-    await page.click('#btn-rig-zoom');
-    await page.click('#btn-parts-menu');
-    await page.click('#parts-list .parts-option[data-parts="v2"]');
-    await new Promise((r) => setTimeout(r, 400));
-    const v2 = { ...(await shown()), ...(await parts()) };
+    const tab = await shown();
     const frame = await page.$eval('#rigtest-frame', (f) => f.getAttribute('src'));
     await page.waitForFunction(() => document.querySelector('#rigtest-frame').contentDocument?.querySelector('#btnZoom'), { timeout: 30000 });
     const inFrame = (sel) => page.evaluate((sel) => {
@@ -72,14 +45,8 @@ const openTab = require('./open_tab');
       const r = f.contentDocument.querySelector(sel).getBoundingClientRect();
       return [Math.round(o.left + r.left), Math.round(r.width)];
     }, sel);
-    sizes.v2 = await inFrame('.lab-frame');
-    // the rounding: the box's, clipping what is in it, as 파츠 v1's .frame
-    const round = (el) => { const c = getComputedStyle(el); return [c.borderTopLeftRadius, c.overflow, c.borderTopWidth]; };
-    sizes.round = { v1: await page.$eval('#frame', round),
-                    v2: await page.evaluate((f) => { const c = getComputedStyle(document.querySelector('#rigtest-frame').contentDocument.querySelector('.lab-frame'));
-                                                     return [c.borderTopLeftRadius, c.overflow, c.borderTopWidth]; }) };
     await page.evaluate(() => document.querySelector('#rigtest-frame').contentDocument.querySelector('#btnZoom').click());
-    sizes.v2Zoom = await inFrame('.lab-frame');
+    const sizes = { zoom: await inFrame('.lab-frame') };
     await page.evaluate(() => document.querySelector('#rigtest-frame').contentDocument.querySelector('#btnZoom').click());
     // the studio told the page the outfit 편집 has on (rig-test:ready → rig-test:avatar)
     await page.waitForFunction(() => document.querySelector('#rigtest-frame').contentWindow.eval('editAvatar') !== null, { timeout: 30000 });
@@ -89,7 +56,7 @@ const openTab = require('./open_tab');
       return { play: !!d.querySelector('#btnPlay'), scrub: !!d.querySelector('#scrub'), bar: !!d.querySelector('#btnRigPlay') };
     });
     await openTab(page, 'motion');
-    // 모션 with v2: the v2 motions' cards, the rest motion playing on 편집's avatar, another picked, its export at hand
+    // 모션: the motions' cards, the rest motion playing on 편집's avatar, another picked, its export at hand
     const mf = await (await page.$('#motionv2-frame')).contentFrame();
     await mf.waitForFunction(() => document.querySelector('#motionBtns img')?.src && eval('editSelection') && eval('avatarAsk').get('idle')?.got, { timeout: 30000 });
     const first = await mf.evaluate(() => eval('playing'));
@@ -110,7 +77,7 @@ const openTab = require('./open_tab');
     await new Promise((r) => setTimeout(r, 200));
     motionV2.fitTaller = await fit();
     await page.setViewport(viewport);
-    // 헤어 · 악세사리 · 바디템 with v2: made and changed as with v1, nothing said of v1
+    // 헤어 · 악세사리 · 바디템: 「움직임」 opened
     const itemsV2 = {};
     await openTab(page, 'edit');
     for (const [slot, item, tab] of [['헤어', 'hair017', '헤어'], ['헤드웨어', 'headwear029', '악세사리'], ['백아이템', 'backitem004', '바디템']]) {
@@ -123,7 +90,7 @@ const openTab = require('./open_tab');
       itemsV2[slot] = await page.$eval('#btn-itemedit-delete', (b) => b.disabled);
       await page.click('#itemedit-back');
     }
-    // 모아보기 with v2: the 리깅 테스트's grid, the v2 outfits in its poses
+    // 모아보기: the 리깅 테스트's grid, the outfits in its poses
     await openTab(page, 'lab');
     await page.waitForFunction(() => document.querySelector('#lab-frame').contentDocument?.querySelectorAll('#gridRows .row').length > 0,
                                { timeout: 30000 });
@@ -154,17 +121,8 @@ const openTab = require('./open_tab');
     const addSet = { zoomOnScreen, note: await lab.$eval('#gridZoomSetNote', (e) => e.textContent),
                      set: await page.evaluate(() => { const s = sets.find((x) => x.name === '시험 조합');
                        return s && { top: s.selection.top, setup: s.selection.setup ?? null }; }) };
-    await page.reload({ waitUntil: 'networkidle0' });
-    await page.evaluate(() => window.studioSetsReady);
-    await openTab(page, 'rig');
-    await new Promise((r) => setTimeout(r, 400));
-    const reloaded = { ...(await shown()), ...(await parts()) };
-    await page.click('#btn-parts-menu');
-    await page.click('#parts-list .parts-option[data-parts="v1"]');
-    await new Promise((r) => setTimeout(r, 400));
-    const backV1 = { ...(await shown()), ...(await parts()) };
-    process.stdout.write(JSON.stringify({ modes, tabs, notes, menus, again, acting: { script, talk, back },
-                                          rig: { v1, v2, frame, sizes, motionV2, itemsV2, labV2, addSet, reloaded, backV1 }, errors }));
+    process.stdout.write(JSON.stringify({ modes, tabs, notes, menus, again,
+                                          rig: { tab, frame, sizes, motionV2, itemsV2, labV2, addSet }, errors }));
   } finally {
     await browser.close();
   }

@@ -178,7 +178,7 @@ def test_a_release_put_together_draws_what_the_page_draws(tmp_path):
 
 @pytest.mark.skipif(not CHROME.exists() or not shutil.which("node"), reason="needs Chrome and node")
 def test_the_release_tab_saves_it(tmp_path):
-    env = {"AVATAR_PARTS": "v2", "AVATAR_OUTPUT_DIR": str(tmp_path / "output"), "AVATAR_USER_MOTIONS_DIR": str(tmp_path / "motions"),
+    env = {"AVATAR_OUTPUT_DIR": str(tmp_path / "output"), "AVATAR_USER_MOTIONS_DIR": str(tmp_path / "motions"),
            "AVATAR_RELEASE_ITEMS": "top/top001,bottom/bottom001,shoes/shoes001"}
     for url in run_server(tmp_path / "rigged", env):
         ran = subprocess.run(["node", str(Path(__file__).with_name("viewer_item_lottie.js")), url, "st_wave"], capture_output=True, text=True)

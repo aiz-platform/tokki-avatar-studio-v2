@@ -1,9 +1,7 @@
-// The maker's lottieFrames in a real page: a tiny Lottie built here (a red rectangle crossing 30 frames, a triangle
-// beside it) drawn at three fractions of its length, and what came out printed: how many scenes, their media types,
+// A Lottie's scenes drawn (catalog/studio/lottie_scenes.js) in a real page: a tiny Lottie built here (a red rectangle crossing 30 frames, a triangle
+// beside it) drawn at three fractions of its length, and what came out printed: how many scenes,
 // whether each is base64 with ink in it, whether they differ, the size of a big Lottie's scene, whether the Lottie
-// handed in was left as it was, and whether the hidden box the drawing used is gone. Also that the maker's player
-// does not change the Lottie it plays (lottie-web completes the data it is given in place, and the draft's preview is
-// kept to be exported). And that a frame that never answers is given up on at the timeout and removed.
+// handed in was left as it was, and whether the hidden box the drawing used is gone. And that a frame that never answers is given up on at the timeout and removed.
 // A Lottie from outside is drawn in a sandboxed frame with no network, from a copy without its expressions and outside
 // files. Two built here: one carries expressions (`x`, which this lottie-web build evaluates with eval; one as a string,
 // one as a list that the build turns into a string, one in an effect, one in a text layer), each setting a global, image
@@ -46,6 +44,16 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     page.on('request', (r) => { if (r.url().startsWith(outside)) asked.push(r.url()); });
     await page.goto(url, { waitUntil: 'networkidle0' });
     await page.evaluate(() => window.studioSetsReady);
+    await page.addScriptTag({ url: 'studio/lottie_scenes.js' });
+    await page.evaluate(() => {  // (as the maker draws them: tools/pose_rig_lab/page.html's lottieRef)
+      window.lottieFrames = async (data, at) => {
+        const w = Number(data?.w), h = Number(data?.h), op = Number(data?.op);
+        if (!(w > 0 && h > 0 && op > 0) || !at.length) return [];
+        const k = Math.min(1, 1024 / Math.max(w, h));
+        const drawn = await drawScenesInFrame(lottieForScenes(data), at, Math.round(w * k), Math.round(h * k), Math.floor(op)).catch(() => []);
+        return drawn.sort((a, b) => a.index - b.index).map(({ url }) => ({ url, data: url.slice(url.indexOf(',') + 1) }));
+      };
+    });
     const out = await page.evaluate(async () => {
       const tiny = (w, h) => ({ v: '5.7.0', fr: 30, ip: 0, op: 30, w, h, nm: 'tiny', ddd: 0, assets: [], layers: [{
         ddd: 0, ind: 1, ty: 4, nm: 'box', sr: 1,
@@ -86,10 +94,8 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
       res.frames = frames;
       res.frameLeft = document.querySelectorAll('iframe[sandbox="allow-scripts"]').length;  // (the frame is removed)
       res.count = got.length;
-      res.mediaTypes = got.map((g) => g.mediaType);
       res.base64 = got.map((g) => /^[A-Za-z0-9+/]+=*$/.test(g.data) && g.data.length > 100);
       res.urls = got.map((g) => g.url === 'data:image/png;base64,' + g.data);
-      res.names = got.map((g) => g.name);
       res.differ = new Set(got.map((g) => g.data)).size;
       res.looks = await Promise.all(got.map(look));
       res.kept = JSON.stringify(data) === kept;  // (lottie-web completed a copy)
@@ -105,14 +111,12 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
       // nothing to draw: no scenes, no error
       res.empty = [(await lottieFrames({}, [0.5])).length, (await lottieFrames(tiny(200, 100), [])).length];
       res.left = document.querySelectorAll('body > div[style*="-99999px"]').length;  // (the hidden box is removed)
-      // the maker's player plays a copy: the data of the preview kept in the cache stays what the server sent
-      const played = tiny(200, 100), before = JSON.stringify(played);
-      playCreateLottie(played);
-      res.playKept = JSON.stringify(played) === before;
       // the copy lottie-web is given leaves a Lottie of the studio's kind as it is (bezier handles are `x` too, but numbers)
       res.cleanSame = JSON.stringify(lottieForScenes(data)) === kept;
       try {
-        const { data: real } = await composeMotion(effectiveSelection(selection), 'idle');
+        const ask = (path, body) => fetchJson(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        const { plan } = await ask('api/item-motion/item', { item: 'headitem003' });
+        const { lottie: real } = await ask('api/item-motion/preview', { item: 'headitem003', plan, selection: defaultSelection(), alone: true });
         res.real = real ? JSON.stringify(lottieForScenes(real)) === JSON.stringify(real) : null;
         // a Lottie of the studio's own is drawn in the frame as well: 3 scenes with ink
         const scenes = await lottieFrames(real, [0.25, 0.5, 0.75], 'idle.json');

@@ -1075,7 +1075,7 @@ def motion_type(catalog, manifest, selection, shared):
 
 
 def assemble(catalog, manifest, shared, packs, selection, hair=None):
-    """The rig package (format 1, as catalog/rig_engine.js reads it) of a selection from the bundle's items: what
+    """The rig package (format 1, as engine/fixtures/rig_engine.js reads it) of a selection from the bundle's items: what
     rig_package.build makes, every item from its rig. The engine's assembly is tested against it. hair ({item: its
     hair_pack}): a bending hair's layers of the same names in place of its item pack's, and its two bones a layer
     added to the item's bones (what the engine assembles from hair/<item>.json)."""
@@ -2318,7 +2318,7 @@ def write_fixtures(catalog, out):
             # (the hair bent: what the engine draws with the bundle's hair/; only when the combination's hair bends)
             **({"hairPackage": bent} if bent != pkg else {})})
     _write(out / "poses.json", POSES)
-    _write(out / "tables.json", rig_package.channel_tables())  # (the prototype, catalog/rig_engine.js, draws with these)
+    _write(out / "tables.json", rig_package.channel_tables())  # (the prototype, engine/fixtures/rig_engine.js, draws with these)
     _write(out / "face_cases.json", face_cases())
     acting_fixtures(out, catalog)
     motion_fixtures(out, fades=fades, user=user)
@@ -2329,7 +2329,7 @@ def write_fixtures(catalog, out):
 
 # what else the references are made by, besides the modules imported and the files read while they are written: the
 # reference pictures' renderer and the prototype engine it draws with (engine/scripts/fixtures.sh runs it afterwards)
-SOURCES_BESIDE = ("engine/fixtures/render_reference.js", "catalog/rig_engine.js", "engine/scripts/fixtures.sh",
+SOURCES_BESIDE = ("engine/fixtures/render_reference.js", "engine/fixtures/rig_engine.js", "engine/scripts/fixtures.sh",
                   "catalog/joint_rules.json",  # (read as joint_rules is imported, before note_reads)
                   "engine/fixtures/judge_recorded.json", "engine/fixtures/judge_recorded_v6.json", "tools/record_judge.py")
 # (what is read but is no source: made by the pipeline itself, or not of the checkout)

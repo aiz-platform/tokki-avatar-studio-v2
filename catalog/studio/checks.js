@@ -1,99 +1,22 @@
-// Avatar Studio (점검: the 액팅 tab's own check and the 점검 tab; the 모션 tab's is in the 점검 tab alone).
+// Avatar Studio (the 점검 tab; the 모션 page has a check of its own: pose_rig_lab/motion_check.js).
 // One of the studio's scripts (catalog/viewer.html loads them in order): they share one scope, so what one
 // declares at its top level the others use.
 "use strict";
 
-  // ---------------------------------------------------------------- 점검: pipeline/checks.py as a job
-  // (POST api/checks): every frame drawn as here, for flickers, jumps, a motion not starting / ending at rest,
-  // the arm drawn in front changing the rest pose, a mouth trembling. The issues list under the buttons; one
-  // picked plays its motion (or the acting) stopped at its frame.
-  const CHECK_KIND = { pop: "깜빡임", jump: "급변", rest: "시작·끝 자세", arm: "몸 앞 팔", mouth: "입 떨림" };
-  let actingCheck = null;  // {script, result}
-  async function runCheck(body, box, status) {
-    const job = await fetchJson("api/checks", { method: "POST", headers: { "Content-Type": "application/json" },
-                                                body: JSON.stringify(body) });
-    for (;;) {
-      const now = await fetchJson(`api/jobs/${job.id}`);
-      status(`점검 중 · ${now.done}/${now.total || "?"} · ${now.message}`);
-      if (now.state === "done") return now.result;
-      if (now.state === "failed") throw new Error(now.message);
-      await new Promise((r) => setTimeout(r, 900));
-    }
-  }
-  function showChecks(box, result, where, pick, extra = "") {
-    const issues = result.issues || [];
-    box.hidden = false;
-    box.classList.toggle("bad", issues.length > 0);
-    const head = issues.length ? `<b>문제 ${issues.length}개</b>` : `<b>문제 없음</b>`;
-    box.innerHTML = `<div class="head">${head}<span class="note" style="margin:0">${esc(extra)}</span><span class="spacer"></span>` +
-      `<button type="button" class="close">닫기</button></div>` +
-      (issues.length ? `<ul>${issues.map((it, i) => `<li data-i="${i}">` +
-        (it.image ? `<img src="${it.image}" alt="">` : "") +
-        `<span class="what"><span>${esc(it.message)}</span><span class="where">${esc(CHECK_KIND[it.kind] || it.kind)} · ${esc(where(it))}</span></span></li>`).join("")}</ul>` : "");
-    box.querySelector(".close").onclick = () => { box.hidden = true; };
-    box.querySelectorAll("li").forEach((li) => { li.onclick = () => pick(issues[Number(li.dataset.i)]); });
-  }
-  async function seekMotion(name, frame) {
-    rigMotion = name; rigPaused = true;
-    await renderMotion();
-    const a = currentPlayer();
-    if (!a) return;
-    a.goToAndStop(Math.min(frame, a.totalFrames - 1), true);
-    $("scrub").value = String(Math.floor(a.currentFrame));
-    $("btn-play").textContent = "▶";
-  }
-  function markBeatChecks() {
-    const issues = actingCheck?.result?.issues || [];
-    $("acting-beats").querySelectorAll("li").forEach((li) => {
-      const b = acting?.beats?.[Number(li.dataset.i)];
-      li.classList.toggle("has-issue", !!b && issues.some((it) => it.t >= b.start - 0.05 && it.t <= b.end + 0.3));
-    });
-  }
-  $("btn-acting-check").onclick = async () => {
-    const script = scriptOf($("acting-script").value);
-    if (!script.lines.length) { toast("대사를 입력하세요"); return; }
-    const sel = actingSelection();
-    const face = selectedItemId("faceexpression", sel) || "";
-    if (!FACE_PREFIXES.some((p) => face.startsWith(p))) { toast("인상 1~4 얼굴만 연기할 수 있습니다"); return; }
-    const box = $("acting-check"), btn = $("btn-acting-check");
-    btn.disabled = true;
-    const status = (text) => { box.hidden = false; box.classList.remove("bad"); box.innerHTML = `<div class="head">${esc(text)}</div>`; };
-    status("점검을 시작합니다 (연기를 만들어 모든 프레임을 그려 봅니다: 1분쯤 걸립니다)");
-    try {
-      const result = await runCheck({ kind: "acting", selection: effectiveSelection(sel), script,
-        ...($("acting-stream").checked ? { stream: { cps: Number($("acting-cps").value) } } : {}) }, box, status);
-      actingCheck = { script: $("acting-script").value, result };
-      showChecks(box, result, (it) => `${it.t.toFixed(1)}초`, (it) => {
-        const a = currentPlayer();
-        if (!acting || !a) { toast("시작으로 먼저 재생하면 그 순간으로 갑니다"); return; }
-        rigPaused = true; a.goToAndStop(Math.floor(it.t * acting.lottie.fr), true);
-        $("btn-play").textContent = "▶";
-      }, `${result.duration.toFixed(1)}초 연기 점검`);
-      markBeatChecks();
-      window.studioActingCheck = result;  // tests
-    } catch (e) {
-      status("점검하지 못했습니다: " + e.message);
-    } finally { btn.disabled = false; }
-  };
-
   // ---------------------------------------------------------------- 점검 tab: every check at once
-  // (tools/check_all.py as a job, POST api/check-runs): parts, the arm in front, the representative combinations'
-  // motions and the sample scripts (parts v1), the v2 outfits' outlines in the 리깅 테스트 poses (parts v2); each run
+  // (tools/check_all.py as a job, POST api/check-runs): the motions, the outfits' outlines and joins in the poses; each run
   // kept, its issues new or not against the last, dismissible
   // (as the 점검 항목 list says them; the logs and docs/check-checklist.md keep check_all.py's names)
-  const CHECK_GROUPS = { motions: "모션 움직임", acting: "표정 연기", parts: "옷 움직임", arm: "앞으로 접은 팔", move: "모션 움직임", outline: "옷 외곽선", combo: "옷 사이 틈", same: "레퍼런스와 비교" };
-  const CHECK_ORDER = Object.keys(CHECK_GROUPS);  // (공통, 파츠 v1, 파츠 v2: as the rows; an older run's in this order too)
-  const ALL_KINDS = { ...CHECK_KIND, parts: "의상 영역", speed: "관절이 튐", swap: "앞뒤가 튐", hand: "숨은 손이 보임", foot: "발이 들뜸", ankle: "발목 길이가 바뀜", shape: "모양이 튐", kink: "꺾임", step: "턱", gap: "틈", speck: "조각", facet: "각진 곡선", apart: "끊김", seam: "맨살 선", inner: "안쪽 꺾임", lost: "무늬 빠짐", skin: "피부 비침", legslit: "맨다리 틈", waist_gap: "허리 틈", shoe_gap: "신발 틈", top_out: "상의 조각", bottom_out: "하의 조각", shoe_out: "신발 조각", skin_out: "살 조각", belly_out: "배 위 하의", arm_out: "팔 비침", side_step: "옆선 턱", changed: "기준과 다름", nobase: "기준 없음" };
+  const CHECK_GROUPS = { move: "모션 움직임", outline: "옷 외곽선", combo: "옷 사이 틈", same: "레퍼런스와 비교" };
+  const CHECK_ORDER = Object.keys(CHECK_GROUPS);  // (as the rows)
+  const ALL_KINDS = { pop: "깜빡임", jump: "급변", rest: "시작·끝 자세", speed: "관절이 튐", swap: "앞뒤가 튐", hand: "숨은 손이 보임", foot: "발이 들뜸", ankle: "발목 길이가 바뀜", shape: "모양이 튐", kink: "꺾임", step: "턱", gap: "틈", speck: "조각", facet: "각진 곡선", apart: "끊김", seam: "맨살 선", inner: "안쪽 꺾임", lost: "무늬 빠짐", skin: "피부 비침", legslit: "맨다리 틈", waist_gap: "허리 틈", shoe_gap: "신발 틈", top_out: "상의 조각", bottom_out: "하의 조각", shoe_out: "신발 조각", skin_out: "살 조각", belly_out: "배 위 하의", arm_out: "팔 비침", side_step: "옆선 턱", changed: "기준과 다름", nobase: "기준 없음" };
   const FOLD_SHOWN = 20;  // a group's cards at first and with each 더 보기; a group of more starts folded
   let checkFolds = { run: null };  // {run, <group>: {open, shown}}: as left, until another run is shown
   const ALSO_SHOWN = 12;  // (a combination's: hundreds)
   let checkRuns = [], checkRun = null, checkFilter = { group: null, show: "open", slots: new Set(), items: new Set() };
-  // the checks of the header's parts system only, to run and in a run's results (공통 draws v1's combinations: with v1)
-  const CHECK_V2 = ["move", "outline", "combo", "same"];  // (tools/check_all.py PARTS)
-  const checkOfParts = (g) => CHECK_V2.includes(g) === (partsSystem === "v2");
+  const checkKnown = (g) => g in CHECK_GROUPS;  // (a run kept from before may hold parts v1's groups: left out)
   function showCheckRows() {
-    document.querySelectorAll(".check-parts").forEach((r) => { r.hidden = (r.dataset.parts === "v2") !== (partsSystem === "v2"); });
-    const all = [...document.querySelectorAll(".check-parts:not([hidden]) .check-group")], on = all.filter((b) => b.checked).length;
+    const all = [...document.querySelectorAll(".check-group")], on = all.filter((b) => b.checked).length;
     $("btn-check-menu").textContent = `점검 항목 ${on === all.length ? "전체" : on ? `${on}개` : "없음"}`;
   }
   function checkMenuShow(open) {
@@ -104,12 +27,6 @@
   $("check-list").onchange = showCheckRows;
   document.addEventListener("click", (e) => { if (!$("check-menu").contains(e.target)) checkMenuShow(false); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") checkMenuShow(false); });
-  function renderCheckParts() {  // (the header's pick changed: main.js setParts)
-    showCheckRows();
-    if (checkFilter.group && !checkOfParts(checkFilter.group)) checkFilter.group = null;
-    checkFilter.slots.clear(); checkFilter.items.clear();
-    if (checkRun?.issues) { renderCheckRuns(); renderCheckIssues(); }
-  }
   async function renderCheckTab() {
     showCheckRows();
     $("check-offline").hidden = SERVER;
@@ -127,10 +44,10 @@
     const when = (t) => new Date(t * 1000).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
     const pick = $("check-run");
     pick.replaceChildren(...checkRuns.map((r) => {
-      const shown = Object.keys(r.groups || {}).filter(checkOfParts), groups = shown.map((g) => r.groups[g]);
+      const shown = Object.keys(r.groups || {}).filter(checkKnown), groups = shown.map((g) => r.groups[g]);
       const n = groups.reduce((a, g) => a + (g.issues || 0), 0), fresh = groups.reduce((a, g) => a + (g.new || 0), 0);
       const text = [r.kept ? `★ ${r.kept.name || "보관"}` : "", when(r.started), r.quick ? "빠른 점검" : r.types ? "대표 점검" : "전체 점검",
-        shown.sort((a, b) => CHECK_ORDER.indexOf(a) - CHECK_ORDER.indexOf(b)).map((g) => CHECK_GROUPS[g]).join("·") || `파츠 ${partsSystem} 점검 없음`, `문제 ${n}${fresh ? ` (새 ${fresh})` : ""}`,
+        shown.sort((a, b) => CHECK_ORDER.indexOf(a) - CHECK_ORDER.indexOf(b)).map((g) => CHECK_GROUPS[g]).join("·") || "지금 점검 항목 없음", `문제 ${n}${fresh ? ` (새 ${fresh})` : ""}`,
         r.running ? "점검 중" : r.finished ? "" : "중단됨"].filter(Boolean).join(" · ");
       return new Option(text, r.id, false, r.id === checkRun?.id);
     }));
@@ -172,10 +89,9 @@
       await renderCheckTab();
     } catch (e) { toast((run.kept ? "해제하지 못했습니다: " : "보관하지 못했습니다: ") + e.message); }
   };
-  // the items an issue is about: parts, the arm and the outline check one item (the target); a motion or an acting, a
-  // combination: every item it wears ([slot, item], the base body left out)
-  const issueOne = (it) => ["parts", "arm", "move", "outline", "same"].includes(it.group) && it.target.includes("/");
-  const issueParts = (it) => (issueOne(it) ? [it.target.split("/")] : it.items ? it.items.map((i) => i.split("/")) : selectedItems(it.selection || {}).filter(([s]) => s !== "base"));
+  // the items an issue is about ([slot, item]): one item (the target), or a combination's
+  const issueOne = (it) => ["move", "outline", "same"].includes(it.group) && it.target.includes("/");
+  const issueParts = (it) => (issueOne(it) ? [it.target.split("/")] : (it.items || []).map((i) => i.split("/")));
   // 부위 · 의상 (multi): an issue shows when one of its items is of a part picked (none picked: any) and is one of the
   // outfits picked (none picked: any). Each chip counts the issues it would show among those shown otherwise
   function partFilter(list, { slots = checkFilter.slots, items = checkFilter.items } = {}) {
@@ -213,7 +129,7 @@
     $("check-outfits-line").hidden = !keys.length;
   }
   function renderCheckIssues() {
-    const run = checkRun, issues = (run?.issues || []).filter((i) => checkOfParts(i.group));
+    const run = checkRun, issues = (run?.issues || []).filter((i) => checkKnown(i.group));
     const shows = [["open", "열린 문제"], ["new", "새로 생긴 것"], ["ignored", "숨긴 것"]];
     $("check-filter").replaceChildren(...shows.map(([k, text]) => button(text, checkFilter.show === k, () => {
       checkFilter.show = k; renderCheckIssues();
@@ -228,7 +144,7 @@
     const open = issues.filter((i) => !i.ignored);
     $("check-sum").replaceChildren(
       button(`전체`, !checkFilter.group, () => { checkFilter.group = null; renderCheckIssues(); }),
-      ...Object.entries(run.groups).filter(([g]) => checkOfParts(g)).sort(([a], [b]) => CHECK_ORDER.indexOf(a) - CHECK_ORDER.indexOf(b)).map(([g, info]) => {
+      ...Object.entries(run.groups).filter(([g]) => checkKnown(g)).sort(([a], [b]) => CHECK_ORDER.indexOf(a) - CHECK_ORDER.indexOf(b)).map(([g, info]) => {
         const n = open.filter((i) => i.group === g).length, fresh = open.filter((i) => i.group === g && i.new).length;
         const b = button("", checkFilter.group === g, () => { checkFilter.group = g; renderCheckIssues(); });
         b.classList.toggle("bad", n > 0);
@@ -248,9 +164,7 @@
     const day = (t) => new Date(t * 1000).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" });
     if (checkFolds.run !== run.id) checkFolds = { run: run.id };
     const card = (it) => {
-      const where = it.mode === "move" ? `${it.label} · ${it.frame}프레임 (왼쪽이 바로 앞 프레임)` : it.mode === "acting" ? `${it.t.toFixed(1)}초` : it.mode === "pose" ? `리깅 테스트 · ${poseLabel(it.pose)} 포즈` : it.motion ? `${motionLabel(it.motion)}${it.frame != null ? ` · ${it.frame}프레임` : ""}` : "";
-      // the part at fault: parts, the arm and the outline check one item (the target); a motion or an acting, a
-      // combination: its items
+      const where = it.mode === "move" ? `${it.label} · ${it.frame}프레임 (왼쪽이 바로 앞 프레임)` : it.mode === "pose" ? `리깅 테스트 · ${poseLabel(it.pose)} 포즈` : "";
       const one = issueOne(it), parts = issueParts(it);
       const thumbs = parts.map(([s, i]) => {
         const src = THUMBS[`${s}/${i}`];
@@ -272,7 +186,7 @@
         (it.level ? `<span${it.level === "fix" ? ` class="new"` : ""}>${it.level === "fix" ? "꼭 고칠 것" : "눈으로 볼 것"}</span>` : "") +
         `<span>${esc(ALL_KINDS[it.kind] || it.kind)}</span>${it.also?.length ? `<span>같은 문제 ${it.also.length + 1}곳</span>` : ""}</div>` +
         `<div><b>${esc(name)}</b></div><div>${esc(it.message)}</div><div class="where">${esc(where)}</div>${also}` +
-        `<div class="acts">${it.selection ? `<button type="button" class="open">열기</button>` : ""}` +
+        `<div class="acts">` +
         (it.group !== "same" ? `<button type="button" class="dismiss">${it.ignored ? "다시 보이기" : "문제 아님 (숨기기)"}</button>` :
           it.approved ? `<span class="note" style="margin:0">기준으로 저장함</span>` : run.finished ? `<button type="button" class="keep-base">기준으로 저장</button>` : "") + `</div></div>` +
         (it.image ? `<a class="shot" href="check-runs/${esc(run.id)}/${esc(it.image)}" target="_blank" title="크게 보기">` +
@@ -287,7 +201,7 @@
       return `<details class="check-fold" data-group="${g}"${fold.open || checkFilter.group === g ? " open" : ""}><summary>${CHECK_GROUPS[g]} <span class="n">${list.length}</span></summary><div>` +
         list.slice(0, fold.shown).map(card).join("") +
         (left > 0 ? `<button type="button" class="more">더 보기 (남은 ${left}개)</button>` : "") + `</div></details>`;
-    }).join("") : `<p class="note">${checkFilter.slots.size || checkFilter.items.size ? "고른 부위·의상에 문제가 없습니다" : checkFilter.show === "ignored" ? "숨긴 문제가 없습니다" : Object.keys(run.groups).some(checkOfParts) ? "문제가 없습니다" : `이 기록에는 파츠 ${partsSystem} 점검이 없습니다`}</p>`;
+    }).join("") : `<p class="note">${checkFilter.slots.size || checkFilter.items.size ? "고른 부위·의상에 문제가 없습니다" : checkFilter.show === "ignored" ? "숨긴 문제가 없습니다" : Object.keys(run.groups).some(checkKnown) ? "문제가 없습니다" : "이 기록에는 지금 점검 항목의 결과가 없습니다"}</p>`;
     $("check-issues").querySelectorAll(".check-fold").forEach((el) => {
       const fold = checkFolds[el.dataset.group];
       el.querySelector("summary").onclick = () => { fold.open = !el.open; };
@@ -295,7 +209,6 @@
     });
     $("check-issues").querySelectorAll(".check-issue").forEach((card) => {
       const it = run.issues.find((i) => i.id === card.dataset.id);
-      card.querySelector(".open")?.addEventListener("click", () => openIssue(it));
       card.querySelector(".keep-base")?.addEventListener("click", () => saveBase(run, it.id));
       if (card.querySelector(".dismiss")) card.querySelector(".dismiss").onclick = async () => {
         // hidden with why (optional): kept in the checklist, shown when the same case comes back
@@ -318,37 +231,6 @@
       toast(`${saved}벌의 그림을 기준으로 저장했습니다`);
       await renderCheckTab();
     } catch (e) { toast("저장하지 못했습니다: " + e.message); }
-  }
-  async function openIssue(it) {  // the combination into the editor, its motion (or the script acted) stopped there
-    setSelection({ ...defaultSelection(), ...it.selection });
-    if (it.mode === "acting") {
-      setMode("acting");
-      await loadActingSamples();
-      const sample = actingSamples.find((x) => x.id === it.sample);
-      if (sample) { $("acting-sample").value = sample.id; $("acting-script").value = textOf(sample); }
-      if (!manifest) { try { await refreshManifest(); } catch { /* the box says so */ } }
-      const sel = actingSelection();
-      if (!actingFaceOk(sel) || actingUnmade(sel).length) { renderActingNeed(); return; }  // the box: what to make first
-      await makeActing();
-      const a = currentPlayer();
-      if (a && acting) { rigPaused = true; a.goToAndStop(Math.floor(it.t * acting.lottie.fr), true); $("btn-play").textContent = "▶"; }
-      return;
-    }
-    if (partsSystem !== "v1") setParts("v1");  // (what is found here is a v1 motion's)
-    setMode("motion");
-    if (!it.motion) return;
-    // the check made its motions in a store of its own: the studio's may not have this combination's yet. Its one
-    // motion made here first (the others stay to 모두 생성), then played stopped at the frame found
-    for (let k = 0; k < 100 && rigCtx.sel !== selection; k++) await new Promise((r) => setTimeout(r, 100));  // (its state)
-    if (!rigCtx.ready?.(it.motion) && rigCtx.faceOk) {
-      toast("문제 모션을 생성합니다…");
-      await startJob({ motions: [it.motion] });
-      const going = () => rigJob && (rigJob.state === "queued" || rigJob.state === "running");
-      while (going()) await new Promise((r) => setTimeout(r, 500));
-      for (let k = 0; k < 40 && !rigCtx.ready?.(it.motion); k++) await new Promise((r) => setTimeout(r, 250));
-      if (mode !== "motion") return;  // (moved on meanwhile)
-    }
-    await seekMotion(it.motion, it.frame || 0);
   }
   // a check-all job followed to its end: the bar item by item (the job's "fraction"), the last lines it logged, each
   // group's issues shown as it is done. Started here, or found going when the tab is opened (a page opened again).
@@ -401,7 +283,7 @@
   }
   $("btn-check-all").onclick = async () => {
     checkMenuShow(false);
-    const groups = [...document.querySelectorAll(".check-parts:not([hidden]) .check-group:checked")].map((b) => b.value);
+    const groups = [...document.querySelectorAll(".check-group:checked")].map((b) => b.value);
     if (!groups.length) { toast("점검할 것을 고르세요"); return; }
     try {
       const job = await fetchJson("api/check-runs", { method: "POST", headers: { "Content-Type": "application/json" },

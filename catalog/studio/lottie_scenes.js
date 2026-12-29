@@ -1,5 +1,5 @@
-// Avatar Studio: a Lottie from outside drawn as pictures, in a frame with no way out. Used by v1's maker (create.js; loaded by
-// boot.js) and v2's (tools/pose_rig_lab/page.html loads it when a Lottie is attached).
+// Avatar Studio: a Lottie from outside drawn as pictures, in a frame with no way out. Used by the motion maker
+// (tools/pose_rig_lab/page.html loads it when a Lottie is attached).
 "use strict";
 
   const LOTTIE_WEB = new URL("../vendor/lottie.min.js", document.currentScript.src).href;  // (the pages are in different folders)

@@ -7,7 +7,7 @@
 //                   #work-import, a group a box: how many come in new, take the place of mine, are the same, cannot be
 //                   taken (each with why). 불러오기 takes all of it (POST api/import/work; my work as it was goes to a zip of
 //                   its own first), then the sets, the manifest and the tab are read again and the items whose settings came
-//                   in are followed as they are made again, and the replaced motions' pieces as they are deleted (pollJob)
+//                   in are followed as they are made again (pollJob)
 //   메모 ▾           the memos listed (each copied, or all), the memos alone out in a zip ({only: "memos"}) and in from one, then listed
 //   최근 내보낸 것   the newest exports (GET api/export/recent: the dated folders and the work zips), pressed: shown in
 //                   the Finder
@@ -69,7 +69,7 @@
     $("memo-list").hidden = !open;
     $("btn-memo-menu").setAttribute("aria-expanded", String(open));
   }
-  $("memo-menu").hidden = !SERVER || PARTS_ONLY === "v1";  // (memos are of the v2 poses and motions)
+  $("memo-menu").hidden = !SERVER;  // (memos are of the v2 poses and motions)
   $("btn-memo-menu").onclick = () => memoMenuShow($("memo-list").hidden);
   document.addEventListener("click", (e) => { if (!$("memo-menu").contains(e.target)) memoMenuShow(false); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") memoMenuShow(false); });
@@ -116,7 +116,6 @@
   }
   let memosBrought = null;  // how many the file just loaded brought in: said in the window it opens, until opened again
   async function openMemos(brought = null) {
-    if (PARTS_ONLY === "v1") return;
     memosBrought = brought;
     workMenuShut();
     memoMenuShow(false);
@@ -157,8 +156,7 @@
   }
   // (the page of the 파츠 v2 motions may not be loaded yet: shown once it is)
   function openMotionMemo(m) {
-    if (partsSystem !== "v2") setParts("v2");
-    setMode("motion");
+    setMode("motionv2");
     const frame = $("motionv2-frame"), show = () => frame.contentWindow.showMotionAt?.(m.target, m.place, m.memo);
     if (frame.contentWindow?.showMotionAt) show(); else frame.addEventListener("load", show, { once: true });
   }
@@ -309,12 +307,10 @@
   async function workAfterImport(got) {
     if (got.added.set) { await loadServerSets(); renderSaved(); if (mode === "saved") renderSets(); }
     try { await refreshManifest(); } catch { /* the lists show it next time */ }
-    if (mode === "motion") renderMotion();
     if (got.added.memo || got.added.draft) readDrafts();
     if (got.added.memo) openMemos(got.added.memo);
     if (got.added.motion) $("motionv2-frame").contentWindow?.refreshMade?.();  // (the 파츠 v2 list, when it was opened)
     if (mode === "edit") renderEdit();
     if (got.added.history) loadWorks();
     if (got.job) pollJob(got.job.id);  // (the items whose settings came in, made again: its progress and its end toasted)
-    if (got.deleteJob) pollJob(got.deleteJob.id);  // (the pieces of the motions replaced, deleted)
   }

@@ -3,16 +3,6 @@
 // declares at its top level the others use.
 "use strict";
 
-  // ---------------------------------------------------------------- 파츠 시스템 (the header's 파츠 v1 / v2)
-  // The parts system the studio makes and keeps motions with, picked in the header (main.js setParts) and kept in this
-  // browser. With v2 picked the 리깅 and 모션 tabs show the v2 outfits' 리깅 테스트 and its motions, kept apart from v1's;
-  // an item's own moves (헤어 · 악세사리 · 바디템) are one setting both draw with; 연기 plays v1 alone.
-  // A studio started for one of them (window.AVATAR_PARTS, app-mode.js: ./studio.sh --parts=, the app built with it) shows that
-  // one alone, with no pick: v1 without what is v2's (포즈 보기, 메모, SVG 올리기), v2 without 연기 and 출시 (main.js)
-  const PARTS_ONLY = ["v1", "v2"].includes(window.AVATAR_PARTS) ? window.AVATAR_PARTS : null;
-  const PARTS_KEY = "avatar-studio.parts";
-  let partsSystem = PARTS_ONLY || (() => { try { return localStorage.getItem(PARTS_KEY) === "v2" ? "v2" : "v1"; } catch { return "v1"; } })();
-
   const $ = (id) => document.getElementById(id);
   if (!RAW) {  // (not met through boot.js: with no catalog it loads catalogs.js alone, whose 「카탈로그 없음」 says what to do)
     document.body.innerHTML = "<p style='padding:20px'>viewer-data.js 가 없습니다. <code>python3 tools/build_catalog_viewer.py</code> 를 먼저 실행하세요.</p>";
@@ -90,7 +80,6 @@
     (frame._anims || []).forEach((a) => a.destroy());
     frame._anims = [];
     frame.innerHTML = "";
-    if (frame.id === "frame") $("acting-now").hidden = true;  // (the acting shows it again as it plays)
   }
   // the ring turning over the preview (#frame-busy, in .frame-holder) while what it is to play is being made: a generate
   // job (the 아바타 tab), an item's preview asked of the server (헤어 · 악세사리 · 바디템). Off when a tab is opened
@@ -327,11 +316,6 @@
 
   function renderPreview() {
     if ((mode === "rigtest" || mode === "motionv2") && typeof rigTestSend === "function") rigTestSend();  // (main.js: the 리깅 테스트 told the outfit)
-    if (mode === "motion") { renderMotion(); return; }
-    if (mode === "acting") { renderActing(); return; }
-    if (mode === "rig") { renderRig(); return; }
-    if (mode === "chat") { renderChat(); return; }
-    if (mode === "create") { renderCreate(); return; }
     if (mode === "itemedit") { renderItemsPreview(); return; }
     const r = drawAvatar($("frame"), selection, { animate: motion, emoji: showEmoji });
     showPartMotions(r);  // the items that move on their own play (async, once their fragments load)
@@ -372,7 +356,7 @@
   }
 
   // the outfits converted to parts v2 (tools/pose_rig_lab/build.py writes rig_test/v2_items.json): 상의 · 하의 say v1 / v2
-  const V2_SLOTS = PARTS_ONLY === "v1" ? [] : ["top", "bottom"];
+  const V2_SLOTS = ["top", "bottom"];
   let v2Items = new Set();
   fetch("rig_test/v2_items.json").then((r) => (r.ok ? r.json() : [])).then((ids) => {
     v2Items = new Set(Array.isArray(ids) ? ids.filter((x) => typeof x === "string") : []);
@@ -423,7 +407,7 @@
       const acq = item.monetization?.acquisition || "FREE", price = item.monetization?.prices?.[0], key = `${slot.key}/${item.id}`;
       // the small line under the name: [text, what it says pointed at]. 상의 · 하의: one with no parts v2 conversion says so (nearly all have it)
       const facts = [[acq === "PURCHASE" && price ? `${price.amount.toLocaleString()}P` : ACQUISITIONS[acq] || acq]];
-      if (V2_SLOTS.includes(slot.key) && v2Items.size && !v2Items.has(key)) facts.unshift(["v1", "파츠 v1 옷: 리깅 테스트에서는 샘플 의상으로 봅니다"]);
+      if (V2_SLOTS.includes(slot.key) && v2Items.size && !v2Items.has(key)) facts.unshift(["변환 전", "파츠 v2로 바꾸지 않은 옷: 리깅 테스트에서는 샘플 의상으로 봅니다"]);
       let visual;
       if (slot.kind === "palette") {
         const tones = Object.values(item.palette);
@@ -437,7 +421,7 @@
       const own = V2_SLOTS.includes(slot.key) ? adjusted[key] : null;
       if (own?.fit.length) facts.push(["조정", "의상 조정 · " + own.fit.join(" · ")]);
       if (own?.pieces) facts.push(["조각 수정", `조각 ${own.pieces}개를 고친 옷 (포즈 보기 → 움직여 보기 · 고치기)`]);
-      const opens = SERVER && PARTS_ONLY !== "v1" && POSE_SLOTS[slot.key] && v2Items.has(key), memos = opens && itemMemos[key];
+      const opens = SERVER && POSE_SLOTS[slot.key] && v2Items.has(key), memos = opens && itemMemos[key];
       if (memos) facts.push([`메모 ${+memos}`, "개발자에게 남긴 메모", "memo"]);
       const todo = moves ? itemsTodo(slot.key, item.id) : "";
       const todoDot = todo ? `<span class="cell-todo" role="img" aria-label="할 일" title="${esc(todo)}"></span>` : "";

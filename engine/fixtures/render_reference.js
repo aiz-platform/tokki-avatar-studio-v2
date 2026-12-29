@@ -1,5 +1,5 @@
 // The engine's reference pictures: each test combination (engine_bundle.write_fixtures) in each pose, drawn by the
-// rig engine prototype (catalog/rig_engine.js, itself checked against the pipeline: tests/test_viewer.py), at the
+// rig engine prototype (rig_engine.js, itself checked against the pipeline: tests/test_viewer.py), at the
 // canvas' own size, and the rig controls of each pose; then the picked moments of the sample chats' acting
 // (acting/picks.json): the pipeline's frame controls (acting/<sample>__<who>__human.frames.json) drawn as they are, the
 // engine's controls replaced by them (the frame files leave a bone at rest, a morph at 0 and a tint at 0 out: draw reads
@@ -12,7 +12,7 @@ const puppeteer = require('../../tools/node_modules/puppeteer-core');
 
 (async () => {
   const out = process.argv[2];
-  const engineSrc = fs.readFileSync(path.join(__dirname, '../../catalog/rig_engine.js'), 'utf8');
+  const engineSrc = fs.readFileSync(path.join(__dirname, 'rig_engine.js'), 'utf8');
   const tables = JSON.parse(fs.readFileSync(path.join(out, 'tables.json'), 'utf8'));
   const poses = JSON.parse(fs.readFileSync(path.join(out, 'poses.json'), 'utf8'));
   const picks = JSON.parse(fs.readFileSync(path.join(out, 'acting/picks.json'), 'utf8'));

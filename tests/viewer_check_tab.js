@@ -1,4 +1,4 @@
-// The studio's 점검 tab on a run made beforehand: its issues listed, one dismissed and shown again, one opened.
+// The studio's 점검 tab on a run made beforehand: its issues listed, one dismissed and shown again.
 // usage: node tests/viewer_check_tab.js <viewer url>
 const puppeteer = require('../tools/node_modules/puppeteer-core');
 const openTab = require('./open_tab');
@@ -68,12 +68,7 @@ const openTab = require('./open_tab');
       checkRun = kept; renderCheckIssues();
       return out;
     });
-    await page.click('.check-issue .open');
-    await page.waitForFunction(() => document.querySelector('#modes button[aria-pressed="true"]').dataset.mode === 'motion',
-                               { timeout: 30000 });
-    await new Promise((r) => setTimeout(r, 3000));
-    const frame = await page.$eval('#scrub', (e) => e.value);  // where the bar stopped
-    process.stdout.write(JSON.stringify({ listed, summary, fresh, afterDismiss, hidden, back, frame, picks, folds, runs, older, keptButton, keptOption,
+    process.stdout.write(JSON.stringify({ listed, summary, fresh, afterDismiss, hidden, back, picks, folds, runs, older, keptButton, keptOption,
                                           cleared, clearOff, offered, errors }));
   } finally {
     await browser.close();

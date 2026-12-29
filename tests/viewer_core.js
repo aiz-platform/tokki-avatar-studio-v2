@@ -11,7 +11,7 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
   try {
     const page = await browser.newPage();
     await page.goto(url, { waitUntil: 'networkidle0' });
-    await page.waitForFunction(() => typeof window.studioCompose === 'function');
+    await page.waitForFunction(() => typeof applySelection === 'function' && manifest);
     const out = await page.evaluate((given) => {
       // (the page's own globals: the studio's scripts are classic scripts sharing one scope)
       const resolved = (sel) => {

@@ -10,8 +10,8 @@ usage: .venv/bin/python tools/engine_package.py [--platforms ios android] [--mod
                            first). --no-model-file leaves them out, for an app that brings its own.
                            The model judges a message only with both: the package that runs it and its files
        ios/bundle/         the whole catalog's data the engine reads (pipeline/engine_bundle.py --all), and in v2/ the
-                           kit and the items of parts v2 (tools/pose_rig_lab/v2_kit.js) with the designer's v2 motions
-                           marked 릴리즈. A studio of v2 alone (AVATAR_PARTS=v2) leaves v1's clothes out
+                           kit and the clothes of parts v2 (tools/pose_rig_lab/v2_kit.js) with the designer's v2 motions
+                           marked 릴리즈
        android/jniLibs/    libavatar_ffi.so of arm64-v8a, armeabi-v7a and x86_64
        android/java/       the Kotlin bindings (uniffi/avatar_ffi/avatar_ffi.kt; they need net.java.dev.jna:jna)
        android/bundle/     the same data
@@ -166,8 +166,7 @@ def run(platforms, model=False, model_file=None, progress=None):
         def item(line):
             at = BUNDLE_ITEM.match(line)
             say(line, int(at[1]) / int(at[2]) if at and int(at[2]) else 0.0)
-        command([sys.executable, ROOT / "pipeline" / "engine_bundle.py", "--all", "--out", BUNDLE,
-                 *(["--no-outfits"] if os.environ.get("AVATAR_PARTS") == "v2" else [])], item)
+        command([sys.executable, ROOT / "pipeline" / "engine_bundle.py", "--all", "--no-outfits", "--out", BUNDLE], item)
         say("파츠 v2 옷", 1.0)
         kit = ["node", ROOT / "tools" / "pose_rig_lab" / "v2_kit.js", BUNDLE / "v2"]
         if v2_motions:

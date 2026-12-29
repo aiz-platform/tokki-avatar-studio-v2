@@ -455,10 +455,9 @@ def test_the_settings_screen_has_the_most_tokens_and_all_the_spending():
 def test_the_page_sends_its_motion_requests_as_json():
     """The page's POSTs to these endpoints all say Content-Type: application/json (the server takes no other)."""
     root = Path(__file__).resolve().parent.parent / "catalog" / "studio"
-    for name in ("create.js", "settings.js"):
-        js = (root / name).read_text()
-        posts = js.count('method: "POST"')
-        assert posts and js.count('"Content-Type": "application/json"') == posts, name
+    js = (root / "settings.js").read_text()
+    posts = js.count('method: "POST"')
+    assert posts and js.count('"Content-Type": "application/json"') == posts
 
 
 def test_only_the_newest_drafts_are_kept(tmp_path, monkeypatch):

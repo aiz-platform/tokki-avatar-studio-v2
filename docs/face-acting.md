@@ -87,7 +87,7 @@
 | `catalog_rig.live_compose` | 즉석 모션을 저장된 모션처럼 조립한다. 얼굴 모션에서 자기 조각이 있던 아이템만 리깅(서버가 캐시), 나머지는 정지 조각 + 뼈 트랙 |
 | `tools/studio_server.py` `POST /api/acting` | 스튜디오 **액팅** 탭의 서버 쪽 |
 | `pipeline/rig_pose.py`, `POST /api/rig` | 스튜디오 **리깅** 탭: 손으로 만든 포즈(채널·감정·시선·기호·효과·팔·몸짓)를 한 모션으로(아래 "리깅 탭") |
-| `pipeline/rig_package.py`, `catalog/rig_engine.js` | **엔진 시제품**: 아바타의 리그 패키지와 채널 반응표, 그것을 브라우저에서 매 프레임 그리고 움직이는 엔진(아래 "엔진 시제품") |
+| `pipeline/rig_package.py`, `engine/fixtures/rig_engine.js` | **엔진 시제품**: 아바타의 리그 패키지와 채널 반응표, 그것을 브라우저에서 매 프레임 그리고 움직이는 엔진(아래 "엔진 시제품") |
 | `tools/face_sheet.py` | 채널 점검 시트: 인상 1~4마다 채널 끝값을 렌더 → `build/face_channels/index.html` |
 
 ## 리깅 탭 (손으로 포즈 만들기)
@@ -180,7 +180,7 @@
 
 ## 엔진 시제품 (브라우저에서 리그를 직접 계산)
 
-리깅 탭의 조작은 서버가 Lottie를 만들어 보내는 대신 브라우저의 엔진(`catalog/rig_engine.js`)이 그린다. 조작마다 서버가 만들면
+리깅 탭의 조작은 서버가 Lottie를 만들어 보내는 대신 브라우저의 엔진(`engine/fixtures/rig_engine.js`)이 그린다. 조작마다 서버가 만들면
 조이스틱을 끄는 동안 초당 12~15번만 바뀌고 그 사이를 건너뛰어 뚝뚝 끊겼다. 엔진은 조작값을 목표로 받아 매 프레임 그 쪽으로
 부드럽게 따라가며(`follow` 0.06초) 그린다. 한 프레임 약 0.6ms. 나중에 만들 실시간 엔진(단계 6, Rust + tiny-skia)의 기준이 되도록,
 파이프라인이 Lottie로 굽던 계산(`export_lottie`)을 그대로 옮겼다.

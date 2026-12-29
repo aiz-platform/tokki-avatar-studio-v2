@@ -22,8 +22,6 @@
 #   ./studio.sh --no-writer     ...without it, whatever WRITER_MODEL or WRITER_URL say
 #   ./studio.sh --engine-build  ...with the 릴리즈 tab's 엔진 빌드 shown (AVATAR_ENGINE_BUILD=1; also from .env.local);
 #                               without it the 릴리즈 tab has the motions' release only
-#   ./studio.sh --parts=v1|v2   ...of that parts system alone (AVATAR_PARTS; also from .env.local): no 파츠 pick in the header, none
-#                               of the other's screens; without it both, picked in the header
 #
 # A model is a file (ACTING_MODEL, WRITER_MODEL: started here, stopped with the studio) or the address of a server
 # of your own (ACTING_URL, WRITER_URL: asked, not started); one of the two, never both. The acting model's answer
@@ -49,7 +47,7 @@ ADAPTER=
 ADAPTER_SAID=0  # (--adapter given: ACTING_ADAPTER is not asked)
 WRITER=0
 WRITER_SAID=0  # (--writer or --no-writer given: WRITER_MODEL does not start it)
-usage="usage: $0 [--port N] [--open] [--model=NAME [--adapter=NAME] | --no-model] [--writer | --no-writer] [--engine-build] [--parts=v1|v2]"
+usage="usage: $0 [--port N] [--open] [--model=NAME [--adapter=NAME] | --no-model] [--writer | --no-writer] [--engine-build]"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --port) PORT="$2"; shift 2 ;;
@@ -62,7 +60,6 @@ while [[ $# -gt 0 ]]; do
     --writer) WRITER=1; WRITER_SAID=1; shift ;;
     --no-writer) WRITER=0; WRITER_SAID=1; shift ;;
     --engine-build) export AVATAR_ENGINE_BUILD=1; shift ;;
-    --parts=v1|--parts=v2) export AVATAR_PARTS="${1#--parts=}"; shift ;;
     --models) echo "--models is gone: --writer starts the writer, --model=NAME the acting model (the v1 classifier is no more)" >&2
               echo "$usage" >&2; exit 2 ;;
     *) echo "$usage" >&2; exit 2 ;;

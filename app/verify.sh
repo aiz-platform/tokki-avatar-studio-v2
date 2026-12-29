@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Checks a built Avatar Studio.app: its signature, its Python's packages, its server started from its own Python and
+# Checks a built Avatar Studio v2.app: its signature, its Python's packages, its server started from its own Python and
 # sources as the app starts it, what must not be in it, its size. Exit 0 when all pass, else 1.
 #
-# usage: ./app/verify.sh "dist/Avatar Studio.app"     (build.sh runs it on the .app it made)
+# usage: ./app/verify.sh "dist/Avatar Studio v2.app"     (build.sh runs it on the .app it made)
 #
 # Nothing is written in the bundle: the server writes into a temporary data folder, and Python writes no bytecode.
 set -u
 
 if [ $# -ne 1 ] || [ ! -d "$1" ]; then
-  echo "usage: $0 <path to Avatar Studio.app>" >&2
+  echo "usage: $0 <path to Avatar Studio v2.app>" >&2
   exit 1
 fi
 APP="$(cd "$1" && pwd)"
@@ -72,12 +72,11 @@ with open(sys.argv[1], "rb") as f:
     entry = header["files"]["version.json"]
     f.seek(8 + size + int(entry["offset"]))
     built = json.loads(f.read(entry["size"]))
-    print(built["version"], built.get("parts", ""))
+    print(built["version"])
 EOF
 )
-VERSION=${BUILT%% *}
-PARTS=${BUILT#* }
-NAME="Avatar Studio${PARTS:+ $PARTS}"
+VERSION=$BUILT
+NAME="Avatar Studio v2"
 if [ "$(basename "$APP")" = "$NAME.app" ]; then pass "built as $NAME"; else fail "$(basename "$APP") is built as $NAME"; fi
 if [[ "$VERSION" =~ ^[0-9]{8}-[0-9a-f]{7,}(-dirty)?$ ]]; then
   pass "version $VERSION (app.asar/version.json)"
@@ -99,8 +98,8 @@ cleanup() {
   rm -rf "$TMP"
 }
 trap cleanup EXIT
-DATA="$TMP/Application Support/Avatar Studio"
-EXPORTS="$TMP/Documents/Avatar Studio/Exports"
+DATA="$TMP/Application Support/$NAME"
+EXPORTS="$TMP/Documents/$NAME/Exports"
 VERIFY_HOME="$TMP/home"
 mkdir -p "$DATA" "$EXPORTS" "$VERIFY_HOME"
 PORT=$(py -c "import socket; s = socket.socket(); s.bind(('127.0.0.1', 0)); print(s.getsockname()[1])")
@@ -108,7 +107,7 @@ LOG="$TMP/server.log"
 if [ -x "$PY" ] && [ -f "$STUDIO/tools/studio_server.py" ]; then
   set -m  # (its own process group: stopped with what it started)
   (cd "$STUDIO" && exec env -i PATH=/usr/bin:/bin:/usr/sbin:/sbin HOME="$VERIFY_HOME" TMPDIR="$TMP/" \
-    AVATAR_APP=1 AVATAR_DATA_DIR="$DATA" AVATAR_OUTPUT_DIR="$EXPORTS" APP_VERSION="$VERSION" ${PARTS:+AVATAR_PARTS="$PARTS"} \
+    AVATAR_APP=1 AVATAR_DATA_DIR="$DATA" AVATAR_OUTPUT_DIR="$EXPORTS" APP_VERSION="$VERSION" \
     PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1 PYTHONUNBUFFERED=1 \
     "$PY" "$STUDIO/tools/studio_server.py" --port "$PORT") >"$LOG" 2>&1 &
   SERVER=$!
@@ -132,11 +131,6 @@ if [ -x "$PY" ] && [ -f "$STUDIO/tools/studio_server.py" ]; then
       pass "/app-mode.js: $(tr -d '\n' <"$TMP/app-mode.js")"
     else
       fail "/app-mode.js has not the version '$VERSION': $(cat "$TMP/app-mode.js" 2>/dev/null)"
-    fi
-    if [ -z "$PARTS" ] || grep -qF "window.AVATAR_PARTS = \"$PARTS\"" "$TMP/app-mode.js" 2>/dev/null; then
-      pass "parts: ${PARTS:-v1 and v2}"
-    else
-      fail "/app-mode.js does not say $PARTS alone"
     fi
   else
     fail "the server did not answer /api/catalogs; its log:"

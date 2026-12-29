@@ -13,9 +13,8 @@ npm start          # 저장소의 .venv와 소스로 스튜디오를 띄우고 �
 npm test           # lib.js의 시험 (node:test)
 ```
 
-- 한 버전만 쓰는 화면은 `AVATAR_PARTS=v2 npm start`로 본다.
 - 개발 실행은 앱 모드(`AVATAR_APP=1`)다. 연기·출시 그룹이 빠진 화면이 나온다.
-- 쓰는 곳은 모두 `app/build/` 아래다(git 제외). 디자이너 맥의 `~/Library/Application Support/Avatar Studio`를 건드리지 않는다.
+- 쓰는 곳은 모두 `app/build/` 아래다(git 제외). 디자이너 맥의 `~/Library/Application Support/Avatar Studio v2`를 건드리지 않는다.
   - 데이터: `app/build/dev-data`, 내보내기: `app/build/dev-exports`, 서버 로그: `app/build/dev-logs/server.log`, Electron 자체 상태: `app/build/dev-electron`
 - 저장소에 `.venv`가 없으면(git worktree 등) 창에 「서버를 실행하지 못했습니다 (ENOENT)」가 뜬다.
 - 터미널에서 Ctrl+C를 누르면 앱이 서버를 끝내고 닫힌다.
@@ -23,14 +22,12 @@ npm test           # lib.js의 시험 (node:test)
 ## 빌드 (.dmg)
 
 ```
-./app/build.sh            # → dist/Avatar Studio-<YYYYMMDD>-<git 짧은 해시>.dmg (커밋하지 않은 변경이 있으면 멈춤)
-./app/build.sh --parts=v2 # 파츠 v2만 쓰는 앱 → dist/Avatar Studio v2-<버전>.dmg (v1도 같다. 안 주면 둘 다 고르는 앱)
+./app/build.sh            # → dist/Avatar Studio v2-<YYYYMMDD>-<git 짧은 해시>.dmg (커밋하지 않은 변경이 있으면 멈춤)
 ./app/build.sh --dirty    # 변경이 있어도 빌드, 버전 끝에 -dirty
-./app/verify.sh "app/build/electron/mac-arm64/Avatar Studio.app"   # 서명 · 패키지 · 서버 · 들어가면 안 되는 것 · 크기 (build.sh가 마지막에 돌림)
+./app/verify.sh "app/build/electron/mac-arm64/Avatar Studio v2.app"   # 서명 · 패키지 · 서버 · 들어가면 안 되는 것 · 크기 (build.sh가 마지막에 돌림)
 ```
 
-- `--parts=v1|v2`로 만든 앱은 이름(`Avatar Studio v2`) · 앱 id · 데이터 · 내보내기 · 로그 폴더가 따로라 다른 앱과 나란히 설치하고 함께 켤 수 있다. 작업은 서로 나누지 않는다
-  (옮길 때는 「작업 내보내기」 → 「작업 불러오기」). 버전은 `version.json`의 `parts`에 적히고, 앱이 서버에 `AVATAR_PARTS`로 준다.
+- 앱의 이름(`Avatar Studio v2`) · 앱 id · 데이터 · 내보내기 · 로그 폴더는 파츠 v1도 쓰던 예전 앱(`Avatar Studio`)과 따로다. 작업은 「작업 내보내기」 → 「작업 불러오기」로 옮긴다.
 - Python은 `python.lock`의 python-build-standalone 배포본이다(처음 한 번 내려받아 `app/build/cache/`에 두고 sha256을 확인). 그 Python에
   `requirements.txt`를 PyPI에서 arm64 휠로만 설치한다. 휠이 없는 패키지가 있으면 빌드가 멈춘다.
 - 빌드할 때마다 인터넷이 필요하다. pip가 매번 PyPI에 묻는다. 저장해 두는 것은 Python 압축 파일(`app/build/cache/`)뿐이다.
@@ -38,7 +35,7 @@ npm test           # lib.js의 시험 (node:test)
   pip는 이 맥의 설정을 읽지 않는다(`PIP_*` 환경 변수 · `pip.conf` 없이, PyPI만).
   - 버전을 바꿀 때: `requirements.txt`와 `python-constraints.txt`의 그 줄을 고친다 → 빌드하고 앱을 확인한다 → 만든 앱의 Python으로
     `python-constraints.txt`의 패키지 줄을 다시 쓴다(맨 위 주석은 남긴다).
-    `"app/build/electron/mac-arm64/Avatar Studio.app/Contents/Resources/python/bin/python3" -I -m pip freeze`
+    `"app/build/electron/mac-arm64/Avatar Studio v2.app/Contents/Resources/python/bin/python3" -I -m pip freeze`
   - 목록에 없는 패키지는 그때의 최신 버전이 들어간다. 다시 쓰면 그 줄이 더해진다.
 - 앱에 넣는 소스는 git이 추적하는 `pipeline/`, `tools/*.py`, `catalog/`(연기 모델 데이터 `model_contract/` · `judge_eval/` 제외)뿐이다(`build.sh`의 `keep`).
 - 서명은 ad-hoc(`codesign -s -`)이다. 받은 맥에서 처음 열면 「시스템 설정 → 개인정보 보호 및 보안 → 그래도 열기」를 한 번 눌러야 한다.
@@ -53,7 +50,7 @@ npm test           # lib.js의 시험 (node:test)
 | `preload.js` | 「다시 시작」 단추 하나만 로컬 화면(`file:`)에 연다. 스튜디오 화면에는 아무것도 주지 않는다 |
 | `pages/starting.html` · `pages/stopped.html` | 「스튜디오를 켜는 중…」, 「스튜디오 서버가 멈췄습니다」(로그 경로 · 다시 시작) |
 | `build.sh` · `verify.sh` · `electron-builder.yml` · `python.lock` · `python-constraints.txt` | .dmg 빌드, 만든 앱 확인, electron-builder 설정(서명 끔, 문서 폴더 권한 문구), 앱의 Python 주소와 sha256, 앱의 Python 패키지 버전 |
-| `version.json` | 빌드가 쓴다(저장소에는 없음, `.gitignore`): `{"version": "<YYYYMMDD>-<git 짧은 해시>", "parts": "" \| "v1" \| "v2"}`. 「Avatar Studio 정보」와 서버의 `APP_VERSION`이 읽는다. 개발 실행은 `dev` |
+| `version.json` | 빌드가 쓴다(저장소에는 없음, `.gitignore`): `{"version": "<YYYYMMDD>-<git 짧은 해시>"}`. 「Avatar Studio 정보」와 서버의 `APP_VERSION`이 읽는다. 개발 실행은 `dev` |
 
 ## 동작
 

@@ -1,6 +1,6 @@
 {
   "name": "avatar-studio-app",
-  "productName": "Avatar Studio",
+  "productName": "Avatar Studio v2",
   "version": "0.0.0",
   "private": true,
   "description": "Avatar Studio: the studio server in its own window",

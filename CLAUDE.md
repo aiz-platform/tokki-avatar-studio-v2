@@ -21,7 +21,7 @@
 - 어색하다는 말이 거듭 나오면 방법을 덧대지 말고 되돌린다. 그 뒤 사용자가 정한 최소안으로 간다.
   시도했다가 뺀 방법은 이유와 함께 가이드에 남긴다.
 - 확인 방법:
-  - 스튜디오: `./studio.sh --open`(파츠 버전 하나만: `--parts=v1` · `--parts=v2`. 상단 「파츠 ▾」와 다른 버전의 화면이 빠진다: `avatar.js`의 `PARTS_ONLY`, 앱은 `./app/build.sh --parts=v2`). 서버는 실행할 때의 코드로 리깅하므로, 파이프라인을 고쳤으면 다시
+  - 스튜디오: `./studio.sh --open`. 서버는 실행할 때의 코드로 리깅하므로, 파이프라인을 고쳤으면 다시
     실행한다. 모션을 바꾸면 그 모션의 아이템 조각이 낡은 것이 되므로 스튜디오에서 다시 생성한다.
   - 카탈로그: 이 맥에 불러온 버전은 `catalogs/<버전>/`(git 제외)에 하나씩 있고 `catalogs/current`가 지금 버전을 가리킨다
     (`pipeline/catalog_store.py`, `docs/catalog-versions.md`). 처음 열면 「카탈로그 없음」 화면이 뜨니 마스터 json을 불러온다
@@ -160,7 +160,7 @@ M/L/C/Z 경로)로만 받고 `part_check.clean_report`를 거친다. 화면은 A
 `.venv/bin/python tools/joint_split/server.py` → http://127.0.0.1:8777/). 엔진과 같은 방식(가중치로 휨)으로만 그린다.
 자세는 `catalog/studio/rig.js`의 `RIG_ARMS`·`RIG_LEGS`(모아보기만 쓴다)이고 팔 줄과 다리 줄로 나뉜다. 한 줄만 고르면 나머지는 쉬는 자세로, 두 줄에서
 함께 고르면 팔 자세마다 다리 자세를 합쳐 그린다. 결과는 의상을 2열로 놓는다. 치마·코트 밑 다리는 그 옷의 한계(`leg_limits`)까지만 돌린다.
-팔꿈치를 몸 앞으로 접으면 리깅 탭의 엔진(`catalog/rig_engine.js`)과 같은 규칙으로 그 팔의 앞 사본을 켠다.
+팔꿈치를 몸 앞으로 접으면 리깅 탭의 엔진(`engine/fixtures/rig_engine.js`)과 같은 규칙으로 그 팔의 앞 사본을 켠다.
 
 - 상단에서 파츠 v2를 고르면 모아보기는 이 페이지 대신 리깅 테스트 페이지의 모아보기(`catalog/rig_test/index.html?view=grid`, `tools/pose_rig_lab/page.html`)를
   연다: v2로 바꾼 옷(상의는 샘플 바지, 하의는 샘플 셔츠와, 일체형은 한 벌 통째로)을 리깅 테스트의 포즈로 한 줄에 옷 하나씩, 고른 포즈를 그 줄 폭에 맞춰(포즈 하나 최대 240px) 그린다. 서버 없이도 열린다.

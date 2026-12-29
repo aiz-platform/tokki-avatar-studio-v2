@@ -9,7 +9,7 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     page.setDefaultTimeout(60000);
     page.on('pageerror', (e) => out.errors.push(e.message));
     await page.goto(process.argv[2], { waitUntil: 'load' });
-    await page.evaluate(() => { if (partsSystem !== 'v2') setParts('v2'); setMode('motion'); });
+    await page.evaluate(() => { setMode('motion'); });
     const frame = await (await page.waitForSelector('#motionv2-frame[src]')).contentFrame();
     await frame.waitForFunction(() => typeof motionCheck === 'function' && document.getElementById('btnMotionCheck').onclick);
     await frame.evaluate(() => document.getElementById('btnMotionCheck').click());

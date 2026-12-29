@@ -1,4 +1,3 @@
-import datetime
 import json
 import os
 import re
@@ -15,7 +14,7 @@ import pytest
 from PIL import Image
 
 import catalog_rig
-from studio_fixtures import CHROME, ROOT, SELECTIONS, lottie_web_frames, run_server, store  # noqa: F401
+from studio_fixtures import CHROME, ROOT, SELECTIONS, run_server, store  # noqa: F401
 
 pytestmark = pytest.mark.skipif(not CHROME.exists() or not shutil.which("node"), reason="needs Chrome and node")
 
@@ -25,107 +24,22 @@ def server(store):  # noqa: F811
     yield from run_server(store)
 
 
-def test_the_makers_area_box_is_drawn_over_the_avatar_at_rest(server):
-    """「사용자 설정」's box overlay lies over the preview: the avatar drawn at rest has item layers with z-indexes in
-    the hundreds, which once caught the pointer under the overlay, so no box could be drawn (.frame isolates them)."""
-    out = subprocess.run(["node", str(ROOT / "tests" / "viewer_area.js"), server],
-                         check=True, capture_output=True, text=True, cwd=ROOT).stdout
-    got = json.loads(out)
-    assert got["errors"] == [] and got["met"], got
-    assert got["box"] and got["box"]["box"][0] < got["box"]["box"][2] and got["box"]["box"][1] < got["box"]["box"][3], got
-
-
-def test_the_makers_mark_is_drawn_over_the_avatar_and_a_box_can_be_drawn_on_it(server):
-    """A mark picked under the base is drawn on the overlay over the avatar at rest (its shapes, the pointer passing
-    through it to the preview), 고칠 범위 not changed by it (no chip of it); with 「사용자 설정」 on a box drawn starting
-    on the mark is kept, and the mark is drawn inside the box."""
-    out = subprocess.run(["node", str(ROOT / "tests" / "viewer_area.js"), server, "mark"],
-                         check=True, capture_output=True, text=True, cwd=ROOT).stdout
-    got = json.loads(out)
-    assert got["errors"] == [], got
-    assert got["options"][0] == "" and len(got["options"]) == 11 and "anger" in got["options"], got
-    assert got["mark"]["shapes"] >= 1 and got["mark"]["box"][2] > 4 and got["mark"]["over"] is False, got
-    assert got["chip"] is False, got
-    assert got["met"] and got["box"] and got["box"]["box"][0] < got["box"]["box"][2], got
-    x0, y0, x1, y1 = got["drawn"]
-    left, top, width, height = got["inBox"]["box"]
-    assert x0 - 1 <= left and left + width <= x1 + 1 and y0 - 1 <= top and top + height <= y1 + 1, got
-
-
-def test_the_makers_plan_card_is_used_as_a_designer_would(server):
-    """The 연출안 card in a real page: a comment typed and Tab keeps the words and moves the focus on (the card is not
-    drawn again), 「다시 다듬기」 counts it; a shape candidate picked is kept with the focus on it, its picture drawn, the
-    comment box still open after the card is drawn again; a way that adds a graphic stops 이대로 만들기 (said over it),
-    the other lets it go; another flow swaps the stages at once; nothing in the card goes past its column."""
-    out = subprocess.run(["node", str(ROOT / "tests" / "viewer_area.js"), server, "plan"],
-                         check=True, capture_output=True, text=True, cwd=ROOT).stdout
-    got = json.loads(out)
-    assert got["errors"] == [], got
-    assert got["start"]["block"] == "그대로 만들 수 없는 요청의 만들 방법을 골라 주세요" and got["start"]["makeOff"], got
-    assert got["start"]["refine"] == "다시 다듬기" and got["start"]["open"] is False, got["start"]
-    typed = got["typed"]
-    assert typed["comment"] == "불꽃 끝이 더 뾰족하게" and typed["focus"] == "comment-clear:fire", typed
-    assert typed["refine"] == "다시 다듬기 (코멘트 1)" and typed["link"] == "💬 코멘트 1", typed
-    shape = got["shape"]
-    assert shape["picked"] == 1 and shape["on"] == [False, True, False] and shape["focus"] == "shape", shape
-    assert shape["open"] and shape["comment"] == "불꽃 끝이 더 뾰족하게", shape  # (the box kept open through the redraw)
-    assert shape["pictures"] == [True, True, True], shape
-    adds = got["adds"]
-    assert adds["block"] == "새 그림이 더해지는 방법을 골랐습니다. 「다시 다듬기」를 눌러 주세요" and adds["makeOff"], adds
-    assert adds["need"] == 1, adds
-    skip = got["skip"]
-    assert skip["block"] == "" and skip["makeOff"] == bool(skip["connection"]), skip
-    assert got["flow"] == ["활활", "꺼짐"], got
-    assert got["fits"]["inside"] and got["fits"]["scroll"], got["fits"]  # (nothing past the card's column)
-    # a title row pressed folds its item to the row and its summary, pressed again opens it
-    assert got["fold"]["folded"] == {"folded": True, "choices": 0, "sum": True}, got["fold"]
-    assert got["fold"]["open"] == {"folded": False, "choices": 2, "sum": True}, got["fold"]
-    # 「모션 재생」 right above 「이 모션으로 저장」, as wide as the buttons there, not primary, shut with no draft shown
-    play = got["play"]
-    assert play["text"] == "모션 재생" and play["disabled"] is True and play["primary"] is False, play
-    assert play["above"] and play["left"] and len(set(play["widths"])) == 1, play
-
-
-def test_the_makers_scope_list_boxes_its_parts_on_the_preview(server):
-    """고칠 범위's drop-down list in a real page: every part ticked at first, their boxes over the avatar at rest; the
-    list opened by its button, 전체 선택 clearing them all (no box, the makes stopped), one ticked (its box alone, the
-    focus kept on it), a press outside or Escape closing the list, 박스 표시 hiding the boxes and showing them again;
-    then a 「사용자 설정」 box can still be drawn over them."""
-    out = subprocess.run(["node", str(ROOT / "tests" / "viewer_area.js"), server, "scope"],
-                         check=True, capture_output=True, text=True, cwd=ROOT).stdout
-    got = json.loads(out)
-    assert got["errors"] == [], got
-    assert got["all"]["rects"] == 1 and got["all"]["names"] == ["전체"], got["all"]  # (one box around the avatar)
-    assert got["all"]["summary"] == "전체" and got["all"]["open"] is False and got["all"]["stopped"] == [False, False], got
-    assert got["opened"]["open"] is True, got["opened"]
-    assert got["none"]["rects"] == 0 and got["none"]["stopped"] == [True, True] and got["none"]["open"] is True, got["none"]
-    assert got["none"]["summary"] == "선택 안 함" and got["none"]["focus"] == "all", got["none"]
-    mouth = got["mouth"]
-    assert mouth["names"] == ["입"] and mouth["stopped"] == [False, False] and mouth["focus"] == "mouth", mouth
-    assert got["closed"]["open"] is False and got["closed"]["names"] == ["입"], got["closed"]
-    assert got["boxesOff"]["hidden"] is True and got["boxesOn"]["names"] == ["입"], got
-    assert got["allAgain"]["summary"] == "전체" and got["allAgain"]["open"] is True, got["allAgain"]
-    assert got["escaped"]["open"] is False, got["escaped"]
-    assert got["met"] and got["box"] and got["box"]["box"][0] < got["box"]["box"][2], got
-
-
 def test_lottie_frames_draws_png_scenes_of_a_lottie(server):
     """The maker draws a Lottie taken in as reference (no motion of the studio's in it) as PNG scenes: lottie-web in a
     hidden box, the svg painted on a canvas. A tiny Lottie built in the page gives three scenes of image/png in
-    base64 that differ and have ink, the longer side 1024 at most; the Lottie handed in is left as it was, the hidden
-    box is gone, and the maker's player does not change the data it plays (the preview kept for 내보내기)."""
+    base64 that differ and have ink, the longer side 1024 at most; the Lottie handed in is left as it was, and
+    the hidden box is gone."""
     out = subprocess.run(["node", str(ROOT / "tests" / "viewer_lottie_frames.js"), server],
                          check=True, capture_output=True, text=True, cwd=ROOT).stdout
     got = json.loads(out)
     assert got["errors"] == [], got
-    assert got["count"] == 3 and got["mediaTypes"] == ["image/png"] * 3, got
+    assert got["count"] == 3, got
     assert got["base64"] == [True] * 3 and got["urls"] == [True] * 3, got
-    assert got["names"] == ["tiny.json ¼", "tiny.json ½", "tiny.json ¾"], got
     assert got["differ"] == 3, got  # (the rectangle is somewhere else in each)
     assert [look["size"] for look in got["looks"]] == [[200, 100]] * 3 and all(look["ink"] for look in got["looks"]), got
     assert got["big"] == [[1024, 512]], got
     assert got["empty"] == [0, 0] and got["left"] == 0, got
-    assert got["kept"] is True and got["playKept"] is True, got
+    assert got["kept"] is True, got
     # the scenes are drawn in a sandboxed frame (no same-origin, a CSP that shuts the network, lottie-web given
     # runExpressions: false), removed after
     assert got["frames"] == [{"sandbox": "allow-scripts", "csp": True, "noNetwork": True, "expressionsOff": True}], got
@@ -227,8 +141,8 @@ def test_an_items_plan_card_is_used_in_chrome(store, tmp_path):  # noqa: F811
     assert out["making"] == {"ring": True, "layers": 1, "bigger": True}, out["making"]  # (its one layer, not the avatar's)
     # a hair that bends has the 「모션」 badge an accessory that moves has, in 편집 and in 헤어; one too short to bend none
     assert out["editBadges"] == {"hair017": "움직임", "hair005": None}, out["editBadges"]
-    said = out["versions"]  # (the price; 「v1」 only on one with no conversion)
-    assert said["top_inner"].startswith("v1") and all(said[k] and "v" not in said[k] for k in ("top001", "bottom002", "bottom012")), said
+    said = out["versions"]  # (the price; 「변환 전」 only on one with no conversion)
+    assert said["top_inner"].startswith("변환 전") and all(said[k] and "변환" not in said[k] for k in ("top001", "bottom002", "bottom012")), said
     assert out["hairPrice"]["hair017"] not in ("v1", "v2", None), out["hairPrice"]
     # 헤어: its editor on the avatar with a motion to preview it in, what it does and why it is to realign
     assert out["hair"] == {"item": "헤어 · hair017저장된 움직임: 뒷머리 따라 출렁 보통"
@@ -249,42 +163,33 @@ def test_every_tab_opens_without_a_script_error(store, tmp_path):  # noqa: F811
         every_tab_opens(server)
 
 
+PANELS = {"motion": "motionv2", "rig": "rigtest"}  # (a tab's panel, where its name is another)
+
+
 def every_tab_opens(server):
     out = subprocess.run(["node", str(ROOT / "tests" / "viewer_tabs.js"), server],
                          check=True, capture_output=True, text=True, cwd=ROOT).stdout
     shown = json.loads(out)
     assert shown["errors"] == []
-    assert shown["modes"] == ["edit", "saved", "motion", "rig", "acting", "lab", "check", "package"]
-    assert shown["menus"] == [["아이템", "edit"], ["모션", "motion"], ["리깅", "rig"], ["연기", "acting"], ["검수", "lab"], ["출시", "package"]], shown["menus"]
+    assert shown["modes"] == ["edit", "saved", "motion", "rig", "lab", "check", "package"]
+    assert shown["menus"] == [["아이템", "edit"], ["모션", "motion"], ["리깅", "rig"], ["검수", "lab"], ["출시", "package"]], shown["menus"]
     assert shown["again"] == "saved" and all(shown["notes"].values()), shown  # (a menu opens its tab used last; a line for each tab)
-    assert all(panels == [f"panel-{m}"] for m, panels in shown["tabs"].items()), shown["tabs"]
-    # 연기: one tab, 대본 (the acting) or 대화 (the chat) picked on top; the one used last opened again
-    acting = shown["acting"]
-    assert acting["script"] == {"panels": ["panel-acting"], "tab": "acting", "view": ["acting"]}, acting
-    assert acting["talk"] == {"panels": ["panel-chat"], "tab": "acting", "view": ["chat"]}, acting
-    assert acting["back"] == acting["talk"], acting
-    # 파츠 시스템 in the header: 리깅 shows 파츠 v1 (the rig) or 파츠 v2 (the 리깅 테스트, its page in a frame); with v2 the
-    # motion tab shows the v2 motions; the pick kept over a reload
-    rig = shown["rig"]
-    assert rig["v1"] == {"panels": ["panel-rig"], "tab": "rig", "view": [], "pressed": ["v1"], "button": "파츠 v1", "open": False, "plus": False}, rig
-    assert rig["v2"]["panels"] == ["panel-rigtest"] and rig["v2"]["tab"] == "rig" and rig["v2"]["pressed"] == ["v2"], rig
-    assert rig["v2"]["button"] == "파츠 v2" and rig["v2"]["open"] is False, rig
-    # the preview the same in both (파츠 v1's column), 크게 보기 480px in both
+    assert all(panels == [f"panel-{PANELS.get(m, m)}"] for m, panels in shown["tabs"].items()), shown["tabs"]
+    rig = shown["rig"]  # (리깅: the 리깅 테스트, its page in a frame)
+    assert rig["tab"] == {"panels": ["panel-rigtest"], "tab": "rig"}, rig["tab"]
     sizes = rig["sizes"]
-    assert sizes["v1"] == sizes["v2"] and sizes["v1Zoom"][1] == sizes["v2Zoom"][1] == 480, sizes
-    assert sizes["player"] == {"play": True, "scrub": True, "bar": True}, sizes
+    assert sizes["zoom"][1] == 480 and sizes["player"] == {"play": True, "scrub": True, "bar": True}, sizes
     assert sizes["told"] == ["bottom", "setup", "shoes", "socks", "spitem", "top"], sizes
-    assert sizes["round"]["v1"] == sizes["round"]["v2"] == ["16px", "hidden", "1px"], sizes
     assert rig["frame"] == "rig_test/index.html", rig
-    got = rig["motionV2"]  # (모션 with v2: its own motions on 편집's avatar, played and exported, none made yet)
-    assert got["panels"] == ["panel-motionv2"] and got["tab"] == "motion" and "v1과 따로" in got["note"], got
+    got = rig["motionV2"]  # (모션: on 편집's avatar, played and exported, none made yet)
+    assert got["panels"] == ["panel-motionv2"] and got["tab"] == "motion", got
     assert got["cards"] == got["motions"] >= 62 and got["first"] == "st_idle" and got["hidden"] and not got["sample"], got
     assert got["playing"] == "st_wave" and got["pressed"] == ["st_wave"] and got["frame"] > 0 and got["canExport"], got
     assert got["info"] == "st_wave · 2.0초 · v2" and "st_wave" not in got["card"], got  # (on the preview, not on the card)
     assert got["name"] == "손 흔들기" and "샘플 셔츠" in got["note2"], got  # (the bar names it; an avatar in its inner wear: said)
     assert got["fit"] == got["fitTaller"] == [0, 0], got  # (to the window's bottom edge, the studio's page not scrolled)
     assert rig["itemsV2"] == {"헤어": False, "헤드웨어": False, "백아이템": False}, rig["itemsV2"]
-    lab = rig["labV2"]  # (모아보기 with v2: the v2 outfits in every pose of the 리깅 테스트)
+    lab = rig["labV2"]  # (모아보기: the outfits in every pose of the 리깅 테스트)
     assert lab["src"] == "rig_test/index.html?view=grid" and "팔짱" in lab["poses"] and len(lab["poses"]) >= 7, lab
     assert {"top/top001", "bottom/bottom001"} <= {r[0] for r in lab["rows"]}, lab
     assert all(n == len(lab["poses"]) for _, n in lab["rows"]), lab
@@ -293,19 +198,15 @@ def every_tab_opens(server):
     assert rig["addSet"]["note"] == "'시험 조합' 세트에 추가했습니다." and rig["addSet"]["set"]["top"] == "top011", rig["addSet"]
     z = rig["addSet"]["zoomOnScreen"]  # (크게 보기 in the middle of the window, not below it)
     assert z["top"] >= 0 and (z["bottom"] <= z["height"] or z["top"] <= 8), z
-    assert rig["reloaded"]["panels"] == ["panel-rigtest"] and rig["reloaded"]["pressed"] == ["v2"], rig
-    assert rig["backV1"]["panels"] == ["panel-rig"] and rig["backV1"]["pressed"] == ["v1"], rig
     base = server.rsplit("/", 1)[0]
-    for path, cached in (("studio/main.js", False), ("rig_engine.js", False), ("vendor/lottie.min.js", True)):
+    for path, cached in (("studio/main.js", False), ("vendor/lottie.min.js", True)):
         with urllib.request.urlopen(f"{base}/{path}", timeout=10) as r:
             assert (r.headers.get("Cache-Control") != "no-store") == cached, path
 
 
-def test_the_app_page_leaves_out_the_tabs_and_the_check_button_of_the_features_the_app_lacks(store, tmp_path):  # noqa: F811
-    """The server run with AVATAR_APP=1 (the Mac app) tells the page so (app-mode.js): no 연기 group, no 액팅 among
-    the 점검 tab's checks, no 점검 button in the 아바타 tab nor a badge on its cards (릴리즈 표시 stays: it needs no Node); setMode sends a left-out tab to 편집; no request of the
-    page is answered 404 (tests/viewer_app_mode.js). The studio without the variable keeps every tab (the test of every
-    tab's, above)."""
+def test_the_app_page_opens_every_tab_and_saves_an_outfits_changes(store, tmp_path):  # noqa: F811
+    """The server run with AVATAR_APP=1 (the Mac app) tells the page so (app-mode.js): every tab opens, no request of the
+    page is answered 404, and what is saved of an outfit goes in the app's data folder (tests/viewer_app_mode.js)."""
     (tmp_path / "drafts").mkdir()
     (tmp_path / "user_motions").mkdir()
     for server in run_server(store, {"AVATAR_APP": "1", "APP_VERSION": "20261124-abc1234",
@@ -318,37 +219,18 @@ def test_the_app_page_leaves_out_the_tabs_and_the_check_button_of_the_features_t
     assert out["errors"] == [] and out["notFound"] == [], out
     assert out["app"] == {"version": "20261124-abc1234"}, out["app"]
     assert out["modes"] == ["edit", "saved", "motion", "rig", "lab", "check", "package"], out["modes"]
-    # (no 「연기」; 「출시」 with its 엔진 빌드 hidden; 리깅's 파츠 v2 (the 리깅 테스트) is in the app)
     assert out["groups"] == ["아이템", "모션", "리깅", "검수", "출시"], out["groups"]
-    assert all(panels == [f"panel-{m}"] for m, panels in out["tabs"].items()), out["tabs"]
-    assert out["sent"] == {m: ["edit", ["panel-edit"], ["edit"]] for m in ("acting", "chat")}, out["sent"]
+    assert all(panels == [f"panel-{PANELS.get(m, m)}"] for m, panels in out["tabs"].items()), out["tabs"]
     flow = out["poses"].pop("flow")  # (a piece saved: no check after it, which needs Chrome)
     assert "앱에서는 자동으로 점검하지 않으니" in flow, flow
     assert out["poses"] == {"upload": True, "memos": "메모 1개 내보내기", "own": [True, True], "saved": ["이 상의에 저장됨", "저장됨"]}, out["poses"]
     kept = json.loads((tmp_path / "data" / "outfit_values.json").read_text())
     assert kept["top_fits"] == {"top/top001": {"length": "tuck"}} and list(kept["part_overrides"]) == ["top/top001"], kept
-    assert out["lab"] and out["checks"] == ["motions", "parts", "arm", "move", "outline", "combo", "same"], out
-    motion = out["motion"]
-    assert motion["button"] is None and motion["badges"] == 0 and motion["cards"] > 1, motion
-    assert "btn-check-motions" not in motion["filterRow"] and "btn-pick-motions" in motion["filterRow"], motion
-    assert "btn-manage-motions" in motion["filterRow"], motion
+    assert out["lab"] and out["checks"] == ["move", "outline", "combo", "same"], out
 
 
-def test_the_motion_tab_has_the_create_card_and_the_settings():
-    """모션 만들기: a '+' card first in the motion grid opens the maker (its own panel, studio/create.js), and a
-    settings menu in the header sets the AI connection (studio/settings.js)."""
-    html = (ROOT / "catalog" / "viewer.html").read_text()
-    js = (ROOT / "catalog" / "studio" / "motion.js").read_text()
-    boot = (ROOT / "catalog" / "studio" / "boot.js").read_text()  # (the page's scripts: boot.js puts them in)
-    assert 'id="panel-create"' in html and 'id="btn-settings"' in html and '"studio/create.js"' in boot
-    assert '"studio/settings.js"' in boot
-    assert "new-motion" in js  # the '+' card's class
-
-
-STUDIO_SCRIPTS = ["rig_engine.js", "studio/avatar-core.js", "studio/avatar.js", "studio/store.js", "studio/motion.js",
-                  "studio/checks.js", "studio/acting.js", "studio/rig.js", "studio/chat.js", "studio/jobs.js", "studio/settings.js", "studio/ask.js", "studio/lottie_scenes.js", "studio/create.js",
-                  "studio/plan.js", "studio/brief.js", "studio/history.js", "studio/package.js", "studio/items.js",
-                  "studio/itemedit.js", "studio/drafts.js", "studio/work.js", "studio/main.js"]
+STUDIO_SCRIPTS = [f"studio/{n}.js" for n in ("avatar-core", "avatar", "store", "checks", "jobs", "settings", "ask", "history",
+                                             "package", "items", "itemedit", "drafts", "work", "main")]
 
 
 def test_the_page_puts_its_scripts_in_through_boot_js():
@@ -475,367 +357,16 @@ def test_a_server_let_go_before_its_end_is_stopped(store):  # noqa: F811
     assert not alive, f"the server on {port} still answers"
 
 
-@pytest.mark.parametrize("motion_name", ["smile", "wave", "angry", "sulky"])
-@pytest.mark.parametrize("set_name", list(SELECTIONS))
-def test_viewer_stacks_like_python(server, catalog, tmp_path, set_name, motion_name):
-    selection = SELECTIONS[set_name]
-    out = subprocess.run(["node", str(ROOT / "tests" / "viewer_compose.js"), server, json.dumps(selection),
-                          motion_name], check=True, capture_output=True, text=True, cwd=ROOT).stdout
-    viewer = json.loads(out)
-    assert viewer["missing"] == []
-    python, missing = catalog_rig.compose(catalog, selection, motion_name)
-    assert missing == []
-    frames = [0, 10, 30, 45]
-    (tmp_path / "v").mkdir()
-    (tmp_path / "p").mkdir()
-
-    def differences():
-        diffs = [np.abs(a - b) for a, b in zip(lottie_web_frames(viewer["data"], frames, tmp_path / "v"),
-                                               lottie_web_frames(python, frames, tmp_path / "p"))]
-        return [(f, int(d.max()), float((d > 0).mean())) for f, d in zip(frames, diffs)
-                if d.max() > 2 or (d > 0).mean() >= 0.001]
-
-    # Chrome now and then draws one pixel of the same data differently: a real difference is there in a second drawing too
-    assert not (differences() and differences())
-
-
-def test_viewer_plays_another_coloring_of_a_rigged_face(server, catalog):
-    selection = {**SELECTIONS["face2"], "faceexpression": "faceexpression002-04"}  # rigged as 002-01 only
-    out = subprocess.run(["node", str(ROOT / "tests" / "viewer_compose.js"), server, json.dumps(selection),
-                          "smile"], check=True, capture_output=True, text=True, cwd=ROOT).stdout
-    viewer = json.loads(out)
-    assert viewer["missing"] == [] and viewer["data"]
-    assert catalog_rig.compose(catalog, selection, "smile")[1] == []
-
-
-def test_the_motion_tab_bar_edits_trashes_and_makes_a_motion(store, tmp_path, monkeypatch):  # noqa: F811
-    """The 모션 tab's bar under the cards: any card is picked (also one not generated yet, the preview its still avatar),
-    with 편집 / 삭제 / 생성 (다시 생성 for one that plays) of that motion; the default motion cannot be deleted; 편집 opens
-    the maker on that motion; a designer motion goes to the 휴지통 (count, list, 복구, 영구 삭제) and the bar of
-    선택 has 생성, Lottie 내보내기 and 초기화 together; the old 가져오기 of a motion file, the cards' own 내보내기 / 삭제,
-    이어 보기, 관리 and the row's own Lottie 내보내기 are gone."""
-    import dataclasses
-
-    import user_motions
-    mine = tmp_path / "user_motions"
-    monkeypatch.setattr(user_motions, "USER_MOTIONS_DIR", mine)  # (a folder of the test's own: never the real one)
-    wave = catalog_rig.all_motions()["wave"]
-    user_motions.save("u_test", "시험 모션", "동작", dataclasses.replace(wave, name="u_test"), {}, "", None)
-    for url in run_server(store, {"AVATAR_USER_MOTIONS_DIR": str(mine)}):
-        done = subprocess.run(["node", str(ROOT / "tests" / "viewer_motion_actions.js"), url,
-                               json.dumps(SELECTIONS["face2"]), "u_test"], capture_output=True, text=True, cwd=ROOT)
-    assert done.returncode == 0, done.stderr[-2000:]
-    got = json.loads(done.stdout)
-    assert got["errors"] == [], got
-    assert got["gone"] == {"importButton": False, "importFile": False, "userActs": 0, "sequence": False, "manage": False,
-                           "export": False}, got["gone"]
-    assert got["row"] == ["내보내기", "릴리즈 표시", "휴지통 (0)"], got["row"]  # (the row after the filters)
-    assert got["trashButtonFirst"] == "휴지통 (0)", got
-    # the picked motion from the start is idle; the bar sticks to the panel's bottom
-    start = got["noneYet"]
-    assert start["shown"] and start["rigMotion"] == "idle" and start["name"].endswith(" (idle)"), start
-    assert start["position"] == "sticky" and start["bottom"] == "16px", start  # (off the window's bottom edge)
-    # the notice bars' blue, narrower than the cards, ✕ first; ✕ closes it till a card is picked again
-    look = got["look"]
-    assert look["bg"] == look["warnBg"] and look["border"] == look["warnBorder"], look
-    assert look["width"] < look["cards"] - 40 and look["first"] == "btn-motion-actions-close", look
-    assert got["closed"] is False and got["reopened"] is True, got
-    assert got["closedSelected"] == [], got  # (the card's mark goes with the bar)
-    # the picked card picked again: no mark, no bar, the motion still the one shown; once more, both back
-    again = got["again"]
-    assert again["shown"] is False and again["selected"] == [] and again["rigMotion"] == "u_test", again
-    assert got["againBack"]["shown"] is True and got["againBack"]["selected"] == ["u_test"], got["againBack"]
-    assert int(start["zIndex"]) > 1001, start  # (over the cards' badges and checkboxes, z-index 1000 and 1001)
-    # a card not generated yet: picked (a mark on it), the bar with 생성, the preview the still avatar
-    pending = got["pending"]
-    assert pending["shown"] and pending["rigMotion"] == "u_test" and pending["selected"] == ["u_test"], pending
-    assert pending["name"] == "시험 모션 (u_test)", pending
-    assert (pending["edit"]["text"], pending["trash"]["text"], pending["gen"]["text"]) == ("편집", "삭제", "생성"), pending
-    assert not pending["edit"]["disabled"] and not pending["trash"]["disabled"] and not pending["gen"]["disabled"], pending
-    assert "pending" in got["pendingCardClass"] and "selected" in got["pendingCardClass"], got
-    assert got["pendingFrame"]["empty"] is False and got["pendingFrame"]["svg"] >= 1, got["pendingFrame"]
-    assert got["pendingFrame"]["busy"] is False, got["pendingFrame"]  # (no job: the still alone, 「생성 필요」 says it)
-    assert got["making"] == {"all": {"ring": True, "svg": True}, "this": True, "other": False, "reset": False,
-                             "done": False}, got["making"]
-    assert got["editMine"] == {"mode": "create", "base": "u_test", "panel": True}, got["editMine"]
-    # a generated card: 다시 생성; the default motion cannot be deleted
-    idle = got["idle"]
-    assert idle["rigMotion"] == "idle" and idle["gen"]["text"] == "다시 생성" and not idle["gen"]["disabled"], idle
-    assert idle["trash"]["disabled"] and idle["trash"]["title"] == "기본 모션은 지울 수 없습니다", idle
-    assert got["editIdle"] == {"mode": "create", "base": "idle"}, got["editIdle"]
-    # 릴리즈 표시: a designer motion made is 테스트, a code motion 릴리즈; marked 릴리즈 and back from the 릴리즈 표시 bar
-    assert got["stageBefore"] == {"mine": "stage test", "idle": "stage release"}, got["stageBefore"]
-    # (its box: the title, what the two marks mean and 닫기 on the first line; the button keeps its words, pressed)
-    assert got["manageBar"] == {"shown": True, "buttons": ["닫기", "테스트", "릴리즈"], "actions": False, "manage": "릴리즈 표시",
-                               "pressed": "true",
-                               "head": ["릴리즈 표시", "릴리즈: 서비스(엔진 패키지 · 「출시」 메뉴)에 들어갑니다 · 테스트: 서비스에 들어가지 않습니다"],
-                               "count": "카드를 눌러 고릅니다"}, got
-    # one box at a time: 휴지통 closes 릴리즈 표시, 릴리즈 표시 closes 휴지통; the 휴지통's first line as theirs
-    assert got["trashOverTag"] == {"edit": False, "trash": True, "pressed": ["btn-trash"]}, got["trashOverTag"]
-    assert got["trashHead"] == "휴지통", got["trashHead"]
-    assert got["tagOverTrash"] == {"edit": True, "trash": False, "pressed": ["btn-manage-motions"]}, got["tagOverTrash"]
-    assert "1개를 릴리즈로 표시했습니다" in got["markedToast"], got["markedToast"]
-    assert got["stageAfter"] == "stage test", got["stageAfter"]
-    # the maker holds the motion edited while no draft is shown, not played by itself; ▶ plays it
-    plays = got["editPlays"]
-    assert plays["held"] == {"playing": False, "paused": True, "button": "▶"}, plays
-    assert plays["playing"] is True and plays["paused"] is False and plays["layers"] >= 1, plays
-    # the '+' card: the maker anew, and the tab's pick let go (idle, its bar closed)
-    assert got["plusMaker"] == {"mode": "create", "base": ""}, got["plusMaker"]
-    assert got["plusBack"]["rigMotion"] == "idle" and got["plusBack"]["shown"] is False, got["plusBack"]
-    assert got["plusBack"]["selected"] == [], got["plusBack"]
-    # 선택 hides the bar and gives it back; its bar: the count, 생성 · Lottie 내보내기 · 초기화 together
-    assert got["manage"]["bar"]["shown"] is False and got["manage"]["bar"]["hidden"] is True, got["manage"]
-    assert got["manage"]["del"] == {"text": "초기화", "title": "선택한 모션의 생성된 조각을 지웁니다(모션은 목록에 남습니다)"}, got["manage"]
-    assert got["manage"]["buttons"] == [["생성", False], ["Lottie 내보내기", False], ["초기화", False]], got["manage"]
-    assert got["manage"]["label"] == "내보내기" and got["manage"]["pressed"] == "true", got["manage"]
-    assert got["manage"]["title"] == "내보내기" and got["manage"]["count"] == "카드를 눌러 고릅니다", got["manage"]
-    assert got["manage"]["picked"] == {"count": "1개 선택", "gen": "생성 (1)", "export": "Lottie 내보내기 (1)",
-                                       "del": "초기화 (1)"}, got["manage"]
-    assert got["manageClosed"] == {"shown": True, "label": "내보내기", "checked": 0}, got  # (the picks let go)
-    # the designer motion deleted while picked and in the checks: to the trash
-    assert got["dialogs"][0] == "'시험 모션'(u_test)\n휴지통으로 옮깁니다. 휴지통에서 복구할 수 있고, 아이템마다 만든 조각은 지워집니다", got["dialogs"]
-    deleted = got["deleted"]
-    assert deleted["state"] == {"rigMotion": "idle", "checked": False}, deleted
-    assert deleted["trash"]["button"] == "휴지통 (1)" and deleted["trash"]["open"] is False, deleted
-    assert got["trashOpen"]["open"] is True and got["trashOpen"]["pressed"] == "true", got["trashOpen"]
-    assert len(got["trashOpen"]["rows"]) == 1 and got["trashOpen"]["rows"][0]["buttons"] == ["복구", "영구 삭제"], got["trashOpen"]
-    assert "시험 모션" in got["trashNames"] and "u_test" in got["trashNames"] and got["trashStamp"] is True, got["trashNames"]
-    # the trash that cannot be read: the count as it was, the panel says it could not read it (not that it is empty)
-    failed = got["trashFails"]["failed"]
-    assert failed["button"] == "휴지통 (1)" and failed["rows"] == 0 and failed["bad"] is True, failed
-    assert "휴지통을 읽지 못했습니다: 연결이 끊겼습니다" in failed["text"] and "휴지통이 비어 있습니다" not in failed["text"], failed
-    again = got["trashFails"]["again"]
-    assert again["button"] == "휴지통 (1)" and again["rows"] == 1 and again["bad"] is False, again
-    assert "읽지 못했습니다" not in again["text"], again
-    # 복구: the card is back, the count 0
-    assert got["restored"]["toast"] == "복구했습니다: 시험 모션 (u_test). 생성하면 재생됩니다", got["restored"]
-    assert got["restored"]["trash"]["button"] == "휴지통 (0)" and got["restored"]["trash"]["rows"] == [], got["restored"]
-    assert got["restored"]["trash"]["empty"] is True, got["restored"]
-    # 영구 삭제: gone for good (a confirm that cannot be undone)
-    assert len(got["dialogs"]) == 3 and got["dialogs"][-1] == "'시험 모션'(u_test)을 영구 삭제할까요? 되돌릴 수 없습니다.", got["dialogs"]
-    assert got["purged"]["card"] is False and got["purged"]["trash"]["button"] == "휴지통 (0)", got["purged"]
-    assert not (mine / "u_test.json").exists() and list((mine / ".trash").iterdir()) == []
-    assert got["ask"] == {"first": {"max": "40", "length": 40, "shown": True}, "cancelled": None,
-                          "second": {"max": None, "length": 60}, "after": None, "hidden": True}, got["ask"]
-    notes = got["notes"]
-    stacked = notes["stacked"]
-    assert stacked["paths"] == [f"output/2026-11-17_0{i}" for i in range(2, 7)], stacked  # (five: the first gone)
-    assert (stacked["position"], stacked["direction"], stacked["right"], stacked["bottom"]) == ("fixed", "column-reverse", 16, 16), stacked
-    assert stacked["newestOnTop"] is True and stacked["escaped"] == "&lt;b&gt;GIF&lt;/b&gt;를 저장했습니다", stacked
-    assert stacked["hint"] == "클릭하면 Finder에서 엽니다", stacked
-    assert notes["closed"] == {"paths": [f"output/2026-11-17_0{i}" for i in range(3, 7)], "asked": 0}, notes["closed"]
-    assert notes["opened"] == {"paths": ["output/2026-11-17_03", "output/2026-11-17_04", "output/2026-11-17_05"],
-                               "asked": [{"path": "output/2026-11-17_06"}]}, notes["opened"]
-    assert notes["failed"] == {"paths": ["output/2026-11-17_03", "output/2026-11-17_04"],
-                               "toast": "Finder를 열지 못했습니다: output/2026-11-17_09이(가) 없습니다"}, notes["failed"]
-    assert got["askYes"] == {"shown": True, "title": "제목", "text": "첫 줄\n둘째 줄", "ok": "다시 하기", "cancel": "취소",
-                             "focus": "ask-yes-cancel", "breaks": "pre-line", "cancelled": False, "said": True,
-                             "plain": {"ok": "확인", "cancel": "취소"}, "escaped": False, "clicked": False,
-                             "hidden": True}, got["askYes"]
-    # the server's delete jobs: a 초기화 reads 초기화 (the bar, the toast), the pieces removed after a trash read 삭제
-    words = got["jobWords"]
-    assert words["reset"]["texts"][0].startswith("초기화 중 · 0/2 · 시작"), words["reset"]
-    assert words["reset"]["texts"][1].startswith("초기화 중 · 1/2 · 아이템 1/2") and words["reset"]["tagged"] is True, words["reset"]
-    assert words["reset"]["toast"] == "'아바타' 초기화 완료 (파일 3개)", words["reset"]
-    assert words["trash"]["texts"][1].startswith("삭제 중 · 1/2 · 아이템 1/2") and words["trash"]["tagged"] is False, words["trash"]
-    assert words["trash"]["toast"] == "'아바타' 삭제 완료 (파일 3개)", words["trash"]
-    assert words["resetFailed"]["toast"].startswith("초기화 실패:") and words["trashFailed"]["toast"].startswith("삭제 실패:"), words
-
-
-def test_picked_motions_are_exported_as_the_preview_plays_them(store, tmp_path):  # noqa: F811
-    """Lottie 내보내기: the motions picked under it are written together to a new output/<YYYY-MM-DD_NN>/<motion>.json,
-    each the Lottie the page composes for the preview; a button of 선택's bar with 생성 and 초기화."""
-    folder = f"{datetime.date.today().isoformat()}_01"
-    log = tmp_path / "reveal.jsonl"
-    for url in run_server(store, {"AVATAR_OUTPUT_DIR": str(tmp_path / "output"), "AVATAR_REVEAL_LOG": str(log)}):
-        out = subprocess.run(["node", str(ROOT / "tests" / "viewer_export.js"), url,
-                              json.dumps(SELECTIONS["face2"]), "wave", "smile"],
-                             check=True, capture_output=True, text=True, cwd=ROOT).stdout
-    shown = json.loads(out)
-    assert shown["opened"] == {"open": True, "gen": True, "export": True, "text": "Lottie 내보내기", "disabled": True,
-                               "gif": {"text": "GIF로 내보내기", "disabled": True}, "label": "내보내기"}
-    assert shown["picked"]["text"] == "Lottie 내보내기 (2)" and not shown["picked"]["disabled"]
-    # where they went in a notice at the bottom right; pressed, the server opens that folder in the Finder and the bar goes
-    assert shown["note"] == {"text": f"Lottie 2개를 저장했습니다output/{folder}클릭하면 Finder에서 엽니다✕", "bars": 1}, shown["note"]
-    assert shown["revealed"] == {"status": 200, "bars": 0}, shown["revealed"]
-    assert [json.loads(line) for line in log.read_text().splitlines()] == [["open", str(tmp_path / "output" / folder)]]
-    assert [p.name for p in (tmp_path / "output").iterdir()] == [folder]  # (both motions in one folder)
-    for name in ("wave", "smile"):
-        written = json.loads((tmp_path / "output" / folder / f"{name}.json").read_text())
-        # (the Lottie the page composed, and in its meta the studio's motion of that name: found by the server)
-        marker = written["meta"]["avatarStudio"]
-        assert written == {**shown["composed"][name], "nm": name, "meta": {"g": "avatar-studio", "avatarStudio": marker}}
-        assert (marker["format"], marker["name"], marker["motion"]["name"]) == (1, name, name)
-        assert (marker["kind"], marker["label"]) == catalog_rig.motion_labels()[name]
-    assert shown["closed"]["open"] is False and shown["closed"]["label"] == "내보내기"
-
-
-def _gif_export(store, out_dir, fail="", error=""):
-    """What tests/viewer_export.js prints when it exports the motions wave and smile with GIF로 내보내기 (`fail`: the
-    motions, comma-separated, whose GIF the page is told the server refuses, in the words of `error`: by default those for
-    a Lottie over 300 frames), the server writing under out_dir/output."""
-    out_dir.mkdir(parents=True, exist_ok=True)
-    env = {**os.environ, "EXPORT_KIND": "gif", "EXPORT_FAIL": fail, "EXPORT_FAIL_ERROR": error}
-    for url in run_server(store, {"AVATAR_OUTPUT_DIR": str(out_dir / "output"),
-                                  "AVATAR_REVEAL_LOG": str(out_dir / "reveal.jsonl")}):
-        done = subprocess.run(["node", str(ROOT / "tests" / "viewer_export.js"), url,
-                               json.dumps(SELECTIONS["face2"]), "wave", "smile"],
-                              capture_output=True, text=True, cwd=ROOT, env=env)
-    assert done.returncode == 0, done.stderr[-1500:]  # (the script's own error, not only that it failed)
-    return json.loads(done.stdout)
-
-
-def test_picked_motions_are_exported_as_gifs(store, tmp_path):  # noqa: F811
-    """GIF로 내보내기: the motions picked under 선택 are written together to a new output/<YYYY-MM-DD_NN>/<motion>.gif."""
-    folder = f"{datetime.date.today().isoformat()}_01"
-    shown = _gif_export(store, tmp_path)
-    assert shown["opened"]["gif"] == {"text": "GIF로 내보내기", "disabled": True}
-    assert shown["picked"]["gif"] == {"text": "GIF로 내보내기 (2)", "disabled": False}
-    # while the first GIF is being made: it says so, and the Lottie button is shut too
-    assert shown["during"]["gif"] == {"text": "GIF 만드는 중 1/2", "disabled": True}, shown["during"]
-    assert shown["during"]["disabled"] is True, shown["during"]
-    assert shown["note"] == {"text": f"GIF 2개를 저장했습니다output/{folder}클릭하면 Finder에서 엽니다✕", "bars": 1}, shown["note"]
-    assert sorted(p.name for p in (tmp_path / "output").iterdir()) == [folder]  # (both motions in one folder)
-    assert sorted(p.name for p in (tmp_path / "output" / folder).iterdir()) == ["smile.gif", "wave.gif"]  # (no .json)
-    for name in ("wave", "smile"):
-        lottie = shown["composed"][name]
-        with Image.open(tmp_path / "output" / folder / f"{name}.gif") as gif:
-            # (Pillow joins neighbouring frames that are the same, so n_frames can be under the Lottie's frames)
-            assert gif.format == "GIF" and gif.width <= 400 and gif.info["loop"] == 0
-            assert 2 <= gif.n_frames <= round(lottie["op"] - lottie.get("ip", 0)), (name, gif.n_frames)
-    assert shown["closed"]["open"] is False and shown["closed"]["label"] == "내보내기"
-
-
-def test_a_motion_that_cannot_be_a_gif_is_left_out_of_the_gif_export(store, tmp_path):  # noqa: F811
-    """The server refuses one motion's GIF (400): that one is left out, the rest go on, and a toast says how many were left out."""
-    folder = f"{datetime.date.today().isoformat()}_01"
-    one = _gif_export(store, tmp_path / "one", fail="wave")  # (the first fails: the second makes the folder)
-    # (the notice stays till it is closed: it says how many were left out, as it says how many were not generated)
-    assert one["note"]["text"] == (f"GIF 1개를 저장했습니다 (GIF로 만들지 못한 1개는 건너뛰었습니다)"
-                                   f"output/{folder}클릭하면 Finder에서 엽니다✕"), one["note"]
-    assert one["gifRequests"] == ["wave", "smile"]
-    assert [p.name for p in (tmp_path / "one" / "output" / folder).iterdir()] == ["smile.gif"]
-    assert one["toast"].startswith("GIF로 만들지 못해 건너뛴 모션 1개: ") and "301프레임" in one["toast"], one["toast"]
-    every = _gif_export(store, tmp_path / "all", fail="wave,smile")
-    assert every["note"] is None and list((tmp_path / "all" / "output").glob("*")) == []  # (no folder, no notice)
-    assert every["toast"].startswith("GIF로 만들지 못해 건너뛴 모션 2개: "), every["toast"]
-
-
-def test_a_gif_export_stops_at_a_refusal_that_is_not_the_motions_own(store, tmp_path):  # noqa: F811
-    """The server answers 400 for more than a Lottie that cannot be a GIF (the export folder cannot be written...): that is
-    no motion's fault and every motion would meet it, so the 내보내기 stops at the first, as a Lottie export does, and the
-    toast says why."""
-    said = "내보내기 폴더에 쓸 수 없습니다 (시스템 설정에서 허용하세요)"
-    shown = _gif_export(store, tmp_path, fail="wave", error=said)
-    assert shown["gifRequests"] == ["wave"], shown["gifRequests"]  # (smile was never asked)
-    assert shown["note"] is None and list((tmp_path / "output").glob("*")) == []
-    assert shown["toast"] == f"내보내지 못했습니다: {said}", shown["toast"]
-
-
-def test_the_acting_tab_acts_a_sample_script(server, tmp_path):
-    """액팅: a sample dialogue loads, the server acts it with the avatar (made on the spot), it plays and
-    the line being said lights up."""
-    out = subprocess.run(["node", str(ROOT / "tests" / "viewer_acting.js"), server,
-                          json.dumps(SELECTIONS["face2"]), "news", str(tmp_path / "acting.png")],
-                         check=True, capture_output=True, text=True, cwd=ROOT).stdout
-    shown = json.loads(out)
-    assert "진짜" in shown["loaded"]  # picking the sample in the list loaded it, no button
-    assert shown["acted"] and not shown["msg"], shown["msg"]  # made, with no "n초 연기" note over the list
-    assert shown["beats"] and {b[0] for b in shown["beats"]} == {"bot"}  # the character alone: no other side
-    assert any("진짜" in b[1] for b in shown["beats"])
-    assert shown["now"] >= 1 and re.fullmatch(r"\d+\.\d초", shown["label"])  # the whole play's length
-    # no sample picked: 생성 off; made with the box's 생성, then 시작 <-> 중지 (red) plays the lines in turn
-    assert shown["unpicked"] == {"picked": "", "gen": True, "start": True}
-    # picked: its lines in the list at once (no script box), nothing at their end; 모두 생성 pressed, 생성 중; made,
-    # the same lines with how each is acted
-    pending = shown["pending"]
-    assert pending["box"] and pending["lines"] and {e for _, e in pending["lines"]} == {""}
-    assert shown["generating"] and set(shown["generating"]) == {"생성 중"}, shown["generating"]
-    assert [t for t, _ in pending["lines"]] == [b[1] for b in shown["beats"]]  # split as the actor splits them
-    assert all("%" in b[2] for b in shown["beats"])
-    assert shown["need"]["start"] and not shown["ready"]["start"], (shown["need"], shown["ready"])
-    assert shown["running"] == {"text": "중지", "stop": True} and shown["stopped"] == {"text": "시작", "stop": False}
-    # the sentence being acted is under the character's feet in the preview: one of the list's, and nothing else
-    box = shown["nowBox"]
-    assert not box["hidden"] and box["inPreview"] and (box["said"] + box["come"]).strip()
-    assert not box["acted"] and box["text"].strip() in [b[1].strip() for b in shown["beats"]], box
-    assert not box["oldCaption"] and box["listFirst"] == "acting-check"  # the list alone: nothing above it but the check
-
-
-@pytest.mark.parametrize("face", ["face2", "face3"])
-def test_the_rig_tab_puts_a_pose_together(server, tmp_path, face):
-    """리깅: the gaze joystick dragged, shape tiles, a mark, a posture with the heart, then played; the engine
-    prototype (rig_engine.js) draws the held pose every frame as the controls move, the server makes ▶ 재생, and
-    초기화 takes it all back. The 눈썹 tab only for a face with drawn brows (인상 2)."""
-    out = subprocess.run(["node", str(ROOT / "tests" / "viewer_rig.js"), server, json.dumps(SELECTIONS[face]),
-                          str(tmp_path)], check=True, capture_output=True, text=True, cwd=ROOT).stdout
-    shown = json.loads(out)
-    assert shown["live"]["during"] >= 5, shown["live"]
-    assert ("brows" in shown["tabs"]) == (face == "face2") and "fx" in shown["tabs"]
-    steps = {s["name"]: s for s in shown["steps"]}
-    assert "실시간" in steps["gaze"]["status"] and steps["gaze"]["summary"][0].startswith("시선")
-    assert shown["engine"]["frames"] > 30 and shown["engine"]["drawMs"] < 30  # drawn every frame, quickly
-    assert {"눈꺼풀 일자 1", "일자 입 1"} <= set(steps["mouth"]["summary"])
-    assert "전구" in steps["bulb"]["summary"]  # held by the engine (▶ 재생 plays it)
-    assert {"오른팔 팔꿈치 140°", "손 위 하트"} <= set(steps["arms"]["summary"])
-    # no Mix, a 각도 룰 tab: a preview of the elbow's range, the arm kept within it, the rules now back with a press
-    assert "feel" not in shown["tabs"] and shown["tabs"][-2:] == ["rules", "outfit"]
-    # the menu in the work's order, the 리깅 테스트's groups: 팔·손 first, the face folded; ③ 입은 옷, the clothes shown
-    menu = shown["menu"]
-    assert menu["groups"] == ["움직임", "공통 규칙", "세부 조정"] and menu["pressed"] == "arms" and menu["faceHidden"], menu
-    # 반영하기: no strip with nothing to do (the motions never made are no save's: the fixture's avatar has most of them
-    # unmade), nor in the app; two items out of date in different motions and the page: one press, a job each, then the page
-    r = menu["reflect"]
-    assert not r["fresh"]["shown"] and not r["app"], r
-    assert r["stale"] == {"shown": True, "text": "저장한 값이 아직 반영되지 않았습니다", "button": True,
-                          "about": "모션 조각이 낡은 아이템 2개 · 리깅 테스트 페이지"}, r
-    assert sorted(j[:2] for j in r["jobs"]) == sorted(r["old"]), r
-    assert [j[2:] for j in r["jobs"]] == [["반영하는 중… (1/3)", False], ["반영하는 중… (2/3)", False]] and r["pageStep"], r
-    assert r["failed"]["button"] and "낡은 조각이 남았습니다" in r["failed"]["text"] and "리깅 테스트 페이지: 고장" in r["failed"]["text"], r
-    assert not r["done"] and "서버가 거절함" in r["refused"] and not r["after"], r
-    assert menu["labels"] == ["아바타", "포즈"] and len(set(menu["heights"])) == 1, menu
-    assert menu["outfit"].startswith("입은 옷") and "프리뷰에 보이는 옷만" in menu["outfit"], menu
-    clothes = {k: v for k, v in SELECTIONS[face].items() if k in ("setup", "top", "bottom", "shoes", "socks", "spitem")}
-    worn = {f"{k}/{v}" for k, v in clothes.items()}
-    assert worn <= set(menu["worn"]) and set(menu["rows"]) == worn, menu  # (the inner wear on the package, not a row)
-    # 아바타 맨몸: 편집's clothes off (the inner top and bottom, nothing else), its hair kept; off, as 편집 has them
-    bare = shown["bare"]
-    assert bare["on"] == {"top": "top_inner", "bottom": "bottom_inner", "setup": None, "shoes": None, "socks": None,
-                          "hair": bare["before"]["hair"]}, bare
-    assert bare["off"] == bare["before"] and bare["before"] != bare["on"], bare
-    assert "오른팔 팔꿈치 100°" in steps["rules"]["summary"]
-    ruled = shown["ruled"]
-    assert "미리보기" in ruled["warn"] and ruled["reset"] and ruled["save"] and ruled["armMax"] == "100" and ruled["armMaxBack"] == "160"
-    assert ruled["typed"] == ["160,160", "160,160", "140,140"], ruled["typed"]
-    assert "legs" in shown["tabs"] and "어깨" in " ".join(shown["limits"])  # the joints' rules (joint_rules)
-    assert shown["exclusive"]["on"]["disabled"] and "하트 눈" in shown["exclusive"]["on"]["title"]  # one in the pupils' place
-    assert not shown["exclusive"]["off"]["disabled"]
-    has_deco = "facedeco" in SELECTIONS[face]  # 볼 올림 moves the 볼 꾸미기 only
-    assert shown["cheeks"]["disabled"] != has_deco and ("볼 꾸미기" in shown["cheeks"]["title"]) != has_deco
-    limits = " ".join(shown["limits"])  # what this avatar cannot do, said under the tab
-    assert ("볼 올림" in limits) != has_deco and ("눈썹" in limits) != (face == "face2") and "나선 눈" in limits
-    assert "재생" in steps["play"]["status"]
-    assert steps["reset"]["summary"] == ["쉬는 얼굴 (아무것도 켜지 않음)"]
-    assert "재생" in steps["previewPlay"]["status"], steps["previewPlay"]
-    # 모션: every motion of the avatar (the motion tab's), played whole and sized; the gestures' tiles gone elsewhere
-    motions = menu["motions"]
-    assert motions["label"].startswith("모션") and motions["groups"][:2] == ["동작", "감정"] and motions["sizeOff"], motions
-    assert {"idle", "nod", "celebrate", "sway", "wave"} <= set(motions["tiles"]) and len(motions["tiles"]) >= 37, motions
-    assert menu["motionSent"]["motion"] == "nod" and menu["motionSent"]["motion_size"] == 1 and menu["sizeOn"], menu
-    assert menu["sizedSent"]["motion_size"] == 1.5 and "재생" in steps["motionSized"]["status"], menu
-    assert "모션 끄덕임 (긍정) 1.5배" in steps["motionSized"]["summary"] and menu["after"] == 0, steps["motionSized"]
-
-
 @pytest.mark.parametrize("face", ["face2", "face4"])
-def test_the_rig_engine_draws_what_the_pipeline_draws(server, tmp_path, face):
-    """The engine prototype (catalog/rig_engine.js), drawing the rig package in the browser, against the pipeline's
+def test_the_rig_engine_draws_what_the_pipeline_draws(store, tmp_path, face):  # noqa: F811
+    """The engine prototype (engine/fixtures/rig_engine.js), drawing the rig package in the browser, against the pipeline's
     picture of the same held pose (rig_pose -> live_compose -> lottie-web): the rest, the gaze and the head, the
     arms (skinned sleeves, the forearm's copies in front), shapes and a feeling (the channel tables)."""
     import numpy as np
     from PIL import Image
     import catalog_rig
     import checks
+    import rig_package
     import rig_pose
     from catalog_model import Catalog
     poses = {"rest": {}, "look": {"look": {"x": 0.8, "y": -0.6, "head": 0.6}, "face": {"head_tilt": 0.6}},
@@ -845,10 +376,11 @@ def test_the_rig_engine_draws_what_the_pipeline_draws(server, tmp_path, face):
              "legs": {"legs": {"L": [15, -20], "R": [-10, 15]}},  # the hips and the knees, the trousers with them
              "feel": {"feel": {"unamused": 1}}}
     sel = SELECTIONS[face]
-    subprocess.run(["node", str(ROOT / "tests" / "engine_render.js"), server, json.dumps(sel), json.dumps(poses),
-                    str(tmp_path)], check=True, capture_output=True, text=True, cwd=ROOT)
     cat = Catalog()
     rigs, head_box = {}, catalog_rig.reference_head_box(cat)
+    for name, data in {"package": rig_package.build(cat, sel, head_box, rigs), "tables": rig_package.channel_tables(), "poses": poses}.items():
+        (tmp_path / f"{name}.json").write_text(json.dumps(data))
+    subprocess.run(["node", str(ROOT / "tests" / "engine_render.js"), str(tmp_path)], check=True, capture_output=True, text=True, cwd=ROOT)
     src = catalog_rig.rig_source(catalog_rig.shared_rigs(cat), "faceexpression", sel["faceexpression"])
     rigs[src] = catalog_rig.item_rig(cat, *src, head_box)
     for name, pose in poses.items():
@@ -863,73 +395,13 @@ def test_the_rig_engine_draws_what_the_pipeline_draws(server, tmp_path, face):
         assert off < 0.003, (name, off)  # all but a few edge pixels (the lids' limit is not in the engine yet)
 
 
-def test_the_acting_tab_tries_another_face(server, tmp_path):
-    """얼굴: 인상 3 in place of the avatar's face (인상 2 here), the rest and the coloring as they are (a face not
-    made yet: 시작 stays off until the box's 모두 생성 makes it, tests/viewer_acting.js)."""
-    out = subprocess.run(["node", str(ROOT / "tests" / "viewer_acting.js"), server,
-                          json.dumps(SELECTIONS["face2"]), "news", str(tmp_path / "face3.png"), "-",
-                          "faceexpression003-"], check=True, capture_output=True, text=True, cwd=ROOT).stdout
-    shown = json.loads(out)
-    assert shown["acted"] and not shown["msg"], shown["msg"]  # made, with no "n초 연기" note over the list
-    assert shown["actedFace"] == "faceexpression003-" + SELECTIONS["face2"]["faceexpression"].rsplit("-", 1)[1]
-    assert "인상 3" in shown["current"]
-
-
-def test_the_acting_tab_starts_once_all_is_made(server, tmp_path):
-    """An item not made yet (a hat none of the sets wears): the box says so and 시작 stays off; the box's 모두 생성
-    makes it, and 시작 then acts."""
-    out = subprocess.run(["node", str(ROOT / "tests" / "viewer_acting.js"), server,
-                          json.dumps({**SELECTIONS["face2"], "headwear": "headwear001"}), "news",
-                          str(tmp_path / "made.png")], check=True, capture_output=True, text=True, cwd=ROOT).stdout
-    shown = json.loads(out)
-    assert shown["made"] and shown["need"]["start"], shown["need"]  # 시작 off until made
-    assert "생성이 필요한 아이템이 1개" in shown["need"]["text"] and "시작할 수" in shown["need"]["text"]
-    assert shown["acted"] and not shown["msg"], shown["msg"]  # made, with no "n초 연기" note over the list
-
-
-@pytest.fixture(scope="module")
-def llm_server(store):  # noqa: F811
-    """The studio with the on-device models (a stand-in: tests/fake_llm.py) for writing and tagging lines."""
-    import fake_llm
-    url, _, stop = fake_llm.start()
-    yield from run_server(store, {"WRITER_URL": url, "ACTING_URL": url})
-    stop()
-
-
-def test_the_acting_tab_writes_new_lines_and_acts_them(llm_server, tmp_path):
-    """새 대사: the on-device model writes a new dialogue on the sample's theme, the acting model tags it; it goes in
-    the script and is acted."""
-    out = subprocess.run(["node", str(ROOT / "tests" / "viewer_acting.js"), llm_server,
-                          json.dumps(SELECTIONS["face2"]), "news", str(tmp_path / "write.png"), "write"],
-                         check=True, capture_output=True, text=True, cwd=ROOT).stdout
-    shown = json.loads(out)
-    assert shown["script"].splitlines()[0] == "[태그만] [기쁨 0.7] [속마음:슬픔] 나 오늘 상 받았어!"
-    # made, acted by the acting model (it tagged the lines: the tab says so), with no "n초 연기" note over the list
-    assert shown["acted"] and shown["msg"] == "연기 분류 모델의 판정으로 연기했습니다", shown["msg"]
-    assert any("대단하다" in b[1] for b in shown["beats"])
-
-
-def test_without_the_writer_the_acting_tab_says_so(server):
+def test_without_the_writer_the_acting_api_says_so(server):
     base = server.rsplit("/", 1)[0]
     req = urllib.request.Request(f"{base}/api/acting/write", data=b'{"sample": "news"}',
                                  headers={"Content-Type": "application/json"})
     with pytest.raises(urllib.error.HTTPError) as e:
         urllib.request.urlopen(req)
     assert e.value.code == 503 and "WRITER_URL" in json.loads(e.value.read())["error"]
-
-
-def test_the_chat_room_acts_both_avatars(server, tmp_path):
-    """채팅: a message from each side; both avatars play, and the message being said fills its bubble as it
-    is said, from the start of the new message (the earlier one already said)."""
-    out = subprocess.run(["node", str(ROOT / "tests" / "viewer_chat.js"), server, json.dumps(SELECTIONS["face2"]),
-                          str(tmp_path / "chat.png")], check=True, capture_output=True, text=True, cwd=ROOT).stdout
-    shown = json.loads(out)
-    assert "초 만에 만듦" in shown["msg"], shown["msg"]
-    assert [c.split()[0] for c, *_ in shown["bubbles"]] == ["other", "me"]
-    assert all(n > 0 for n in shown["players"])
-    early, later = shown["early"], shown["later"]
-    assert early["said"][0] == early["lengths"][0]  # played on from the new message: the first is said
-    assert early["said"][1] < later["said"][1] <= later["lengths"][1]
 
 
 def test_the_chat_api_classifies_and_times_both_avatars(server):
@@ -999,24 +471,6 @@ def test_the_chat_api_acts_a_direction_between_the_messages(server):
     assert nod["lines"][1]["direct"] == {"head": ["tilt", "nod"]} and nod["lines"][1]["t1"] > nod["lines"][1]["t0"]
 
 
-def test_the_chat_room_waits_once_the_chat_has_played(server):
-    """채팅: a chat that has played through does not stop on its last frame (no breath, no blink: an avatar seemed to
-    breathe once and freeze): both avatars wait, an animation of them waiting played again and again, till the next
-    message, which is acted from itself."""
-    out = subprocess.run(["node", str(ROOT / "tests" / "viewer_chat_idle.js"), server, json.dumps(SELECTIONS["face2"])],
-                         check=True, capture_output=True, text=True, cwd=ROOT).stdout
-    shown = json.loads(out)
-    assert shown["errors"] == [] and shown["playing"] is None
-    idle = shown["idle"]
-    assert 25 <= idle["duration"] <= 40 and "대기" in idle["msg"]
-    assert all(b > a for a, b in zip(idle["seen"], idle["seen"][1:])) and idle["seen"][-1] - idle["seen"][0] > 1.5
-    assert all(n > 0 for n in idle["players"]) and idle["interruptDisabled"] and idle["nowHidden"]
-    assert idle["chat"]["said"] == idle["chat"]["lengths"]  # (the chat's messages stay said)
-    assert shown["again"] < 2.0, "the waiting stopped at its end"
-    after = shown["after"]
-    assert after["idle"] is None and after["t0"] - 0.25 <= after["t"]
-
-
 def test_the_chat_api_has_both_avatars_wait(server):
     """POST api/chat: a message that is a wait ({"wait": s}) is no message for that long: both avatars do idle
     presets by themselves, told with the wait's times; what is no wait is refused."""
@@ -1071,65 +525,6 @@ def test_the_chat_api_tries_larger_looks_and_head_moves(server):
         with pytest.raises(urllib.error.HTTPError) as e:
             post(bad)
         assert e.value.code == 400, bad
-
-
-def test_the_chat_room_puts_a_direction_in(server):
-    """채팅 「연기 지시」: a feeling and where to look put together under 직접 만들기 (the places pressed on the pad, in
-    order) go in as a row of the chat (not a bubble), are acted without words, and a message after it is said once
-    it is over. A preset loaded there goes in as changed; a preset's chip goes in at once."""
-    out = subprocess.run(["node", str(ROOT / "tests" / "viewer_chat_direct.js"), server, json.dumps(SELECTIONS["face2"])],
-                         check=True, capture_output=True, text=True, cwd=ROOT).stdout
-    shown = json.loads(out)
-    assert shown["errors"] == []
-    assert shown["empty"] == 0, "a direction of nothing was put in"
-    drafted = shown["drafted"]
-    assert drafted["seq"] == ["1 위", "2 (0.4, -0.2)", "3 상대"]  # (상대 is no place on the pad)
-    assert drafted["spots"] == ["1", "2"] and drafted["chatWho"] == "me"  # (one side, in both pickers)
-    assert drafted["preview"].startswith("넣을 것: ") and "궁금함 0.8" in drafted["preview"]
-    alone = shown["alone"]
-    assert not alone["need"], alone["need"]
-    assert alone["sent"] == {"who": "me", "direct": {"feel": {"name": "curious", "level": 0.8},
-                                                      "gaze": {"to": ["up", [0.4, -0.2], "other"], "order": "listed",
-                                                               "natural": True, "repeat": False}}}
-    (cls, text, has_time), = alone["rows"]
-    assert "direct" in cls.split() and "me" in cls.split() and has_time
-    assert "연기 지시" in text and "궁금함" in text and "위" in text and "상대" in text
-    assert alone["gaze"] == 0, "the places stay picked after the direction went in"
-    assert alone["chat"]["said"] == [0] and alone["chat"]["lengths"] == [0]  # (a chat of no message plays)
-    assert shown["removed"] == {"seq": ["1 오른쪽"], "rows": 1}
-    # a preset fills 직접 만들기 (the picker itself goes back: what is there is what goes in), and what was changed
-    # there is what is put in
-    import acting
-    count = lambda group: sum(p["group"] == group for p in acting.DIRECT_PRESETS)  # noqa: E731
-    assert shown["groups"] == [["대기", count("idle")], ["이벤트", count("event")], ["모션", count("motion")]]
-    assert shown["filled"] == {"gaze": ["1 상대"], "head": ["1 갸웃"], "each": "1.8", "random": False, "natural": True,
-                               "repeat": False, "hold": "0.2", "feel": "", "picked": ""}
-    preset = shown["preset"]
-    assert not preset["need"], preset["need"]
-    assert preset["sent"] == {"who": "me", "direct": {"gaze": {"to": ["other"], "order": "listed", "natural": True,
-                                                                "repeat": False, "each": 1.8},
-                                                       "head": ["tilt", "nod"]}}
-    assert "머리 갸웃 → 끄덕임" in preset["row"] and "시선 상대" in preset["row"]
-    played = shown["played"]
-    direction, _, message = played["starts"]
-    assert direction < message and direction - 0.25 <= played["t"] < message
-    assert len(played["now"]) == 1 and "direct" in played["now"][0].split() and played["nowHidden"]
-    assert all(n > 0 for n in played["players"])
-    # the head's moves larger, then the head following the eyes farther: the same chat made again each time
-    assert shown["before"] is None
-    assert shown["gains"] == {"now": {"head": 1.5, "follow": [0.35, 0.25]}, "rows": 3}
-    # 대기 넣기: a row of the wait, with what each avatar did by itself, played from it
-    waited = shown["waited"]
-    assert not waited["need"], waited["need"]
-    assert "wait" in waited["cls"].split() and waited["text"].startswith("대기 12초")
-    assert len(waited["did"]) == 2 and waited["did"][0].startswith(("나 · ", "상대 · ")) and "초 " in waited["did"][0]
-    assert waited["did"][0].split(" · ", 1)[1] != waited["did"][1].split(" · ", 1)[1]  # (each its own)
-    assert waited["t0"] - 0.25 <= waited["t"] < waited["t0"] + 12 and waited["nowHidden"]
-    assert waited["said"] == waited["lengths"] == 4
-    # a preset's chip: in at once as it is, to the side picked (after the message: the turn passed to 나)
-    chip = shown["chip"]
-    assert not chip["need"], chip["need"]
-    assert chip["sent"] == {"who": "me", "direct": {"head": ["bow"]}} and "머리 꾸벅" in chip["row"]
 
 
 def acting_gestures():
@@ -1309,49 +704,6 @@ def test_an_interrupted_chat_is_drawn_without_a_pop_or_a_jump(store, catalog, he
     assert not found, [{k: v for k, v in i.items() if k != "picture"} | {"frame": around[i["frame"]]} for i in found]
 
 
-def test_the_chat_room_interrupts_the_acting(server):
-    """채팅 「중단」: the acting stops where it is; the moments around the cut (a second of the acting, the going over
-    to waiting, the waiting) are then shown again and again, the page saying which of them is on. Another length of
-    the blend makes the same moment again; 재생 plays the whole chat."""
-    import acting
-    import chat_interrupt
-    out = subprocess.run(["node", str(ROOT / "tests" / "viewer_chat_interrupt.js"), server, json.dumps(SELECTIONS["face2"])],
-                         check=True, capture_output=True, text=True, cwd=ROOT).stdout
-    shown = json.loads(out)
-    assert shown["disabledBefore"], "중단 can be pressed with nothing playing"
-    cut = shown["interrupted"]
-    assert cut, shown["need"]
-    at, blend, first, end = cut["at"], cut["blend"], cut["from"], cut["duration"]
-    assert 1.8 < at < 3.2 and blend == acting.INTERRUPT_BLEND
-    assert first == pytest.approx(at - chat_interrupt.LEAD, abs=1 / 30)  # from a second before the cut
-    assert end == pytest.approx(at + blend + chat_interrupt.IDLE, abs=1 / 30)
-    seen = shown["seen"]
-    assert all(first - 0.01 <= s["t"] <= end + 0.01 for s in seen), "played outside the moments around the cut"
-    # which moment is on, as the page says it
-    for s in seen:
-        want = "연기 중" if s["t"] < at else "넘어가는 중" if s["t"] < at + blend else "대기"
-        assert s["phase"] == want, s
-    assert {s["phase"] for s in seen} == {"연기 중", "넘어가는 중", "대기"}
-    # again and again: after the waiting the clip is back before the cut
-    back = [i for i, (a, b) in enumerate(zip(seen, seen[1:])) if b["t"] < a["t"] - 1.0]
-    assert back and seen[back[0]]["t"] > at + blend and seen[back[0] + 1]["t"] < at, "the clip did not begin again"
-    # from the cut on every message is shown whole and none is being said; before it the first is still being said
-    assert not [s for s in seen if s["t"] >= at and not (s["whole"] and s["nowHidden"])]
-    before = [s for s in seen if shown["saidFrom"] + 0.05 < s["t"] < at - 0.05]
-    assert before and not [s for s in before if s["whole"] or s["nowHidden"]]
-    assert not [s for s in seen if not s["interruptDisabled"]]  # (재생 first, to interrupt at another moment)
-    # another length of the blend: the same moment, made again
-    longer = shown["longer"]
-    assert longer and longer["at"] == at and longer["blend"] == 0.6 and longer["from"] == first
-    assert longer["duration"] == pytest.approx(at + 0.6 + chat_interrupt.IDLE, abs=1 / 30)
-    # 재생: from the start, the whole chat, the note of the interrupt gone
-    assert shown["whole"]["t"] < 1.0 and not shown["whole"]["cut"] and "중단" not in shown["whole"]["msg"]
-    # a message sent after an interrupt: played from that message (not from where the interrupted clip stood, which
-    # is the middle of a line in the chat acted whole again)
-    resumed = shown["resumed"]
-    assert not resumed["cut"] and resumed["t"] >= resumed["t0"] - 0.25, resumed
-
-
 @pytest.fixture(scope="module")
 def v2_server(store):  # noqa: F811
     """The studio with the acting model (format v2; a stand-in: tests/fake_llm.py)."""
@@ -1361,9 +713,8 @@ def v2_server(store):  # noqa: F811
     stop()
 
 
-def test_the_chat_room_acts_the_acting_classifier_sentence_by_sentence(v2_server, tmp_path):
-    """v2: each sentence as the model says (the first glad and waving; the next sad, its unsure cheer not done),
-    and under the bubble what the model said, what was acted and what the word rules would have done."""
+def test_the_chat_api_acts_the_acting_classifier_sentence_by_sentence(v2_server):
+    """v2: each sentence as the model says (the first glad and waving; the next sad, its unsure cheer not done)."""
     base = v2_server.rsplit("/", 1)[0]
     body = {"me": SELECTIONS["face2"], "other": SELECTIONS["face2"],
             "messages": [{"who": "me", "text": "안녕! 나 생일 까먹었어."}]}
@@ -1376,12 +727,7 @@ def test_the_chat_room_acts_the_acting_classifier_sentence_by_sentence(v2_server
     assert [(a["emotion"], a["glance"], a["gesture"]) for a in line["acted"]] == [("sad", "joy", "wave"),
                                                                               ("sad", None, None)]
     assert line["ruled"] == ["wave", "celebrate"]  # "생일": the word rule would have celebrated
-    out = subprocess.run(["node", str(ROOT / "tests" / "viewer_chat.js"), v2_server, json.dumps(SELECTIONS["face2"]),
-                          str(tmp_path / "chat_v2.png")], check=True, capture_output=True, text=True, cwd=ROOT).stdout
-    labels = json.loads(out)["bubbles"][1][2]
-    assert labels[0].startswith("모델 · ①기쁨 2 손흔들기 · ②슬픔 2 (축하? 0.30: 안 함)"), labels
-    # (under the model's: the recipe each sentence was matched to, then what was acted of it)
-    assert labels[1].startswith("레시피 · ①") and labels[2].startswith("연기 · ①") and "단어 규칙이었다면" in labels[3], labels
+
 
 
 @pytest.fixture(scope="module")
@@ -1393,9 +739,9 @@ def v6_server(store):  # noqa: F811
     stop()
 
 
-def test_the_chat_room_acts_the_v6_gestures_it_keeps(v6_server, tmp_path):
+def test_the_chat_api_acts_the_v6_gestures_it_keeps(v6_server):
     """v6: the first sentence's wave (how sure: 0.30, no threshold) is played; the second's hand on the chest with a
-    loving face is left out (CUE_SKIP_FACES), and the bubble says both."""
+    loving face is left out (CUE_SKIP_FACES)."""
     base = v6_server.rsplit("/", 1)[0]
     body = {"me": SELECTIONS["face2"], "other": SELECTIONS["face2"],
             "messages": [{"who": "me", "text": "안녕! 나 생일 까먹었어."}]}
@@ -1406,27 +752,10 @@ def test_the_chat_room_acts_the_v6_gestures_it_keeps(v6_server, tmp_path):
     assert line["label"]["format"] == "v6" and [b["cue_kept"] for b in line["label"]["beats"]] == ["wave", "none"]
     gestures = [a["gesture"] for a in line["acted"]]
     assert "wave" in gestures and "chest" not in gestures, gestures
-    out = subprocess.run(["node", str(ROOT / "tests" / "viewer_chat.js"), v6_server, json.dumps(SELECTIONS["face2"]),
-                          str(tmp_path / "chat_v6.png")], check=True, capture_output=True, text=True, cwd=ROOT).stdout
-    labels = json.loads(out)["bubbles"][1][2]
-    assert labels[0].startswith("모델 · ①"), labels
-    assert "손흔들기 (0.30)" in labels[0] and "(가슴에손: 안 씀)" in labels[0], labels
 
 
-def test_the_chat_room_plays_a_sample_conversation(server, tmp_path):
-    """샘플 대화: picking one shows what to look for and plays the whole conversation from the start."""
-    out = subprocess.run(["node", str(ROOT / "tests" / "viewer_chat_sample.js"), server, json.dumps(SELECTIONS["face2"]),
-                          "negation", str(tmp_path / "sample.png")], check=True, capture_output=True, text=True,
-                         cwd=ROOT).stdout
-    shown = json.loads(out)
-    assert "뜻이 반대" in shown["note"] and "초 만에 만듦" in shown["msg"], shown["msg"]
-    assert [b[0] for b in shown["bubbles"]] == ["other", "me", "other", "me"]
-    assert shown["chat"]["t"] < 5 and shown["chat"]["said"][0] > 0  # from the start: the first message being said
-    # the line being said under the speaker's (상대) feet, marked in the log
-    assert shown["now"].startswith("오늘 무슨 날") and shown["nowIn"] == "chat-av-other" and shown["marked"] == ["0"]
 
-
-def test_the_chat_room_makes_both_avatars_on_entering(server):
+def test_the_chat_api_makes_both_avatars_on_entering(server):
     """POST api/chat/prepare (the 채팅 tab on entering): an item not made yet (a hair here) is made, its look and
     the talk, so the chat draws the whole avatar, not the face alone."""
     base = server.rsplit("/", 1)[0]
@@ -1448,17 +777,6 @@ def test_the_page_and_its_data_are_never_cached(server):
     for path in ("viewer.html", "acting_samples.json", "api/manifest"):
         with urllib.request.urlopen(f"{base}/{path}") as res:
             assert res.headers.get("Cache-Control") == "no-store", path
-
-
-def test_the_acting_tab_streams_an_answer_in(server, tmp_path):
-    """스트리밍: the answer comes in a few characters at a time; the caption shows what has come in and, of
-    it, what has been said (never more than has come in)."""
-    out = subprocess.run(["node", str(ROOT / "tests" / "viewer_acting.js"), server,
-                          json.dumps(SELECTIONS["face2"]), "news", str(tmp_path / "stream.png"), "stream"],
-                         check=True, capture_output=True, text=True, cwd=ROOT).stdout
-    cap = json.loads(out)["caption"]
-    assert cap and cap["said"] <= cap["arrived"] <= cap["length"]
-    assert cap["arrived"] < cap["length"]  # 2.5 s in at 6 characters a second: still coming in
 
 
 def test_the_selection_core_gives_the_results_it_gave_before_it_moved(server):

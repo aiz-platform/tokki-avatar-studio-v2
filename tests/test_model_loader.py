@@ -173,30 +173,25 @@ def test_the_studio_loads_from_its_own_page_only(loader, server, tmp_path):  # n
     assert models["acting"]["name"] == "a.gguf"
 
 
-CHROME = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
-
-
-@pytest.mark.skipif(not CHROME.exists(), reason="needs Chrome and node")
-def test_the_acting_tab_loads_an_engine_and_it_stops_with_the_studio(loader, tmp_path):
-    """No acting model: the 액팅 tab offers 엔진 불러오기 and the files found; the one picked loads and the model line
-    names it, 「다른 엔진 불러오기」 offered for it. The studio stopped (SIGTERM), the server it started stops too."""
-    import subprocess
+def test_a_model_loaded_stops_with_the_studio(loader, tmp_path):
+    """The studio stopped (SIGTERM), the server it started stops too."""
     import urllib.request
     from studio_fixtures import run_server
-    mp = tmp_path / "tokki-models"
-    gguf(mp / "output" / "base-model.gguf")
-    gguf(mp / "output" / "lora" / "acting-gemma-c3e2-f16.gguf")
+    model = gguf(tmp_path / "tokki-models" / "output" / "base-model.gguf")
     env = {"ACTING_URL": "", "ACTING_FORMAT": "", "AVATAR_ACTING_PORT": str(ml.PORT), ml.ASKED_ENV: ""}
     for url in run_server(tmp_path / "rigged", env):
-        out = subprocess.run(["node", str(ROOT / "tests" / "viewer_engine_load.js"), url], check=True,
-                             capture_output=True, text=True, cwd=ROOT, timeout=300).stdout
-        shown = json.loads(out)
+        req = urllib.request.Request(url.replace("viewer.html", "api/models/acting"), data=json.dumps({"model": str(model)}).encode(),
+                                     headers={"Content-Type": "application/json"})
+        urllib.request.urlopen(req, timeout=60).read()
+        for _ in range(100):
+            try:
+                assert urllib.request.urlopen(f"{ml.URL}/health", timeout=1).status == 200
+                break
+            except OSError:
+                time.sleep(0.2)
+        else:
+            raise AssertionError("the model's server did not come up")
         break
-    assert shown["errors"] == []
-    assert "연기 엔진이 없습니다" in shown["before"] and "엔진 불러오기" in shown["before"]
-    assert shown["offered"] == ["base-model.gguf"] and shown["adapters"] == ["acting-gemma-c3e2-f16.gguf"]
-    assert "연기 분류: base-model.gguf" in shown["line"] and "v4 형식" in shown["line"]
-    assert "다른 엔진 불러오기" in shown["after"]
     time.sleep(1)
-    with pytest.raises(OSError):  # (stopped with the studio)
+    with pytest.raises(OSError):
         urllib.request.urlopen(f"{ml.URL}/health", timeout=1)

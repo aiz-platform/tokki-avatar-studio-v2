@@ -1,5 +1,5 @@
-// Avatar Studio (asking the AI for a plan, 연출안: what the card of an item's and of the v1 maker's share: whether it can
-// be asked, its choices, what it cost).
+// Avatar Studio (asking the AI for a plan, 연출안: an item's card: whether it can be asked, its choices,
+// what it cost).
 // One of the studio's scripts (catalog/viewer.html loads them in order): they share one scope, so what one
 // declares at its top level the others use.
 "use strict";

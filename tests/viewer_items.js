@@ -48,7 +48,7 @@ const openTab = require('./open_tab');
     await page.evaluate(() => [...document.querySelectorAll('#tabs button')].find((b) => b.textContent === '헤어').click());
     await page.waitForFunction(() => [...document.querySelectorAll('#grid .cell .name')].some((n) => n.textContent === 'hair017'));
     out.editBadges = await badges('#grid', ['hair017', 'hair005']);
-    // the line under the name: the price, before it 「v1」 on a 상의 · 하의 with no parts v2 conversion (rig_test/v2_items.json)
+    // the line under the name: the price, before it 「변환 전」 on a 상의 · 하의 with no parts v2 conversion (rig_test/v2_items.json)
     const priceOrV = (ids) => page.evaluate((ids) => Object.fromEntries(ids.map((id) => [id,
       [...document.querySelectorAll('#grid .cell')].find((c) => c.querySelector('.name')?.textContent === id)
         ?.querySelector('.cell-facts')?.innerText ?? null])), ids);

@@ -9,8 +9,8 @@
     편집         pick items by editor tab; the avatar on the left updates
     세트         저장한 세트: named combinations kept in sets/ (저장하기, set file export/import); pick one to load
                  랜덤으로 만들기: a grid of random avatars (chosen slots can stay as they are); pick one, save it as a set
-  The tabs are grouped by what they are for: 아바타 (편집, 세트), 움직임 (아바타, 헤어, 악세사리, 바디템, 리깅, 모아보기, 히스토리), 연기 (액팅, 채팅),
-  검수 (모아보기, 점검), 출시 (내보내기), 리깅 (리깅 테스트: the pose rig lab, catalog/rig_test/index.html, built by tools/pose_rig_lab/build.py).
+  The tabs are grouped in menus (data-menu): 아이템 (편집, 세트), 모션, 리깅, 검수 (모아보기, 점검), 출시. 모션, 리깅 and 모아보기 are the
+  pose rig lab's page in a frame (catalog/rig_test/index.html, built by tools/pose_rig_lab/build.py).
   The current combination is also kept in the page address (#...), so a reload
   or a bookmark reopens it.
 
@@ -19,10 +19,9 @@
   presentation/util/recolor-svg + ComposedAvatar.
 
   Data: viewer-data.js (tools/build_catalog_viewer.py) — open this file directly.
-  Scripts: studio/*.js, a file a tab (avatar.js: the catalog, 편집, 세트; store.js: what the tabs share, the server asked, the player; ask.js: the AI's plan cards'; motion.js, checks.js, acting.js, rig.js,
-  chat.js, package.js; jobs.js: a job followed; settings.js: 설정, the AI connection; create.js: 모션 만들기,
-  the 모션 tab's '+' card; plan.js: its 연출안 card; brief.js: the new graphics' areas, the mark and the boxes drawn on
-  the preview; history.js: 작업 내역, the works of the maker and the item editor not saved yet, opened again; main.js: the tabs
+  Scripts: studio/*.js (avatar.js: the catalog, 편집, 세트; store.js: what the tabs share, the server asked, the player; ask.js: the AI's
+  plan cards'; checks.js, package.js; jobs.js: a job followed; settings.js: 설정, the AI connection; items.js, itemedit.js: the items'
+  움직임; history.js: 작업 내역, the item editor's works not saved yet, opened again; drafts.js: 시안; work.js: 작업 · 메모; main.js: the tabs
   and the page put up). Loaded in order, they share one scope. studio/boot.js puts them in (STUDIO_SCRIPTS) when
   viewer-data.js has a catalog, with catalogs.js (the header's catalog menu: the versions loaded, switched to, loaded,
   deleted); with none, catalogs.js alone makes the whole page 「카탈로그 없음」 with its 카탈로그 불러오기.
@@ -141,14 +140,7 @@
   .note.info::before { content: ""; display: inline-block; width: 5px; height: 5px; border-radius: 50%;
                        background: currentColor; vertical-align: middle; margin: -2px 7px 0 0; }
   .note.info:empty { display: none; }
-  .tab-view, #sets-view { margin-bottom: 10px; }
-  .model-note { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }  /* one line: the models that act the tab */
-  /* 엔진 불러오기 (the acting model loaded from here: tools/model_loader.py): a line, the form under it when opened */
-  .engine-load { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin: 4px 0 8px; font-size: 13px; }
-  .engine-load .engine-state { color: var(--muted); }
-  .engine-load .engine-state.failed { color: var(--danger); }
-  .engine-load form { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; flex-basis: 100%; }
-  .engine-load input[type="text"] { flex: 1 1 260px; min-width: 200px; font: inherit; padding: 3px 6px; }
+  #sets-view { margin-bottom: 10px; }
   .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
 
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; }
@@ -200,8 +192,7 @@
                           color: var(--muted); font-variant-numeric: tabular-nums; }
   .speed-options button[aria-pressed="true"] { background: var(--tab); color: var(--fg); box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
   .player .loop { display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; font-size: 13px; color: var(--muted); }
-  .player .loop input { margin: 0; accent-color: var(--accent); }
-  #rig-limits::before { display: none; }  /* a list: its own bullets */
+  .player .loop input { margin: 0; accent-color: var(--accent); }  /* a list: its own bullets */
   .player .frame-label { flex: none; text-align: right; font-size: 12px; color: var(--muted);
                          font-variant-numeric: tabular-nums; white-space: nowrap; }
   .progress { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; }
@@ -210,39 +201,14 @@
   .progress .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s; }
   .progress.failed .bar i { background: var(--danger); }
   .progress .msg { font-size: 13px; color: var(--muted); }
-  .status-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 12px; }
-  .status-chips[hidden] { display: none; }
-  .status-chips span { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: var(--chip); }
-  .status-chips span::before { content: ""; display: inline-block; width: 5px; height: 5px; border-radius: 50%;
-                               background: currentColor; vertical-align: middle; margin: -2px 6px 0 0; }  /* .st-*: its color */
-  /* the motion shown, as a player takes it (motionPerf): its layers, size and frames, each in a bordered chip */
-  .status-chips.perf { margin: 8px 0 0; }
-  .status-chips.perf:empty { display: none; }
-  .status-chips.perf span { background: none; border: 1px solid var(--line); }
-  .st-ok::before { color: var(--free); } .st-partial::before { color: var(--event); }
-  .st-missing::before { color: var(--muted); } .st-error::before { color: var(--danger); }
   .warn { background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px; }
   .warn[hidden] { display: none; }
-  .card .dur { font-size: 12px; color: var(--muted); }
   .card .pick { position: absolute; top: 6px; left: 6px; z-index: 1001; display: grid; place-items: center;
                 width: 26px; height: 26px; background: transparent; cursor: pointer; }
-  #motion-cards:not(.editing) .pick { display: none; }
   .card .pick input { margin: 0; width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
   .card.checked { border-color: var(--accent); }
-  .acting-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
-  .acting-row .spacer { flex: 1; }
-  .acting-row .acting-label { font-size: 13px; color: var(--muted); }
   /* a row that starts with plain text, not a box: in by 4px so it lines up with the boxes' text above */
-  .acting-row > .acting-label:first-child, .player-more-label, .check-label, .rig-summary .empty { margin-left: 4px; }
-  .acting-row .chips { padding-bottom: 0; }
-  .acting-row select { min-width: 0; }
-  #acting-script { width: 100%; box-sizing: border-box; font-family: inherit; font-size: 14px; line-height: 1.6; color: var(--fg); background: var(--panel);
-                   border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; resize: vertical; }
-  #acting-script[hidden] { display: none; }
-  .beats li.pending .emo { color: var(--muted); }  /* 생성 중, till its acting is made */
-  .beats li.failed .emo { color: var(--danger); }  /* 생성 실패 */
-  .acting-go { display: flex; gap: 8px; align-items: center; margin-left: auto; }  /* wraps as one, at the right end */
-  .stream-opt { display: inline-flex; gap: 4px; align-items: center; font-size: 13px; white-space: nowrap; }
+  .player-more-label, .check-label { margin-left: 4px; }
   .frame-holder { position: relative; }  /* the preview and, over it, the line being acted (.chat-now, as in the 채팅) */
   /* the ring over the preview's middle while what it is to play is being made (avatar.js frameBusy): over the still picture */
   .frame-busy { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; box-sizing: border-box;
@@ -253,146 +219,17 @@
   /* 채팅: full width (its own two avatars stand in for the preview column) */
   .layout.wide { grid-template-columns: 1fr; }
   .layout.wide .preview-col { display: none; }
-  /* 리깅's 크게 보기 (main.js rigZoom, the preview's bottom right corner): the preview 480px wide, as the 리깅 테스트's */
-  .layout.zoom { grid-template-columns: 480px 1fr; }
-  @media (max-width: 760px) { .layout.zoom { grid-template-columns: 1fr; } }
-  .zoom-btn { position: absolute; right: 8px; bottom: 8px; z-index: 1; width: 34px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px;
-              font-size: 14px; line-height: 1; color: var(--muted); background: var(--panel); }
-  .zoom-btn[hidden] { display: none; }
-  .zoom-btn[aria-pressed="true"] { color: var(--accent); }
-  /* the picked motion's name, length and parts, the preview's bottom left corner: as tall as 크게 보기 (the 리깅 테스트's page has the same) */
-  .motion-info { position: absolute; left: 8px; bottom: 8px; z-index: 1; height: 34px; box-sizing: border-box; max-width: calc(100% - 16px); padding: 0 10px; line-height: 32px; border: 1px solid var(--line); border-radius: 8px;
-                 font-size: 12px; color: var(--muted); background: var(--panel); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .motion-info[hidden] { display: none; }
-  .chat-bar { flex-wrap: wrap; }
-  /* the chat window as tall as the stage beside it: its content is laid over it (absolute), so a long log never
-     makes the row taller; stacked (narrow), it has a height of its own */
-  .chat-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: stretch; margin-bottom: 12px; }
-  .chat-left { display: flex; flex-direction: column; gap: 10px; }
-  .chat-main .chat-left > * { margin: 0; }  /* spaced by the gap, the last one level with the window's bottom */
-  .chat-window { position: relative; min-height: 320px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
-                 overflow: hidden; }
-  .chat-window-in { position: absolute; inset: 0; display: flex; flex-direction: column; }
-  @media (max-width: 900px) { .chat-main { grid-template-columns: 1fr; } .chat-window { height: 480px; } }
-  .help summary { font-size: 13px; color: var(--muted); cursor: pointer; width: fit-content; }
-  .help[open] summary { margin-bottom: 4px; }
-  .help.dev { margin-bottom: 10px; }
-  .help.dev[open] .row { margin: 6px 0 0; }
-  .chat-log li[data-t] .bubble { cursor: pointer; }  /* a said line: pressed, the chat plays from it */
-  .chat-source { font-size: 12px; color: var(--muted); padding: 8px 12px 0; }
-  .chat-source:empty { display: none; }
-  .chat-stage { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0 0 12px; }
-  .chat-stage figure { margin: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-  .chat-stage figure select { width: 100%; }
-  .chat-av { position: relative; }
-  /* who it is, small in a white box at the preview's top left */
-  .chat-stage figcaption { position: absolute; top: 8px; left: 8px; z-index: 1000; padding: 2px 8px; border-radius: 6px;
-                           background: #fff; color: #555; font-size: 12px; box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
-  /* the line being said, in a box under the speaker's feet (the 채팅: moved into the speaking avatar's .chat-av;
-     the 액팅: over the preview, in .frame-holder) */
-  .chat-now { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 1000; padding: 6px 10px; border-radius: 8px;
-              background: rgba(255, 255, 255, .92); color: #222; font-size: 16px; line-height: 1.45; text-align: center;
-              box-shadow: 0 1px 3px rgba(0, 0, 0, .15); }
-  .chat-now[hidden] { display: none; }
-  .chat-now .said { font-weight: 600; }
-  .chat-now .come { color: #888; }
-  .chat-log { list-style: none; margin: 0; padding: 12px; display: flex; flex-direction: column; gap: 8px;
-              flex: 1; min-height: 0; overflow-y: auto; }
-  .chat-log:empty::before { content: "아래에서 메시지를 보내면 두 아바타가 말하고 듣습니다."; color: var(--muted); font-size: 13px; }
-  .chat-log li { max-width: 78%; display: flex; flex-direction: column; gap: 2px; }
-  .chat-log li.me { align-self: flex-end; align-items: flex-end; }
-  .chat-log li.other { align-self: flex-start; }
-  .chat-log .bubble { padding: 7px 11px; border-radius: 14px; background: var(--chip); color: var(--muted); white-space: pre-wrap; word-break: break-word; }
-  .chat-log li.me .bubble { background: var(--accent-soft); }
-  .chat-log .bubble .said { color: var(--fg); }
-  .chat-log li.done .bubble { color: var(--fg); }
-  .chat-log li.blocked .bubble { font-style: italic; }
-  .chat-log li.now .bubble { box-shadow: 0 0 0 2px var(--accent); }
-  .chat-log .label { font-size: 11px; color: var(--muted); }
-  .chat-send { display: flex; gap: 6px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--line); }
-  .chat-send input { flex: 1; min-width: 0; }
-  .chat-send .chat-who { flex: none; flex-wrap: nowrap; padding-bottom: 0; }
-  #chat-wait-len { width: 64px; }
-  /* 연기 지시: the presets as chips, and 직접 만들기 folded under them */
-  .direct-box { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; }
-  .direct-head { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 8px; }
-  .direct-head .spacer, .direct-row .spacer { flex: 1; }
-  .direct-head .chat-who { padding-bottom: 0; }
-  #chat-direct-presets { max-height: 132px; overflow-y: auto; }
-  .direct-make { margin-top: 8px; border: 0; padding: 0; background: none; }
-  .direct-make > summary { font-size: 13px; color: var(--muted); width: fit-content; }
-  .direct-make[open] > summary { margin-bottom: 10px; }
-  .direct-row { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; margin-bottom: 12px; }
-  .direct-row .chips { padding-bottom: 0; }
-  .direct-label { flex: none; width: 56px; font-size: 13px; color: var(--muted); margin-left: 4px; }
-  .direct-gaze { align-items: flex-start; }
-  .direct-side { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; min-width: 0; flex: 1; }
-  .direct-opts { display: flex; flex-wrap: wrap; gap: 4px 14px; }
-  .direct-slider { display: inline-flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
-  .direct-slider input { width: 180px; accent-color: var(--accent); }
-  .direct-slider output { min-width: 96px; font-variant-numeric: tabular-nums; color: var(--fg); }
-  /* what is picked, in order: a chip each, × takes it out */
-  .direct-seq:empty::before { content: attr(data-empty); font-size: 13px; color: var(--muted); }
-  .direct-seq button { background: var(--accent-soft); border-color: var(--accent); }
-  .direct-seq button i { font-style: normal; color: var(--muted); margin-left: 6px; }
-  /* where to look: the screen as the avatar sees it (up is up), the named places as dots on it */
-  .look-pad { position: relative; flex: none; width: 176px; height: 176px; border-radius: 14px; background: var(--chip);
-              border: 1px solid var(--line); cursor: crosshair; }
-  .look-pad::before, .look-pad::after { content: ""; position: absolute; background: var(--line); pointer-events: none; }
-  .look-pad::before { left: 50%; top: 8px; bottom: 8px; width: 1px; }
-  .look-pad::after { top: 50%; left: 8px; right: 8px; height: 1px; }
-  .look-pad button { position: absolute; z-index: 1; width: 44px; height: 26px; margin: -13px 0 0 -22px; padding: 0;
-                     font-size: 12px; border-radius: 99px; }
-  .look-pad .spot { position: absolute; z-index: 2; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%;
-                    background: var(--accent); color: #fff; font-size: 11px; font-weight: 700; display: grid; place-items: center;
-                    pointer-events: none; }
-  .direct-more { border: 0; padding: 0; background: none; margin-bottom: 12px; }
-  .direct-more > summary { font-size: 13px; font-weight: 400; color: var(--muted); width: fit-content; }
-  .direct-more[open] > summary { margin-bottom: 8px; }
-  .direct-more .direct-row { margin-bottom: 0; }
-  .direct-go { margin-bottom: 0; }
-  .chat-log li.direct .bubble { background: none; border: 1px dashed var(--line); color: var(--muted); font-size: 12px; }
-  .chat-log li.wait { align-self: center; align-items: center; }
-  .beats { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-  .beats li { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; padding: 6px 10px; border-radius: 8px; background: var(--panel);
-              border: 1px solid var(--line); cursor: pointer; font-size: 14px; }
-  .beats li.now { border-color: var(--accent); background: var(--accent-soft); color: var(--fg); }
-  .beats .who { font-size: 12px; color: var(--muted); min-width: 36px; }
-  .beats .text { flex: 1; }
-  .beats .emo { font-size: 12px; white-space: nowrap; color: var(--accent); }
-  .beats .at { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .beats .detail { flex-basis: 100%; font-size: 11px; color: var(--muted); padding-left: 44px; }  /* the model's word, the recipe */
-  .beats .detail:empty { display: none; }
   .pick-count { font-size: 13px; color: var(--muted); }
-  .select-all { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; cursor: pointer; }
   .filter-row { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
   .filter-row .chips { flex: 1; padding-bottom: 0; }
-  .filter-row .motion-type { flex: 0 1 auto; align-items: center; }
   /* 헤어 · 악세사리 · 바디템's 전체 / 모션 있음 / 모션 없음: at the row's right end */
   .filter-row #items-filter { flex: 0 0 auto; margin-left: auto; }
-  .motion-type .label { font-size: 13px; color: var(--muted); }
   .edit-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; padding: 8px 10px;
               background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
   .edit-bar[hidden] { display: none; }
   .edit-bar .spacer { flex: 1; }
-  .edit-bar .line-break { flex-basis: 100%; height: 0; }
-  /* the first line of the 아바타 tab's 내보내기 · 릴리즈 표시 · 휴지통 boxes: the title, what it does, 닫기 at the right end */
-  .tool-head { display: flex; gap: 8px; align-items: center; flex-basis: 100%; }
-  .tool-head .spacer { flex: 1; }
-  .tool-head .note { margin: 0; font-size: 13px; color: var(--muted); }
   /* the row's 내보내기 · 릴리즈 표시 · 휴지통: the one open pressed (one at a time) */
   .filter-row > button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
-  /* not generated yet: dimmed as before; the "생성 필요" badge (outside the frame) stays crisp */
-  .card.pending .frame, .card.pending .name, .card.pending .dur { opacity: .5; }
-  .card .thumbwrap { position: relative; }
-  .card .thumbwrap .need { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 1000;
-                       font-size: 12px; padding: 2px 8px; border-radius: 99px; background: var(--fg); color: var(--bg);
-                       white-space: nowrap; }
-  /* 릴리즈 표시's mark of every motion, top right of its card: 릴리즈 (the engine bundle's, the 내보내기 tab's) or 테스트 */
-  .card .thumbwrap .stage { position: absolute; right: 6px; top: 6px; z-index: 1000; font-size: 12px; padding: 1px 7px;
-                            border-radius: 99px; color: #fff; white-space: nowrap; }
-  .card .thumbwrap .stage.release { background: var(--accent); }
-  .card .thumbwrap .stage.test { background: var(--muted); }
   .edit-bar [hidden] { display: none; }
   /* 점검 (pipeline/checks.py): the issues found, and a badge on each motion card / line checked */
   .checks { margin: 0 0 12px; padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
@@ -409,10 +246,6 @@
   .checks li img { width: 240px; height: auto; border-radius: 6px; border: 1px solid var(--line); background: #fff; flex: none; }
   .checks li .what { display: flex; flex-direction: column; gap: 2px; }
   .checks li .where { font-size: 12px; color: var(--muted); }
-  .card .thumbwrap .check { position: absolute; right: 6px; top: 6px; z-index: 1000; font-size: 12px; padding: 1px 7px;
-                            border-radius: 99px; background: var(--free); color: #fff; }
-  .card .thumbwrap .check.bad { background: var(--danger); }
-  .beats li.has-issue .at::after { content: " ⚠"; color: var(--danger); }
   /* 점검 tab (tools/check_all.py): runs, a summary a group, the issues as cards */
   .check-opts { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin-bottom: 10px; font-size: 14px; }
   .check-opts label { display: inline-flex; gap: 5px; align-items: center; cursor: pointer; }
@@ -430,7 +263,6 @@
   /* 패키지 tab (tools/engine_package.py): what was made, a platform a box */
   .release-section { margin-bottom: 22px; }
   .release-section > h3 { margin: 0 0 6px; font-size: 16px; }
-  #release-cards:empty::before { content: "릴리즈로 표시한 모션이 없습니다. 모션 탭의 「릴리즈 표시」에서 표시하세요"; color: var(--muted); font-size: 13px; }
   .package-result { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
   .package-platform { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
   .package-platform h3 { margin: 0 0 4px; font-size: 14px; }
@@ -481,13 +313,11 @@
   .need-note > span:first-child { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
   .need-note:has(.need-acts) > span:first-child { padding-top: 6px; }  /* its first line level with the buttons' text */
   .need-note .need-acts { display: flex; flex: none; gap: 6px; margin-left: auto; }
-  .need-note .danger { border-color: var(--danger); }
-  #release-note .need-text { white-space: pre-line; }  /* a line for each motion that cannot be released */
+  .need-note .danger { border-color: var(--danger); }  /* a line for each motion that cannot be released */
   /* while a job runs the bar says how far it is, and fills from the left as it goes (--pct) */
   .need-note.busy { background: linear-gradient(to right, color-mix(in srgb, var(--accent) 22%, var(--accent-soft)) var(--pct, 0%),
                                                 var(--accent-soft) var(--pct, 0%)); }
-  .progress.warn .msg { font-size: 13px; color: inherit; }  /* a progress box as the bar (점검) */
-  #btn-acting-play.stop, #btn-rig-play.stop { background: var(--danger); border-color: var(--danger); color: #fff; }  /* 중지 */
+  .progress.warn .msg { font-size: 13px; color: inherit; }  /* 중지 */
   .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 8px 14px; border-radius: 99px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 2000; }
   .toast.show { opacity: 1; }
   /* 내보내기's notices (noteSaved): bars at the bottom right, the newest on top (the list's last, drawn first), at most 5,
@@ -514,18 +344,10 @@
   header .header-end { margin-left: auto; }
   header .header-actions { display: flex; gap: 2px; align-items: center; }
   /* the header's buttons (카탈로그, ⚠, 파츠 ▾, 작업 ▾, 설정): one size, centred on the title's line with the version text */
-  .catalog-menu > button, .parts-menu > button, .work-menu > button, header .header-actions > button { padding: 3px 9px; font-size: 13px; line-height: 1.4; }
-  button.dd, .catalog-menu > button.dd, .parts-menu > button.dd, .work-menu > button.dd { padding-right: 24px; }
+  .catalog-menu > button, .work-menu > button, header .header-actions > button { padding: 3px 9px; font-size: 13px; line-height: 1.4; }
+  button.dd, .catalog-menu > button.dd, .work-menu > button.dd { padding-right: 24px; }
   /* the catalog menu beside the version (catalogs.js): its button, what it is doing, and the list it opens */
   .catalog-menu { position: relative; display: flex; gap: 2px; align-items: center; margin-left: 4px; }
-  /* 파츠 ▾ (main.js setParts): beside the catalog menu, one check on the parts system picked */
-  .parts-menu { position: relative; display: flex; align-items: center; }
-  .parts-menu[hidden] { display: none; }
-  .parts-list { min-width: 260px; }
-  .parts-option { display: grid; grid-template-columns: 16px 1fr; column-gap: 6px; align-items: baseline; }
-  .parts-option .parts-check { visibility: hidden; color: var(--accent); font-weight: 700; }
-  .parts-option[aria-checked="true"] .parts-check { visibility: visible; }
-  .parts-option .catalog-when { grid-column: 2; }
   .catalog-status { color: var(--muted); font-size: 13px; }
   .catalog-status.bad { color: var(--danger); }
   .catalog-list { position: absolute; top: calc(100% + 6px); left: 0; z-index: 3000; min-width: 280px; max-width: calc(100vw - 32px);
@@ -559,10 +381,8 @@
   .work-recent-item { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
   .work-import-body { display: grid; gap: 8px; }
   .work-import-group .note { font-size: 13px; }
-  .work-import-take { font-size: 13px; }
   .work-import-warn { font-size: 13px; line-height: 1.5; }
   .work-import-skips summary { font-size: 13px; color: var(--muted); cursor: pointer; }
-  .work-motion-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
   .memo-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
   .memo-head > button { flex: none; }
   .memo-done { display: grid; gap: 8px; }
@@ -585,22 +405,6 @@
   .settings-form .warn { margin: 0; }
   input[type="password"], input[type="number"] { font: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--line);
                                                  border-radius: 8px; padding: 6px 10px; min-width: 0; }
-  /* 모션 만들기 (create.js): the '+' card, and the maker: input | the preview | the drafts */
-  .card.new-motion .plus { aspect-ratio: 200 / 280; display: grid; place-items: center; border: 1.5px dashed var(--line);
-                           border-radius: 10px; font-size: 44px; font-weight: 300; color: var(--muted); }
-  .card.new-motion:hover .plus { color: var(--accent); border-color: var(--accent); }
-  /* the 아바타 (motion) tab's bar of the picked motion (renderMotionActions): stays at the bottom of the panel while the cards scroll (over the
-     cards' own badges and checkboxes, z-index 1000+, under the toast and the boxes asked for) */
-  /* (the blue of the tab's notice bars, .warn; kept off the window's bottom edge and a little narrower than the cards) */
-  .motion-actions { position: sticky; bottom: 16px; z-index: 1100; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
-                    width: calc(100% - 48px); box-sizing: border-box; margin: 12px auto 16px; padding: 8px 12px 8px 6px;
-                    background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 10px;
-                    box-shadow: 0 2px 10px rgba(0, 0, 0, .12); }
-  .motion-actions[hidden] { display: none; }
-  .motion-actions-close { border: 0; background: none; padding: 2px 8px; font-size: 14px; color: var(--muted); }
-  .motion-actions-close:hover { color: var(--fg); }
-  .motion-actions .spacer { flex: 1; }
-  .motion-actions-name { font-size: 13px; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
   /* 휴지통 (the .checks box, its lines without a pointer or a picture) */
   .checks.trash { padding: 8px 10px; }
   .checks.trash li { cursor: default; align-items: center; }
@@ -618,27 +422,6 @@
   .create-col > .warn, .create-col > .note { margin: 0; }
   .create-label { font-size: 13px; color: var(--muted); margin-left: 4px; }
   .create-col select { width: 100%; }
-  #btn-create-import { align-self: flex-start; }
-  #create-request { width: 100%; box-sizing: border-box; font-family: inherit; font-size: 14px; line-height: 1.6; color: var(--fg);
-                    background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; resize: vertical; }
-  .create-image { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  #create-image-chip { display: flex; gap: 6px; flex-wrap: wrap; min-width: 0; flex-basis: 100%; }
-  #create-image-chip:empty { display: none; }
-  /* the drop area beside ＋ 이미지 (the request column and the base column take a drop; this says so) */
-  .create-drop { flex: 1; min-width: 140px; display: flex; align-items: center; justify-content: center; min-height: 34px;
-                 padding: 4px 10px; box-sizing: border-box; border: 1.5px dashed var(--line); border-radius: 8px;
-                 font-size: 12px; color: var(--muted); cursor: pointer; text-align: center; }
-  .create-drop:hover, .create-drop:focus-visible { border-color: var(--accent); color: var(--fg); }
-  .create-drop.full { cursor: default; border-style: solid; }
-  /* (a file dragged over the request or the base column, both lit: dropped on either, it is attached or taken in) */
-  .create-col.dropping { outline: 2px dashed var(--accent); outline-offset: 6px; border-radius: 10px; background: var(--accent-soft); }
-  .create-col.dropping .create-drop { border-color: var(--accent); color: var(--accent); background: var(--panel); }
-  .create-image-item { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; background: var(--chip); border-radius: 8px;
-                       padding: 3px 4px 3px 3px; max-width: 100%; }
-  .create-image-item img { width: 28px; height: 28px; object-fit: cover; border-radius: 6px; }
-  .create-image-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px; }
-  .create-image-item button { border: 0; background: none; padding: 0 6px; color: var(--muted); }
-  .create-send { font-size: 12px; }
   button.link { border: 0; background: none; padding: 0; color: var(--accent); font-size: inherit; text-decoration: underline; }
   .create-stage { width: 100%; max-width: 440px; justify-self: center; }
   .create-history { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 60vh; overflow-y: auto; }
@@ -647,58 +430,11 @@
   .create-history li:hover { border-color: var(--accent); }
   .create-history li.selected { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
   .create-history li.empty { cursor: default; color: var(--muted); border-style: dashed; padding: 12px 10px; }
-  .create-head { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
-  .create-head span { color: var(--muted); }
-  .create-head .saved { color: var(--free); margin-left: auto; }
-  .create-req { color: var(--fg); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-  .create-note { color: var(--muted); font-style: italic; }
   .create-sub b { font-weight: 600; font-size: 12px; }
   .create-sub ul { margin: 2px 0 0; padding-left: 16px; color: var(--muted); }
-  .create-sub.warns b, .create-sub.warns ul { color: var(--danger); }
   .create-usage { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
   .create-usage:empty { display: none; }
-  .create-continue { display: inline-flex; align-self: flex-start; align-items: center; gap: 2px; max-width: 100%; font-size: 13px;
-                     background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 999px; padding: 3px 4px 3px 10px; }
-  .create-continue[hidden] { display: none; }
-  .create-continue button { border: 0; background: none; padding: 0 6px; color: var(--muted); }
-  .create-head .create-tag { font-size: 11px; color: var(--muted); background: var(--chip); border-radius: 6px; padding: 1px 6px; }
-  .create-history .create-go-on { align-self: flex-start; font-size: 12px; padding: 2px 10px; }
-  /* 새 그림: each drawn graphic large, on a mid grey that shows a white or a black one alike */
-  .create-graphics { display: flex; flex-direction: column; gap: 6px; }
-  .create-graphics[hidden] { display: none; }
-  .create-graphic-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 8px; }
-  .create-graphic { margin: 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px;
-                    background: var(--panel); border: 1.5px solid var(--line); border-radius: 10px; padding: 8px; }
-  .create-graphic img { width: 112px; height: 112px; object-fit: contain; background: #c8cad2; border-radius: 8px; }
-  .create-graphic figcaption { display: flex; flex-direction: column; align-items: center; max-width: 100%; text-align: center; }
-  .create-graphic figcaption b { font-weight: 600; overflow-wrap: anywhere; }
-  .create-graphic figcaption span { color: var(--muted); }
-  /* 고칠 범위 under the base, the two make buttons, a draft's 범위 밖 변경 */
-  .create-scope { display: flex; flex-direction: column; gap: 6px; }
-  .create-scope[hidden] { display: none; }
-  .create-chip { font-size: 13px; padding: 3px 10px; border-radius: 999px; }
-  .create-chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
-  /* 고칠 범위: the list's button and, open, the list under it (over what follows); 사용자 설정 beside it */
-  .create-scope-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .create-scope-drop { position: relative; flex: 1; min-width: 160px; }
-  .create-scope-toggle { width: 100%; text-align: left; font-size: 13px; padding: 4px 24px 4px 10px; display: flex; gap: 6px; }
-  .create-scope-summary { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .create-scope-menu { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 20; display: flex; flex-direction: column;
-                       background: var(--panel); border: 1.5px solid var(--line); border-radius: 10px; padding: 6px;
-                       box-shadow: 0 6px 18px rgba(0, 0, 0, .12); }
-  .create-scope-menu[hidden] { display: none; }
-  .create-scope-item { display: flex; align-items: center; gap: 6px; font-size: 13px; padding: 3px 6px; border-radius: 6px; cursor: pointer; }
-  .create-scope-item:hover { background: var(--chip); }
-  .create-scope-item.all { border-bottom: 1px solid var(--line); border-radius: 6px 6px 0 0; margin-bottom: 2px; padding-bottom: 6px; font-weight: 600; }
-  .create-scope-none { font-size: 12px; color: var(--danger); }
-  .create-chip-box { margin-left: 4px; padding: 0 4px; border-radius: 4px; font-size: 11px; background: var(--accent); color: #fff; }
-  .create-make { display: flex; gap: 8px; }
-  .create-make .primary { flex: 1; }
-  .create-sub.outside .create-outside-item { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin-top: 2px; color: var(--muted); }
-  .create-outside-part { color: var(--fg); font-weight: 600; }
-  .create-outside-why { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-  .create-revert { font-size: 12px; padding: 1px 8px; }
-  /* 연출안 card (plan.js), under the request: each item in sentences, its source, its choices (boxes when many may be
+  /* 연출안 card (itemedit.js), under the request: each item in sentences, its source, its choices (boxes when many may be
      on, dots when one), a comment; an item the designer changed from the AI's is marked (.changed), one the AI rewrote
      from a comment has 「코멘트 반영」. Everything wraps inside the column: nothing goes past its right edge */
   .create-plan { display: flex; flex-direction: column; gap: 6px; background: var(--panel); border: 1.5px solid var(--accent);
@@ -720,10 +456,6 @@
   .plan-cm-link.on { background: var(--accent-soft); border-radius: 999px; padding: 0 8px; }
   .plan-badge { font-size: 11px; color: var(--free); background: color-mix(in srgb, var(--free) 14%, var(--panel)); border-radius: 999px;
                 padding: 0 7px; white-space: nowrap; }
-  /* going on from a draft: an item not as in the draft's plan (바뀜), one it had not (새 항목); a title row folds and opens its item */
-  /* (the page's accent, not the yellow of the designer's own changes: 바뀜 soft, 새 항목 solid; dark mode by the tokens) */
-  .plan-badge.plan-diff { color: var(--accent); background: var(--accent-soft); }
-  .plan-badge.plan-new { color: var(--panel); background: var(--accent); }
   /* an item the AI marked as the request's core (핵심): a violet of its own, apart from the designer's yellow, the asks'
      red and the accent's blue, so it composes with them (a changed one keeps its yellow bar, a picked one its blue) */
   .plan-item.key { background: color-mix(in srgb, var(--key) 9%, var(--panel)); border-radius: 6px; }
@@ -735,7 +467,6 @@
   .plan-desc { margin: 0; padding-left: 18px; color: var(--fg); line-height: 1.55; }
   .plan-desc li { margin: 1px 0; }
   .plan-desc button.link { font-size: 12px; }
-  .plan-t { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .plan-src { align-self: flex-start; max-width: 100%; box-sizing: border-box; font-size: 11px; color: var(--accent);
               background: var(--accent-soft); border-radius: 6px; padding: 3px 7px; }
   .plan-hint { margin: 0; font-size: 12px; color: var(--muted); }
@@ -745,20 +476,6 @@
   .plan-ck > span, .plan-rd > span { min-width: 0; }
   .plan-ck b, .plan-rd b { color: var(--fg); font-size: 13px; }
   .plan-ck.on, .plan-rd.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent-soft) 60%, var(--panel)); }
-  .plan-lengths { display: flex; flex-wrap: wrap; gap: 6px; }
-  .plan-lengths .plan-rd { align-items: center; }
-  .plan-lengths .plan-rd input { margin: 0; }
-  .plan-shapes { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
-  .plan-shape { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; border: 1px solid var(--line);
-                border-radius: 6px; padding: 4px; cursor: pointer; text-align: center; }
-  .plan-shape.on { border: 2px solid var(--accent); padding: 3px; }
-  .plan-shape input { margin: 0; }
-  .plan-shape img { width: 72px; height: 72px; object-fit: contain; background: #c8cad2; border-radius: 6px; }
-  .plan-shape small { font-size: 11px; color: var(--muted); line-height: 1.35; }
-  .plan-shape small b { color: var(--fg); }
-  .plan-warn { color: var(--event); background: color-mix(in srgb, var(--event) 12%, var(--panel)); border-radius: 6px; padding: 5px 8px; }
-  .plan-offer { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
-  .plan-offer button { font-size: 12px; padding: 2px 10px; }
   .plan-ask { display: flex; flex-direction: column; gap: 4px; min-width: 0; color: var(--fg); border-radius: 6px;
               background: color-mix(in srgb, var(--danger) 10%, var(--panel)); padding: 6px 8px; margin-top: 4px; line-height: 1.5; }
   .plan-ask > b { color: var(--danger); }
@@ -781,107 +498,9 @@
   /* only the mark picked shown (no box to draw, no card): the pointer goes through to the preview */
   .brief-overlay.view { pointer-events: none; cursor: auto; }
   .brief-overlay svg { display: block; width: 100%; height: 100%; }
-  .brief-box, .brief-dot { fill: rgba(59, 111, 245, .08); stroke: var(--accent); stroke-width: 2; stroke-dasharray: 8 5;
-                           vector-effect: non-scaling-stroke; cursor: move; }
-  .brief-item.picked .brief-box, .brief-item.picked .brief-dot { fill: rgba(59, 111, 245, .2); stroke-width: 3; }
-  .brief-corner { fill: #fff; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
-  .brief-item:not(.picked) .brief-corner { display: none; }
-  .brief-corner.nw, .brief-corner.se { cursor: nwse-resize; }
-  .brief-corner.ne, .brief-corner.sw { cursor: nesw-resize; }
-  .brief-name { font-size: 18px; font-weight: 600; fill: var(--accent); paint-order: stroke; stroke: #fff; stroke-width: 4px;
-                stroke-linejoin: round; pointer-events: none; }
-  /* the parts in 고칠 범위 over the preview: a green line each piece, named once in a green tag (canvas px: the font size
-     is brief.js's SCOPE_TAG); the pointer goes through them */
-  .scope-rect { fill: none; stroke: #00f900; stroke-width: 2.5; vector-effect: non-scaling-stroke; }
-  .scope-tag { fill: #00f900; }
-  /* 고개 and 몸 (brief.js's SCOPE_BIG): their own colour, set apart from the parts inside them */
-  .scope-rect[data-big] { stroke: #ff40ff; }
-  .scope-tag[data-big] { fill: #ff40ff; }
-  .scope-name { font-size: 20px; font-weight: 700; fill: #000; }
-  /* 박스 표시: over the preview's top right corner, while the maker is open */
-  .create-boxes { position: absolute; top: 8px; right: 8px; z-index: 6; font-size: 12px; padding: 2px 8px; border-radius: 999px;
-                  background: var(--panel); opacity: .92; }
-  .create-boxes[aria-pressed="true"] { border-color: #00f900; color: #138a37; }
-  .create-boxes[hidden] { display: none; }
-
-  /* 리깅: a pose put together by hand */
-  .frame > canvas.rig-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .frame > canvas.rig-canvas[hidden] { display: none; }
-  /* 아바타 [지금 아바타 | 맨몸] (rig.js rigSelection): what the rig is tried on, then 재생 · 초기화; the 리깅 테스트's the same */
-  .rig-target { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 10px; }
-  .rig-target .seg { margin-right: 10px; }  /* then 포즈 재생 · 초기화 */
-  /* one height: the buttons as tall as the switch (its 2px rim around 26px buttons) */
-  .rig-target .seg button { height: 26px; padding: 0 12px; line-height: 1; }
-  .rig-target > button { height: 30px; padding: 0 12px; font-size: 13px; line-height: 1; margin: 0; box-sizing: border-box; }
-  .rig-target-label { font-size: 13px; color: var(--muted); }
   .seg { display: inline-flex; gap: 2px; background: var(--chip); border-radius: 10px; padding: 2px; }
   .seg button { border: 0; background: transparent; border-radius: 8px; padding: 4px 12px; font-size: 13px; color: var(--muted); margin: 0; }
   .seg button[aria-pressed="true"] { background: var(--tab); color: var(--fg); box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
-  .rig-summary { display: flex; flex-wrap: wrap; gap: 6px; min-height: 28px; margin: 10px 0; }
-  .rig-summary span { background: var(--accent-soft); border-radius: 99px; padding: 2px 4px 2px 10px; font-size: 12px; display: inline-flex; gap: 4px; align-items: center; }
-  .rig-summary button { border: 0; background: none; padding: 0 6px; color: var(--muted); }
-  .rig-summary .empty { background: none; color: var(--muted); padding: 2px 0; }
-  .rig-main { display: grid; grid-template-columns: 120px 1fr; gap: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px; min-height: 420px; }
-  .rig-nav { display: flex; flex-direction: column; gap: 2px; }
-  /* the menu's groups told apart: each group's title dark and bold over a line (the first none), its items lighter and set in */
-  .rig-nav button { text-align: left; border: 0; background: none; padding: 7px 10px 7px 16px; border-radius: 8px; color: var(--muted); font-weight: 500; }
-  .rig-nav button[aria-pressed="true"] { background: var(--accent-soft); color: var(--fg); font-weight: 600; }
-  .rig-nav button i { font-style: normal; color: var(--accent); margin-left: 4px; }
-  /* the menu's groups (RIG_NAV, the 리깅 테스트's the same): a small title each, 얼굴's tabs folded under it */
-  .rig-nav-group { font-size: 12px; font-weight: 700; color: var(--fg); padding: 12px 10px 4px; margin-top: 8px; border-top: 1px solid var(--line); }
-  .rig-nav-group:first-child { padding-top: 0; margin-top: 0; border-top: 0; }
-  .rig-nav button.rig-nav-fold { font-weight: 500; }
-  .rig-nav button.rig-nav-sub { padding-left: 26px; }
-  .rig-nav button[hidden] { display: none; }
-  .rig-worn { border-collapse: collapse; font-size: 13px; margin: 0 0 10px; }
-  .rig-worn th { text-align: left; font-weight: 600; color: var(--muted); padding: 6px 14px 6px 0; white-space: nowrap; }
-  .rig-worn td { padding: 6px 14px 6px 0; border-top: 1px solid var(--line); }
-  .rig-worn tr:first-child td { border-top: 0; }
-  .rig-pane { min-width: 0; }
-  .rig-pane h3 { margin: 2px 0 10px; font-size: 13px; color: var(--muted); font-weight: 600; }
-  .rig-pane h3:not(:first-child) { margin-top: 28px; }
-  .rig-row { display: flex; gap: 22px; flex-wrap: wrap; align-items: flex-start; }
-  .rig-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 8px; }
-  .rig-tiles button { height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: var(--chip); border: 2px solid transparent; border-radius: 12px; font-size: 12px; color: var(--muted); padding: 4px; }
-  .rig-tiles button b { font-size: 20px; color: var(--fg); font-weight: 500; line-height: 1.1; white-space: nowrap; }
-  .rig-tiles.text { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
-  .rig-tiles.text button { height: 34px; font-size: 13px; color: var(--fg); border-radius: 10px; }
-  .rig-tiles.text button b { display: none; }
-  .rig-motion-group { margin: 12px 0 6px; font-size: 12px; color: var(--muted); font-weight: 600; }
-  .rig-tiles button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--fg); }
-  .rig-tiles button:disabled, .rig-slider.blocked { opacity: .35; cursor: not-allowed; }
-  .rig-sliders { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px 24px; }
-  .rig-slider { display: grid; gap: 4px; font-size: 12px; }
-  .rig-slider label { color: var(--muted); display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }  /* the value beside its name */
-  .rig-slider label b { color: var(--fg); font-weight: 600; }
-  .rig-slider input { width: 100%; accent-color: var(--accent); }
-  .rig-slider input[type="number"] { width: 58px; box-sizing: border-box; font: inherit; text-align: right; font-variant-numeric: tabular-nums; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 1px 4px; }
-  .rig-slider output { font-variant-numeric: tabular-nums; color: var(--muted); }
-  .rig-slider.on output { color: var(--accent); font-weight: 600; }
-  .rig-pane details { margin-top: 20px; }
-  .rig-pane details .rig-sliders { margin-top: 14px; }
-  /* a joystick: drag the knob; it stays where it is let go; a double click centers it */
-  .rig-pane h3.rig-head { display: flex; align-items: center; gap: 10px; }
-  .rig-head button { font-size: 12px; font-weight: 500; padding: 4px 10px; }
-  .joys { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 260px)); gap: 12px; }
-  .joy { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 12px 14px 14px; border: 1px solid var(--line); border-radius: 12px; }
-  .joy > b { align-self: flex-start; font-size: 13px; font-weight: 600; }
-  .joy .rig-slider { align-self: stretch; }
-  .joy-pad { position: relative; width: 168px; height: 168px; border-radius: 50%; background: var(--chip); border: 1px solid var(--line); touch-action: none; cursor: grab; }
-  .joy-pad::before, .joy-pad::after { content: ""; position: absolute; background: var(--line); }
-  .joy-pad::before { left: 50%; top: 10px; bottom: 10px; width: 1px; }
-  .joy-pad::after { top: 50%; left: 10px; right: 10px; height: 1px; }
-  .joy-knob { position: absolute; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: var(--accent); box-shadow: 0 2px 8px rgba(0,0,0,.25); left: 50%; top: 50%; z-index: 1; }
-  .joy-pad.drag { cursor: grabbing; }
-  .joy-end { position: absolute; display: grid; color: var(--muted); }
-  .joy-end.up { top: 6px; left: 50%; margin-left: -6px; }
-  .joy-end.down { bottom: 6px; left: 50%; margin-left: -6px; transform: rotate(180deg); }
-  .joy-end.left { left: 6px; top: 50%; margin-top: -6px; transform: rotate(-90deg); }
-  .joy-end.right { right: 6px; top: 50%; margin-top: -6px; transform: rotate(90deg); }
-  .rig-side { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-  .rig-side > div { display: grid; gap: 14px; align-content: start; }  /* the sliders spaced as in 세부 조정 */
-  .rig-side h4 { margin: 0; font-size: 13px; }
-  @media (max-width: 760px) { .rig-main { grid-template-columns: 1fr; } .rig-nav { flex-direction: row; flex-wrap: wrap; } .rig-side { grid-template-columns: 1fr; } }
   /* 모아보기: its own page in a frame (tools/joint_split/page.html) */
   .lab-frame { display: block; width: 100%; height: 1180px; border: 0; }  /* then as tall as its page says */
   .lab-frame[hidden] { display: none; }
@@ -926,34 +545,9 @@
   .works-list .trash { grid-row: 1 / 3; grid-column: 2; border: 0; background: none; margin: 0; color: var(--danger); padding: 6px; border-radius: 8px; display: grid; place-items: center; }
   .works-list .trash:hover { background: color-mix(in srgb, var(--danger) 12%, transparent); }
   .works-list .works-empty { margin: 0; padding: 10px 12px; color: var(--muted); font-size: 13px; }
-  /* 아이템 tab: the list, the request, the brief card. The card keeps the look the motion maker's old brief card had
-     (.create-brief, .brief-row, .brief-chip…): the maker's own card is the plan card now (.plan-*), these are the item
-     tab's only */
-  .brief-chip { font-size: 13px; padding: 3px 10px; border-radius: 999px; }
-  .brief-chip[aria-pressed="true"], .brief-acts button[aria-pressed="true"] { background: var(--accent-soft);
-    border-color: var(--accent); }
-  .brief-chips { display: flex; flex-wrap: wrap; gap: 4px; }
-  .create-brief { display: flex; flex-direction: column; gap: 8px; background: var(--panel); border: 1.5px solid var(--accent);
-                  border-radius: 10px; padding: 10px 12px; font-size: 13px; }
-  .create-brief[hidden] { display: none; }
-  .brief-head { display: flex; gap: 8px; align-items: baseline; }
-  .brief-head .brief-hint { flex: 1; }
-  .brief-note { color: var(--muted); font-style: italic; overflow-wrap: anywhere; }
   .brief-hint { font-size: 12px; color: var(--muted); }
-  .brief-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 2px 4px; border-radius: 6px; }
-  .brief-row > .brief-hint { flex-basis: 100%; }
-  .brief-key { flex: 0 0 64px; font-size: 12px; color: var(--muted); }
-  .brief-graphic { display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--line); border-radius: 8px; padding: 6px; }
-  .brief-graphic.picked { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
-  .brief-gname { overflow-wrap: anywhere; }
-  .brief-what { color: var(--muted); flex: 1; min-width: 0; overflow-wrap: anywhere; }
-  .brief-acts { display: flex; flex-wrap: wrap; gap: 6px; }
-  .brief-acts button { font-size: 12px; padding: 2px 10px; }
-  .items-head, .items-ask { display: flex; gap: 8px; align-items: center; }
+  .items-ask { display: flex; gap: 8px; align-items: center; }
   #items-request { width: 100%; box-sizing: border-box; font: inherit; padding: 8px; border-radius: 8px; border: 1.5px solid var(--line); }
-  .item-part { cursor: pointer; }
-  .item-part input.brief-gname { font: inherit; font-weight: 600; border: 1px solid transparent; background: transparent; padding: 1px 4px; width: 9em; }
-  .item-part input.brief-gname:focus { border-color: var(--line); background: var(--panel); }
   .item-overlay { cursor: pointer; }
   /* the item's plan card (items.js: .create-plan's look): where a part moves, and the server's sentence of a choice */
   .item-where { font-size: 12px; }
@@ -978,21 +572,11 @@
   <button type="button" data-menu="items" aria-current="true">아이템</button>
   <button type="button" data-menu="motions">모션</button>
   <button type="button" data-menu="rig">리깅</button>
-  <button type="button" data-menu="acting">연기</button>
   <button type="button" data-menu="review">검수</button>
   <button type="button" data-menu="release">출시</button>
 </div></nav>
   <span id="meta" hidden></span>  <!-- (avatar.js; seen at the top of 카탈로그 ▾'s list) -->
   <div class="catalog-menu" id="catalog-menu"></div>
-  <!-- 파츠 ▾ (avatar.js partsSystem, main.js setParts): the parts the motions are made and kept with, one checked -->
-  <!-- 파츠 ▾ (avatar.js partsSystem, main.js setParts): the parts the motions are made and kept with, one checked -->
-  <div class="parts-menu" id="parts-pick" hidden>
-    <button type="button" id="btn-parts-menu" aria-haspopup="menu" aria-expanded="false" aria-controls="parts-list" title="모션을 만들고 보는 파츠 시스템" class="dd">파츠 v1</button>
-    <div class="catalog-list parts-list" id="parts-list" role="menu" aria-label="파츠 시스템" hidden>
-      <button type="button" class="catalog-pick parts-option" role="menuitemradio" aria-checked="false" data-parts="v1"><span class="parts-check">✓</span><span>파츠 v1</span><span class="catalog-when">지금 파이프라인·엔진이 쓰는 파츠: 모션을 만들고 고칩니다</span></button>
-      <button type="button" class="catalog-pick parts-option" role="menuitemradio" aria-checked="false" data-parts="v2"><span class="parts-check">✓</span><span>파츠 v2</span><span class="catalog-when">v2 옷의 모션을 만들고 리깅 테스트를 봅니다. 헤어·악세사리·바디템의 움직임은 v1과 함께 씁니다</span></button>
-    </div>
-  </div>
   <div class="header-end header-actions">
     <!-- 작업 ▾ (work.js): the designer's work out to others (작업 내보내기) and in from them (작업 불러오기), the exports made -->
     <!-- 메모 ▾ (work.js): the memos listed, out to the developer and in from them -->
@@ -1027,11 +611,7 @@
     <div class="mode-group seg" data-menu="motions" hidden>
       <button type="button" data-mode="motion" aria-pressed="false">모션</button></div>
     <div class="mode-group seg" data-menu="rig" hidden>
-      <!-- one tab: panel-rig with 파츠 v1, panel-rigtest (the 리깅 테스트) with 파츠 v2 picked in the header (#parts-pick) -->
       <button type="button" data-mode="rig" aria-pressed="false">리깅</button></div>
-    <div class="mode-group seg" data-menu="acting" hidden>
-      <!-- one tab: 대본 (the 액팅, panel-acting) and 대화 (the 채팅, panel-chat) picked on top of either (.tab-view) -->
-      <button type="button" data-mode="acting" aria-pressed="false">연기</button></div>
     <div class="mode-group seg" data-menu="review" hidden>
       <button type="button" data-mode="lab" aria-pressed="false">모아보기</button>
       <button type="button" data-mode="check" aria-pressed="false">점검</button></div>
@@ -1045,13 +625,7 @@
     <div class="frame-holder">
       <div class="frame" id="frame"></div>
       <div class="frame-busy" id="frame-busy" role="status" aria-label="모션을 만드는 중" hidden></div>
-      <div class="brief-overlay" id="brief-overlay" hidden></div>
       <div class="brief-overlay item-overlay" id="item-overlay" hidden></div>
-      <button type="button" class="create-boxes" id="btn-create-boxes" aria-pressed="true" hidden
-        title="고칠 범위의 부위 박스와 사용자 설정 박스를 프리뷰에 보이거나 숨깁니다. 숨긴 동안에는 사용자 설정 박스를 그릴 수 없습니다">박스 표시</button>
-      <div class="chat-now" id="acting-now" hidden><span class="said"></span><span class="come"></span></div>
-      <div class="motion-info" id="motion-info" hidden></div>
-      <button type="button" class="zoom-btn" id="btn-rig-zoom" aria-pressed="false" title="프리뷰 크게 보기" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-6.5 6.5M4 20l6.5-6.5"/></svg></button>
     </div>
     <div class="player-wrap" id="player" hidden>
       <div class="player">
@@ -1073,7 +647,6 @@
         <label class="loop"><input type="checkbox" id="loop" checked> 반복</label>
       </div>
     </div>
-    <div class="status-chips perf" id="motion-perf" hidden></div>
     <div class="toolbar" id="toolbar">
       <button id="btn-random" type="button">랜덤</button>
       <button id="btn-default" type="button">기본값</button>
@@ -1100,351 +673,8 @@
       </div>
     </div>
 
-    <div class="panel" id="panel-motion" hidden>
-      <div class="warn" id="motion-offline" hidden>
-        모션은 스튜디오 서버로 열어야 볼 수 있습니다. 터미널에서 <code>.venv/bin/python tools/studio_server.py</code> 를 실행한 뒤
-        <code>http://127.0.0.1:8765/viewer.html</code> 로 여세요.
-      </div>
-      <div id="motion-main">
-        <div class="warn" id="motion-warn" hidden></div>
-        <div class="warn need-note" id="motion-need" hidden>
-          <span id="motion-need-text"></span>
-          <span class="need-acts">
-            <button type="button" class="primary" id="btn-gen-inline">모두 생성</button>
-            <button type="button" class="danger" id="btn-reset-inline">초기화</button>
-          </span>
-        </div>
-        <div class="note info" id="motion-summary"></div>
-        <div class="status-chips" id="motion-items"></div>
-        <div class="filter-row">
-          <span class="works" id="motion-works"><button type="button" class="dd" id="btn-motion-works" aria-expanded="false" aria-controls="motion-works-list">작업 내역</button><div class="works-list" id="motion-works-list" role="menu" hidden></div></span>
-          <nav class="chips" id="motion-filter"></nav>
-          <nav class="chips motion-type" id="motion-type" hidden></nav>
-          <button type="button" id="btn-pick-motions" aria-pressed="false" title="모션을 여러 개 골라 한 번에 생성 · Lottie 내보내기 · GIF로 내보내기 · 데이터 내보내기 · 초기화합니다">내보내기</button>
-          <button type="button" id="btn-manage-motions" aria-pressed="false" title="모션을 여러 개 골라 테스트 또는 릴리즈로 표시합니다. 릴리즈로 표시한 모션이 서비스에 쓰입니다. 새로 만들거나 고친 모션은 테스트가 됩니다">릴리즈 표시</button>
-          <button type="button" id="btn-trash" aria-pressed="false" title="지운 디자이너 모션을 복구하거나 영구 삭제합니다">휴지통 (0)</button>
-        </div>
-        <div class="checks trash" id="motion-trash" hidden></div>
-        <!-- 내보내기 · 릴리즈 표시 (motion.js setMotionTool): as the 휴지통 above, a box under the row with its title, what it does
-             and 닫기 on its first line; the pick and its count on the next, the buttons from the left under them -->
-        <div class="edit-bar" id="motion-edit-bar" hidden>
-          <div class="tool-head"><b id="motion-edit-title">내보내기</b><span class="note" id="motion-edit-note"></span>
-            <span class="spacer"></span><button type="button" id="btn-motion-edit-close" title="고른 것을 풀고 닫습니다">닫기</button></div>
-          <label class="select-all"><input type="checkbox" id="pick-all"> 전체 선택</label>
-          <span class="pick-count" id="pick-count"></span>
-          <!-- (the buttons on a line of their own under the pick and its count, from the left) -->
-          <span class="line-break" aria-hidden="true"></span>
-          <button type="button" class="primary" id="btn-gen-picked" title="선택한 모션을 생성합니다. 이미 있으면 덮어씁니다">생성</button>
-          <button type="button" class="primary" id="btn-export-picked" title="선택한 모션을 미리보기에서 재생되는 그대로 output/&lt;날짜_번호&gt;/&lt;모션&gt;.json 에 저장합니다. 생성되지 않은 모션은 뺍니다">Lottie 내보내기</button>
-          <button type="button" class="primary" id="btn-export-picked-gif" title="선택한 모션을 미리보기에서 재생되는 그대로 output/&lt;날짜_번호&gt;/&lt;모션&gt;.gif 에 저장합니다. 공유해서 확인하는 용도이고 다시 가져올 수는 없습니다. 생성되지 않은 모션은 뺍니다">GIF로 내보내기</button>
-          <button type="button" class="primary" id="btn-export-picked-data" title="선택한 모션을 엔진이 읽는 데이터로 output/&lt;날짜_번호&gt;/data 에 저장합니다. 지금 아바타의 아이템만 담고, 테스트 표시인 모션도 담습니다(새 그림이 있는 모션은 엔진이 아직 그리지 못해 뺍니다)">데이터 내보내기</button>
-          <button type="button" class="danger" id="btn-del-picked" title="선택한 모션의 생성된 조각을 지웁니다(모션은 목록에 남습니다)">초기화</button>
-          <!-- 릴리즈 표시 (motion.js markMotions): the picked motions marked 테스트 or 릴리즈; shown in place of the ones above -->
-          <button type="button" id="btn-mark-test" hidden title="고른 모션을 테스트로 표시합니다. 「출시」 메뉴와 엔진 패키지에 들어가지 않습니다">테스트</button>
-          <button type="button" class="primary" id="btn-mark-release" hidden title="고른 모션을 릴리즈로 표시합니다. 「출시」 메뉴에 나오고 엔진 패키지에 들어갑니다. 새 그림이 있는 디자이너 모션은 아직 릴리즈할 수 없습니다">릴리즈</button>
-        </div>
-        <div class="cards" id="motion-cards"></div>
-        <!-- the picked motion's actions (motion.js renderMotionActions): stuck to the panel's bottom while the cards scroll -->
-        <div class="motion-actions" id="motion-actions" hidden>
-          <button type="button" class="motion-actions-close" id="btn-motion-actions-close" aria-label="메뉴 닫기"
-            title="이 메뉴를 닫습니다. 카드를 다시 고르면 나타납니다">✕</button>
-          <span class="motion-actions-name" id="motion-actions-name"></span>
-          <span class="spacer"></span>
-          <button type="button" id="btn-motion-edit" title="이 모션을 베이스로 새 모션을 만듭니다">편집</button>
-          <button type="button" class="danger" id="btn-motion-trash">삭제</button>
-          <button type="button" class="primary" id="btn-motion-gen">생성</button>
-        </div>
-      </div>
-    </div>
 
-    <!-- 모션 만들기 (the '+' card of 모션; create.js): the draft played on the left (the preview and its player are
-         moved in while this is open), the request and its card in the wide middle, the base choices and the drafts
-         made here on the right -->
-    <div class="panel" id="panel-create" hidden>
-      <div class="warn" id="create-offline" hidden>모션 만들기는 스튜디오 서버로 열어야 합니다(<code>./studio.sh --open</code>).</div>
-      <div class="create-top">
-        <button type="button" id="btn-create-back">← 모션 목록</button>
-        <h2>새 모션 만들기</h2>
-        <span class="spacer"></span>
-        <span class="note" id="create-avatar"></span>
-      </div>
-      <div class="create-main" id="create-main">
-        <div class="create-col create-stage" id="create-stage">
-          <div class="note info" id="create-status"></div>
-          <div class="create-graphics" id="create-graphics" hidden>
-            <span class="create-label">새 그림</span>
-            <div class="create-graphic-list" id="create-graphic-list"></div>
-          </div>
-        </div>
-        <div class="create-col" id="create-request-col">
-          <label class="create-label" for="create-request">요청</label>
-          <div class="create-continue" id="create-continue" hidden>
-            <span id="create-continue-text"></span>
-            <button type="button" id="btn-create-continue-cancel" aria-label="이어서 고치기 취소" title="이어서 고치지 않습니다. 베이스는 전에 고른 것으로 돌아갑니다">✕</button>
-          </div>
-          <textarea id="create-request" rows="8" maxlength="2000" spellcheck="false"
-            placeholder="예: 허기져서 배고파하는 모션. 지쳐서 얼굴을 조금 숙이는 모습.&#10;베이스를 고르면 바꿀 점만 씁니다. 예: 눈은 울고 있는 상태를 유지하고 입은 웃는 모습."></textarea>
-          <div class="create-image">
-            <button type="button" id="btn-create-image" title="분위기·자세·타이밍을 참고할 그림(PNG·JPEG·WebP·GIF, 한 장에 5MB, 3장까지). 이 칸에 끌어다 놓아도 됩니다. 그대로 따라 그리지 않습니다">＋ 이미지 (0/3)</button>
-            <input type="file" id="create-image-file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
-            <div class="create-drop" id="create-drop" role="button" tabindex="0" title="이미지 파일을 여기에 끌어다 놓거나, 눌러서 고릅니다">
-              <span id="create-drop-text">여기에 이미지를 끌어다 놓기</span></div>
-            <span id="create-image-chip"></span>
-          </div>
-          <div class="create-make">
-            <button type="button" class="primary" id="btn-create-plan">연출안 받기</button>
-            <button type="button" id="btn-create-make">바로 만들기</button>
-          </div>
-          <div class="warn need-note" id="create-progress" hidden><span id="create-progress-text"></span></div>
-          <div class="create-plan" id="create-plan" hidden></div>
-          <div class="note create-send"><span id="create-send-text"></span> <button type="button" class="link" id="btn-create-settings">연결 설정</button></div>
-        </div>
-        <div class="create-col" id="create-side-col">
-          <label class="create-label" for="create-base">베이스</label>
-          <select id="create-base" title="고른 모션의 움직임을 모두 남기고 요청한 점만 바꿉니다. 고르지 않으면 처음부터 만듭니다"></select>
-          <button type="button" id="btn-create-import" title="스튜디오에서 내보낸 Lottie(.json)를 베이스로 가져옵니다(모션 목록에는 생기지 않고, 새로고침하면 사라집니다). 스튜디오가 만든 것이 아닌 Lottie는 베이스로 쓸 수 없어 장면 3장을 참고 이미지로 붙입니다. 이 칸이나 요청 칸에 .json 파일을 끌어다 놓아도 됩니다">Lottie 가져오기</button>
-          <input type="file" id="create-import-file" accept="application/json,.json" hidden>
-          <label class="create-label" for="create-mark">기호</label>
-          <select id="create-mark" title="기존 기호 하나를 새 그림으로 가져와 이번 모션에서 고칩니다(색·모양·움직임·나오는 때). 원래 기호는 바뀌지 않습니다"></select>
-          <div class="create-scope all" id="create-scope" hidden></div>
-          <label class="create-label" for="create-style">방식</label>
-          <select id="create-style" title="기존 스타일 활용 우선: 기존 기호·효과로 되는 것은 그것을 쓰고, 재료에 없거나 요청에 맞지 않는 것만 새로 그립니다. 스타일을 따른 채 새로 추가: 기존 기호로 대신할 수 있어도 요청에 맞는 새 그림을 기존 스타일로 그립니다">
-            <option value="reuse">기존 스타일 활용 우선</option>
-            <option value="new">스타일을 따른 채 새로 추가</option>
-          </select>
-          <span class="create-label">이력</span>
-          <ol class="create-history" id="create-history"></ol>
-          <button type="button" id="btn-create-play" disabled title="이력에서 고른 시안의 모션을 처음부터 재생합니다">모션 재생</button>
-          <button type="button" class="primary" id="btn-create-save" disabled title="보고 있는 시안을 이름·라벨·종류를 붙여 이 스튜디오의 모션으로 저장합니다">이 모션으로 저장</button>
-          <button type="button" id="btn-create-export" disabled title="보고 있는 시안을 아이템 탭의 아바타에 입힌 Lottie로 내보냅니다(output/ 아래 새 폴더). 스튜디오가 만든 모션이 담겨 있어 다시 가져오면 베이스로 쓸 수 있습니다">Lottie 내보내기</button>
-          <button type="button" id="btn-create-gif" disabled title="보고 있는 시안을 아이템 탭의 아바타에 입힌 GIF로 내보냅니다(output/ 아래 새 폴더). 공유해서 확인하는 용도이고 다시 가져올 수는 없습니다">GIF로 내보내기</button>
-          <button type="button" id="btn-create-v1" disabled title="첫 시안을 다시 보고, 그때의 베이스·요청·방식을 되돌려 놓습니다">시안 1로 되돌리기</button>
-        </div>
-      </div>
-    </div>
 
-    <div class="panel" id="panel-acting" hidden>
-      <div class="seg tab-view" role="group" aria-label="연기 방식">
-        <button type="button" data-view="acting" title="편집 중인 아바타가 대본을 혼자 말합니다(인상 1~4 비교, 새 대사, 점검)">대본</button>
-        <button type="button" data-view="chat" title="나와 상대, 두 아바타가 대화 창에서 실시간으로 연기합니다(중단, 대기, 연기 지시)">대화</button>
-      </div>
-      <div class="warn" id="acting-offline" hidden>액팅은 스튜디오 서버로 열어야 볼 수 있습니다(<code>./studio.sh --open</code>).</div>
-      <div class="warn need-note" id="acting-need" hidden>
-        <span id="acting-need-text"></span>
-        <span class="need-acts">
-          <button type="button" class="primary" id="btn-acting-gen">모두 생성</button>
-          <button type="button" class="danger" id="btn-acting-reset">초기화</button>
-        </span>
-      </div>
-      <div class="status-chips" id="acting-items" hidden></div>
-      <div class="row acting-row">
-        <select id="acting-sample" aria-label="샘플 대본"></select>
-        <button type="button" id="btn-acting-write" title="온디바이스 모델이 이 샘플의 주제로 대사를 새로 쓰고, 분류 모델이 감정 태그를 붙인 뒤 연기합니다">새 대사</button>
-        <button type="button" id="btn-acting-check" title="이 대본의 연기를 프레임마다 그려 깜빡임·급변과 입 떨림을 봅니다">점검</button>
-      </div>
-      <div class="row acting-row">
-        <span class="acting-label">얼굴</span>
-        <div class="chips" id="acting-faces" role="group" aria-label="연기할 얼굴 인상"></div>
-        <span class="acting-go">
-          <label class="stream-opt" title="봇 응답이 글자 단위로 들어오는 것처럼: 문장이 다 들어오면 말합니다">
-            <input type="checkbox" id="acting-stream"> 스트리밍</label>
-          <select id="acting-cps" aria-label="스트리밍 속도">
-            <option value="6">느림</option><option value="12" selected>보통</option><option value="24">빠름</option></select>
-          <button type="button" class="primary" id="btn-acting-play" disabled>시작</button>
-        </span>
-      </div>
-      <!-- the script picked (or written by 새 대사), kept here out of sight: its lines show in the list below -->
-      <textarea id="acting-script" rows="8" spellcheck="false" aria-label="대본" hidden
-        placeholder="한 줄에 대사 하나. 캐릭터 혼자 말합니다(두 사람의 대화는 「대화」).&#10;헉, 진짜?! [웃음] 축하해!&#10;오늘은 맛있는 거 먹자!"></textarea>
-      <div class="note info model-note" id="acting-model"></div>
-      <div class="engine-load" id="acting-engine" hidden></div>
-      <div class="progress" id="acting-progress" hidden><div class="msg" id="acting-msg"></div></div>
-      <div class="checks" id="acting-check" hidden></div>
-      <ol class="beats" id="acting-beats"></ol>
-    </div>
-
-    <div class="panel" id="panel-rig" hidden>
-      <div class="warn" id="rig-offline" hidden>리깅은 스튜디오 서버로 열어야 볼 수 있습니다(<code>./studio.sh --open</code>).</div>
-      <div class="warn need-note" id="rig-need" hidden>
-        <span id="rig-need-text"></span>
-        <span class="need-acts">
-          <button type="button" class="primary" id="btn-rig-gen">모두 생성</button>
-          <button type="button" class="primary" id="btn-rig-retry">다시 시도</button>
-        </span>
-      </div>
-      <!-- 반영하기 (rig.js renderRigReflect): what was saved is not in the motion pieces or the 리깅 테스트's page yet -->
-      <div class="warn need-note" id="rig-reflect" role="status" hidden>
-        <span id="rig-reflect-text"></span>
-        <span class="need-acts"><button type="button" class="primary" id="btn-rig-reflect">반영하기</button></span>
-      </div>
-      <!-- 아바타 (rig.js rigSelection): 편집's avatar as it is, or with its clothes off (the slots' defaults) -->
-      <div class="rig-target">
-        <span class="rig-target-label">아바타</span>
-        <div class="seg" id="rig-target" role="group" aria-label="리깅할 아바타">
-          <button type="button" data-target="edit" aria-pressed="true" title="아이템 탭에서 입힌 아바타 그대로 리깅을 봅니다">지금 아바타</button>
-          <button type="button" data-target="bare" aria-pressed="false" title="아이템 탭에서 입힌 아바타의 옷(상의·하의·셋업·신발·양말·스페셜 아이템)을 벗기고 속옷만 입혀 리깅을 봅니다. 헤어·얼굴·악세사리는 그대로입니다">맨몸</button>
-        </div>
-        <span class="rig-target-label">포즈</span>
-        <button type="button" class="primary" id="btn-rig-play" title="쉬는 얼굴에서 포즈로 들어갔다 돌아오는 2초를 재생합니다">재생</button>
-        <button type="button" id="btn-rig-reset">초기화</button>
-        <span class="note" id="rig-status" style="margin:0" hidden></span>
-      </div>
-      <div class="rig-summary" id="rig-summary"></div>
-      <div class="rig-main">
-        <nav class="rig-nav" id="rig-nav"></nav>
-        <div class="rig-pane" id="rig-pane"></div>
-      </div>
-      <div class="note info" id="rig-limits"></div>
-    </div>
-
-    <div class="panel" id="panel-chat" hidden>
-      <div class="seg tab-view" role="group" aria-label="연기 방식">
-        <button type="button" data-view="acting" title="편집 중인 아바타가 대본을 혼자 말합니다(인상 1~4 비교, 새 대사, 점검)">대본</button>
-        <button type="button" data-view="chat" title="나와 상대, 두 아바타가 대화 창에서 실시간으로 연기합니다(중단, 대기, 연기 지시)">대화</button>
-      </div>
-      <div class="warn" id="chat-offline" hidden>채팅은 스튜디오 서버로 열어야 볼 수 있습니다(<code>./studio.sh --open</code>).</div>
-      <div class="warn need-note" id="chat-need" hidden>
-        <span class="need-text" id="chat-need-text"></span>
-        <span class="need-acts">
-          <button type="button" class="primary" id="btn-chat-gen">모두 생성</button>
-          <button type="button" class="danger" id="btn-chat-reset">초기화</button>
-        </span>
-      </div>
-      <div class="status-chips" id="chat-items" hidden></div>
-      <div class="row acting-row chat-bar">
-        <select id="chat-sample" aria-label="샘플 대화"><option value="">샘플 대화…</option></select>
-        <button type="button" class="primary" id="btn-chat-play" title="이 대화를 연기해 처음부터 재생합니다">재생</button>
-        <button type="button" id="btn-chat-interrupt" disabled title="재생 중인 연기를 여기서 중단합니다. 만드는 동안(약 1초) 화면이 멈췄다가, 중단 1초 앞부터 대기 상태로 넘어가는 장면을 되풀이해 보여 줍니다">중단</button>
-        <span class="acting-label">말 속도</span>
-        <select id="chat-rate" aria-label="말 속도(초당 음절)">
-          <option value="7">7음절/초</option><option value="10" selected>10음절/초</option><option value="14">14음절/초</option></select>
-        <label class="acting-label" title="메시지 글자가 한꺼번에 뜨는 화면처럼: 긴 메시지는 가장 강한 문장과 마지막 문장을 골라 5초 안에 연기합니다">
-          <input type="checkbox" id="chat-at-once"> 한꺼번에 표시</label>
-        <span class="spacer"></span>
-        <span class="acting-label" title="메시지가 없는 시간을 넣습니다. 그 동안 두 아바타가 각자 대기 프리셋을 골라 가끔 실행하고, 깜빡임이 조금 잦아집니다">대기</span>
-        <input type="number" id="chat-wait-len" value="10" min="0.5" max="120" step="0.5" aria-label="대기하는 시간(초)">
-        <span class="acting-label">초</span>
-        <button type="button" id="btn-chat-wait" title="메시지가 없는 시간을 넣습니다. 그 동안 두 아바타가 각자 대기 프리셋을 골라 가끔 실행하고, 깜빡임이 조금 잦아집니다">넣기</button>
-        <button type="button" id="btn-chat-clear">비우기</button>
-      </div>
-      <!-- 개발: values tried against the actor's own, to compare (not what the app plays) -->
-      <details class="help dev" id="chat-dev">
-        <summary>개발: 비교용 설정</summary>
-        <div class="row acting-row chat-bar">
-          <select id="chat-interrupt-blend" aria-label="중단할 때 섞는 시간" title="중단할 때 대기 상태로 섞여 넘어가는 시간. 중단한 장면을 보는 동안 바꾸면 같은 순간을 그 시간으로 다시 만듭니다">
-            <option value="">섞는 시간: 기본</option><option value="0.2">0.2초</option><option value="0.4">0.4초</option><option value="0.6">0.6초</option><option value="0.8">0.8초</option></select>
-          <select id="chat-gain-gaze" aria-label="시선 크기" title="비교용: 연기자가 놓는 시선(상대 보기, 눈 돌림, 연기 지시의 시선)을 지금보다 더 멀리 보냅니다. 고르면 같은 대화를 그 값으로 다시 만듭니다. 지금은 연기자의 작은 시선이 예전의 1.5배입니다. 정한 값은 연기자에 적어야 기본이 됩니다">
-            <option value="1">시선 크기: 지금</option><option value="1.5">시선 1.5배</option><option value="2">시선 2배</option></select>
-          <select id="chat-gain-head" aria-label="고개 움직임 크기" title="비교용: 머리 자신의 동작(끄덕임, 기울임, 숙임, 도리도리)을 지금보다 더 크게 합니다. 지금은 연기자의 작은 고개 동작이 예전의 2배입니다">
-            <option value="1">고개 움직임: 지금</option><option value="1.5">고개 1.5배</option><option value="2">고개 2배</option></select>
-          <select id="chat-gain-follow" aria-label="고개가 시선을 따라가는 정도" title="비교용: 시선을 옮길 때 머리가 얼마나 따라 도는지. 지금은 리깅 탭만큼 시선의 60%(좌우)·80%(상하, 숙임)이고, 예전은 35%·25%였습니다">
-            <option value="">고개가 시선 따라가기: 지금(리깅 탭만큼)</option><option value="0.5,0.5">따라가기 중간</option><option value="0.35,0.25">따라가기 예전</option></select>
-        </div>
-      </details>
-      <div class="note info model-note" id="chat-model"></div>
-      <div class="engine-load" id="chat-engine" hidden></div>
-      <div class="note info" id="chat-sample-note"></div>
-      <!-- the stage on the left, the chat window (its log scrolling inside, the input under it) on the right -->
-      <div class="chat-main">
-        <div class="chat-left">
-          <div class="chat-stage">
-            <!-- each avatar: who in a box at its top left, the line it is saying under its feet, its set under it -->
-            <figure>
-              <div class="chat-av" id="chat-av-other"><div class="frame" id="chat-frame-other"></div><figcaption>상대</figcaption></div>
-              <select id="chat-other" aria-label="상대 아바타"></select>
-            </figure>
-            <figure>
-              <div class="chat-av" id="chat-av-me"><div class="frame" id="chat-frame-me"></div><figcaption>나</figcaption>
-                <div class="chat-now" id="chat-now" hidden><span class="said"></span><span class="come"></span></div></div>
-              <select id="chat-me" aria-label="내 아바타"></select>
-            </figure>
-          </div>
-          <div class="progress" id="chat-progress" hidden><div class="msg" id="chat-msg"></div></div>
-        </div>
-        <div class="chat-window"><div class="chat-window-in">
-          <div class="chat-source" id="chat-source"></div>
-          <ol class="chat-log" id="chat-log"></ol>
-          <form class="chat-send" id="chat-form">
-            <span class="chips chat-who" id="chat-who" role="group" aria-label="보내는 쪽">
-              <button type="button" data-who="other" aria-pressed="true">상대</button>
-              <button type="button" data-who="me" aria-pressed="false">나</button>
-            </span>
-            <input type="text" id="chat-input" maxlength="400" placeholder="상대(사람 또는 봇)의 메시지" aria-label="메시지">
-            <button type="submit" class="primary">보내기</button>
-          </form>
-        </div></div>
-      </div>
-      <!-- 연기 지시: acting without words (waiting, an event of the screen that is no feeling). A preset goes in as it
-           is pressed; 직접 만들기 puts one together by pressing where to look and how the head moves -->
-      <section class="direct-box" id="chat-direct" title="글 없이 시키는 연기: 기다리는 동안의 동작이나, 감정이 아닌 화면의 일(상대가 입력 중, 알림)에 맞춘 동작입니다. 감정은 메시지에서 판정해 연기합니다">
-        <div class="direct-head">
-          <b>연기 지시</b>
-          <nav class="subtabs" id="chat-direct-groups" aria-label="프리셋 묶음"></nav>
-          <span class="spacer"></span>
-          <span class="acting-label">넣을 쪽</span>
-          <span class="chips chat-who" id="chat-direct-who" role="group" aria-label="연기할 쪽">
-            <button type="button" data-who="other" aria-pressed="true">상대</button>
-            <button type="button" data-who="me" aria-pressed="false">나</button>
-          </span>
-        </div>
-        <div class="chips" id="chat-direct-presets"></div>
-        <details class="direct-make" id="chat-direct-make">
-          <summary>직접 만들기</summary>
-          <form id="chat-direct-form">
-            <div class="direct-row">
-              <span class="direct-label">불러오기</span>
-              <select id="chat-direct-preset" aria-label="프리셋 불러오기" title="고르면 아래가 그 프리셋으로 채워집니다. 고쳐서 넣습니다"><option value="">프리셋을 골라 고쳐 넣기…</option></select>
-              <span class="spacer"></span>
-              <button type="button" id="chat-direct-reset">비우기</button>
-            </div>
-            <div class="direct-row direct-gaze">
-              <span class="direct-label">시선</span>
-              <div class="look-pad" id="chat-direct-pad" title="누른 곳을 차례로 봅니다. 이름 있는 곳 사이를 누르면 그 자리(좌표)를 봅니다"></div>
-              <div class="direct-side">
-                <button type="button" id="chat-direct-other">상대 보기</button>
-                <div class="chips direct-seq" id="chat-direct-gaze-seq"></div>
-                <div class="direct-opts">
-                  <label class="acting-label"><input type="checkbox" id="chat-direct-random"> 무작위 순서</label>
-                  <label class="acting-label"><input type="checkbox" id="chat-direct-natural" checked> 자연스럽게</label>
-                  <label class="acting-label"><input type="checkbox" id="chat-direct-repeat"> 되풀이</label>
-                </div>
-                <label class="direct-slider">한 곳에 <input type="range" id="chat-direct-each" min="0.2" max="5" step="0.1" value="0.2"> <output id="chat-direct-each-out"></output></label>
-              </div>
-            </div>
-            <div class="direct-row">
-              <span class="direct-label">머리</span>
-              <span class="chips" id="chat-direct-heads"></span>
-              <span class="chips direct-seq" id="chat-direct-head-seq"></span>
-            </div>
-            <div class="direct-row">
-              <span class="direct-label">유지</span>
-              <label class="direct-slider"><input type="range" id="chat-direct-hold" min="0.2" max="10" step="0.1" value="0.2"> <output id="chat-direct-hold-out"></output></label>
-            </div>
-            <details class="direct-more" id="chat-direct-more">
-              <summary>표정·몸짓 더하기 <span class="note" style="margin:0">(전송 실패처럼 분명한 동작이 필요한 이벤트만)</span></summary>
-              <div class="direct-row">
-                <select id="chat-direct-feel" aria-label="표정" title="이벤트에 약한 표정이 필요할 때만 씁니다. 감정 표현은 메시지가 합니다"><option value="">표정 없음</option></select>
-                <select id="chat-direct-level" aria-label="세기">
-                  <option value="0.4">약하게</option><option value="0.6" selected>보통</option><option value="0.8">강하게</option><option value="1">아주 강하게</option></select>
-                <select id="chat-direct-gesture" aria-label="몸짓"><option value="">몸짓: 표정대로</option><option value="none">몸짓 없음</option></select>
-                <select id="chat-direct-mark" aria-label="기호"><option value="">기호: 표정대로</option><option value="none">기호 없음</option></select>
-              </div>
-            </details>
-            <div class="direct-row direct-go">
-              <span class="note info" id="chat-direct-preview"></span>
-              <span class="spacer"></span>
-              <button type="submit" class="primary">지시 넣기</button>
-            </div>
-          </form>
-        </details>
-      </section>
-      <details class="help">
-        <summary>도움말</summary>
-        <div class="note info">메시지를 보내면 연기 모델(<code>ACTING_URL</code>의 llama-server, 없으면 액팅의 단어 규칙)이 문장마다 표정·몸짓을 정하고,
-          보낸 쪽 아바타가 말하는 동안 다른 쪽이 그쪽을 보며 듣습니다. 말풍선은 말한 글자까지 진해집니다.
-          말풍선을 누르면 그 대사부터 다시 재생합니다.</div>
-      </details>
-    </div>
 
     <!-- the item editor (itemedit.js): an item's motion asked for, chosen and saved, in 모션 만들기's three columns -->
     <div class="panel" id="panel-itemedit" hidden>
@@ -1493,12 +723,11 @@
     <div class="panel" id="panel-rigtest" hidden>
       <iframe class="lab-frame rigtest-frame" id="rigtest-frame" title="리깅 테스트"></iframe>
     </div>
-    <!-- 모션 with 파츠 v2: the 리깅 테스트's page as the motions' cards (the same drawing) -->
+    <!-- 모션: the 리깅 테스트's page as the motions' cards (the same drawing) -->
     <div class="panel" id="panel-motionv2" hidden>
-      <iframe class="lab-frame motionv2-frame" id="motionv2-frame" title="파츠 v2 모션"></iframe>
+      <iframe class="lab-frame motionv2-frame" id="motionv2-frame" title="모션"></iframe>
     </div>
     <div class="panel" id="panel-lab" hidden>
-      <div class="warn" id="lab-offline" hidden>모아보기는 스튜디오 서버로 열어야 볼 수 있습니다(<code>./studio.sh --open</code>).</div>
       <iframe class="lab-frame" id="lab-frame" title="모아보기"></iframe>
     </div>
 
@@ -1506,31 +735,20 @@
       <div class="warn" id="check-offline" hidden>점검은 스튜디오 서버로 열어야 합니다(<code>./studio.sh --open</code>).</div>
       <div class="warn need-note" id="check-fail" hidden><span class="need-text"></span></div>
       <div class="check-opts">
-        <!-- what to check, all to start (checks.js): 공통, what any parts system draws (tools/check_all.py PARTS; run on v1's
-             combinations till v2 is in the pipeline: with v1), and each parts system's own -->
+        <!-- what to check, all to start (checks.js; tools/check_all.py's groups) -->
         <div class="check-menu" id="check-menu">
           <button type="button" class="dd" id="btn-check-menu" aria-expanded="false" aria-controls="check-list">점검 항목 전체</button>
           <div class="catalog-list check-list" id="check-list" role="group" aria-label="점검 항목" hidden>
-            <div class="check-parts" data-parts="common">
-              <label title="대표 조합마다 모든 모션을 프레임마다 그려 깜빡임·급변·시작·끝 자세·몸 앞 팔을 찾습니다. v2를 파이프라인으로 옮기기 전까지는 v1 조합으로 봅니다"><input type="checkbox" class="check-group" value="motions" checked> 모션 움직임</label>
-              <label title="전체 감정 보기 대본을 인상 1~4로 연기해 깜빡임·급변·입 떨림을 찾습니다(약 15분)"><input type="checkbox" class="check-group" value="acting" checked> 표정 연기</label>
-            </div>
-            <div class="check-parts" data-parts="v1">
-              <label title="옷이 팔·다리 모션을 따라가는지: 어긋난 픽셀·가는 조각·잘린 선·옷 밖으로 나온 다리 등"><input type="checkbox" class="check-group" value="parts" checked> 옷 움직임</label>
-              <label title="팔을 몸 앞으로 접을 때 켜지는 앞 팔 사본이 쉬는 자세 그림을 바꾸는지"><input type="checkbox" class="check-group" value="arm" checked> 앞으로 접은 팔</label>
-            </div>
-            <div class="check-parts" data-parts="v2">
-              <label title="v2로 바꾼 옷마다 모든 v2 모션을 보고, 한 프레임에 튀는 관절, 대기와 다른 시작·끝, 몸의 앞뒤가 튀는 곳, 옷 옆으로 보이는 숨은 손, 들뜨는 발을 찾습니다. 모션 메뉴의 「모션 점검」과 같은 점검입니다"><input type="checkbox" class="check-group" value="move" checked> 모션 움직임</label>
-              <label title="v2로 바꾼 옷을 리깅 테스트의 포즈마다 그려 외곽선에서 꺾임·턱·틈·조각·각진 곡선을 찾습니다"><input type="checkbox" class="check-group" value="outline" checked> 옷 외곽선</label>
-              <label title="상의와 신발을 하의마다 입혀 리깅 테스트의 포즈마다 그리고, 만나는 곳에서 바탕이 보이는 틈과 옆으로 가늘게 나온 옷·신발·살을 찾습니다"><input type="checkbox" class="check-group" value="combo" checked> 옷 사이 틈</label>
-              <label title="v2로 바꾼 옷을 포즈마다 그려, 보고 「기준으로 저장」한 그림과 달라진 곳을 찾습니다. 빠른 점검에서도 모두 봅니다"><input type="checkbox" class="check-group" value="same" checked> 레퍼런스와 비교</label>
-            </div>
+            <label title="v2로 바꾼 옷마다 모든 v2 모션을 보고, 한 프레임에 튀는 관절, 대기와 다른 시작·끝, 몸의 앞뒤가 튀는 곳, 옷 옆으로 보이는 숨은 손, 들뜨는 발을 찾습니다. 모션 메뉴의 「모션 점검」과 같은 점검입니다"><input type="checkbox" class="check-group" value="move" checked> 모션 움직임</label>
+            <label title="v2로 바꾼 옷을 리깅 테스트의 포즈마다 그려 외곽선에서 꺾임·턱·틈·조각·각진 곡선을 찾습니다"><input type="checkbox" class="check-group" value="outline" checked> 옷 외곽선</label>
+            <label title="상의와 신발을 하의마다 입혀 리깅 테스트의 포즈마다 그리고, 만나는 곳에서 바탕이 보이는 틈과 옆으로 가늘게 나온 옷·신발·살을 찾습니다"><input type="checkbox" class="check-group" value="combo" checked> 옷 사이 틈</label>
+            <label title="v2로 바꾼 옷을 포즈마다 그려, 보고 「기준으로 저장」한 그림과 달라진 곳을 찾습니다. 빠른 점검에서도 모두 봅니다"><input type="checkbox" class="check-group" value="same" checked> 레퍼런스와 비교</label>
           </div>
         </div>
         <select id="check-size" title="대표 점검: v2 옷은 모양 · 길이마다 무지 하나와 무늬 하나, 그리고 자주 고친 옷만 봅니다. 분류에 없는 옷은 모두 봅니다. 전체 점검: 모든 옷. 빠른 점검: v2 상의 · 하의 한 벌씩(약 7분). 레퍼런스와 비교는 셋 다 모든 옷을 봅니다"><option value="types">대표 점검</option><option value="all">전체 점검</option><option value="quick">빠른 점검</option></select>
         <button type="button" class="primary" id="btn-check-all">점검 실행</button>
       </div>
-      <details class="note" id="check-note"><summary>결과 보는 법</summary>지금 파츠 버전의 항목과 결과만 나옵니다. v1과 v2를 모두 점검하면 전체 점검은 약 30~40분, 빠른 점검은 약 7분 걸립니다. 대표 점검은 v2 옷을 모양 · 길이마다 무지 하나와 무늬 하나, 자주 고친 옷만 봅니다. 대부분은 v2 옷의 「모션 움직임」과 「옷 외곽선」이라, 「점검 항목」에서 필요한 것만 고르면 짧아집니다. 지난번과 같은 v1 모션은 다시 그리지 않습니다. 묶음이 하나 끝날 때마다 결과가 먼저 나옵니다. 서버 작업으로 돌고, 끝나면 여기에 나옵니다. 「모션 움직임」·「표정 연기」 문제의 <b>열기</b>는 그 조합을 편집기로 가져와 그 프레임에서 멈춥니다(스튜디오에 아직 생성하지 않았으면 모션 탭에서 생성). 「옷 외곽선」 문제의 그림은 파란 선이 다시 그린 외곽선, 분홍 원이 문제 자리입니다. 같은 옷의 같은 자리가 여러 포즈에 나오면 하나로 묶습니다. 「레퍼런스와 비교」는 왼쪽이 저장한 기준, 오른쪽이 지금입니다. 보고 맞으면 <b>기준으로 저장</b>을 누르세요.</details>
+      <details class="note" id="check-note"><summary>결과 보는 법</summary>대표 점검은 옷을 모양 · 길이마다 무지 하나와 무늬 하나, 자주 고친 옷만 봅니다. 시간은 대부분 「모션 움직임」과 「옷 외곽선」에 들어, 「점검 항목」에서 필요한 것만 고르면 짧아집니다. 묶음이 하나 끝날 때마다 결과가 먼저 나옵니다. 서버 작업으로 돌고, 끝나면 여기에 나옵니다. 「모션 움직임」·「표정 연기」 문제의 <b>열기</b>는 그 조합을 편집기로 가져와 그 프레임에서 멈춥니다(스튜디오에 아직 생성하지 않았으면 모션 탭에서 생성). 「옷 외곽선」 문제의 그림은 파란 선이 다시 그린 외곽선, 분홍 원이 문제 자리입니다. 같은 옷의 같은 자리가 여러 포즈에 나오면 하나로 묶습니다. 「레퍼런스와 비교」는 왼쪽이 저장한 기준, 오른쪽이 지금입니다. 보고 맞으면 <b>기준으로 저장</b>을 누르세요.</details>
       <div class="progress warn" id="check-progress" hidden><div class="bar"><i id="check-bar"></i></div><div class="msg" id="check-msg"></div>
         <pre class="check-log" id="check-log"></pre></div>
       <!-- a run's results (기록: the latest, or one picked: the runs and the ones kept), what to show of it (보기)
@@ -1550,39 +768,15 @@
     <div class="panel" id="panel-package" hidden>
       <div class="warn" id="package-offline" hidden>내보내기는 스튜디오 서버로 열어야 할 수 있습니다(<code>./studio.sh --open</code>).</div>
       <div class="warn need-note" id="package-fail" hidden><span class="need-text"></span></div>
-      <!-- 모션 릴리즈 (package.js renderReleaseCards, releasePicked): the motions tagged 릴리즈 on the 아바타 tab, each
-           of every face and every item, as Lottie or as the engine's data -->
-      <!-- 아이템별 Lottie of parts v2 (package.js renderItemLottie): the motions picked, of every item it has (item_lottie.items_of) -->
+      <!-- 아이템별 Lottie (package.js renderItemLottie): the motions picked, of every item it has (item_lottie.items_of) -->
       <section class="release-section" id="release-items">
-        <h3>아이템별 Lottie 내보내기 · 파츠 v2</h3>
+        <h3>아이템별 Lottie 내보내기</h3>
         <div class="note info">고른 모션을 모든 상의 · 하의 · 신발 · 양말 · 셋업 · 스페셜과 얼굴 · 표정 · 헤어 · 모자 · 머리 장식 · 안경 · 수염 · 얼굴 장식 · 바디템 · 든 것의 Lottie로 하나씩 내보냅니다. 앱은 입은 옷의 파일을 겹쳐서 재생합니다.
           직접 만든 모션은 모션 탭에서 「릴리즈에 넣기」를 누른 것만 나옵니다.</div>
         <div id="item-lottie-motions"></div>
         <div class="edit-bar"><span class="pick-count" id="item-lottie-count"></span><span class="spacer"></span>
           <button type="button" class="primary" id="btn-item-lottie" disabled>내보내기</button></div>
         <div class="warn" id="item-lottie-note" hidden><span class="need-text"></span></div>
-      </section>
-      <section class="release-section" id="release-motions">
-        <h3>모션 내보내기 · 파츠 v1</h3>
-        <div class="note info"><b>파츠 v1 모션만 나옵니다</b>(v2 모션은 모션 탭에서 하나씩 내보냅니다). 모션 탭의 「릴리즈 표시」에서 릴리즈로 표시한 모션입니다. 고른 모션을 모든 인상과 모든 아이템(파츠)으로 내보냅니다.
-          카드는 지금 편집 중인 아바타로 보입니다.</div>
-        <div class="edit-bar" id="release-bar">
-          <label class="select-all"><input type="checkbox" id="release-all"> 전체 선택</label>
-          <span class="pick-count" id="release-count"></span>
-          <span class="spacer"></span>
-          <span class="acting-label">형식</span>
-          <span class="chips" id="release-format" role="group" aria-label="내보내기 형식">
-            <button type="button" data-format="lottie" aria-pressed="true" title="모든 아이템의 파츠 Lottie와 서비스용 목록으로 저장합니다">Lottie</button>
-            <button type="button" data-format="data" aria-pressed="false" title="엔진이 읽는 데이터(모든 아이템)로 저장합니다. 앱의 엔진이 이 데이터로 모션을 재생합니다">데이터</button>
-          </span>
-          <button type="button" class="primary" id="btn-release-picked" title="고른 모션을 모든 인상과 모든 아이템으로 내보냅니다. 지금 편집 중인 조합과 상관없습니다">내보내기</button>
-        </div>
-        <!-- why a release did not start or did not go (package.js releasePicked); stays till closed or the next press -->
-        <div class="warn need-note" id="release-note" hidden>
-          <span class="need-text"></span>
-          <span class="need-acts"><button type="button" id="btn-release-note-close" aria-label="안내 닫기" title="이 안내를 닫습니다">✕</button></span>
-        </div>
-        <div class="cards" id="release-cards"></div>
       </section>
       <!-- 엔진 빌드 (package.js: tools/engine_package.py): the engine for iOS and Android with the whole catalog's data -->
       <section class="release-section" id="release-engine" hidden>
@@ -1591,7 +785,7 @@
       <div class="warn" id="package-references" hidden></div>
       <div class="check-opts">
         <label><input type="checkbox" id="package-ios" checked> iOS <span class="note" style="margin:0">(Swift 패키지 AvatarEngine)</span></label>
-        <label title="아이폰에서 연기 모델(AI)이 메시지의 표정·의도·세기를 고르고 유해 표현을 가립니다(스튜디오 연기 탭 「대화」와 같은 판정). 모델을 돌리는 Swift 패키지 ActingModel을 함께 만듭니다(처음 한 번은 몇 분 더). 끄면 단어 규칙으로 연기합니다"><input type="checkbox" id="package-model"> iOS에서 연기 모델 사용 <span class="note" style="margin:0">(끄면 단어 규칙으로 연기)</span></label>
+        <label title="아이폰에서 연기 모델(AI)이 메시지의 표정·의도·세기를 고르고 유해 표현을 가립니다. 모델을 돌리는 Swift 패키지 ActingModel을 함께 만듭니다(처음 한 번은 몇 분 더). 끄면 단어 규칙으로 연기합니다"><input type="checkbox" id="package-model"> iOS에서 연기 모델 사용 <span class="note" style="margin:0">(끄면 단어 규칙으로 연기)</span></label>
         <label title="연기 모델의 파일 두 개(베이스 gemma4-e2b-Q6_K-p4-v82k.gguf 2.09 GB와 연기 어댑터 acting-gemma-c3e2-f16.gguf 48 MB. 옆 저장소 tokki-models의 output/에 있는 것으로, 거기서 git lfs pull로 받는다)도 패키지에 넣습니다. 모델은 실행 패키지와 이 파일들이 모두 있어야 돕니다. 앱이 모델 파일을 따로 내려받게 할 때만 끕니다"><input type="checkbox" id="package-model-file" disabled> 모델 파일 포함 <span class="note" style="margin:0">(2.14 GB)</span></label>
         <label><input type="checkbox" id="package-android" checked> Android <span class="note" style="margin:0">(.so 3종과 Kotlin 바인딩)</span></label>
         <span class="spacer"></span>

@@ -1,5 +1,5 @@
 """A rig package: an avatar as data a real-time engine draws and moves by itself (the 리깅 tab's engine prototype,
-catalog/rig_engine.js; later the Rust + ThorVG engine, docs/face-acting.md 단계 6).
+engine/fixtures/rig_engine.js; later the Rust + ThorVG engine, docs/face-acting.md 단계 6).
 
 What the pipeline bakes into Lottie for a motion (export_lottie) is here as the rig it comes from, for the engine to
 evaluate every frame instead:

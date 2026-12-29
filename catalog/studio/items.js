@@ -197,11 +197,9 @@
 
   // ---- the request: the AI asked once for the plan (to refine, the card with its comments goes with it)
   const itemsAnew = () => !!itemsCard?.fromAi;
-  // (the v1 maker's ask goes through the same queue, one at a time; a studio of v2 alone has no such maker)
-  const makerBusy = () => typeof createJob !== "undefined" && !!createJob;
   function renderItemsAsk() {
     const blocked = createBlocked();
-    const busy = !!itemsJob || makerBusy(), ask = $("btn-items-plan"), short = hairTooShort(itemsInfo), rec = $("btn-items-recommend");
+    const busy = !!itemsJob, ask = $("btn-items-plan"), short = hairTooShort(itemsInfo), rec = $("btn-items-recommend");
     ask.disabled = !itemsInfo || busy || !!blocked || short;
     ask.textContent = itemsJob ? "연출안을 받는 중…" : itemsAnew() ? ITEM_ANEW : "연출안 받기";
     // (a hair bends by default: nothing to recommend)
@@ -230,7 +228,7 @@
   }
   // 연출안 받기 (refine: 「다시 다듬기」, the card's own request when the box is empty): whether the server took it
   async function askItemPlan({ refine = false } = {}) {
-    if (!itemsInfo || itemsJob || makerBusy()) return false;
+    if (!itemsInfo || itemsJob) return false;
     const c = itemsCard;
     // (다시 다듬기 with the box empty: the card's own request, or for the saved settings' card its comments alone)
     const request = $("items-request").value.trim() ||
@@ -239,7 +237,7 @@
     if (refine ? !itemRefineOk(c, request)
       : (itemsAnew() || itemsChangedSince()) && !(await askYes(itemsAnew() ? "연출안을 다시 생성할까요?" : "연출안을 받을까요?",
                                                           ITEM_ANEW_TEXT, { ok: "다시 하기", cancel: "취소" }))) return false;
-    if (itemsJob || makerBusy()) return false;  // (begun while it was asked)
+    if (itemsJob) return false;  // (begun while it was asked)
     const item = itemsInfo.item, started = performance.now();
     const from = itemVersionId();  // (the version the card came from: the new one goes on from it)
     const body = { item, request, ...(refine ? { plan: planClone(c.plan), ...(c.request ? { planRequest: c.request } : {}) } : {}),
@@ -560,12 +558,11 @@
       const got = await fetchJson("api/item-motion/save", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ item, plan: planClone(c.plan), request: c.request, ...(from ? { from } : {}) }) });
       itemMovesSaved++;
-      // (the Mac app and the studio of v2 alone have no 엔진 빌드: there the work goes to the developers in a 작업 내보내기 zip)
-      const next = globalThis.AVATAR_APP || globalThis.AVATAR_PARTS === "v2" ? "개발자에게 넘기려면 상단 「작업 ▾」의 「작업 내보내기」를 누르세요" : "앱에 넣으려면 「출시」 메뉴에서 엔진을 다시 빌드합니다";
+      // (엔진 빌드 is the developers': the work goes to them in a 작업 내보내기 zip)
+      const next = "개발자에게 넘기려면 상단 「작업 ▾」의 「작업 내보내기」를 누르세요";
       toast(`${item} 저장함 · 아이템을 다시 생성합니다. ${next}` +
             (got.fixes?.length ? ` · 고친 곳: ${got.fixes.join(" · ")}` : ""));
       rigJob = got.job;
-      renderProgress(got.job);
       itemsSaving = false;
       // the card stays as it was saved: what was taken out is gone, the rest is the item's now (the server's card as
       // saved: each part the kind it was written as, so a second save keeps what it hangs on); what changes are marked

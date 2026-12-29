@@ -1,6 +1,5 @@
-// The studio page in the Mac app (the server run with AVATAR_APP=1, which says so in /app-mode.js): the tabs, the group
-// titles and the 점검 button of the left-out features are not drawn, a tab sent to one lands on 편집, no request of
-// the page is answered 404, and the tabs that stay open without a script error.
+// The studio page in the Mac app (the server run with AVATAR_APP=1, which says so in /app-mode.js): no request of the page
+// is answered 404, every tab opens without a script error, and an outfit's changes are saved in the app's folder.
 // usage: node tests/viewer_app_mode.js <viewer url>
 const puppeteer = require('../tools/node_modules/puppeteer-core');
 const openTab = require('./open_tab');
@@ -29,27 +28,6 @@ const openTab = require('./open_tab');
       await new Promise((r) => setTimeout(r, 400));
       tabs[m] = await page.evaluate(() => [...document.querySelectorAll('.panel')].filter((p) => !p.hidden).map((p) => p.id));
     }
-    // a tab sent to a left-out mode goes to 편집, its panel shown and its button pressed
-    const sent = await page.evaluate(() => {
-      const out = {};
-      for (const m of ['acting', 'chat']) {
-        setMode(m);
-        out[m] = [mode, [...document.querySelectorAll('.panel')].filter((p) => !p.hidden).map((p) => p.id),
-                  [...document.querySelectorAll('#modes button[aria-pressed="true"]')].map((b) => b.dataset.mode)];
-      }
-      return out;
-    });
-    // the 아바타 tab: no 점검 button, and a check shown (as the tests' hook does) draws no badge on the cards
-    await openTab(page, 'motion');
-    await page.waitForFunction(() => document.querySelectorAll('#motion-cards .card').length > 1, { timeout: 60000 });
-    const motion = await page.evaluate(() => {
-      const names = [...document.querySelectorAll('#motion-cards .card[data-motion]')].map((c) => c.dataset.motion);
-      if (window.studioShowMotionCheck) window.studioShowMotionCheck({ checked: names, issues: [] });
-      const button = document.getElementById('btn-check-motions');
-      return { cards: names.length, button: button ? [button.hidden, button.offsetParent !== null] : null,
-               badges: document.querySelectorAll('#motion-cards .card .check').length,
-               filterRow: [...document.querySelectorAll('.filter-row button')].map((b) => b.id).filter(Boolean) };
-    });
     const lab = await page.evaluate(() => document.getElementById('lab-frame').getAttribute('src'));
     const checks = await page.$$eval('.check-group', (bs) => bs.map((b) => b.value));
     // an outfit of the catalog in every pose with its memos, its 의상 조정 and 조각 수정 to look at; 「+ SVG 올리기」
@@ -83,7 +61,7 @@ const openTab = require('./open_tab');
     await frame.waitForFunction(() => document.getElementById('peFlow').textContent);
     poses.flow = await frame.$eval('#peFlow', (b) => b.textContent);
     poses.saved = await frame.evaluate(() => ['fitSaved', 'peSaved'].map((i) => document.getElementById(i).textContent));
-    process.stdout.write(JSON.stringify({ poses, app, modes, groups, tabs, sent, motion, lab, checks, notFound, errors }));
+    process.stdout.write(JSON.stringify({ poses, app, modes, groups, tabs, lab, checks, notFound, errors }));
   } finally {
     await browser.close();
   }
