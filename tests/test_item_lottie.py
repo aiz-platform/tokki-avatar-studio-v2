@@ -78,11 +78,13 @@ def test_a_leg_lifted_in_front_of_the_body_lies_between_it_and_the_arms():
 def test_what_is_on_the_head_keeps_the_catalog_s_order():
     """A hat's file holds the hat alone, between the hair and the raised arm; confetti lies on the body, behind it or over."""
     box = '<path fill="#123456" d="M{0} 50H{1}V60H{0}Z"/>'
-    order = ["own-worn-faceexpression--1", "own-worn-hair-0", "body", "own-worn-faceexpression-torso", "own-worn-hair-540", "own-worn-headwear-675", "own-worn-faceexpression-720"]
+    order = ["own-worn~faceexpression~f1-01~-1", "own-worn~hair~h1.a~0", "body", "own-worn~faceexpression~f1-01~torso", "own-worn~hair~h1.a~540", "own-worn~headwear~w1~675", "own-worn~faceexpression~f1-01~720"]
     markup = "".join(f'<g {"data-v2" if of == "body" else "id"}="{"torso" if of == "body" else of}">{box.format(10 * i + 10, 10 * i + 19)}</g>' for i, of in enumerate(order))
-    bands = lambda slot: {band: round(leaves[0]["p"].bounds[0]) for band, leaves in item_lottie.split(markup, (slot,), ()).items()}
-    assert bands("headwear") == {1675: 60} and bands("hair") == {-1000: 20, 1540: 50}
-    assert bands("faceexpression") == {-1001: 10, 101: 40, 1720: 70}
+    got = item_lottie.split_worn(markup, ())
+    bands = lambda name: {band: round(leaves[0]["p"].bounds[0]) for band, leaves in got[name].items()}
+    assert list(item_lottie.split(markup, ("top",), ())) == [100]
+    assert bands("w1") == {1675: 60} and bands("h1.a") == {-1000: 20, 1540: 50}
+    assert bands("f1-01") == {-1001: 10, 101: 40, 1720: 70}
 
 
 def test_only_a_place_as_wide_as_it_is_seen_counts():
