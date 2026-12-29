@@ -223,6 +223,12 @@ def combine(a, b, kind, must=True, slack=0):
 
 
 def stroked(p, width, join=LineJoin.ROUND_JOIN):
+    lines = list(p.contours)
+    if len(lines) > 8:  # (many lines from one point, item043's fur: at once skia takes a minute over one, or gives up)
+        out = pathops.Path()
+        for line in lines:
+            out = combine(out, stroked(line, width, join), PathOp.UNION)
+        return out
     for turn in (0, 0.01, 0.03, 0.1):  # (skia gives up on an outline now and then: again turned a little, then turned back)
         c, s = math.cos(turn), math.sin(turn)
         q = p.transform(c, s, -s, c, 0, 0) if turn else pathops.Path(p)
@@ -389,14 +395,18 @@ class Frame:
 def apart(leaves):
     """A group's shapes with nothing of one under another, so the group's opacity can be given to each: a Lottie group's
     is laid on its shapes one by one (lottie-web, Android), and what lay under showed through."""
-    out, cover = [], pathops.Path()
+    out, covers = [], []  # (one by one, not as one shape: skia lost its way in all of item043's fur at once)
     for leaf in reversed(leaves):
-        whole = stroked(leaf["p"], leaf["w"]) if leaf["w"] else simple(leaf["p"])
-        seen = combine(whole, cover, PathOp.DIFFERENCE)
+        whole = seen = stroked(leaf["p"], leaf["w"]) if leaf["w"] else simple(leaf["p"])
+        left, top, right, down = whole.bounds
+        for cover, (x0, y0, x1, y1) in covers:
+            if left < x1 and x0 < right and top < y1 and y0 < down:
+                seen = combine(seen, cover, PathOp.DIFFERENCE)
+                left, top, right, down = seen.bounds  # (nothing left: 0, 0, 0, 0, and combine leaves nothing as it is)
         if area(whole) - area(seen) > 2e-3:
             leaf = {**leaf, "p": seen, "w": None}
-        if leaf["op"] >= 0.999:
-            cover = combine(cover, whole, PathOp.UNION)
+        if leaf["op"] >= 0.999 and list(whole):
+            covers.append((whole, whole.bounds))
         out.append(leaf)
     return out[::-1]
 

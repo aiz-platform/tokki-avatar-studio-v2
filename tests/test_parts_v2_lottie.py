@@ -1,5 +1,6 @@
 """The 리깅 테스트's frames made one Lottie (pipeline/parts_v2_lottie.py) and written by the studio's Lottie 내보내기."""
 import json
+import math
 import re
 import subprocess
 import sys
@@ -73,6 +74,12 @@ def test_an_outline_skia_gives_up_on_is_worked_out_turned():
     x0, y0, x1, y1 = p.bounds
     got = v2.stroked(p, 1.6).bounds
     assert got == pytest.approx((x0 - 0.8, y0 - 0.8, x1 + 0.8, y1 + 0.8), abs=0.1)
+
+
+def test_many_lines_from_one_point_are_outlined_one_at_a_time():
+    ends = [(20 * math.cos(i * 0.19), 20 * math.sin(i * 0.19)) for i in range(33)]
+    star = v2.stroked(v2.to_path("".join(f"M0 0L{x} {y}" for x, y in ends)), 2)
+    assert v2.area(star) == pytest.approx(1026.2, abs=1) and max(map(abs, star.bounds)) == pytest.approx(21, abs=0.2)  # (counted point by point)
 
 
 def test_every_shape_the_page_draws_with_is_read():
