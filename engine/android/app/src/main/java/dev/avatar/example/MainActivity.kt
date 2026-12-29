@@ -29,14 +29,19 @@ import uniffi.avatar_ffi.AvatarBundle
 import uniffi.avatar_ffi.AvatarEngine
 import uniffi.avatar_ffi.MobileException
 import uniffi.avatar_ffi.Performance
+import uniffi.avatar_ffi.V2Kit
+import uniffi.avatar_ffi.WornBody
 
 private const val W = 545
 private const val H = 763
 private const val BLEND = 0.2  // seconds a new plan is blended in over the one being played
 
 // The two avatars' looks (the item ids the example's bundle has).
-private val ME_LOOK = mapOf("faceexpression" to "faceexpression001-01", "hair" to "hair001", "top" to "top003", "bottom" to "bottom001")
-private val OTHER_LOOK = mapOf("faceexpression" to "faceexpression002-01", "hair" to "hair028", "setup" to "setup033")
+private val ME_LOOK = mapOf("faceexpression" to "faceexpression001-01", "hair" to "hair001")
+private val OTHER_LOOK = mapOf("faceexpression" to "faceexpression002-01", "hair" to "hair028")
+// and the clothes put on them (assets/v2, build-android.sh)
+private val ME_CLOTHES = listOf("top/top003", "bottom/bottom001")
+private val OTHER_CLOTHES = listOf("setup033")
 
 /** One avatar on the screen: its engine, its own bitmap and its own direct buffer the engine draws into. */
 private class Actor(val engine: AvatarEngine, val view: ImageView) {
@@ -193,8 +198,12 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
                     lines.getJSONObject(it).let { l -> (l.getString("who") == "me") to l.getString("text") }
                 }
             }
-            other = Actor(AvatarEngine(loaded, OTHER_LOOK), otherView)
-            me = Actor(AvatarEngine(loaded, ME_LOOK), meView)
+            val kit = V2Kit(asset("v2/kit.json"))
+            fun dressed(look: Map<String, String>, clothes: List<String>) = AvatarEngine(loaded, look).also { engine ->
+                WornBody(kit, clothes.map { asset("v2/items/$it.json") }).use { engine.wear(it) }  // (the engine keeps its own)
+            }
+            other = Actor(dressed(OTHER_LOOK, OTHER_CLOTHES), otherView)
+            me = Actor(dressed(ME_LOOK, ME_CLOTHES), meView)
             val missing = (other!!.engine.missing() + me!!.engine.missing()).distinct()
             Log.i("avatar", "loaded, missing: $missing")
             // the first entry is empty ("샘플"): the app starts on an empty chat, not on a sample

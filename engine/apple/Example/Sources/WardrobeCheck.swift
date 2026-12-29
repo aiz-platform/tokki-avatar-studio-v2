@@ -3,7 +3,7 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-/// `-check-dress`: every item of the catalog put on by the rules, then random changes of a look, each on parts v2: the
+/// `-check-dress`: every item of the catalog put on by the rules, then random changes of a look: the
 /// clothes and the random looks in every motion, what is no clothes in a few (`few`); what is wrong goes to the log and to Documents/dress_check.txt, some pictures to Documents/dress_check/.
 /// For checking from the console, without looking at the screen (about a minute on a Mac; build with
 /// SWIFT_OPTIMIZATION_LEVEL=-O, the pictures are compared here pixel by pixel).
@@ -73,15 +73,12 @@ enum WardrobeCheck {
     @MainActor private static func screen(_ stage: Stage) {
         var lines: [String] = []
         stage.preferCPU = true
-        for v2 in [false, true] {
-            stage.v2 = v2
-            for motion in stage.groups.flatMap(\.motions) {
-                stage.play(motion)
-                stage.frame()
-                if stage.motion.id != motion.id || stage.error != nil || stage.frames == 0 { lines.append("WRONG screen \(motion.id): \(stage.error ?? "not played")") }
-            }
-            lines.append("parts \(v2 ? "v2" : "v1"): " + stage.groups.map { "\($0.name) \($0.motions.count)" }.joined(separator: ", "))
+        for motion in stage.groups.flatMap(\.motions) {
+            stage.play(motion)
+            stage.frame()
+            if stage.motion.id != motion.id || stage.error != nil || stage.frames == 0 { lines.append("WRONG screen \(motion.id): \(stage.error ?? "not played")") }
         }
+        lines.append("motions: " + stage.groups.map { "\($0.name) \($0.motions.count)" }.joined(separator: ", "))
         for k in 0..<200 {
             if let dance = stage.groups.flatMap(\.motions).first(where: { $0.id == "dance_combo" }) { stage.play(dance) }
             let before = stage.motion.id
@@ -89,7 +86,7 @@ enum WardrobeCheck {
             stage.frame()
             if let error = stage.error { lines.append("WRONG screen \(k): \(error)") }
             if stage.screen.picture == nil { lines.append("WRONG screen \(k): no picture") }
-            if stage.motion.id != before, before != "idle", !stage.notes.contains(where: { $0.contains("v1으로 그림") }) { lines.append("WRONG screen \(k): the motion stopped") }
+            if stage.motion.id != before, before != "idle" { lines.append("WRONG screen \(k): the motion stopped") }
         }
         stage.preferCPU = false
         lines.append("screen check done")
@@ -97,23 +94,20 @@ enum WardrobeCheck {
         try? lines.joined(separator: "\n").write(to: documents.appendingPathComponent("dress_screen.txt"), atomically: true, encoding: .utf8)
     }
 
-    /// ms a frame at the size of the example's avatars, one avatar at a time: parts v1 and v2 waving.
+    /// ms a frame at the size of the example's avatars, one avatar at a time, waving.
     private static func speed(_ looks: [(name: String, selection: Selection)], _ wardrobe: Wardrobe) -> [String] {
         looks.compactMap { look -> String? in
-            let ms = [(false, "wave"), (true, "st_wave")].map { v2, motion -> Double in
-                guard let engine = try? wardrobe.dress(look.selection, v2: v2).engine, (try? engine.playMotion(name: motion, at: 0, blend: 0)) != nil else { return -1 }
-                let started = Date()
-                for k in 0..<30 { engine.seek(seconds: Double(k) / 30); _ = engine.render(width: 545, height: 763) }
-                return Date().timeIntervalSince(started) * 1000 / 30
-            }
-            return String(format: "ms a frame, 545x763, one avatar: %@ v1 %.1f, v2 %.1f", look.name, ms[0], ms[1])
+            guard let engine = try? wardrobe.dress(look.selection).engine, (try? engine.playMotion(name: "st_wave", at: 0, blend: 0)) != nil else { return nil }
+            let started = Date()
+            for k in 0..<30 { engine.seek(seconds: Double(k) / 30); _ = engine.render(width: 545, height: 763) }
+            return String(format: "ms a frame, 545x763, one avatar: %@ %.1f", look.name, Date().timeIntervalSince(started) * 1000 / 30)
         }
     }
 
     private static func check(_ look: (name: String, selection: Selection), _ wardrobe: Wardrobe, _ log: Log) {
         do {
             let started = Date()
-            let dressed = try wardrobe.dress(look.selection, v2: true)
+            let dressed = try wardrobe.dress(look.selection)
             let ms = Date().timeIntervalSince(started) * 1000
             log.add { log in log.timed(dress: ms); dressed.notes.forEach(log.note) }
             let engine = dressed.engine
@@ -180,7 +174,7 @@ enum WardrobeCheck {
             guard let canvas = CGContext(data: nil, width: size.width * few.count, height: size.height * rows.count, bitsPerComponent: 8, bytesPerRow: 0,
                                          space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { continue }
             for (y, row) in rows.enumerated() {
-                guard let engine = try? wardrobe.dress(row.selection, v2: true).engine else { continue }
+                guard let engine = try? wardrobe.dress(row.selection).engine else { continue }
                 for (x, motion) in few.enumerated() {
                     guard let length = engine.motionDuration(name: motion), (try? engine.playMotion(name: motion, at: 0, blend: 0)) != nil else { continue }
                     engine.seek(seconds: length * 0.25)

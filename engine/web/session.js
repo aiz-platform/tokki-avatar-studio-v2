@@ -11,9 +11,11 @@ export const DEMO_WAIT = 35; // autodemo: seconds after the last message (one re
 
 // the two avatars of the example: the other on the left, me on the right
 export const COMBOS = {
-  me: { faceexpression: 'faceexpression001-01', hair: 'hair001', top: 'top003', bottom: 'bottom001' },
-  other: { faceexpression: 'faceexpression002-01', hair: 'hair028', setup: 'setup033' },
+  me: { faceexpression: 'faceexpression001-01', hair: 'hair001' },
+  other: { faceexpression: 'faceexpression002-01', hair: 'hair028' },
 };
+// the clothes each begins in (v2/items)
+export const CLOTHES = { me: ['top/top003', 'bottom/bottom001'], other: ['setup033'] };
 
 // The chat took a message or began, but the plans for it failed. `stood`: the message or the new chat is in place.
 export class PlanError extends Error {
@@ -152,17 +154,16 @@ export class ChatSession {
     return this.chat ? JSON.parse(this.chat.presetsJson(group)) : [];
   }
 
-  // the names of the fixed motions an avatar can play as they are: the bundle's (the studio's motion tab), or its worn outfit's
+  // the names of the fixed motions an avatar can play as they are: its worn outfit's (the studio's motion tab)
   fixedMotions(mine = true) {
     return JSON.parse(this.engines[mine ? 'me' : 'other'].motionNamesJson());
   }
 
-  // an avatar (`mine`) wears an outfit of parts v2 (a WornBody), or its own clothes again (null), and goes on with the plan
-  // it had (a fixed motion it played ends: it was the other clothes')
+  // an avatar (`mine`) wears an outfit (a WornBody), and goes on with the plan it had (a fixed motion it played ends: it was the other clothes')
   wear(mine, body) {
     const key = mine ? 'me' : 'other';
     const engine = this.engines[key];
-    if (body) engine.wear(body); else engine.takeOff();
+    engine.wear(body);
     if (this.fixed?.key === key) this.fixed = null;
     if (this.current) engine.playBlended(this.current[key], BLEND); // (nothing plays: from its start, at once)
     engine.seek(this.now);

@@ -1,7 +1,7 @@
 // engine/web/main.js: two avatars act a chat. A typed message is planned in the browser (wasm) and acted by both; a sample
 // starts a new chat with its lines. The chat's clock is the page's (frame steps, clamped); the logic is in session.js.
 import init, { BundleBuilder, AvatarEngine, Chat, V2Kit, WornBody } from './pkg/avatar_web.js';
-import { ChatSession, Autodemo, COMBOS, inputOutcome } from './session.js';
+import { ChatSession, Autodemo, COMBOS, CLOTHES, inputOutcome } from './session.js';
 
 const $ = (id) => document.getElementById(id);
 const log = (line) => console.log('[avatar] ' + line);
@@ -146,6 +146,16 @@ try {
   const bundle = builder.build();
   const engines = {};
   for (const v of views) engines[v.key] = new AvatarEngine(bundle, JSON.stringify(COMBOS[v.key]));
+  const kit = new V2Kit(await getBytes('v2/kit.json')); // (once for both avatars)
+  const dressed = async (items) => {
+    const texts = await Promise.all(items.map(async (i) => new TextDecoder().decode(await getBytes(`v2/items/${i}.json`))));
+    return WornBody.wearing(kit, texts);
+  };
+  for (const v of views) {
+    const body = await dressed(CLOTHES[v.key]);
+    engines[v.key].wear(body);
+    body.free(); // (the engine keeps its own)
+  }
   session = new ChatSession({ makeChat: (atOnce, seed) => Chat.with(bundle, undefined, atOnce, seed), engines, log, onError: showMessage });
 
   samples.forEach((s, i) => {
@@ -199,14 +209,14 @@ try {
   const listFixed = () => $('fixedMotion').replaceChildren(...session.fixedMotions($('directWho').value === 'me').map((name) => new Option(name, name)));
   listFixed();
   $('directWho').addEventListener('change', listFixed);
-  // 「v2 옷」: an outfit of parts v2 for the avatar chosen: one of outfits/ (engine/fixtures/worn_reference.py), or a file the
+  // 「그려 둔 옷」: an outfit for the avatar chosen: one of outfits/ (engine/fixtures/worn_reference.py), or a file the
   // studio's 「데이터 내보내기」 wrote (its one motion; the chat's other gestures leave the body at rest)
   const wear = async (made) => {
     try {
       const mine = $('directWho').value === 'me';
-      const body = made ? await made() : null;
+      const body = await made();
       session.wear(mine, body);
-      if (body) body.free(); // (the engine keeps its own)
+      body.free();
       listFixed();
       clearError();
     } catch (e) {
@@ -215,24 +225,19 @@ try {
   };
   const outfits = await getJson('outfits/index.json').catch(() => []); // (none made: the files still open)
   for (const o of outfits) $('outfit').appendChild(new Option(o.label, o.file));
-  $('wear').addEventListener('click', () => { const file = $('outfit').value; return wear(file && (async () => new WornBody(await getBytes('outfits/' + file)))); });
+  $('wear').addEventListener('click', () => { const file = $('outfit').value; if (file) wear(async () => new WornBody(await getBytes('outfits/' + file))); });
   $('outfitFile').addEventListener('change', () => { const [file] = $('outfitFile').files; if (file) wear(async () => new WornBody(new Uint8Array(await file.arrayBuffer()))); });
-  // 「v2 아이템」: the items of v2/ (tools/pose_rig_lab/v2_kit.js) put on the kit, bent by the engine
-  const items = await getJson('v2/index.json').catch(() => []); // (none made: nothing to choose)
+  // 「아이템」: the items of v2/ (tools/pose_rig_lab/v2_kit.js) put on the kit, bent by the engine
+  const items = await getJson('v2/index.json');
   const kinds = { v2top: ['상의', 'top/'], v2bottom: ['하의', 'bottom/'], v2shoes: ['신발', 'shoes/'], v2socks: ['양말', 'socks/'], v2whole: ['한 벌', ''] };
   for (const [id, [label, kind]] of Object.entries(kinds)) {
     const of = items.filter((i) => (kind ? i.startsWith(kind) : !i.includes('/')));
     $(id).replaceChildren(new Option(label, ''), ...of.map((i) => new Option(i.split('/').pop(), i)));
     $(id).disabled = false;
   }
-  let kit = null; // (once for both avatars)
   $('wearV2').addEventListener('click', () => {
     const whole = $('v2whole').value, picked = [...(whole ? [whole] : [$('v2top').value, $('v2bottom').value]), $('v2shoes').value, $('v2socks').value].filter(Boolean);
-    return wear(async () => {
-      kit ??= new V2Kit(await getBytes('v2/kit.json'));
-      const texts = await Promise.all(picked.map(async (i) => new TextDecoder().decode(await getBytes(`v2/items/${i}.json`))));
-      return WornBody.wearing(kit, texts);
-    });
+    return wear(() => dressed(picked));
   });
   $('playFixed').addEventListener('click', () => {
     try {

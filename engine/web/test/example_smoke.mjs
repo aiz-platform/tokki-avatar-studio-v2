@@ -8,7 +8,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const out = path.join(here, '../../fixtures/out');
 const wasm = await import(path.join(here, '../pkg-node/avatar_web.js'));
 const { BundleBuilder, AvatarEngine, Chat, V2Kit, WornBody } = wasm.default ?? wasm;
-const { ChatSession, Autodemo, PlanError, COMBOS, DEMO_GAP, DEMO_WAIT, isRefused, inputOutcome } = await import(path.join(here, '../session.js'));
+const { ChatSession, Autodemo, PlanError, COMBOS, CLOTHES, DEMO_GAP, DEMO_WAIT, isRefused, inputOutcome } = await import(path.join(here, '../session.js'));
 const fail = (m) => { console.error('FAIL: ' + m); process.exit(1); };
 const check = (ok, m) => { if (!ok) fail(m); };
 
@@ -19,7 +19,15 @@ const bundle = builder.build();
 const samples = JSON.parse(fs.readFileSync(path.join(out, 'planner/chat_samples.json'), 'utf8'));
 check(samples.length > 0 && samples[0].lines.length > 0, 'chat_samples.json has no sample');
 const keys = ['other', 'me'];
-const newEngines = () => Object.fromEntries(keys.map((k) => [k, new AvatarEngine(bundle, JSON.stringify(COMBOS[k]))]));
+const v2 = (f) => fs.readFileSync(path.join(out, 'worn/v2', f));
+const kit = new V2Kit(v2('kit.json'));
+const dressed = (items) => WornBody.wearing(kit, items.map((i) => v2(`items/${i}.json`).toString()));
+const newEngines = () => Object.fromEntries(keys.map((k) => {
+  const engine = new AvatarEngine(bundle, JSON.stringify(COMBOS[k])), body = dressed(CLOTHES[k]);
+  engine.wear(body);
+  body.free();
+  return [k, engine];
+}));
 const W = 545, H = 763;
 // a frame is not only background when a pixel differs from the corner's
 const notBackground = (e) => { const px = e.frameCopy(); return px.some((v, k) => k > 3 && v !== px[k % 4]); };
@@ -412,7 +420,7 @@ const draw = (engines, t) => {
 {
   const engines = newEngines();
   const names = JSON.parse(engines.me.motionNamesJson());
-  check(names.includes('smile') && names.includes('cry') && names.includes('angry'), `the bundle's motions are ${names}`);
+  check(names.includes('auto_smile') && names.includes('auto_cry') && names.includes('squat'), `the clothes' motions are ${names}`);
   check(engines.me.motionDuration('nope') === -1, 'an unknown motion has a length');
   let threw = null;
   try { engines.me.playMotion('nope', 0, 0.2); } catch (e) { threw = e; }
@@ -422,9 +430,9 @@ const draw = (engines, t) => {
   session.newChat(true);
   const tick = (dt) => { session.advance(dt); draw(engines, session.now); session.frameDone(2, dt); };
   for (let i = 0; i < 10; i++) tick(0.1);
-  check(session.fixedMotions().includes('smile'), 'the session lists no fixed motion');
-  const len = session.playFixed(true, 'smile');
-  check(Math.abs(len - engines.me.motionDuration('smile')) < 1e-9 && len > 0, `the motion lasts ${len} s`);
+  check(session.fixedMotions().includes('auto_smile'), 'the session lists no fixed motion');
+  const len = session.playFixed(true, 'auto_smile');
+  check(Math.abs(len - engines.me.motionDuration('auto_smile')) < 1e-9 && len > 0, `the motion lasts ${len} s`);
   check(engines.me.playing() && session.fixed?.key === 'me', 'the motion is not playing');
   // the 30 s re-plan does not cut the motion of the avatar playing it (it is made to fall in the motion)
   session.lastPlanAt = session.now - 29.5;
@@ -434,10 +442,10 @@ const draw = (engines, t) => {
   check(logs.some((l) => l.includes('(re-plan,')) && !logs.some((l) => l.startsWith('fixed motion cut')), 'no re-plan fell in the motion, or it cut it');
   for (let i = 0; i < 5; i++) tick(0.1);
   check(session.fixed === null && engines.me.playing(), 'after the motion the avatar is not back on a plan');
-  check(logs.some((l) => l.startsWith('fixed motion smile')) && logs.some((l) => l.startsWith('fixed motion done')), 'the motion is not logged');
+  check(logs.some((l) => l.startsWith('fixed motion auto_smile')) && logs.some((l) => l.startsWith('fixed motion done')), 'the motion is not logged');
   check(notBackground(engines.me), 'after the motion: the frame is only the background');
   // a message while a motion plays: the acting takes over (never both at once)
-  session.playFixed(false, 'cry');
+  session.playFixed(false, 'auto_cry');
   tick(0.1);
   session.say(false, '안녕!');
   check(session.fixed === null, 'a message did not end the fixed motion');
@@ -448,19 +456,18 @@ const draw = (engines, t) => {
   console.log(`fixed motion ok: smile ${len.toFixed(2)} s, then waiting`);
 }
 
-// an outfit of parts v2 worn: the chat acts on it, its motions are the fixed ones, and its own clothes come back
+// other clothes put on: the chat acts on them, their motions are the fixed ones, and `takeOff` leaves the bundle's
 {
   const engines = newEngines();
   const session = new ChatSession({ makeChat: (atOnce, seed) => Chat.with(bundle, undefined, atOnce, seed), engines });
   const tick = (dt) => { session.advance(dt); draw(engines, session.now); };
   session.newChat(true);
   tick(0.1);
-  const own = Buffer.from(engines.me.frameCopy()), names = session.fixedMotions();
+  const own = Buffer.from(engines.me.frameCopy());
   let threw = null;
   try { new WornBody(new TextEncoder().encode('{}')); } catch (e) { threw = e; }
   check(threw, 'a broken outfit was taken');
-  const v2 = (f) => fs.readFileSync(path.join(out, 'worn/v2', f));
-  const live = WornBody.wearing(new V2Kit(v2('kit.json')), ['top/top001', 'bottom/bottom001'].map((i) => v2(`items/${i}.json`).toString()));
+  const live = dressed(['top/top001', 'bottom/bottom001']);
   const body = new WornBody(fs.readFileSync(path.join(out, 'worn/outfits/shirt.json')));
   session.wear(true, live);
   live.free();
@@ -472,7 +479,7 @@ const draw = (engines, t) => {
   const baked = engines.me.frameCopy();
   check(!own.equals(bent), 'the items the engine bends are not drawn');
   check(bent.reduce((n, v, i) => n + (Math.abs(v - baked[i]) > 24), 0) < bent.length * 0.002, 'the items the engine bends are not as the baked outfit');
-  check(session.fixedMotions().includes('st_wave') && !session.fixedMotions(false).includes('st_wave'), 'the outfit\'s motions are not the avatar\'s');
+  check(session.fixedMotions().includes('st_wave') && !session.fixedMotions().includes('squat'), 'the outfit\'s motions are not the avatar\'s');
   draw(engines, session.now);
   check(!own.equals(Buffer.from(engines.me.frameCopy())), 'the outfit is not drawn');
   session.say(true, '안녕! 반가워!');
@@ -480,8 +487,8 @@ const draw = (engines, t) => {
   const len = session.playFixed(true, 'auto_think');
   for (let t = 0; session.fixed && t < len + 1.5; t += 1 / 30) tick(1 / 30);
   check(session.fixed === null && engines.me.playing(), 'after the outfit\'s motion the avatar is not back on a plan');
-  session.wear(true, null);
-  check(JSON.stringify(session.fixedMotions()) === JSON.stringify(names), 'its own clothes did not come back');
+  engines.me.takeOff();
+  check(session.fixedMotions().includes('smile'), 'the bundle\'s motions did not come back');
   tick(1 / 30);
   session.dispose();
   console.log('worn outfit ok');

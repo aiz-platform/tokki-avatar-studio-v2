@@ -16,7 +16,7 @@ APP=android/app/src/main
 DEST="${LIBS:-$APP}"
 if [ -z "$LIBS" ]; then
   # the fixtures first: nothing is built or deleted when they are missing
-  for f in fixtures/out/bundle fixtures/out/planner/chat_samples.json; do
+  for f in fixtures/out/bundle fixtures/out/worn/v2 fixtures/out/planner/chat_samples.json; do
     if [ ! -e "$f" ]; then
       echo "engine/$f 가 없다. 먼저 engine/scripts/fixtures.sh 를 돌린다." >&2
       exit 1
@@ -31,6 +31,7 @@ if [ -n "$LIBS" ]; then
   exit 0
 fi
 rm -rf "$APP/assets/bundle" && mkdir -p "$APP/assets" && cp -R fixtures/out/bundle "$APP/assets/bundle"
+rm -rf "$APP/assets/v2" && cp -R fixtures/out/worn/v2 "$APP/assets/v2"  # (the clothes)
 rm -rf "$APP/assets/performances"  # the example no longer plays Python's plans: it plans on the device
 cp fixtures/out/planner/chat_samples.json "$APP/assets/chat_samples.json"
 echo "android: $APP"

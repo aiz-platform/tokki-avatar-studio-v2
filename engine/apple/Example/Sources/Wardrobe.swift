@@ -23,7 +23,7 @@ struct AvatarCatalog: Decodable {
 typealias Selection = [String: String]
 
 /// Dresses an avatar as tokki-reactive does: the same rules of wearing (its editor.ts `applySelection`), and the same way
-/// to an engine (a new one for every selection); the clothes of parts v2 are then put on it (`wear`).
+/// to an engine (a new one for every selection); the clothes (v2/items) are then put on it (`wear`).
 final class Wardrobe {
     struct Dressed {
         let engine: AvatarEngine
@@ -86,33 +86,28 @@ final class Wardrobe {
         }
     }
 
-    func dress(_ selection: Selection, v2: Bool) throws -> Dressed {
+    /// (a slot of `clothes` is not in the bundle: `engine.missing` names it, parts v2 draws it)
+    private static let clothes = ["top", "bottom", "setup", "shoes", "socks", "spitem"]
+
+    func dress(_ selection: Selection) throws -> Dressed {
         let engine = try AvatarEngine(bundle: bundle, selection: selection)
-        var notes = engine.missing().sorted().map { "묶음에 없음: \($0)" }
-        if v2 {
-            let (files, without) = v2Files(selection)
-            if let files { engine.wear(body: try WornBody(kit: kit, items: files.map { try Data(contentsOf: $0) })) }
-            notes += without
-        }
-        return Dressed(engine: engine, notes: notes)
+        let missing = engine.missing().filter { key in !Self.clothes.contains { key.hasPrefix("\($0)/") } }
+        let (files, without) = files(of: selection)
+        engine.wear(body: try WornBody(kit: kit, items: files.map { try Data(contentsOf: $0) }))
+        return Dressed(engine: engine, notes: missing.sorted().map { "묶음에 없음: \($0)" } + without)
     }
 
-    /// The v2 files of the clothes worn (nil: a whole outfit without one, which stays on parts v1), and what has none: the
-    /// engine draws the studio's sample shirt, trousers or shoes there.
-    private func v2Files(_ selection: Selection) -> (files: [URL]?, without: [String]) {
+    /// The files of the clothes worn, and what has none: the engine draws the studio's sample shirt, trousers or shoes there.
+    private func files(of selection: Selection) -> (files: [URL], without: [String]) {
         // (a one-piece outfit or an item over the whole body is all there is: the default underwear under it is hidden)
-        for slot in ["spitem", "setup"] {
-            guard let id = worn(slot, in: selection) else { continue }
-            let file = items.appendingPathComponent("\(id).json")
-            return FileManager.default.fileExists(atPath: file.path) ? ([file], []) : (nil, ["v2 없음, v1으로 그림: \(slot)/\(id)"])
-        }
+        let whole = ["spitem", "setup"].first { worn($0, in: selection) != nil }
         var files: [URL] = [], without: [String] = []
-        for slot in ["top", "bottom", "shoes", "socks"] {
+        for slot in whole.map({ [$0] }) ?? ["top", "bottom", "shoes", "socks"] {
             guard let id = worn(slot, in: selection) else { continue }
-            let file = items.appendingPathComponent("\(slot)/\(id).json")
-            if FileManager.default.fileExists(atPath: file.path) { files.append(file) } else { without.append("v2 없음, 샘플로 그림: \(slot)/\(id)") }
+            let file = items.appendingPathComponent(whole == nil ? "\(slot)/\(id).json" : "\(id).json")
+            if FileManager.default.fileExists(atPath: file.path) { files.append(file) } else { without.append("파일 없음, 샘플로 그림: \(slot)/\(id)") }
         }
-        if worn("shoes", in: selection) == nil && worn("socks", in: selection) == nil { without.append("맨발 없음, 샘플 신발로 그림") }
+        if whole == nil && worn("shoes", in: selection) == nil && worn("socks", in: selection) == nil { without.append("맨발 없음, 샘플 신발로 그림") }
         return (files, without)
     }
 }

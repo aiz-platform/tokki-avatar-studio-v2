@@ -42,7 +42,7 @@ Rust + tiny-skia로 아이템별 묶음을 조립해 계산하고 그린다. 글
 | 웹 예제 시험 | `node engine/web/test/example_smoke.mjs` (가짜 시계로 메시지·샘플·30초 재계획·autodemo를 돌린다) |
 | iOS | 순서대로: `engine/scripts/example-bundle.sh`(이 맥의 지금 카탈로그 전체, v2 옷, 모션 이름, 다른 버전은 `AVATAR_CATALOG_DIR=catalogs/<버전>`), `engine/scripts/build-ios.sh`, `cd engine/apple/Example && xcodegen generate`, Xcode에서 서명 팀을 골라 실행 |
 | iOS 시뮬레이터 빌드 | `xcodebuild -project AvatarExample.xcodeproj -scheme AvatarExample -destination 'platform=iOS Simulator,name=iPhone 15 Pro,OS=17.5' build` (`engine/apple/Example`에서) |
-| Android | `engine/scripts/build-android.sh`, `cd engine/android && ./gradlew assembleDebug` (.aar는 아직 없고, .so와 바인딩이 예제 앱에 바로 들어간다. `build-android.sh`가 묶음과 `chat_samples.json`을 앱 assets로 복사한다) |
+| Android | `engine/scripts/build-android.sh`, `cd engine/android && ./gradlew assembleDebug` (.aar는 아직 없고, .so와 바인딩이 예제 앱에 바로 들어간다. `build-android.sh`가 묶음, v2 옷(`v2/`), `chat_samples.json`을 앱 assets로 복사한다) |
 | 앱에 넘길 패키지 | 스튜디오의 「패키지」 탭에서 플랫폼을 고르고 「패키지 만들기」, 또는 `.venv/bin/python tools/engine_package.py [--platforms ios android] [--model [--no-model-file]]` → `build/engine_package/`. iOS는 Swift 패키지 `AvatarEngine`이고, 「iOS에서 연기 모델 사용」(`--model`)을 켜면 모델을 돌리는 Swift 패키지 `ActingModel`과 모델 파일(`ios/models/`, 베이스 2.09 GB와 연기 어댑터 48 MB, 먼저 tokki-models에서 `git lfs pull`)이 함께 들어간다. 모델은 둘 다 있어야 돈다. 앱이 모델 파일을 따로 내려받게 할 때만 「모델 파일 포함」을 끈다(`--no-model-file`). Android는 `.so` 3종과 Kotlin 바인딩이고, 둘 다 카탈로그 전체 묶음 `bundle/`이 들어간다. `package.json`에 만든 시각·커밋·아이템 수·파일 크기가 남는다. 카탈로그 전체 묶음을 스스로 만들므로 `fixtures.sh`는 필요 없다. Android는 `build-android.sh --libs 폴더`로 라이브러리와 바인딩만 만들어 예제 앱은 건드리지 않는다. 빌드가 실패하면 이전 패키지가 그대로 남는다. 앱에서 쓰는 법과 「바뀐 것과 앱이 할 일」을 적은 `docs/engine-app-guide.md`가 패키지 폴더에 `engine-app-guide.md`로 함께 들어간다(패키지를 만든 때의 문서) |
 
 주의
@@ -506,16 +506,16 @@ iOS 예제는 모션을 시험하는 앱이다(「iOS 예제 (모션 시험)」)
 
 | | 만들고 실행 | 직접 입력 없이 확인하는 스위치(autodemo) |
 |---|---|---|
-| 웹 | `engine/scripts/build-web.sh`, `engine/scripts/serve-web.sh`가 `bundle`과 `chat_samples.json`을 링크로 내준다(커밋하지 않는다) | 주소에 `?autodemo=1`: 첫 샘플의 글을 첫 메시지는 0초에, 이어서 2초 간격으로 보내고 마지막 메시지 35초 뒤 `autodemo done`. 콘솔 접두사 `[avatar]` |
+| 웹 | `engine/scripts/build-web.sh`, `engine/scripts/serve-web.sh`가 `bundle`, v2 옷, `chat_samples.json`을 링크로 내준다(커밋하지 않는다) | 주소에 `?autodemo=1`: 첫 샘플의 글을 첫 메시지는 0초에, 이어서 2초 간격으로 보내고 마지막 메시지 35초 뒤 `autodemo done`. 콘솔 접두사 `[avatar]` |
 | iOS | 순서대로: `engine/scripts/example-bundle.sh`(이 맥의 지금 카탈로그 전체, v2 옷, 모션 이름, 다른 버전은 `AVATAR_CATALOG_DIR=catalogs/<버전>`), `engine/scripts/build-ios.sh`, `cd engine/apple/Example && xcodegen generate`, Xcode에서 서명 팀을 골라 실행 | 실행 인자 `-check-dress` (「iOS 예제 (모션 시험)」) |
-| Android | `engine/scripts/build-android.sh`가 묶음과 `chat_samples.json`을 앱 assets로 복사한다. `cd engine/android && ./gradlew assembleDebug` | 인텐트 `--ez autodemo true` (예: `adb shell am start -n dev.avatar.example/.MainActivity --ez autodemo true`). `adb logcat -s avatar` |
+| Android | `engine/scripts/build-android.sh`가 묶음, v2 옷(`v2/`), `chat_samples.json`을 앱 assets로 복사한다. `cd engine/android && ./gradlew assembleDebug` | 인텐트 `--ez autodemo true` (예: `adb shell am start -n dev.avatar.example/.MainActivity --ez autodemo true`). `adb logcat -s avatar` |
 
 - 메시지마다 `plan … ms`, 1초마다 프레임 시간, 30초 재계획 줄이 로그에 찍힌다.
 - 웹 예제의 대화 로직(시계, 재계획, 핸들 해제)은 화면과 분리한 `engine/web/session.js`에 있고 `example_smoke.mjs`가 같은 코드를 가짜 시계로 돌린다.
-- 예제의 두 아바타 조합은 앱 코드의 상수다. 예전에는 샘플 계획 목록(`performances/index.json`)에서 읽었다.
+- 예제의 두 아바타는 v2 옷을 입고 시작한다. 조합은 앱 코드의 상수다(웹은 `session.js`의 `COMBOS` · `CLOTHES`). 예전에는 샘플 계획 목록(`performances/index.json`)에서 읽었다.
 
 ### iOS 예제 (모션 시험)
-- 아바타 하나로 스튜디오의 모션을 튼다. 「모션」에는 스튜디오와 같은 이름과 묶음으로 v2 61개(동작 · 감정 · 운동 · 춤 · 시험 샘플), v1 37개가 나온다(`build/example/motions.json`). 고른 모션을 되풀이하고, 「모두 이어서」는 목록을 차례로 튼다. 디자이너가 v2로 만든 모션은 `kit.json`에 없어서 나오지 않는다.
+- 아바타 하나로 스튜디오의 모션을 튼다. 「모션」에는 스튜디오와 같은 이름과 묶음으로 61개(동작 · 감정 · 운동 · 춤 · 시험 샘플)가 나온다(`build/example/motions.json`). 고른 모션을 되풀이하고, 「모두 이어서」는 목록을 차례로 튼다. 디자이너가 v2로 만든 모션은 `kit.json`에 없어서 나오지 않는다.
 - 「아이템」에서 조합을 바꾼다(착용 규칙은 tokki-reactive의 `applySelection`과 같다: `Wardrobe.picking`). 바꿀 때마다 새 엔진에 v2 옷을 입혀 재생하던 모션을 그 시각에서 잇는다.
 - v2 파일이 없는 옷은 주황 글씨로 나온다. 상의 · 하의 · 신발은 스튜디오의 샘플 옷으로 그려진다. GPU로 그리고, 「CPU」를 켜면 CPU로 그린다.
 - 실행 인자 `-check-dress`: 화면의 목록에 있는 모션을 모두 틀어 보고, 모든 아이템과 랜덤 조합 60개를 v2로 입혀 모션을 튼다(옷과 랜덤 조합은 모든 모션, 나머지 아이템은 6개). 오류 · 빈 그림 · 끝나고 쉬는 자세로 돌아오지 않는 것을 `WRONG`으로 찍고, 앱의 Documents에 `dress_*.txt`와 그림 `dress_check/*.png`를 남긴다. 빌드할 때 `SWIFT_OPTIMIZATION_LEVEL=-O`를 주면 약 20초다(픽셀을 비교하므로 안 주면 느리다).

@@ -1,6 +1,7 @@
 app/src/main/jniLibs/
 app/src/main/java/uniffi/
 app/src/main/assets/bundle/
+app/src/main/assets/v2/
 app/src/main/assets/performances/
 .gradle/
 build/

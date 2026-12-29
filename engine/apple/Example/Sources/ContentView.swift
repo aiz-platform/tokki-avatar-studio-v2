@@ -21,8 +21,6 @@ struct ContentView: View {
         VStack(spacing: 8) {
             StatusView(stage: stage, screen: stage.screen)
             HStack {
-                Picker("파츠", selection: $stage.v2) { Text("v1").tag(false); Text("v2").tag(true) }
-                    .pickerStyle(.segmented).frame(width: 100)
                 Spacer()
                 Toggle("모두 이어서", isOn: $stage.all).fixedSize()
                 Toggle("CPU", isOn: $stage.preferCPU).fixedSize().disabled(!stage.gpuReady)

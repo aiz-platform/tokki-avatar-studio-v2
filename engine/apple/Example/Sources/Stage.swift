@@ -22,7 +22,6 @@ struct MotionName: Decodable { let id: String; let group: String; let label: Str
 /// One avatar: what it wears, the motion it plays, and its drawing on the GPU (a Metal layer) or the CPU (a picture).
 final class Stage: ObservableObject {
     @Published private(set) var selection: Selection = ["top": "top003", "bottom": "bottom001"]
-    @Published var v2 = true { didSet { if v2 != oldValue { dress() } } }
     @Published private(set) var groups: [(name: String, motions: [MotionName])] = []
     @Published private(set) var motion = MotionName(id: "", group: "", label: "")
     /// the motion's length (frames at 30 a second)
@@ -36,7 +35,7 @@ final class Stage: ObservableObject {
 
     let screen = FrameState()
     private(set) var wardrobe: Wardrobe?
-    private var names: [String: [MotionName]] = [:]
+    private var names: [MotionName] = []
     private var motions: [MotionName] = []
     private var face: Face?
     private var time = 0.0, began = 0.0, length = 0.0, last = Date()
@@ -52,13 +51,13 @@ final class Stage: ObservableObject {
         do {
             let root = try Self.resource("bundle")
             var files: [String: Data] = [:]
-            // (the engine reads parts v1's files here; v2/ is the wardrobe's)
+            // (the engine's own files; v2/, the clothes and their motions, is the wardrobe's)
             for case let url as URL in FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil)! where url.pathExtension == "json" {
                 let name = url.standardizedFileURL.path.dropFirst(root.standardizedFileURL.path.count + 1)
                 if !name.hasPrefix("v2/") { files[String(name)] = try Data(contentsOf: url) }
             }
             wardrobe = try Wardrobe(bundle: AvatarBundle(files: files), root: root)
-            names = try JSONDecoder().decode([String: [MotionName]].self, from: Data(contentsOf: Self.resource("motions.json")))
+            names = try JSONDecoder().decode([MotionName].self, from: Data(contentsOf: Self.resource("motions.json")))
             do { gpu = try GpuContext() } catch { print("no gpu, drawing on the cpu:", errorMessage(error)) }
             updateRenderer()
             dress()
@@ -100,13 +99,13 @@ final class Stage: ObservableObject {
     private func dress() {
         guard let wardrobe else { return }
         do {
-            let dressed = try wardrobe.dress(selection, v2: v2)
+            let dressed = try wardrobe.dress(selection)
             let engine = dressed.engine
             engine.setTransparent(on: true)  // (the screen paints the background, out to its edges)
             (notes, error) = (dressed.notes, nil)
             let had = Set(engine.motionNames())
-            // (an outfit without parts v2 plays the motions of parts v1; what the studio's list does not name comes last)
-            let listed = (names[had.contains("st_idle") ? "v2" : "v1"] ?? []).filter { had.contains($0.id) }
+            // (what the studio's list does not name comes last)
+            let listed = names.filter { had.contains($0.id) }
             motions = listed + had.subtracting(listed.map(\.id)).sorted().map { MotionName(id: $0, group: "그 밖", label: $0) }
             var order: [String] = []
             for m in motions where !order.contains(m.group) { order.append(m.group) }
