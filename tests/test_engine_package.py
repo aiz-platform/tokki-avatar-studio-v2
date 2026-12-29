@@ -115,7 +115,7 @@ def test_each_platform_is_collected_with_the_whole_bundle_and_listed(built):
         assert json.loads((out / platform / "bundle" / "manifest.json").read_text())["items"].keys() == {"top/top003", "hair/hair001"}
     # what was made: written beside the package, and what the studio shows
     assert json.loads((out / "package.json").read_text()) == result
-    assert engine_package.info() == {"path": str(out), **result, "released": [], "leftOut": []}  # (no designer motion)
+    assert engine_package.info() == {"path": str(out), **result, "released": []}  # (no designer motion)
     made = result["platforms"]
     assert set(made) == {"ios", "android"} and made["ios"]["items"] == made["android"]["items"] == 2
     assert made["ios"]["model"] is False and made["ios"]["modelFile"] is False and made["ios"]["at"] > 0
@@ -124,24 +124,6 @@ def test_each_platform_is_collected_with_the_whole_bundle_and_listed(built):
     assert [f["path"] for f in made["android"]["files"]] == [
         "jniLibs/arm64-v8a/libavatar_ffi.so", "java/uniffi/avatar_ffi/avatar_ffi.kt", "bundle"]
     assert not [p for p in out.iterdir() if p.name not in ("ios", "android", "package.json", "engine-app-guide.md")]  # nothing half made left
-
-
-def test_the_package_tab_lists_the_released_designer_motions(tmp_path, monkeypatch):
-    sys.path.insert(0, str(ROOT / "tests"))
-    import motion_edit
-    import user_motions
-    from motion_graphics_samples import flame, from_rest
-    monkeypatch.setattr(user_motions, "USER_MOTIONS_DIR", tmp_path / "user_motions")
-    plain, _ = motion_edit.clean_edit(from_rest(60), None)
-    user_motions.save("u_rest", "가만히", "동작", motion_edit.build(plain, None, "u_rest"), plain, "", None, release=True)
-    user_motions.save("u_kept", "보관", "동작", motion_edit.build(plain, None, "u_kept"), plain, "", None)
-    drawn, _ = motion_edit.clean_edit({**from_rest(60), "graphics": [flame()]}, None)
-    user_motions.save("u_flame", "불꽃", "동작", motion_edit.build(drawn, None, "u_flame"), drawn, "", None)
-    path = tmp_path / "user_motions" / "u_flame.json"
-    path.write_text(json.dumps({**json.loads(path.read_text()), "release": True}))  # (marked by hand)
-    got = engine_package.info()
-    assert got["released"] == [{"name": "u_rest", "label": "가만히"}]
-    assert got["leftOut"] == [{"name": "u_flame", "label": "불꽃", "why": user_motions.RELEASE_GRAPHICS}]
 
 
 def test_the_v2_motions_marked_go_into_the_kit_and_v1s_clothes_stay_out(built, monkeypatch):
@@ -161,20 +143,6 @@ def test_the_v2_motions_marked_go_into_the_kit_and_v1s_clothes_stay_out(built, m
     made = engine_package.run(["android"])["platforms"]["android"]
     assert ran[1][-1] == [record] and made["userMotions"] == ["m2_00000001 (인사)"]
     assert record in engine_package.info()["released"]
-
-
-def test_the_package_notes_the_designer_motions_it_holds(built, monkeypatch):
-    plain = engine_package.command
-
-    def command(cmd, on_line, **kw):
-        plain(cmd, on_line, **kw)
-        if any(str(c).endswith("engine_bundle.py") for c in cmd):
-            manifest = engine_package.BUNDLE / "manifest.json"
-            manifest.write_text(json.dumps({**json.loads(manifest.read_text()), "motions": {
-                "smile": {"source": "code"}, "u_rest": {"source": "user"}}}))
-    monkeypatch.setattr(engine_package, "command", command)
-    made = engine_package.run(["ios", "android"])["platforms"]
-    assert made["ios"]["userMotions"] == made["android"]["userMotions"] == ["u_rest"]
 
 
 def test_the_guide_for_an_apps_developers_comes_with_the_package_as_it_is_now(built):
@@ -351,22 +319,18 @@ def test_a_package_build_that_fails_fails_the_job_with_its_last_words():
             [], code=1, err="Traceback ...\nAndroid 엔진 빌드: error: could not compile\n"))
 
 
+RELEASED = {"name": "m2_00000001", "label": "가만히", "frames": 60, "tracks": {"head": [[0, 0], [30, 5], [60, 0]]}, "request": "",
+            "created": "2026-12-29T00:00:00+00:00", "release": True}
+
+
 @pytest.mark.skipif(not CHROME.exists() or not shutil.which("node"), reason="needs Chrome and node")
 def test_the_package_tab_shows_the_build_going_and_what_was_made(built, tmp_path):
     """A package made beforehand is listed when the tab is opened; a build started there is followed step by step
     (the job's answers are the test's, nothing is built) and the package shown again when it ends."""
     from studio_fixtures import run_server
-    import motion_edit
-    import user_motions
-    from motion_graphics_samples import from_rest
     made = tmp_path / "user_motions"  # (a designer motion put into the release: the tab lists it before a build)
-    plain, _ = motion_edit.clean_edit(from_rest(60), None)
-    old = user_motions.USER_MOTIONS_DIR
-    user_motions.USER_MOTIONS_DIR = made
-    try:
-        user_motions.save("u_rest", "가만히", "동작", motion_edit.build(plain, None, "u_rest"), plain, "", None, release=True)
-    finally:
-        user_motions.USER_MOTIONS_DIR = old
+    (made / "v2").mkdir(parents=True)
+    (made / "v2" / "m2_00000001.json").write_text(json.dumps(RELEASED, ensure_ascii=False))
     engine_package.run(["ios", "android"])
     for url in run_server(tmp_path / "rigged", {"AVATAR_ENGINE_PACKAGE": str(built["out"]), "AVATAR_ENGINE_BUILD": "1",
                                                 "AVATAR_USER_MOTIONS_DIR": str(made)}):

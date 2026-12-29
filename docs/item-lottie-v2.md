@@ -1,7 +1,7 @@
 # 아이템별 Lottie (파츠 v2)
 
 모션 하나를 상의 · 하의 · 신발 · 양말 · 셋업 · 스페셜마다 따로 Lottie로 만든다. 앱은 입은 옷의 파일을 겹쳐 재생한다(2026-12-29 사용자 결정: v2에도 필요하다).
-v1의 같은 기능은 `docs/lottie-release.md`이고 v1과 함께 없어진다. 코드는 `tools/pose_rig_lab/item_lottie.py`(만들기) · `item_frames.js`(페이지의 그림 읽기), 보기 페이지는 `catalog/item_lottie/index.html`,
+코드는 `tools/pose_rig_lab/item_lottie.py`(만들기) · `item_frames.js`(페이지의 그림 읽기), 보기 페이지는 `catalog/item_lottie/index.html`,
 화면은 「출시」 메뉴의 「아이템별 Lottie 내보내기」(`package.js`), 서버는 `GET · POST /api/item-lottie`.
 
 ## 1. 쓰는 법

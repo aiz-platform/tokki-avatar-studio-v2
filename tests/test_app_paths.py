@@ -36,16 +36,14 @@ from pathlib import Path
 root = Path(sys.argv[1])
 sys.path[:0] = [str(root / "pipeline"), str(root / "tools")]
 import catalog_rig, catalog_scene, catalog_store, fetch_catalog, generated, local_settings, ai_client
-import motion_graphics, motion_types, motion_v2, studio_server, user_motions
+import motion_types, motion_v2, studio_server
 found = {
     "catalogs": catalog_store.catalogs_dir(),
     "env_file": local_settings.ENV_FILE,
     "fetch_env_file": fetch_catalog.ENV_FILE,
-    "user_motions": user_motions.USER_MOTIONS_DIR,
     "v2_motions": motion_v2.folder(),
     "usage_log": ai_client.USAGE_LOG,
     "usage_path": ai_client.usage_path(),
-    "graphics": motion_graphics.GRAPHICS_DIR,
     "generated": generated.GEN_DIR,
     "catalog_items": catalog_rig.WORK,
     "scene": catalog_scene.SCENE_DIR,
@@ -104,11 +102,9 @@ def test_every_writer_follows_the_data_root(tmp_path):
         "catalogs": str(data / "catalogs"),
         "env_file": str(data / ".env.local"),
         "fetch_env_file": str(data / ".env.local"),
-        "user_motions": str(data / "user_motions"),
         "v2_motions": str(data / "user_motions" / "v2"),
         "usage_log": str(data / "build" / "motion_ai_usage.jsonl"),
         "usage_path": str(data / "build" / "motion_ai_usage.jsonl"),
-        "graphics": str(data / "build" / "motion_graphics"),
         "generated": str(data / "build" / "generated"),
         "catalog_items": str(data / "build" / "catalog_items"),
         "scene": str(data / "build" / "catalog_scene"),
@@ -128,11 +124,9 @@ def test_without_the_variable_every_writer_stays_in_the_repository(tmp_path):
         "catalogs": str(ROOT / "catalogs"),
         "env_file": str(ROOT / ".env.local"),
         "fetch_env_file": str(ROOT / ".env.local"),
-        "user_motions": str(ROOT / "user_motions"),
         "v2_motions": str(ROOT / "user_motions" / "v2"),
         "usage_log": str(ROOT / "build" / "motion_ai_usage.jsonl"),
         "usage_path": str(ROOT / "build" / "motion_ai_usage.jsonl"),
-        "graphics": str(ROOT / "build" / "motion_graphics"),
         "generated": str(ROOT / "build" / "generated"),
         "catalog_items": str(ROOT / "build" / "catalog_items"),
         "scene": str(ROOT / "build" / "catalog_scene"),
@@ -150,7 +144,7 @@ def test_an_existing_variable_wins_over_the_data_root(tmp_path):
     own = {name: str(tmp_path / "own" / leaf) for name, leaf in OWN_FOLDERS.items()}
     found = constants_under(tmp_path, tmp_path / "data", own)
     assert found["catalogs"] == own["AVATAR_CATALOGS_DIR"]
-    assert found["user_motions"] == own["AVATAR_USER_MOTIONS_DIR"] and found["v2_motions"] == own["AVATAR_USER_MOTIONS_DIR"] + "/v2"
+    assert found["v2_motions"] == own["AVATAR_USER_MOTIONS_DIR"] + "/v2"
     assert found["catalog_items"] == own["AVATAR_CATALOG_ITEMS_DIR"]
     assert found["usage_path"] == own["AVATAR_MOTION_AI_USAGE"]
     assert found["sets"] == own["AVATAR_SETS_DIR"]

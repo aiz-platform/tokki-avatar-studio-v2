@@ -68,7 +68,6 @@ from rig_model import Motion
 import catalog_store
 import motion_names
 import motions as motion_defs
-import user_motions
 
 ROOT = Path(__file__).resolve().parent.parent
 # env: a separate store (tests); else the version in use keeps its own (a plain folder: catalog/rigged, as before)
@@ -130,39 +129,29 @@ def arm_front_band(band, tier, side="R"):
 EFFECT_DEFAULT_BAND = 720  # eye/mouth effects (lids, arcs, welling, spirals, tongue, drool, ...): with the face
 
 def all_motions():
-    """The studio's motions: the code's (motion_defs.ALL), then the ones designers made on this Mac (user_motions:
-    their names start with u_). Tests, the checks, run.sh and the engine bundle read motion_defs.ALL, not this."""
-    return {**{m.name: m for m in (make() for make in motion_defs.ALL)}, **user_motions.load_all()}
+    """The studio's motions: the code's (motion_defs.ALL), by name."""
+    return {m.name: m for m in (make() for make in motion_defs.ALL)}
 
 
 def motion_labels():
     """(kind, Korean label) per motion"""
-    return {**motion_names.LABELS, **user_motions.labels()}
+    return motion_names.LABELS
 
 
 def store_info(motions=None, catalog=None):
     """What the viewer needs to list and stack motions (also before anything is rigged)."""
     motions = motions or all_motions()
     labels = motion_labels()
-    released, tests = user_motions.release_marks(), user_motions.code_tests()
-    stage = lambda name: ("release" if name in released else "test") if user_motions.is_user_name(name) \
-        else ("test" if name in tests else "release")  # noqa: E731
     return {"format": FORMAT, "canvas": list(CANVAS),
             "motions": {m.name: {"fps": m.fps, "frames": m.frames, "label": list(labels.get(m.name, ("", m.name))), "parts": PARTS,
                                  "motionHash": motion_hash(m),
                                  "faceSpan": list(m.face_span) if m.face_span else None,
                                  # the motion's version per motion type (special items): its tracks' hash
-                                 "variants": {t: motion_hash(v) for t, v in motion_types.variants_of(m).items()},
-                                 # 태깅's mark: "release" (the engine bundle holds it) or "test" (a designer motion
-                                 # not marked, a code motion this Mac marked 테스트); and one that draws a graphic of
-                                 # its own (it cannot be released yet): no key otherwise
-                                 "stage": stage(m.name),
-                                 **({"graphics": True} if m.graphics else {})}
+                                 "variants": {t: motion_hash(v) for t, v in motion_types.variants_of(m).items()}}
                         for m in motions.values()},
             # the accessories' secondary motions (_tracks/_accessory.json), apart from the motions'
             "accessoryHash": motion_hash(accessory_motion(motions)),
-            # the tail sway baked into some back items' motion fragments (accessories.with_tail_sway), over the code's
-            # motions: a motion made in the studio, longer or not, must not make every item's pieces stale
+            # the tail sway baked into some back items' motion fragments (accessories.with_tail_sway)
             "tailSwayHash": motion_hash(accessories.tail_sway_motion(_longest(motions))),
             "accessories": {item: list(parts) for item, parts in accessories.load().items()},  # item -> its kinds
             # the hairs whose bending a designer changed (hair_motion: the others bend as by default), and how hair bends
@@ -291,8 +280,8 @@ def accessory_tracks_path():
 
 
 def _longest(motions):
-    """The frames of the longest of the code's motions (the motions made in the studio left out)."""
-    return max(m.frames for name, m in motions.items() if not user_motions.is_user_name(name))
+    """The frames of the longest motion."""
+    return max(m.frames for m in motions.values())
 
 
 def accessory_motion(motions):
@@ -446,15 +435,6 @@ def item_rig(catalog, slot, item, head_box, work=None):
     return scene, rig, canvas, owned
 
 
-def drawn_rig(slot, rig, owned, motion):
-    """(rig, owned) a motion's fragment of the item is made from: the face expression item's with the motion's own
-    graphics added (motion_graphics.with_graphics, a copy), else as they are. The bake and the preview alike."""
-    if slot == FACE_SLOT and motion.graphics:
-        import motion_graphics  # (here, not at the top: it pulls in acting, whose recipes file engine_bundle notes after its imports)
-        return motion_graphics.with_graphics(rig, owned, motion)
-    return rig, owned
-
-
 def rig_item(catalog, slot, item, need_static, motions, head_box):
     """Write the item's static fragment (need_static) and its fragments for the motions.
     Returns (notes, roles, covers_eyes or None, {motion: has its own fragment})."""
@@ -478,14 +458,14 @@ def rig_item(catalog, slot, item, need_static, motions, head_box):
 
     def bake(motion, name):
         baked = accessories.with_tail_sway(motion) if sway else motion  # the tail sways over the motion's bend
-        drawn, drawn_owned = drawn_rig(slot, rig, owned, baked)
+        drawn = rig
         if hair is not None:
-            drawn, baked = hair_motion.with_hair(drawn, drawn_owned, baked, hair)
-        names = motion_layers(drawn, baked, drawn_owned, static_frag)
+            drawn, baked = hair_motion.with_hair(drawn, owned, baked, hair)
+        names = motion_layers(drawn, baked, owned, static_frag)
         path = fragment_path(slot, item, name)
         if names:
             lottie = export_lottie(drawn, baked, canvas, BAKE_STEP, only=names)
-            write_json(path, item_fragment(drawn, lottie, drawn_owned, {**meta, "motion": name}))
+            write_json(path, item_fragment(drawn, lottie, owned, {**meta, "motion": name}))
         elif path.exists():
             path.unlink()
         return bool(names)
@@ -739,34 +719,6 @@ def compose(catalog, selection, motion_name, manifest=None, fade=True):
     return _stack(catalog, selection, tracks, fragments, face_span, manifest, fade, motion_name)
 
 
-def compose_stamp(catalog, selection, motion_name, manifest=None):
-    """A stamp of what compose(catalog, selection, motion_name) stacks: the bone tracks of the selection's motion type
-    (their motionHash), the accessories' stored tracks, and each item's static piece and its piece of the motion (when
-    and from what it was made). The same stamp later means compose makes the same Lottie again. None when the motion's tracks or any item's piece is not current."""
-    manifest = manifest or load_manifest()
-    motion_type, _, _ = motion_types.type_of_selection(catalog, selection)
-    path = variant_tracks_path(motion_name, motion_type)
-    acc = accessory_tracks_path()
-    try:
-        tracks_hash = json.loads(path.read_text()).get("motionHash")
-        acc_hash = json.loads(acc.read_text()).get("motionHash") if acc.exists() else None
-    except (OSError, ValueError):
-        return None
-    if tracks_hash is None:
-        return None
-    shared = shared_rigs(catalog)
-    pieces = []
-    for slot, item in catalog.selected_items(selection):
-        key = "/".join(rig_source(shared, slot, item))
-        entry = manifest.get("items", {}).get(key) or {}
-        if not is_current(manifest, key, motion_name):
-            return None
-        done = entry["motions"][motion_name]
-        pieces.append([slot, item, key, entry.get("static"), done.get("at"), done.get("motionHash")])
-    data = {"type": motion_type, "tracks": tracks_hash, "accessory": acc_hash, "pieces": pieces}
-    return hashlib.sha1(json.dumps(data, sort_keys=True).encode()).hexdigest()[:16]
-
-
 # stored motions that move the face as the actor does: an item with its own layers in any of them (the
 # body, the face, hair bent with the head) is rigged for a live motion; the rest keep their static look
 LIVE_REFERENCE = ("talk", "smile", "angry", "cry", "shy", "surprised", "tease", "wave", "think", "hop", "scared", "celebrate")
@@ -804,14 +756,12 @@ def live_compose(catalog, selection, motion, head_box, rigs, manifest=None, fade
         if not static_path(*src).exists():
             return None
         static = json.loads(static_path(*src).read_text())
-        drawn = src[0] == FACE_SLOT and motion.graphics  # (the face draws them whatever it was rigged for)
         hair = hair_motion.settings_for(src[1]) if src[0] == hair_motion.HAIR_SLOT else None
-        if not drawn and not is_live(entry, src, legs, motion.opacity) and not (hair and hair_motion.moves(hair)):
+        if not is_live(entry, src, legs, motion.opacity) and not (hair and hair_motion.moves(hair)):
             return static, None
         if src not in rigs:
             rigs[src] = item_rig(catalog, *src, head_box)
         _, rig, canvas, owned = rigs[src]
-        rig, owned = drawn_rig(src[0], rig, owned, motion)  # (a copy: the kept rig stays as it is)
         baked = accessories.with_tail_sway(motion) if "tailsway" in accessories.load().get(src[1], {}) else motion
         if hair is not None:
             rig, baked = hair_motion.with_hair(rig, owned, baked, hair, wind=not acting)  # (copies too)

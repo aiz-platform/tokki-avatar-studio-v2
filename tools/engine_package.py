@@ -41,7 +41,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "pipeline"))
 import motion_v2  # noqa: E402  (its motions marked 릴리즈: v2/kit.json holds them)
-import user_motions  # noqa: E402  (the designer motions put into the release: the bundle holds them)
 
 ENGINE = ROOT / "engine"
 BUNDLE = ROOT / "build" / "engine_bundle"
@@ -132,19 +131,14 @@ def copy_model(target):
 
 def info():
     """{"path", "platforms": {platform: {"at", "commit", "items", "seconds", "files", "userMotions", "model"?,
-    "modelFile"?}}, "released", "leftOut"}: the package as it was last made (package.json), none made yet: no platforms;
-    and the designer motions the next one would hold ("released": [{"name", "label"}]) and those marked for it that it
-    would leave out ("leftOut": [{"name", "label", "why"}]), as user_motions.released says now."""
+    "modelFile"?}}, "released"}: the package as it was last made (package.json), none made yet: no platforms;
+    and the designer motions the next one would hold ("released": [{"name", "label"}])."""
     try:
         made = json.loads((OUT / "package.json").read_text())
     except (OSError, ValueError):
         made = {"platforms": {}}
-    motions, left = user_motions.released()
-    labels = user_motions.labels()
-    label = lambda name: labels.get(name, ("", name))[1]  # noqa: E731
-    v2 = [{"name": r["name"], "label": r["label"]} for r in motion_v2.released()]
-    return {"path": str(OUT), **made, "released": [{"name": n, "label": label(n)} for n in motions] + v2,
-            "leftOut": [{"name": n, "label": label(n), "why": why} for n, why in left.items()]}
+    return {"path": str(OUT), **made,
+            "released": [{"name": r["name"], "label": r["label"]} for r in motion_v2.released()]}
 
 
 def run(platforms, model=False, model_file=None, progress=None):
@@ -213,8 +207,7 @@ def run(platforms, model=False, model_file=None, progress=None):
     made = info()["platforms"]
     manifest = json.loads((BUNDLE / "manifest.json").read_text())
     items = len(manifest.get("items", {}))
-    users = sorted(n for n, e in manifest.get("motions", {}).items() if e.get("source") == "user") + \
-        [f"{r['name']} ({r['label']})" for r in v2_motions]  # (an app plays it by its name: m2_…)
+    users = [f"{r['name']} ({r['label']})" for r in v2_motions]  # (an app plays it by its name: m2_…)
     for platform in platforms:
         made[platform] = {"at": int(time.time()), "commit": commit(), "items": items, "userMotions": users,
                           "seconds": round(time.time() - started), "files": listed(OUT / platform, platform)}

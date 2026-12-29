@@ -23,7 +23,6 @@ import catalog_rig  # noqa: E402
 import local_settings  # noqa: E402
 import motion_v2  # noqa: E402
 import studio_server  # noqa: E402
-import user_motions  # noqa: E402
 from catalog_scene import REFERENCE_SELECTION  # noqa: E402
 
 CHROME = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
@@ -143,8 +142,7 @@ def server(tmp_path, monkeypatch):
     os.environ["AVATAR_MOTION_AI_USAGE"] = str(tmp_path / "usage.jsonl")
     for key in ("ANTHROPIC_API_KEY", "MOTION_AI_MODEL", "MOTION_AI_EFFORT", "MOTION_AI_MAX_TOKENS"):
         os.environ.pop(key, None)
-    for module in (user_motions, motion_v2):
-        monkeypatch.setattr(module, "USER_MOTIONS_DIR", made)
+    monkeypatch.setattr(motion_v2, "USER_MOTIONS_DIR", made)
     monkeypatch.setattr(local_settings, "ENV_FILE", tmp_path / ".env.local")
     monkeypatch.setattr(studio_server, "TIMING_LOG", tmp_path / "timing.jsonl")
     studio_server._store_info_cache.update(mtime=None, data=None)

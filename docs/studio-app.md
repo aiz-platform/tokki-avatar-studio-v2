@@ -48,15 +48,12 @@ xattr -dr com.apple.quarantine "/Applications/Avatar Studio v2.app"
 - 카탈로그를 전환하면 서버가 스스로 다시 켜지고 화면이 새로 읽힌다. 창은 그대로다.
 - 「Lottie 내보내기」 · GIF는 `~/Documents/Avatar Studio v2/Exports/<날짜_NN>/`에 쓴다. 저장하면 「Lottie를 저장했습니다」 같은 알림 막대가 뜨고,
   그 막대(「클릭하면 Finder에서 엽니다」)를 누르면 Finder가 그 파일을 보여 준다.
-- 모든 아이템의 Lottie 내보내기(「출시」 메뉴, 형식 Lottie)도 앱에서 쓴다. 앱의 이 탭에는 「엔진 빌드」가 없다. 파이썬만 쓰고 Node나 Chrome이 필요 없어서 앱 모드에서 막지 않는다. 같은 내보내기 폴더에 `<날짜_NN>/lottie-release/`
-  (모든 아이템의 파츠 Lottie · `release.json` · 보기 페이지)를 쓰고, 알림 막대는 `<날짜_NN>` 폴더를 연다. 몇 분 걸린다. 사용법과 한계는 `docs/lottie-release.md`다.
-  앱을 빌드해 실제로 돌려 본 적은 없다(엔드포인트가 앱 모드에서 열려 있다는 시험만 있다).
 - 처음 내보낼 때(Lottie · GIF · 작업 내보내기) 맥이 Avatar Studio v2의 문서 폴더 접근을 묻는다. 허용한다. 허용하지 않았으면 내보내기가 「내보내기 폴더(…)에 쓸 수
   없습니다」로 멈춘다. 그때는 「시스템 설정 → 개인정보 보호 및 보안 → 파일 및 폴더」에서 Avatar Studio v2의 「문서 폴더」를 켠다.
 - 세트 파일 내보내기처럼 브라우저가 내려받던 것은 저장 창이 뜬다.
 - 바깥 주소의 링크는 기본 브라우저로 열린다. 앱 창에는 스튜디오만 보인다.
 - 서버가 예기치 않게 멈추거나 켠 지 60초가 지나도 답하지 않으면 창에 「스튜디오 서버가 멈췄습니다」, 로그 파일 위치, 「다시 시작」이 뜬다.
-- 모션 만들기의 AI 연결은 상단 「설정」에서 정한다(`docs/motion-creator.md` 1절). API 키와 연결 방식은 데이터 폴더의 `.env.local`에 저장되고, 앱을 다시 열어도
+- 모션 만들기의 AI 연결은 상단 「설정」에서 정한다(`docs/ai-connection.md`). API 키와 연결 방식은 데이터 폴더의 `.env.local`에 저장되고, 앱을 다시 열어도
   남는다. 「이 맥의 Claude Code」는 앱이 터미널의 `PATH`를 받지 못하므로 로그인 셸의 `PATH`와 흔한 설치 위치에서 `claude`를 찾는다. 찾지 못하면 설정 화면에
   「이 맥에서 claude(Claude Code)를 찾지 못했습니다」가 뜬다. 그때는 API 키 방식을 쓴다.
 - 아이템 모션을 저장하면 「개발자에게 넘기려면 상단 「작업 ▾」의 「작업 내보내기」를 누르세요」가 뜬다(8절).
@@ -74,14 +71,14 @@ xattr -dr com.apple.quarantine "/Applications/Avatar Studio v2.app"
 | 이름 | 내용 |
 |---|---|
 | `catalogs/` | 불러온 카탈로그 버전마다 폴더 하나. 그 버전의 아이템 움직임 설정 · 모션 조각도 이 안에 있다. 점검 기록(`check_runs/`, 보관한 것은 `check_kept/`)도 여기에 생긴다 |
-| `user_motions/` | 모션 만들기에서 저장한 내 모션(`u_….json`), 지운 모션은 `.trash/` |
+| `user_motions/v2/` | 모션 만들기에서 저장한 내 모션(`m2_….json`), 지운 모션은 `.trash/` |
 | `sets/` | 저장한 세트 |
 | `build/` | 시안 · 아이템 버전 기록 · 가져온 Lottie · 만든 그림 조각 · AI 사용 기록 · 걸린 시간 기록 |
 | `.env.local` | 모션 만들기 AI 설정(API 키 포함). 앱이 켜질 때 읽는다. 남에게 보내지 않는다 |
 | `catalog/motion_types.json` | 스튜디오에서 저장한 스페셜 아이템의 모션 타입(저장한 적이 있을 때만) |
 | `electron/` | 앱 창(Electron)이 스스로 쓰는 파일. 작업이 아니다 |
 
-내보내기 폴더에는 `<날짜_NN>/`(Lottie · GIF, 릴리즈는 그 안의 `lottie-release/`)과 `work-<날짜_NN>.zip`(8절)이 쌓인다. 로그는 10 MB를 넘으면 앱을 켤 때 `server.log.1`로 넘어가고
+내보내기 폴더에는 `<날짜_NN>/`(Lottie · GIF)과 `work-<날짜_NN>.zip`(8절)이 쌓인다. 로그는 10 MB를 넘으면 앱을 켤 때 `server.log.1`로 넘어가고
 새 `server.log`가 시작된다. 앱은 자기 묶음(`Avatar Studio v2.app`) 안에는 아무것도 쓰지 않는다.
 
 ### 6. 새 버전 설치
@@ -116,9 +113,9 @@ xattr -dr com.apple.quarantine "/Applications/Avatar Studio v2.app"
 
 - `manifest.json`: 앱 버전, 만든 시각, 지금 카탈로그 버전(폴더 이름과 `version`), zip의 파일 목록
 - `catalog/`: 지금 카탈로그 버전의 아이템 움직임 설정(`accessory_parts.json`), 헤어 설정(`hair_motion.json`), 설정을 저장한 아이템 표시(`reviewed.json`)
-- `settings/`: 스페셜 아이템의 모션 타입(`motion_types.json`), 코드 모션의 릴리즈 표시(`code_tests.json`), 점검에서 「문제 아님」으로 숨긴 것(`check_ignores.json`)
+- `settings/`: 점검에서 「문제 아님」으로 숨긴 것(`check_ignores.json`)
 - `outfits/outfit_values.json`: 의상 조정(상의 맞춤 · 엉덩이 폭 · 다리 허용 범위)과 조각 수정. 앱은 앱에서 저장한 것만, 저장소 스튜디오는 git 파일의 값 전부
-- `user_motions/`: 내가 만든 모션(휴지통에 있는 것은 빠진다). 파츠 v2의 모션은 그 안의 `v2/`에 있다
+- `user_motions/v2/`: 내가 만든 모션(휴지통에 있는 것은 빠진다)
 - `sets/`: 저장한 세트
 - `drafts/`: 올린 SVG 시안. 버전마다 그림, 고친 조각, 메모와 「괜찮음」 표시
 - `memos/`: 옷과 모션에 남긴 메모(`memos.json`)와 읽는 글(`메모.md`: 처리하지 않은 것만. 개발자가 Claude에게 그대로 준다). 「모션 점검」에서 「이대로 괜찮음」을 누른 것은 `kept.json`
@@ -131,8 +128,8 @@ xattr -dr com.apple.quarantine "/Applications/Avatar Studio v2.app"
 
 - **불러오기 직전에 지금 작업을 자동으로 저장한다**(내보내기와 같은 곳의 `work-….zip`, 이름은 끝난 뒤 알림에 나온다). 저장하지 못하면 불러오지 않는다. 바뀐 것을 되돌리려면 그 파일을 불러온다. 새로 추가된 것은 되돌려도 남는다.
 - 둘 다 있고 내용이 다르면 파일의 내용으로 바뀐다. 여기에만 있는 것은 그대로 남는다.
-- 바뀐 내 모션과 SVG 시안은 휴지통에도 남는다. 모션의 릴리즈 표시도 파일을 따른다. 바뀐 v1 모션의 아이템 조각은 지워지니 다시 생성한다.
-- 내 모션이나 세트의 파일이 깨져 읽을 수 없으면 그대로 두고, 불러온 것을 사본(`u_이름_2`, `세트id-2`)으로 넣는다.
+- 바뀐 내 모션과 SVG 시안은 휴지통에도 남는다. 모션의 릴리즈 표시도 파일을 따른다.
+- 내 모션이나 세트의 파일이 깨져 읽을 수 없으면 그대로 두고, 불러온 것을 사본(새 이름의 모션, `세트id-2`)으로 넣는다.
 - 아이템 움직임 설정(악세사리·바디템·헤어)은 파일을 만든 카탈로그 버전이 지금 쓰는 버전과 같을 때만 들어온다. 다르면 창에 안내가 뜨고 빠진다.
   상단 「카탈로그 ▾」에서 그 버전으로 바꾼 뒤 다시 불러온다. 이 카탈로그에 없는 아이템, 읽을 수 없는 모션·세트·시안도 빠진다.
 - 아이템 움직임 설정이 들어오면 그 아이템을 다시 생성한다. SVG 시안은 조각을 다시 만들고 점검한다(확정한 버전, 없으면 마지막 버전. 다른 버전은 열어서 「다시 점검」).
@@ -232,10 +229,6 @@ Apple Silicon 맥에서 한다. 명령과 개발 실행(`npm start`)은 `app/REA
 | `catalog/`(스튜디오 화면 · 스크립트 · 설정) | `engine/`, `tests/`, `docs/`, `training/`, `parts/`, `reference/`, `sets/`, `app/`, 저장소의 스크립트와 문서 |
 
 - 새 파일은 git에 추가하고(`git add` 뒤 커밋) 빌드해야 앱에 들어간다. 추적하지 않는 새 파일은 빌드가 멈추지 않고 그냥 빠진다(작업 트리 검사가 추적하는 파일만 보기 때문이다). 앱에서 import 오류가 나면 이것부터 본다.
-- Lottie 릴리즈(`docs/lottie-release.md`)가 더한 `pipeline/lottie_release.py` · `catalog/release/` · `catalog/studio/avatar-core.js`는 `keep`의 `pipeline/*` · `catalog/*`에 이미 걸려서 `build.sh`를
-  고칠 필요가 없다(릴리즈 보기 페이지가 복사하는 `catalog/vendor/lottie.min.js`도 같다). **이 파일들을 커밋하기 전에 만든 앱에는 없다.** `tools/studio_server.py`가 시작할 때 `lottie_release`를 import하고
-  `catalog/studio/boot.js`가 `avatar-core.js`를 불러오므로, 두 파일이 빠진 앱은 서버가 켜지지 않거나 스튜디오 화면이 뜨지 않을 것이다(읽어서 짐작한 것이고 그렇게 만든 앱으로 확인하지는 않았다).
-  `--dirty`로 빌드해도 같다(`git ls-files`만 담는다). 이 파일들을 서버 · 화면 변경과 한 번에 커밋한 뒤 빌드한다.
 - 서버가 `tools/` 하위 폴더의 파일을 부르게 되면 `build.sh`의 `keep`에 더해야 한다(지금은 `tools/pose_rig_lab/`).
 - Python과 패키지는 `requirements.txt`를 arm64 휠로만 설치한다. 휠이 없는 패키지가 있으면 빌드가 멈춘다.
 - 앱의 서버가 부를 수 있는 Node · Chrome(puppeteer) · `llama-server` · Rust 엔진은 앱에 없다. 앱에 남는 탭의 흐름은 이것을 부르지 않아야 한다. 창을 그리는
@@ -262,9 +255,9 @@ Apple Silicon 맥에서 한다. 명령과 개발 실행(`npm start`)은 `app/REA
 | `catalog/reviewed.json` | 없음(카탈로그 버전 폴더에만 있다) | 어떤 아이템의 설정을 저장했는지 보는 용도 |
 | `settings/motion_types.json` | `catalog/motion_types.json` | `git diff`로 보고 옮긴다 |
 | `outfits/outfit_values.json` | `tools/pose_rig_lab/`의 `top_fits.json` · `hip_widths.json` · `item_rules.json` · `part_overrides.json` | 저장소 스튜디오에서 「작업 불러오기…」를 하면 이 파일들에 들어간다. `git diff`로 보고 `tools/pose_rig_lab/build.py --page-only`로 페이지를 다시 만든 뒤 점검한다 |
-| `user_motions/<이름>.json` | `user_motions/<이름>.json`(git 제외, 맥마다) | 그 폴더에 넣으면 스튜디오 모션 탭에 나온다. `motions.ALL`에는 들어가지 않는다(시험 · 전체 점검 · 엔진 묶음이 보지 않는다) |
+| `user_motions/v2/<이름>.json` | `user_motions/v2/<이름>.json`(git 제외, 맥마다) | 「작업 불러오기…」로 들인다. 모션 탭의 「내가 만든 모션」에 나온다 |
 | `sets/<id>.json` | `sets/<id>.json`(git이 추적함) | 필요한 세트만 복사한다 |
-| `settings/code_tests.json` · `settings/check_ignores.json` · `drafts/` · `history/` | 없음(맥마다) · `catalog/check_ignores.json` · 없음 · 없음 | 「작업 불러오기…」로 들인다 |
+| `settings/check_ignores.json` · `drafts/` · `history/` | `catalog/check_ignores.json` · 없음 · 없음 | 「작업 불러오기…」로 들인다 |
 | `memos/` | 없음(맥마다 `outfit_drafts/`에 있다) | 「메모 불러오기」로 들이거나 `메모.md`를 읽는다(8절 「메모」) |
 
 - zip의 아이템 설정은 `manifest.json`의 카탈로그 버전에서 저장한 것이다. 시험은 고정본(`tests/fixtures/catalog/`, 0.52.5)으로 돌아서, 버전이 다르면 옮긴 뒤 `pytest`와 `cargo test`가 통과하는지 본다.
@@ -280,10 +273,9 @@ Apple Silicon 맥에서 한다. 명령과 개발 실행(`npm start`)은 `app/REA
 | `tests/test_app_mode.py` · `tests/viewer_app_mode.js` | 앱 모드에서 빠지는 탭 · 단추와 404, 앱 모드가 아니면 그대로인 것 |
 | `tests/test_app_like_run.py` | 쓸 수 없는 소스 복사본과 `node`가 없는 `PATH`로 서버를 돌려, 남는 탭의 주요 흐름(카탈로그 불러오기 · 아이템 설정 저장 · 모션 만들기 · 세트 저장 · 내보내기 · 설정 저장)이 통하고 쓴 것이 데이터 · 내보내기 폴더에만 있는지, 서버를 다시 켜도 저장한 설정이 남는지 |
 | `tests/test_work_export.py` | 작업 zip의 파일 목록(모두 담김) · `manifest.json` · API 키가 없음 · 휴지통 모션과 링크 파일이 빠짐 · 내보내기 폴더에 쓸 수 없을 때의 문구 |
-| `tests/test_export_avatar.py` | 모션 탭에서 내보낸 Lottie의 표식에 든 아바타 조합과 조각 도장 |
 | `tests/test_work_import.py` | 작업 불러오기: 들어올 것을 먼저 보이고 아무것도 쓰지 않음 · 모두 들어오고 그 전에 지금 작업을 저장함(그 파일로 되돌아감) · 바뀐 내 모션과 시안은 휴지통 · 시안·작업 내역·숨긴 점검·릴리즈 표시의 왕복 · 이상한 SVG와 기록은 빠짐 · 다른 카탈로그 버전의 아이템 설정은 빠짐 · 깨진 zip은 통째로 거절 · zip 안의 이름이 경로가 되지 않음 · 「작업 ▾」 화면(`tests/viewer_work.js`) |
 | `tests/test_memos.py` · `tests/test_motion_check.py` | 메모가 작업 zip으로 오가고 「처리함」이 돌아오는지, 모션 점검이 망가진 모션을 찾는지, 스튜디오와 앱 모드에서 「모션 점검」·「메모」를 눌러 본 결과 |
-| `tests/test_local_settings.py` · `tests/test_motion_ai.py` | 「이 맥의 Claude Code」 찾기와 `claude` 하위 프로세스의 `PATH` |
+| `tests/test_local_settings.py` · `tests/test_ai_client.py` | 「이 맥의 Claude Code」 찾기와 `claude` 하위 프로세스의 `PATH` |
 | `app/test/lib.test.js` (`cd app && npm test`) | `lib.js`: 포트 · 서버 환경 · 주소 판정 · 프로세스 종료 · pid 파일(지우지 못해도 시작은 계속) |
 
 화면 확인(다른 맥이나 새 사용자 계정): `.dmg` 설치 → 처음 열기 → 카탈로그 불러오기 → 아바타 모션 생성 → 아이템 저장 → 작업 내보내기 → 창을 닫고 다시 열어 작업이 남았는지.

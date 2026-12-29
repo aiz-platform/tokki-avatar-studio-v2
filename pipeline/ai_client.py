@@ -34,7 +34,6 @@ USAGE_LOG = app_paths.data_path("build", "motion_ai_usage.jsonl")
 FALLBACK_BETA = "server-side-fallback-2026-07-01"  # a refused request goes on with another model on the server
 IMAGE_TYPES = ("image/png", "image/jpeg", "image/webp", "image/gif")
 IMAGE_MAX = 5 * 1024 * 1024  # a reference image's bytes
-IMAGES_MAX = 3               # the reference images of one request
 REQUEST_MAX = 4000           # a request's characters
 CLAUDE_TIMEOUT = 900         # seconds claude -p may take
 ITEM_PLAN_EFFORT = "low"    # an item's plan (the 악세사리 · 바디템 tabs) is short: the model need not think long over it
@@ -195,19 +194,6 @@ def image_block(image):
     if len(raw) > IMAGE_MAX:
         raise MotionAIError("레퍼런스 이미지는 5 MB까지 쓸 수 있습니다")
     return {"type": "image", "source": {"type": "base64", "media_type": media, "data": data}}
-
-
-def image_blocks(images):
-    """The reference images (a list of {"mediaType", "data"}; None or [] for none) as content blocks, in order;
-    MotionAIError (Korean) for no list, more than IMAGES_MAX or one image_block cannot send. The studio server checks
-    a request's images with it before queuing."""
-    if images is None:
-        return []
-    if not isinstance(images, list):
-        raise MotionAIError("레퍼런스 이미지를 읽지 못했습니다")
-    if len(images) > IMAGES_MAX:
-        raise MotionAIError(f"레퍼런스 이미지는 {IMAGES_MAX}장까지 쓸 수 있습니다")
-    return [image_block(image) for image in images]
 
 
 # ---- asking

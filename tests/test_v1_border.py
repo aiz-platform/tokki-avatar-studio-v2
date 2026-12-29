@@ -5,24 +5,16 @@ from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-V1 = {*(f"pipeline/{n}.py" for n in (
-    "motion_ai", "motion_brief", "motion_data", "motion_edit", "motion_graphics", "motion_parts", "motion_plan", "motion_style",
-    "user_motions",                                       # the v1 motion maker and what it made
-    "motion_types", "lottie_release",                     # the v1 body's kinds of motion, its release
-    "build", "compose_svg", "register")),
-    *(f"tools/{n}.py" for n in (
-        "motion_graphics_reference", "user_motion_fixtures"))}
-# where both meet until then: the server and the package of both
-MEET = {"tools/studio_server.py", "tools/engine_package.py"}
+V1 = {f"pipeline/{n}.py" for n in ("motion_types",  # the v1 body's kinds of motion
+                                   "build", "compose_svg", "register")}
+# where both meet until then: the server
+MEET = {"tools/studio_server.py"}
 # what the code that stays still takes from v1's, by name: only to shrink
 TIES = {
-    ("pipeline/catalog_rig.py", "user_motions"): "code_tests is_user_name labels load_all release_marks",
-    ("pipeline/catalog_rig.py", "motion_graphics"): "with_graphics",
     ("pipeline/catalog_rig.py", "motion_types"): "LEGFIX SUIT SUIT_SLOT suits turns_legs type_of_selection variant variants_of",
     ("pipeline/acting.py", "motion_types"): "stripped variant",
     ("pipeline/engine_bundle.py", "motion_types"): "DEFAULT LEGFIX SPITEM_SLOT SUIT SUIT_SLOT TYPES leg_fixed load stripped suits type_of_selection variant",
     ("pipeline/rig_package.py", "motion_types"): "SPITEM_SLOT type_of_selection",
-    ("pipeline/engine_bundle.py", "user_motions"): "code_tests released",
 }
 
 

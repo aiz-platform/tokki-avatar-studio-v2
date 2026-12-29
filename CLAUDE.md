@@ -181,82 +181,20 @@ M/L/C/Z 경로)로만 받고 `part_check.clean_report`를 거친다. 화면은 A
 
 ## 모션 만들기
 
-스튜디오 모션 탭의 '+' 카드로 디자이너가 말로 부탁해 모션을 만든다(`pipeline/motion_edit.py`, `motion_graphics.py`, `motion_style.py`,
-`motion_plan.py`, `motion_brief.py`, `motion_parts.py`, `user_motions.py`, `motion_ai.py`, `ai_client.py`(Claude를 부르는 공통 부분, v2도 쓴다), `local_settings.py`, `tools/motion_layers.py`,
-`catalog/studio/create.js`·`plan.js`·`brief.js`·`settings.js`·`history.js`). 고치기 전에 `docs/motion-creator.md`를 읽는다.
-자주 틀린 규칙:
+모션 탭의 「+ 새 모션 만들기」와 「편집」으로 디자이너가 말로 부탁해 모션을 만든다(`pipeline/motion_v2.py`, 화면은 `tools/pose_rig_lab/page.html`, AI 호출은 `pipeline/ai_client.py` · `local_settings.py`).
+고치기 전에 `docs/parts-v2.md`의 「말로 모션 만들기」와 `docs/ai-connection.md`를 읽는다. 자주 틀린 규칙:
 
-- 디자이너가 만든 모션은 `motions.ALL`이 아니라 `user_motions/`(git에서 빠짐, 각자 맥에만)에 있다. 시험·전체 점검·`run.sh`에는
-  들어가지 않는다. `catalog_rig.all_motions()`만 스튜디오 모션 탭과 리깅 작업에 더해 준다. 시험이나 도구가 이 폴더를 보게 만들지 않는다
-  (`AVATAR_USER_MOTIONS_DIR`을 빈 폴더로). 엔진 묶음(「출시」 메뉴의 엔진 빌드, `engine_bundle.py --all`)에는 모션 탭 「릴리즈 표시」에서 릴리즈로 표시한 것 중
-  새 그림이 없는 것만 들어간다(파일의 `"release": true`, `user_motions.released`). 새로 만들거나 고친 모션은 테스트가 된다. 코드 모션은 처음에 모두 릴리즈이고,
-  테스트로 바꾼 것만 `user_motions/.marks/code.json`에 남아 묶음에서 빠진다. 엔진 기준 파일은 `tests/fixtures/user_motions/`
-  (`tools/user_motion_fixtures.py`로 만듦)만 읽는다.
-- 모션 탭은 카드를 누르면(만들지 않은 것도) 아래 바에 편집·삭제·생성이 뜬다. 디자이너 모션의 삭제는 `user_motions/.trash/`로 옮길 뿐이고 「휴지통」에서 복구·영구 삭제한다. 코드 모션은 지울 수 없다(단추가 막히고 서버는 400).
-- AI는 모션 데이터(편집 층)만 만든다. 코드를 실행하지 않고, 받은 것은 `clean_edit`을 거쳐야 `build`에 넣는다. 새 그림은 편집 층의 `graphics`(도형·키 숫자 데이터)로만
-  받고 `motion_graphics.clean_graphics`가 팔레트 색, 면 또는 선 하나, 상한, 캔버스 안, 양 끝에서 숨김으로 맞춘다.
-- AI가 쓴 글은 SVG·HTML에 그대로 들어가지 않는다. 도형을 숫자와 팔레트 색으로 읽고 `motion_graphics`가 SVG를 다시 쓴다(`piece_markup`은 팔레트 밖 색을 거절).
-  화면은 서버가 다시 쓴 SVG를 `<img>` 데이터 주소로만 보인다.
-- 밖에서 온 Lottie(표식 없는 참고용)는 `drawScenesInFrame` + `lottieForScenes`로만 그린다(`catalog/studio/lottie_scenes.js`, v1 · v2 만들기 화면이 함께 씀. 샌드박스 프레임, 네트워크 없음, 표현식 끔).
-  `playCreateLottie`나 페이지의 lottie-web에 그대로 주지 않는다.
-- `motion_graphics.with_graphics`는 리그 사본에만 그림을 더한다(`live_compose`가 리그를 호출 사이에 들고 있다). 그림 없는 모션은 같은 리그를 받아
-  조각·`motion_hash`·JSON이 예전과 바이트까지 같아야 한다.
-- 그림의 움직임 거리는 대표 얼굴 r의 px로 정한다(트랙은 모든 아바타가 같이 쓴다). 모양과 쉬는 자리는 얼굴마다 그 얼굴의 r이다. 그래서 r이 큰 인상 4는
-  그림이 더 크고 덜 움직인다: 알려진 한계다.
-- 기호의 모양·색·자리나 리깅의 기준점(`geometry["marks"]`)을 바꾸면 `.venv/bin/python tools/motion_graphics_reference.py`로
-  `catalog/motion_graphics_reference.json`을 다시 쓴다(안 하면 `tests/test_motion_graphics.py`가 실패). AI의 팔레트는 `generated.py`의 색 상수에서 읽으므로 색을 바꾸면 팔레트도 바뀐다.
-- 코드 모션을 고치거나 더하거나 감정 모션 가이드의 모션 표를 고치면 `.venv/bin/python tools/motion_layers.py`로 `catalog/motion_layers.json`(연출안이 빌려 올
-  코드 모션마다의 이름표·길이·설명, v2 만들기도 읽는다)을 다시 쓴다(안 하면 `tests/test_motion_layers.py`가 실패). 빌려 올 수 있는 것은 코드 모션(`motions.ALL`)뿐이다.
-- 「기호」 칸에서 가져온 기존 기호(`mark`, `motion_brief.IMPORTABLE`)는 `imported_graphic`으로 새 그림이 되고, 베이스의 같은 기호는 `drop`에 들어가 빠져 두 번 보이지 않는다
-  (`studio_server.drop_base_mark` · `without_played_mark`). 화면이 보낸 `mark`가 목록에 없으면 400이다. 만든 모션에는 기호 칸에서 고른 기호만 나온다:
-  목록의 다른 기호는 베이스 것도 AI가 재생한 것도 뺀다(`unpicked_marks` · `drop_unpicked_marks` · `without_unpicked_clips`, 베이스 프리뷰도). 목록에 없는 기호(관자놀이 땀 등)는 둔다.
-  연출안의 기호 항목은 베이스의 기호를 빼거나 「기호 칸에서 고르기」로 기호 칸을 바꾸자고 제안할 뿐이다. 베이스의 기호 항목(부위가 모두 기호 칸의 기호:
-  `item_marks`)도 기호 칸이 정한다: 그 기호가 기호 칸에 없으면 카드에 「기호 칸에서 고르지 않아 빠집니다」로 빠져 보이고 만들기도 뺀다(`held_to_mark`).
-  그 항목의 ✕는 기호 칸을 비우고 되돌리기는 다시 고른다. 그래서 디자이너가 뺀 기호를 가져온 기호로 되살리지 않는다.
-- 「이어서 고치기」의 이전 시안은 서버에 저장된 시안의 정리된 편집 층뿐이다. 요청 본문이 준 편집 층은 읽지 않는다.
-- 「작업 내역 ▾」(`history.js`, 2026-12-28에 작업 기록 탭을 대신함)은 저장하지 않은 작업만 보인다. 모션 탭은 서버가 남긴 시안(`build/motion_drafts`)을 `from`으로 이은
-  작업(`studio_server.works_of`)이고 누르면 만들기 화면의 이력에 연다. 아이템 탭은 아이템 하나가 작업 하나(`build/item_drafts`)이고 누르면 아이템 편집 화면을 연다.
-  붉은 휴지통은 묻고 나서 저장한 것 뒤의 시안 파일을 지운다(`POST /api/motion-drafts/delete` · `/api/item-drafts/delete`). 파츠 v2의 작업 내역은 브라우저에 따로 있다.
-  시안 하나의 결과는 만들기 · 되돌리기 · 다시 열기 모두 `studio_server.draft_result` 한 곳에서 만든다. 결과에 칸을 더하면 여기서 더한다.
-- 가져온 Lottie가 베이스가 되면 그 이름은 `import:<id>`다(`build/motion_imports/`, 최근 20개). 베이스를 이름으로 찾는 곳은 모두 `studio_server.base_motion` 한 곳을 거치고 `all_motions()`로 직접 찾지 않는다.
-- AI의 답은 이미 돈이 들었다. 맞출 수 있는 것(범위·길이·겹침·관절)은 자르거나 빼고 「고친 곳」에 적는다. 거절은 모르는 이름과 형식이 틀린 값에만.
-  관절 범위는 `clean_edit`이 베이스·몸짓과 더한 값으로 맞춘다. `build`의 `conform`이 조용히 자르게 두지 않는다. 처음부터 만드는 길이는 120프레임까지.
-- 얼굴은 처음과 끝에 기존 모션의 가장 짧은 들어감·돌아옴(4·6프레임)만큼 쉬는 얼굴로 둔다(`motion_edit._rest_ends`). `face_span`이 0프레임이나
-  마지막 프레임에 닿으면 안경 같은 눈 가림 아이템이 모션 내내 흐려져 양 끝에서 튄다.
-- 모션 만들기의 엔드포인트는 다른 사이트의 요청을 받지 않는다(이 서버가 아닌 `Origin`은 403, JSON이 아닌 POST는 415, `MOTION_POSTS`).
-  `claude -p`는 사용자의 MCP·훅·CLAUDE.md·스킬·설정 파일을 올리지 않는 옵션(`ai_client.CLAUDE_ISOLATION`)으로 부른다. Claude Code가 바뀌면 `claude --help`로 다시 본다.
-- API 키는 `.env.local`의 `ANTHROPIC_API_KEY`에만 둔다. 응답·로그·오류 문구·타이밍 기록·사용 기록·커밋에 넣지 않는다. 설정 값에 줄바꿈이나
-  줄 구분 문자가 있으면 거절한다.
-- 만들기와 연출안 받기(「다시 다듬기」도)는 같은 전용 작업 큐에서 한 번에 하나만 돈다(어느 쪽이든 돌고 있으면 409, `CREATE_ACTIONS`). 일반 작업 큐에 올리지 않는다:
-  `claude -p`가 몇 분 걸리는 동안 생성·점검·미리보기가 기다린다.
-- 스타일 검사의 범위는 기존 모션(`motions.ALL`)에서 읽는다. 손으로 정한 숫자를 더하기 전에 기존 모션이 모두 통과하는지 본다. 경고는 보이기만 하고 고치지 않는다.
-- 재료(채널·기호·효과·몸짓)는 리깅 탭 쪽(`face_channels.py`, `rig_pose.py`)에서 늘린다. `motion_edit.build`는 기호·효과·몸짓·팔 앞 사본의 재생을
-  `rig_pose`와 따로 구현하고 있어서, `rig_pose`의 재생 규칙을 고치면 `build`의 같은 부분도 고친다.
-- 부위 판정은 `motion_parts.part_of_track` 한 곳이다. 새 기호·효과·몸짓·뼈를 더하면 그 트랙이 올바른 부위로 가는지 `tests/test_motion_parts.py`가 본다.
-- 연출안(`motion_plan.clean_plan`)은 항목(흐름·얼굴·고개와 시선·몸과 팔·새 그림·기호)마다 쉬운 문장, 빌려 온 코드 모션, 선택지를 가진다. 흐름 항목은 하나이고 선택지·✕가 없으며
-  다른 흐름은 `flows`에만 있다. 베이스의 층도 항목(`base: true`)이고 ✕는 그 층을 `drop`으로 뺀다. 무엇이 베이스의 층인지와 ✕로 무엇을 빼는지는
-  같은 판정(`base_parts`: 베이스가 실제로 움직이는 부위)으로 정한다(`plan_drop`). 카드는 `plan.js`, AI의 글은 `esc`로만.
-- 연출안의 새 그림이 베이스의 그림과 이름이 같으면 베이스의 그 그림을 `drop`에 넣고 연출안의 그림으로 다시 그린다(`drop_redrawn`). 이름을 바꿔 둘 다 두지 않는다.
-- 시간은 흐름의 구간 한 곳에서 정한다. 새 그림의 보이는 때는 그 그림의 첫 구간 시작부터 끝 구간 끝까지다(`graphic_span`). 문장과 시간만 바뀌는 선택은 화면에서 바로 반영하고(AI 없음),
-  새 그림이 더해지는 방법은 「다시 다듬기 필요」로 「다시 다듬기」를 거친다. 다른 흐름을 고르면 흐름 항목의 문장도 그 흐름의 설명으로 바뀐다.
-- 연출안에 맞추는 것은 서버가 한다. 길이·기준점·크기·자리·영역·그림의 보이는 때는 `plan_frame`(연출안에서 뽑은 길이와 그림 자리)을
-  `motion_brief.prepare`(AI 답을 정리하기 전)와 `motion_brief.apply_brief`(정리한 뒤)에 주어 맞추고, 뺀 베이스의 층은 `plan_drop`, 고른 모양은 `lock_shapes`로 맞춘다.
-  고른 모양 후보는 고정이다: 만드는 AI는 키만 더하고 서버가 조각·pivot·도형을 덮어쓴다. 움직임·개수는 경고만(`motion_brief.graphic_warnings`).
-- 그대로 만들 수 없는 요청은 연출안의 `asks`(AI가 판단)로 보이고 대신할 방법을 하나 골라야 만든다(마지막은 늘 「빼고 만들기」). 서버는 AI를 부르기 전에 400으로 거절한다:
-  `plan_block`의 문장(만들 항목 없음 → 방법 안 고름 → 새 그림이 더해지는 방법을 고름, 화면의 `planBlock`과 같은 순서·문구), 옛 지시서(`brief`)가 든 본문(`OLD_PLAN`). 옛 지시서는 변환하지 않는다.
-  「만들 항목」은 연출안 자신의 항목(제안만 하고 기호 칸에서 고르지 않은 기호는 빼고), ✕로 뺀 베이스의 층(베이스에서 층만 빼는 것도 만들기다), 남은 새 그림, 기호 칸의 기호다.
-- 옛 지시서(`brief`)로 만든 시안도 읽고 미리 보고 이어서 고칠 수 있다. 이어서 고치면 요청 글만 채우고 카드는 열지 않는다(연출안을 새로 받는다).
-- 「다시 다듬기」는 요청 글과 모든 코멘트, 지금 카드를 보낸다. 같은 요청 글이면 코멘트 없는 항목은 서버가 디자이너가 둔 그대로 되돌리고(`keep_uncommented`), 코멘트로 고쳐 쓰인 항목은
-  `revised`(「코멘트 반영」)다. 새 그림이 더해지는 방법을 골랐으면 AI가 그 그림을 그리고 그 요청을 뺀다. 그리지 않았으면 방법을 다시 고르게 둔다(고른 그대로 막히지 않는다).
-  요청 글이 바뀌었으면(`planRequest`와 다르면) 예전 요청 글도 함께 보내 새 요청에 맞게 다시 쓰게 하고(`REQUEST_CHANGED_TEXT`) 통째로 받는다. 코멘트는 「이대로 만들기」에서 모양과 구간 시간을 바꾸지 않는다.
-- 범위 밖 변경은 되돌리지 않고 보인다. 되돌리기는 AI 없이 편집 층에서(`motion_parts.revert_part`).
-- 고칠 범위는 드롭다운 체크 목록이다(`create.js`의 `createScopeParts`). 처음에 모두 골라져 있고, 모두 고르면 모션 전체(범위를 보내지 않는다), 하나도 없고
-  「사용자 설정」 박스도 없으면 두 만들기를 막는다(`createScopeEmpty`). 베이스·기호는 목록을 바꾸지 않는다. 고른 부위는 프리뷰에 쉬는 자세의 조각 박스로 보이고
-  (`studio_server.part_boxes`, 기호는 기호 자리의 정사각형, 모두 골랐으면 전체를 감싼 박스 하나: `brief.js`의 `scopeBoxesSvg`), 「박스 표시」로 그 박스와
-  「사용자 설정」 박스를 함께 숨긴다.
-- 「사용자 설정」 박스는 고칠 부위(일부만 골랐을 때, 부위의 조각 하나라도 박스가 절반 이상 덮는 부위: 한쪽 눈·한쪽 볼만 덮어도 들어간다)와 새 그림의 자리를
-  함께 정한다(`motion_brief.seat_in_area`·`area_brief`). AI의 연출안과 연출안 없는 만들기에서 이번에 새로 생긴 그림만 박스에 앉히고,
-  디자이너가 고친 것이나 연출안이 있는 만들기의 AI 요청에는 박스를 더하지 않는다. 연출안 없는 만들기는 박스보다 큰 그림만 줄이고 키우지 않는다.
+- 디자이너가 만든 모션은 `user_motions/v2/`(git에서 빠짐, 각자 맥에만)에 있다. 시험이나 도구가 이 폴더를 보게 만들지 않는다(`AVATAR_USER_MOTIONS_DIR`을 빈 폴더로).
+  「릴리즈에 넣기」를 누른 것만 엔진 패키지의 `v2/kit.json`에 들어간다. 지우면 `user_motions/v2/.trash/`로 옮길 뿐이다.
+- AI는 모션 데이터(채널의 키 · 얼굴 이름)만 만든다. 코드를 실행하지 않고, 받은 것은 `motion_v2.clean_motion`을 거친다. AI의 답은 이미 돈이 들었다: 맞출 수 있는 것은 맞추고 「맞춘 것」에 적으며, 거절은 모르는 이름과 형식이 틀린 값에만 한다.
+- AI가 쓴 글은 화면에 `esc`로만 넣는다.
+- 밖에서 온 Lottie(참고 첨부)는 `drawScenesInFrame` + `lottieForScenes`로만 그린다(`catalog/studio/lottie_scenes.js`: 샌드박스 프레임, 네트워크 없음, 표현식 끔). 페이지의 lottie-web에 그대로 주지 않는다.
+- AI를 부르는 작업(`CREATE_ACTIONS`)은 전용 작업 큐에서 한 번에 하나만 돈다(돌고 있으면 409). 일반 작업 큐에 올리지 않는다: `claude -p`가 몇 분 걸리는 동안 생성 · 점검 · 미리보기가 기다린다.
+- AI를 부르거나 파일을 지우는 엔드포인트는 다른 사이트의 요청을 받지 않는다(이 서버가 아닌 `Origin`은 403, JSON이 아닌 POST는 415).
+  `claude -p`는 사용자의 MCP · 훅 · CLAUDE.md · 스킬 · 설정 파일을 올리지 않는 옵션(`ai_client.CLAUDE_ISOLATION`)으로 부른다. Claude Code가 바뀌면 `claude --help`로 다시 본다.
+- API 키는 `.env.local`의 `ANTHROPIC_API_KEY`에만 둔다. 응답 · 로그 · 오류 문구 · 타이밍 기록 · 사용 기록 · 커밋에 넣지 않는다. 설정 값에 줄바꿈이나 줄 구분 문자가 있으면 거절한다.
+- 코드 모션(`motions.ALL`)을 고치거나 더하거나 감정 모션 가이드의 모션 표를 고치면 `.venv/bin/python tools/motion_layers.py`로 `catalog/motion_layers.json`(AI가 얼굴을 고를 때 읽는 이름표 · 길이 · 설명)을 다시 쓴다
+  (안 하면 `tests/test_motion_layers.py`가 실패).
 
 ## 얼굴 연기(액팅)
 
@@ -277,7 +215,7 @@ Rust 엔진은 파이썬의 얼굴 규칙과 연기 재생, 대사에서 연기 
 `engine/README.md`를 읽는다. 자주 틀릴 규칙:
 
 - `pipeline/face_channels.py`, `acting.py`, `chat_classify.py`, `expressions.py`, 몸짓·기호·효과 모션과 정해진 모션 클립(`motions.py`, 묶음의 `motions/`),
-  `motion_types.py`, `joint_rules.py`(범위는 `catalog/joint_rules.json`), 얼굴 아이템 흐림(`fragments.py`의 `EYE_COVER_FADE`·`FACE_ITEM_FADE`, `catalog/fixes.json`의 `coversEyes`), 아이템 보조 모션(`accessories.py`, git의 `catalog/accessory_parts.json`: 기준 파일은 이 파일로 만든다), 헤어 휨(`hair_motion.py`, git의 `catalog/hair_motion.json`), 시험용 디자이너 모션(`tests/fixtures/user_motions/`), `catalog/recipes.json`, `catalog/chat_samples.json`을 고치면
+  `motion_types.py`, `joint_rules.py`(범위는 `catalog/joint_rules.json`), 얼굴 아이템 흐림(`fragments.py`의 `EYE_COVER_FADE`·`FACE_ITEM_FADE`, `catalog/fixes.json`의 `coversEyes`), 아이템 보조 모션(`accessories.py`, git의 `catalog/accessory_parts.json`: 기준 파일은 이 파일로 만든다), 헤어 휨(`hair_motion.py`, git의 `catalog/hair_motion.json`), `catalog/recipes.json`, `catalog/chat_samples.json`을 고치면
   `engine/scripts/fixtures.sh` → `cd engine && cargo test`를 돌린다. `pytest`만으로는 엔진과 어긋난 것이 드러나지 않는다.
   기준 파일을 다시 만들지 않고 `cargo test`만 돌리면 「기준이 소스보다 낡았다」는 시험이 바뀐 파일을 알려 주며 실패한다.
 - 값만 바꾼 것(표정 세기, 클립, 상수, 단어 목록, 레시피)은 다시 내보내면 끝난다. 로직을 바꾼 것은 시험이 알려 주는

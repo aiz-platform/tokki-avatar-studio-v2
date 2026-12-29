@@ -35,7 +35,7 @@ API (JSON)
   version it runs on: a switch from the terminal (catalog_store.py use, fetch_catalog.sh) waits for a restart; the
   switch above takes the pin off before it runs itself again. An AVATAR_CATALOG_DIR given from outside is used as it is.
   GET  /api/manifest          the rigged store (format 4): motions (hash, face span), items
-                              (+ "ready": the motions each item has up to date) (+ "motionsNow")
+                              (+ "ready": the motions each item has up to date)
                               (+ "catalog": the version in use and what it changed, from its meta.json's "diff":
                               {"name" (None: none), "from" (the version it was loaded after, None: no diff),
                               "added": ["slot/id", ...], "changed" (drawn differently), "realign": {"slot/id": why}}:
@@ -3858,7 +3858,6 @@ class Handler(SimpleHTTPRequestHandler):
             manifest.update(get_store_info())  # the motions as they are now (a fresh subprocess):
             for key, entry in manifest["items"].items():  # stale fragments show, even after edits
                 entry["ready"] = catalog_rig.ready_motions(manifest, key)
-            manifest["motionsNow"] = list(manifest["motions"])
             manifest["sharedRigs"] = catalog_rig.shared_rigs(Catalog())  # a face's colorings share one rig
             manifest["catalog"] = catalog_diff_info()  # (what the version in use changed; read each time: a save marks)
             return self.send_json(manifest)

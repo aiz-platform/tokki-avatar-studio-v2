@@ -1150,3 +1150,24 @@ def test_the_cli_refuses_a_wrong_file(loading, tmp_path_factory, capsys):
     assert catalog_store.main(["load", str(path)]) == 1
     assert catalog_store.main(["load", str(path.parent / "missing.json")]) == 1
     assert left_in(loading) == []
+
+
+# the sha256 of the viewer-data.js that tools/build_catalog_viewer.py wrote from tests/fixtures/catalog (the corrections of
+# catalog/fixes.json applied), recorded before viewer_data_text was taken out of build()
+VIEWER_DATA_SHA256 = "8671602ba42781883fe7937eebca567e3b1ac5b6534d7ea6ecbeaff0458e4e4f"
+
+
+def test_build_catalog_viewer_still_writes_the_same_bytes(tmp_path):
+    import build_catalog_viewer
+    root = Path(__file__).resolve().parent.parent
+    fixture = root / "tests" / "fixtures" / "catalog"
+    base = tmp_path / "catalog"
+    shutil.copytree(fixture, base, ignore=shutil.ignore_patterns("viewer-data.js"))  # (a copy: never into the fixture)
+    fixes = root / "catalog" / "fixes.json"
+    result = build_catalog_viewer.build(base, fixes, None)
+    written = (base / "viewer-data.js").read_bytes()
+    assert hashlib.sha256(written).hexdigest() == VIEWER_DATA_SHA256
+    assert result["version"] == "0.52.5" and result["files"] and result["dropped"] == []
+    text = build_catalog_viewer.viewer_data_text(base, fixes)  # (the text build() writes)
+    assert text.encode("utf-8") == written
+    assert (fixture / "viewer-data.js").read_bytes() == written  # (the fixture's own is the same file)

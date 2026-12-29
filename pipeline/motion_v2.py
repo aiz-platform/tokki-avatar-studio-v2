@@ -7,8 +7,8 @@ ends; what it changed is said to the designer. The page (tools/pose_rig_lab/page
 into its own tracks: which way each side turns, how low the body sits for the feet to stay on the floor, when an arm is
 drawn over the body.
 
-Kept as user_motions/v2/<name>.json, apart from v1's (user_motions.py reads the top folder alone): neither the tests,
-v1's release nor the test bundle reads them; the engine package takes the ones marked 릴리즈 (released). The studio server asks it as a job of the AI's queue (studio_server.run_motion_v2).
+Kept as user_motions/v2/<name>.json: neither the tests nor the
+test bundle reads them; the engine package takes the ones marked 릴리즈 (released). The studio server asks it as a job of the AI's queue (studio_server.run_motion_v2).
 """
 import json
 import os
@@ -28,7 +28,6 @@ FPS = 30
 FRAMES = (20, 240)
 KEYS_MAX = 80            # of a channel
 LABEL_MAX = 40
-# (user_motions/v2/ in the folder the v1 motions are in, whatever becomes of those: the designers' v2 motions are there)
 USER_MOTIONS_DIR = Path(os.environ.get("AVATAR_USER_MOTIONS_DIR") or app_paths.data_path("user_motions"))
 REQUEST_MAX = ai_client.REQUEST_MAX
 TEXT_MAX = 300

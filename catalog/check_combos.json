@@ -1,5 +1,5 @@
 {
- "about": "대표 조합: 점검 탭(tools/check_all.py)이 모든 모션과 샘플 대본을 돌려 보는 아바타. 인상 1~4가 두 번씩, 전에 문제가 났던 옷·손 아이템·모자·스페셜이 한 번씩 들어가게 골랐다. quick: 빠른 점검에서도 보는 조합.",
+ "about": "대표 조합: 시험과 엔진 기준 파일이 모션과 샘플 대본을 돌려 보는 아바타. 인상 1~4가 두 번씩, 전에 문제가 났던 옷·손 아이템·모자·스페셜이 한 번씩 들어가게 골랐다. quick: 빠른 점검에서도 보는 조합.",
  "combos": [
   {"id": "basic", "name": "인상1 · 반팔", "quick": true,
    "selection": {"faceexpression": "faceexpression001-01", "hair": "hair001", "top": "top003", "bottom": "bottom001"}},

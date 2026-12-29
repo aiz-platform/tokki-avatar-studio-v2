@@ -1,5 +1,5 @@
 """The 악세사리 · 바디템 tabs' plan (연출안) of an item's secondary motion: what the designer reads, picks, removes and
-comments on before the item's motion is saved, in plain Korean sentences, as the motion maker's plan (motion_plan) is.
+comments on before the item's motion is saved, in plain Korean sentences.
 
 A plan is {"read", "items", "asks"}:
   read   how the AI read the request, a sentence or two

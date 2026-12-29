@@ -1,10 +1,9 @@
-"""Write what each code motion is and does (모션 만들기: the AI picks the face a v2 motion wears by it, and in v1's the
-motion a layer is borrowed from).
+"""Write what each code motion is and does (모션 만들기: the AI picks the face a motion wears by it).
 
 usage: .venv/bin/python tools/motion_layers.py           -> catalog/motion_layers.json
        .venv/bin/python tools/motion_layers.py --check   exit 1 when the file is not what is written now
 
-For every motion of motions.ALL (never a designer's, from user_motions/): its label, its length in frames, `about` (its row
+For every motion of motions.ALL: its label, its length in frames, `about` (its row
 of the motion table of docs/emotion-motion-guide.md, "지금 있는 모션"; a motion missing from that table gets its label,
 and the tool says which). Run it again when a motion or the guide's table changes
 (tests/test_motion_layers.py fails until then).
@@ -18,11 +17,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "pipeline"))
-
-if __name__ == "__main__":
-    # (before the pipeline is imported: it reads the folder then) never the motions designers made on this Mac
-    _NO_USER_MOTIONS = tempfile.TemporaryDirectory(prefix="avatar_user_motions_")
-    os.environ["AVATAR_USER_MOTIONS_DIR"] = _NO_USER_MOTIONS.name
 
 import catalog_rig  # noqa: E402
 import motions  # noqa: E402

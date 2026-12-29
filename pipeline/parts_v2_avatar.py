@@ -94,7 +94,6 @@ def item_layers(catalog, slot, item, shown, motion, head_box, rigs, colors):
     owned = {n: v for n, v in owned.items() if "~arm" not in n and (v[0] in shown or v[0] == "effect")}
     if slot == "base":
         owned = {n: v for n, v in owned.items() if v[0] == "face"}
-    rig, owned = catalog_rig.drawn_rig(slot, rig, owned, motion)
     motion, blink = with_own_moves(motion, item)
     if slot == hair_motion.HAIR_SLOT:
         rig, motion = hair_motion.with_hair(rig, owned, motion, hair_motion.settings_for(item))
