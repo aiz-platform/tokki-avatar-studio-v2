@@ -8,14 +8,12 @@ ROOT = Path(__file__).resolve().parent.parent
 V1 = {*(f"pipeline/{n}.py" for n in (
     "motion_ai", "motion_brief", "motion_data", "motion_edit", "motion_graphics", "motion_parts", "motion_plan", "motion_style",
     "user_motions",                                       # the v1 motion maker and what it made
-    "motion_types", "lottie_release", "checks",           # the v1 body's kinds of motion, its release, its checks
+    "motion_types", "lottie_release",                     # the v1 body's kinds of motion, its release
     "build", "compose_svg", "register")),
     *(f"tools/{n}.py" for n in (
-        "motion_graphics_reference", "user_motion_fixtures",
-        "outfit_check", "outfit_frames", "outfit_regions", "arm_front_check",
-        "joint_split/export", "joint_split/server"))}
-# where both meet until then: the server, the checks and the package of both
-MEET = {"tools/studio_server.py", "tools/check_all.py", "tools/engine_package.py"}
+        "motion_graphics_reference", "user_motion_fixtures"))}
+# where both meet until then: the server and the package of both
+MEET = {"tools/studio_server.py", "tools/engine_package.py"}
 # what the code that stays still takes from v1's, by name: only to shrink
 TIES = {
     ("pipeline/catalog_rig.py", "user_motions"): "code_tests is_user_name labels load_all release_marks",
@@ -47,8 +45,8 @@ def uses(source, modules):
 
 def test_nothing_that_stays_leans_on_v1_more_than_listed():
     assert not [f for f in V1 | MEET if not (ROOT / f).exists()], "V1 or MEET names a file that is gone"
-    # (build, export and server name other modules too, and nothing that stays imports v1's)
-    modules = {Path(f).stem for f in V1} - {"build", "export", "server"}
+    # (build names another module too, and nothing that stays imports v1's)
+    modules = {Path(f).stem for f in V1} - {"build"}
     found = {}
     for folder in ("pipeline", "tools", "tools/pose_rig_lab", "engine/fixtures"):
         for path in sorted((ROOT / folder).glob("*.py")):

@@ -477,7 +477,6 @@ def test_legacy_work_moves_once(legacy):
     assert (version / "rigged" / "x").read_text() == "rigged"
     assert (version / "check_runs" / "r").read_text() == "run"
     assert (version / "check_kept" / "k").is_dir()
-    assert not (version / "check_cache").exists() and not (version / "check_store").exists()  # (none to move)
     assert not (root / "catalog" / "rigged").exists() and not (root / "build" / "check_runs").exists()
     assert not (root / "check_kept").exists()
     assert (version / "catalog.json").read_text() == json.dumps(master)

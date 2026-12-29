@@ -1,6 +1,6 @@
 'use strict';
 // The app as what draws the 리깅 테스트 page for a check: `<app> --page-script outline_poses.js <its arguments>` runs that
-// script of tools/pose_rig_lab (and tools/render_server.js, the 점검 tab's frames of v1 motions) as `node` does in a checkout, its Chrome being this app's own Chromium in a hidden window
+// script of tools/pose_rig_lab as `node` does in a checkout, its Chrome being this app's own Chromium in a hidden window
 // (the little of puppeteer-core those scripts use). The studio server asks for it (AVATAR_PAGE_RUNNER, app_paths.page_script):
 // a Mac with the app needs neither Node nor Chrome, and the drawings are read by the same code. No window, no
 // studio server, and nothing kept: only these scripts, by name.
@@ -11,7 +11,7 @@ const os = require('os');
 const path = require('path');
 
 const FLAG = '--page-script';
-const SCRIPTS = ['outline_poses.js', 'combo_poses.js', 'motion_check_run.js', 'item_frames.js', '../render_server.js'];
+const SCRIPTS = ['outline_poses.js', 'combo_poses.js', 'motion_check_run.js', 'item_frames.js'];
 
 /** [the script's name, its arguments] when the app was started to run one, else null. */
 function asked(argv) {
@@ -26,25 +26,7 @@ function browser(end) {
         show: false,
         webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false, partition: 'page-script' },
       });
-      // (what render_server.js draws with: by the DevTools protocol, as puppeteer-core does; a window's own capture is at the screen's scale)
-      let size = null;
-      const cdp = (method, params) => {
-        if (!win.webContents.debugger.isAttached()) win.webContents.debugger.attach('1.3');
-        return win.webContents.debugger.sendCommand(method, params);
-      };
       return {
-        setContent: (html) => win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`),
-        addScriptTag: ({ path: file }) => win.webContents.executeJavaScript(`${fs.readFileSync(file, 'utf8')};0`),
-        async setViewport({ width, height, deviceScaleFactor }) {
-          const now = `${width} ${height} ${deviceScaleFactor}`;
-          if (now !== size) await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor, mobile: false });
-          size = now;
-        },
-        async screenshot({ path: file, clip }) {
-          await cdp('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } });
-          const { data } = await cdp('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true, captureBeyondViewport: false, clip: { ...clip, scale: 1 } });
-          fs.writeFileSync(file, Buffer.from(data, 'base64'));
-        },
         on(what, tell) {  // ('pageerror')
           win.webContents.on('console-message', (e) => { if (e.level === 'error' && /^Uncaught/.test(e.message)) tell(new Error(e.message)); });
         },

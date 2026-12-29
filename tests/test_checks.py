@@ -1,10 +1,7 @@
 """pipeline/checks.py: what the studio's 점검 finds, and the studio's buttons for it."""
 
 import numpy as np
-import pytest
 
-import acting
-import catalog_rig
 import checks
 
 H, W = 60, 60
@@ -50,67 +47,4 @@ def test_a_change_done_at_once_is_a_jump():
     assert [(i["kind"], i["frame"]) for i in checks.frame_issues(snap, 30)] == [("jump", 8)]
 
 
-def test_the_first_and_last_frames_are_the_rest():
-    rest = frames(1, lambda f, im: block(im, 20, 20))[0]
-    moved = frames(1, lambda f, im: block(im, 30, 30))[0]
-    assert checks.rest_issues(rest, rest, rest, 60) == []
-    assert [(i["kind"], i["frame"]) for i in checks.rest_issues(rest, moved, rest, 60)] == [("rest", 60)]
-
-
-def test_a_trembling_mouth_is_found_and_a_spoken_line_is_not():
-    perf = acting.perform({"lines": [{"speaker": "bot", "text": "안녕 반가워 오늘 날씨 정말 좋다 그치"}]})
-    assert checks.mouth_issues(perf, acting.FPS) == []
-    import face_channels as fc
-    pose = perf.pose
-
-    def trembling(t):  # the mouth wobbling by 0.1 every frame
-        p = dict(pose(t))
-        p["mouth_open"] = 0.3 + (0.1 if int(t * acting.FPS) % 2 else 0)
-        return p
-    perf.pose = trembling
-    assert fc.controls(trembling(0.5)).morphs.get("mouth")  # (the channel moves the mouth)
-    found = checks.mouth_issues(perf, acting.FPS)
-    assert found and all(i["kind"] == "mouth" for i in found) and "떨립니다" in found[0]["message"]
-
-
 # ---------------------------------------------------------------- the studio's buttons
-
-
-def test_what_was_found_is_kept_for_the_same_animation(tmp_path, monkeypatch):
-    """The same animation by the same check is not looked at again; another animation, or another check, is. The
-    key takes an animation's numbers to 6 places (an acted script's differ in their last bits from run to run)."""
-    monkeypatch.setattr(checks, "CACHE", str(tmp_path / "cache"))
-    looks = []
-
-    def find():
-        looks.append(1)
-        return [{"kind": "pop", "frame": 3, "px": 70, "box": [1, 2, 3, 4], "message": "깜빡임", "image": "data:"}]
-    a = {"op": 60, "layers": [{"ks": {"r": {"k": 1.0000000000000002}}}]}
-    same = {"op": 60, "layers": [{"ks": {"r": {"k": 1.0}}}]}
-    other = {"op": 60, "layers": [{"ks": {"r": {"k": 1.5}}}]}
-    assert checks.animation_key(a) == checks.animation_key(same) != checks.animation_key(other)
-    first = checks.cached(["motion", checks.animation_key(a), "rest"], find)
-    assert checks.cached(["motion", checks.animation_key(same), "rest"], find) == first and len(looks) == 1
-    checks.cached(["motion", checks.animation_key(other), "rest"], find)   # another animation
-    checks.cached(["motion", checks.animation_key(a), "other rest"], find)  # compared with another rest picture
-    assert len(looks) == 3
-    monkeypatch.setattr(checks, "_stamp", "another check")  # the check itself changed: everything again
-    checks.cached(["motion", checks.animation_key(a), "rest"], find)
-    assert len(looks) == 4
-    monkeypatch.setattr(checks, "CACHE", "off")
-    checks.cached(["motion", checks.animation_key(a), "rest"], find)
-    assert len(looks) == 5
-
-
-def test_the_acting_check_composes_without_wind(monkeypatch):
-    """The acting check composes the acting as the acting tab does: the hair follows the head without its wind."""
-    seen = []
-
-    def compose(catalog, selection, motion, head_box, rigs, **k):
-        seen.append(k.get("acting", False))
-        raise RuntimeError("stop here")
-    monkeypatch.setattr(catalog_rig, "live_compose", compose)
-    monkeypatch.setattr(catalog_rig, "reference_head_box", lambda catalog: None)
-    with pytest.raises(RuntimeError, match="stop here"):
-        checks.check_acting({}, {"lines": [{"speaker": "bot", "text": "안녕"}]})
-    assert seen == [True]

@@ -35,9 +35,8 @@
     「한 다리 들기」 같은 이름(`POSE_LABEL`: `main.js`와 `tools/pose_rig_lab/page.html`, 같아야 한다). 기록 · 메모 · 코드에는 원래 이름(동작01)이 남는다.
     화면의 모양(2026-12-28): 화면을 바꾸는 탭은 `.seg`(회색 바탕에 흰 칸), 거르기·고르기는 `.chips`(옅은 파랑, 글자는 검정) 두 가지만 쓴다. 글자 크기는 11·12·13·14·16·20px만 쓴다. 얼굴 이름은 `itemLabel`(「인상 1-01」)로 보인다.
   - 감정 모션 전체 보기: `./run.sh --open` → `output/index.html`
-  - 스튜디오 **점검**: 모션 탭(이 아바타의 모든 모션)과 연기 탭 「대본」(지금 대본)의 `점검` 버튼. 프레임마다 그려 깜빡임·급변·시작/끝 자세·몸 앞 팔·입 떨림을 찾는다(`pipeline/checks.py`). 모션·액팅을 고친 뒤 한 번 누른다.
-  - 스튜디오 **점검 탭**: 상단에서 고른 파츠 버전의 항목만 「점검 항목」 드롭다운에 나오고 처음에는 모두 골라져 있다(화면 이름은 `checks.js`의 `CHECK_GROUPS`: 모션 움직임 · 표정 연기 · 옷 움직임 · 앞으로 접은 팔 · 옷 외곽선 · 옷 사이 틈 · 레퍼런스와 비교, 아래와 로그 · 체크리스트는 원래 이름). 공통의 모션(대표 조합 `catalog/check_combos.json`)·액팅(전체 감정 보기 × 인상 1~4: v2를 파이프라인으로 옮기기 전까지 v1 조합으로 본다),
-    파츠 v1의 의상 영역·몸 앞 팔, 파츠 v2의 모션(v2 옷 × v2 모션, `tools/pose_rig_lab/motion_check.py`: 모션 탭의 「모션 점검」과 같은 코드라 앱에서도 결과가 같다. 기준은 `docs/parts-v2.md` 「모션 점검」), 외곽선(v2 옷 × 리깅 테스트 포즈, `tools/pose_rig_lab/outline_check.py`)·조합(상의·신발 × 하의 전체, 일체형 한 벌씩 × 포즈: 허리·신발 틈과 옆으로 나온 조각, `tools/pose_rig_lab/combo_check.py`)과 확인된 그림(「기준으로 저장」한 그림 `check_base/`와 달라진 옷)을 한 번에(`tools/check_all.py`, 전체 약 30~40분(옷의 모양이 한 프레임에 튀는지 보는 데 약 20분), 빠른 점검 약 7분; 지난번과 같은 모션은 다시 그리지 않는다: `catalogs/<버전>/check_cache`). 대상만 다른 같은 문제(인상마다 같은 입 떨림, 색만 다른 옷)는 하나로 묶어 보인다. 기록마다 새로 생긴 문제를 표시하고, 문제 아님으로 숨긴 것은
+  - 스튜디오 **점검 탭**: 항목은 「점검 항목」 드롭다운에 나오고 처음에는 모두 골라져 있다(화면 이름은 `checks.js`의 `CHECK_GROUPS`: 모션 움직임 · 옷 외곽선 · 옷 사이 틈 · 레퍼런스와 비교, 아래와 로그 · 체크리스트는 원래 이름).
+    모션(v2 옷 × v2 모션, `tools/pose_rig_lab/motion_check.py`: 모션 탭의 「모션 점검」과 같은 코드라 앱에서도 결과가 같다. 기준은 `docs/parts-v2.md` 「모션 점검」), 외곽선(v2 옷 × 리깅 테스트 포즈, `tools/pose_rig_lab/outline_check.py`)·조합(상의·신발 × 하의 전체, 일체형 한 벌씩 × 포즈: 허리·신발 틈과 옆으로 나온 조각, `tools/pose_rig_lab/combo_check.py`)과 확인된 그림(「기준으로 저장」한 그림 `check_base/`와 달라진 옷)을 한 번에(`tools/check_all.py`, 전체 약 30~40분(옷의 모양이 한 프레임에 튀는지 보는 데 약 20분), 빠른 점검 약 7분). 대상만 다른 같은 문제는 하나로 묶어 보인다. 기록마다 새로 생긴 문제를 표시하고, 문제 아님으로 숨긴 것은
     `catalog/check_ignores.json`에 남는다. 평소에는 대표 점검(v2 옷을 모양·길이마다 무지 하나와 무늬 하나, 자주 고친 옷만: `tools/pose_rig_lab/item_types.py`, `docs/parts-v2.md` 「대표 점검」), 공통 규칙을 바꿨거나 끝낼 때 전체 점검.
     점검할 때마다 `catalogs/<버전>/check_runs/<날짜-시각>/`에 기록이 남고, 「기록」 메뉴에서 예전 것을 골라 불러온다. 남겨 둘 기록은
     「보관」을 눌러 이름을 붙이면 `catalogs/<버전>/check_kept/<날짜-시각>/`에 복사된다(`build`를 지워도 남는다).
@@ -51,7 +50,7 @@
   - **출력 해시**(`tools/output_hashes.py`, 약 1분): v1의 모든 아이템 조각과 모션, v2의 얼굴·헤어·모자·든 것을 `tests/fixtures/output_hashes.json`과 비교해 바뀐 아이템과 모션의 이름을 보여 준다(`tests/test_output_hashes.py`).
     실패하면 나온 이름을 스튜디오에서 보고 사용자에게 알린다. 의도한 변경이고 사용자가 괜찮다고 할 때만 `--accept`로 다시 쓴다. 통과시키려고 다시 쓰지 않는다.
   - 맥 앱(`app/`): 빌드 `./app/build.sh`(커밋하지 않은 변경이 있으면 멈춤, `--dirty`로 허용), 확인 `./app/verify.sh`, 셸 시험 `cd app && npm test`. 앱의 Python 패키지 버전은 `app/python-constraints.txt`로 고정한다(`requirements.txt`를 바꾸면 함께 고친다, `app/README.md`). 설치·사용·빌드 설명은 `docs/studio-app.md`.
-  - git worktree(`catalogs/`가 없음)에서는 점검 도구(`tools/outfit_check.py`, `arm_front_check.py`, `face_sheet.py`, `outfit_frames.py` 등)에
+  - git worktree(`catalogs/`가 없음)에서는 도구(`tools/face_sheet.py`, `output_hashes.py` 등)에
     `AVATAR_CATALOG_DIR=tests/fixtures/catalog`를 준다. 안 주면 「카탈로그를 먼저 불러오세요」로 멈춘다.
 - 맥 앱(`docs/studio-app.md`): 저장소 뿌리(`ROOT`) 아래에 쓰는 코드는 `pipeline/app_paths.py`의 `data_path`를 거친다. 앱은 자기 묶음(`ROOT`) 안에 쓰지 않고 `AVATAR_DATA_DIR` 아래에만 쓴다.
   리깅 테스트 페이지를 그리는 점검 스크립트는 `app_paths.page_script`로 부른다(앱에서는 앱의 Electron이 돌린다). 그 밖에 Node나 Chrome이 필요한 기능은 앱 모드(`AVATAR_APP=1`)에서 숨기고 엔드포인트를 `studio_server.APP_LEFT_OUT`에 더한다.
@@ -96,7 +95,7 @@ git 파일을 고치면 시험과 앞으로의 첫 불러오기가 바뀌고, �
 의상이 팔·다리 모션에서 끌려가거나 조각이 남는 문제(`pipeline/regions.py`, `pipeline/splitting.py`)를 고치기 전에
 `docs/outfit-regions.md`를 읽는다. 특히 **실패 사례** 표와 **반복하지 않기 위한 작업 순서**. 자주 틀린 규칙:
 
-- 숫자(점검표의 어긋난 픽셀)만 보고 끝내지 않는다. `tools/outfit_frames.py`로 모션 프레임을 확대해서 본다.
+- 숫자만 보고 끝내지 않는다. 옷 화면의 「움직여 보기 · 고치기」에서 확대해서 본다.
 - 규칙 하나를 고치면 전에 고친 아이템(top005·top011·top013·top021·top025·top029·top034·setup011·setup018·setup019·setup033)을 모두 다시 본다.
 - 그려진 선은 길이 방향으로 자르지 않는다. 경계를 넘는 가는 조각은 제자리(몸통·소매)로 돌려보낸다.
 - 새로 고친 사례는 가이드의 실패 사례 표와 `tests/test_regions.py`의 `REGRESSIONS`에 더한다.
@@ -113,7 +112,7 @@ git 파일을 고치면 시험과 앞으로의 첫 불러오기가 바뀌고, �
 - 모든 모션·액팅·리깅 포즈는 `joint_rules.conform`을 거친다(`motions.ALL`, `acting._motion`, `rig_pose.pose_motion`).
   범위를 넘는 키는 범위 끝으로 잘린다. 새 모션은 처음부터 범위 안의 각도로 만든다. 범위를 넘는 값을 넣고 자동으로 잘리게 두지 않는다.
 - 저장되는 모션의 다리 각도는 모든 치마·코트에서 다리가 옷 밖으로 나오지 않아야 한다(아이템마다 따로 구워져 조합별로
-  줄일 수 없다). 다리 모션을 만들거나 고치면 `tools/outfit_check.py`의 "옷 밖으로 나온 다리"로 확인한다.
+  줄일 수 없다).
 - 팔꿈치·엉덩이·무릎의 범위는 `catalog/joint_rules.json`에 있다(리깅 탭 「관절 허용 범위」에서 미리 보고 「저장」하면 이 파일을 쓰고 서버가 다시 켜진다).
   저장한 값이 모션 조각 · 리깅 테스트 페이지에 아직 없으면 리깅 화면 위에 「반영하기」 띠가 나오고, 한 번 누르면 모두 다시 만든다. 엔진 기준 파일은 「출시」 메뉴의 「엔진 빌드」가 알려 준다(개발자가 터미널에서 만든다). 파츠 v2의 관절 범위는 리깅 테스트 「관절 허용 범위」(`tools/pose_rig_lab/joint_rules_v2.json`, 기본 자세에서 돌린 양)로 따로다.
   규칙을 바꾸면 리깅 탭의 팔·손, 다리 탭에서 대표 아바타(바지·치마·원피스·로브)로 보고, 엔진과 파이프라인 그림이 같은지
@@ -136,8 +135,6 @@ git 파일을 고치면 시험과 앞으로의 첫 불러오기가 바뀌고, �
   동안 사라진다(`held_all`). 손 동작을 새로 만들면
   든 아이템(item013·item021·Item031, 왼손 item023)으로 확인한다.
   쉬는 자세의 앞뒤와 달라지면 켜는 순간 튄다.
-- 고친 뒤 `tools/arm_front_check.py`로 모든 상의·일체형·손 아이템·머리·모자를 본다. 숫자(쉬는 자세 변화 px)와 프레임을 둘 다 본다.
-  의상 점검(`tools/outfit_check.py`)도 함께 돌린다.
 
 ## 파츠 v2 조각 고치기
 
@@ -156,21 +153,11 @@ M/L/C/Z 경로)로만 받고 `part_check.clean_report`를 거친다. 화면은 A
 
 ## 모아보기
 
-대표 상의·일체형을 고른 자세로 한 번에 보는 페이지(`tools/joint_split/`, 스튜디오의 모아보기 탭 또는
-`.venv/bin/python tools/joint_split/server.py` → http://127.0.0.1:8777/). 엔진과 같은 방식(가중치로 휨)으로만 그린다.
-자세는 `catalog/studio/rig.js`의 `RIG_ARMS`·`RIG_LEGS`(모아보기만 쓴다)이고 팔 줄과 다리 줄로 나뉜다. 한 줄만 고르면 나머지는 쉬는 자세로, 두 줄에서
-함께 고르면 팔 자세마다 다리 자세를 합쳐 그린다. 결과는 의상을 2열로 놓는다. 치마·코트 밑 다리는 그 옷의 한계(`leg_limits`)까지만 돌린다.
-팔꿈치를 몸 앞으로 접으면 리깅 탭의 엔진(`engine/fixtures/rig_engine.js`)과 같은 규칙으로 그 팔의 앞 사본을 켠다.
-
-- 상단에서 파츠 v2를 고르면 모아보기는 이 페이지 대신 리깅 테스트 페이지의 모아보기(`catalog/rig_test/index.html?view=grid`, `tools/pose_rig_lab/page.html`)를
-  연다: v2로 바꾼 옷(상의는 샘플 바지, 하의는 샘플 셔츠와, 일체형은 한 벌 통째로)을 리깅 테스트의 포즈로 한 줄에 옷 하나씩, 고른 포즈를 그 줄 폭에 맞춰(포즈 하나 최대 240px) 그린다. 서버 없이도 열린다.
-- 자세 목록은 `catalog/studio/rig.js`의 `RIG_ARMS`·`RIG_LEGS`와 페이지에 같은 내용으로 있다. 한쪽을 고치면
-  다른 쪽도 고친다(`tests/test_lab.py`가 다르면 실패한다).
+리깅 테스트 페이지의 모아보기(`catalog/rig_test/index.html?view=grid`, `tools/pose_rig_lab/page.html`)다. v2로 바꾼 옷(상의는 샘플 바지, 하의는 샘플 셔츠와, 일체형은 한 벌 통째로)을
+리깅 테스트의 포즈로 한 줄에 옷 하나씩, 고른 포즈를 그 줄 폭에 맞춰(포즈 하나 최대 240px) 그린다. 서버 없이도 열린다.
 
 - 팔·다리를 관절에서 둥근 끝 조각으로 잘라 돌리는 방식은 해 봤다가 뺐다. 다시 시도하지 않는다. 이유는
   `docs/outfit-regions.md`의 "해 봤다가 뺀 방법"에 있다.
-- 팔을 들거나 굽힐 때의 문제는 의상 영역 쪽(`pipeline/regions.py`, `pipeline/splitting.py`, `pipeline/weights.py`)에서
-  모든 옷에 공통인 규칙으로 고친다.
 - 이 페이지를 고치면 고치기 전후로 같은 옷·같은 자세의 그림이 같은지 비교한다(그리기 코드를 정리하다 결과가 달라진 적이 있다).
 - 굽힘의 결함은 바깥쪽에만 보인다. 자세는 양방향으로 본다.
 

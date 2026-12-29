@@ -2,50 +2,6 @@
  "about": "Cases the 점검 tab found and that were fixed (tools/check_all.py: a case coming back is marked in the results). A case: group|target|motion|kind, as check_all.case_of. docs/check-checklist.md is made from this and catalog/check_ignores.json.",
  "fixed": [
   {
-   "date": "2026-09-29",
-   "cases": ["arm|bddeco/item013|think|arm", "arm|bddeco/Item031|think|arm", "arm|bddeco/Item032|think|arm",
-             "motions|인상3 · 원피스 · 바벨|think|arm"],
-   "what": "생각 중처럼 손을 올리기 시작할 때 든 아이템(바벨·쥐 인형·꿀단지) 위로 손·아래팔이 한 프레임에 올라옴 (1,003·9,045·147px)",
-   "cause": "든 아이템이 사라지는 4프레임 동안 몸 앞 팔 사본이 이미 켜져 있는데, 사본이 아이템보다 위층이었다",
-   "fix": "든 아이템의 몸 앞 조각을 사본 위(629)에 그린다 (catalog_rig.HELD_OVER_ARM_FROM, FORMAT 41)",
-   "guard": "가이드 3.5.1 규칙 6, 몸 앞 팔 빠른 점검 목록(tools/arm_front_check.py QUICK)에 쥐 인형·꿀단지"
-  },
-  {
-   "date": "2026-09-29",
-   "cases": ["motions|인상3 · 원피스 · 바벨|thanks|jump"],
-   "what": "감사가 끝날 때 86프레임에서 원피스 단이 팔 위로 튐 (앞뒤 프레임 변화의 11배)",
-   "cause": "팔은 78프레임에 돌아오는데 윤곽선 끄기와 쉬는 자세용 가장자리 켜기가 모션 끝(86)에 맞춰져 있었다",
-   "fix": "감사의 윤곽선·가장자리를 팔이 돌아오는 프레임 5프레임 전에 바꾼다 (motions.thanks)",
-   "guard": "가이드 3.5.1 규칙 5"
-  },
-  {
-   "date": "2026-10-02",
-   "cases": ["motions|인상1 · 반팔|nervous|jump", "motions|인상4 · 세일러(긴 장갑)|nervous|jump",
-             "motions|인상1 · 스웨터 · 장갑 · 안경|nervous|jump", "motions|인상3 · 바시티 재킷 · 치마|nervous|jump",
-             "motions|인상3 · 원피스 · 바벨|nervous|jump"],
-   "what": "긴장이 끝날 때 56프레임에서 땀방울 3개가 한 번에 사라짐 (앞뒤 프레임 변화의 7~8배)",
-   "cause": "관자놀이 땀방울과 작은 땀방울 둘이 같은 프레임(55→56)에 한 프레임 만에 꺼졌다",
-   "fix": "긴장의 땀방울이 52~56프레임에 걸쳐 흐려지며 사라진다 (motions.nervous)",
-   "guard": "모션 점검의 급변(checks.JUMP_*)"
-  },
-  {
-   "date": "2026-10-02",
-   "cases": ["arm|setup/setup036|think|arm", "arm|setup/setup037|think|arm", "arm|setup/setup038|think|arm",
-             "arm|setup/setup039|think|arm", "arm|setup/setup040|think|arm", "arm|setup/setup041|think|arm"],
-   "what": "동물 옷(팔 고정)에서 몸 앞 팔을 켜면 쉬는 자세가 약 13,400px 바뀐다고 나옴",
-   "cause": "동물 옷의 모션은 몸 앞 팔 사본을 켜지 않는데(motion_types.stripped), 점검이 사본을 억지로 켜서 쟀다",
-   "fix": "몸 앞 팔 점검이 동물 옷(fixes.json armsFixed)은 사본을 켜지 않고 0px로 둔다 (tools/arm_front_check.py)",
-   "guard": "동물 옷 목록은 motion_types.suits() 한 곳에서 읽는다"
-  },
-  {
-   "date": "2026-10-02",
-   "cases": ["motions|인상1 · 스웨터 · 장갑 · 안경|talk|rest"],
-   "what": "말하기의 첫 프레임과 마지막 프레임에서 안경이 쉬는 자세와 다름 (2,015px)",
-   "cause": "말하기만 face_span이 모션 전체(0, 90)라 안경이 처음부터 끝까지 30%로 흐렸다. 안경을 흐리는 규칙이 생기면서 드러났다",
-   "fix": "말하기의 face_span을 첫 음절과 마지막 음절 사이(4, 83)로 줄였다: 쉬는 얼굴에서 6프레임에 걸쳐 흐려졌다 돌아온다 (motions.talk)",
-   "guard": "tests/test_fragments.py의 모션별 face_span 표, 가이드 2절 face_span 규칙"
-  },
-  {
    "date": "2026-12-17",
    "cases": ["outline|top/top015|베이직|step", "outline|top/top015|동작01|kink", "outline|top/top015|동작01|step",
              "outline|top/top015|동작02|kink", "outline|top/top015|동작02|step", "outline|top/top015|동작03|kink",
@@ -261,7 +217,6 @@
   {"date": "2026-12-24", "cases": ["combo|top/top016 · bottom/bottom024|동작06|side_line"], "what": "파츠 v2 상의016의 밑단 고무단에서 옷 색이 외곽선 밖으로 나와 선과 가장자리 사이에 여백이 보임", "cause": "밑단 모서리 아래의 몸판 가장자리는 스튜디오가 자른 그대로였음", "fix": "외곽선이 밑단까지 옆을 따라 내려가면 몸판 옆을 그 선의 바깥 가장자리에 맞춤(parts_v2.py down_to_hem)", "guard": "tests/test_parts_v2_convert.py test_the_ribbed_hems_side_is_its_line"},
   {"date": "2026-12-24", "cases": ["combo|top/top013 · bottom/bottom024|동작01|side_bend"], "what": "파츠 v2 동작01에서 든 무릎 위의 상의 옆선이 안쪽으로 꺾여 옷이 올라간 것처럼 보임", "cause": "무릎 옆으로 나온 상의를 무릎 바로 위에서 비스듬히 자름", "fix": "옆선 전체를 겨드랑이부터 무릎까지 완만하게 기울여 다리 뒤로 넣음(page.html pastSide)", "guard": "tests/test_combo_check.py test_a_tops_side_runs_straight_down_to_a_lifted_knee, 조합 점검의 상의 조각"},
   {"date": "2026-12-25", "cases": ["combo|setup/setup005 · bottom/setup005|베이직|bottom_out", "combo|setup/setup006 · bottom/setup006|베이직|bottom_out", "combo|setup/setup044 · bottom/setup044|베이직|bottom_out"], "what": "파츠 v2 도복(setup005·006)과 코트(setup044)의 옆선이 계단처럼 꺾임", "cause": "밑단 옆 엉덩이를 밑단 위 6px까지만 잘라, 바지를 더 깊이 덮는 상의에서는 그 위의 엉덩이가 남음", "fix": "바지 허리까지 자름(page.html pastHem, 엔진 draw.rs past_hem)", "guard": "tests/test_combo_check.py test_no_hip_stands_out_beside_a_long_jacket"},
-  {"date": "2026-12-26", "cases": ["combo|setup/setup044 · bottom/setup044|동작02|bottom_out", "combo|setup/setup044 · bottom/setup044|춤 이어 추기@27|bottom_out", "combo|setup/setup044 · bottom/setup044|동작 이어 보기@60|bottom_out"], "what": "파츠 v2 코트(setup044)의 옆선과 밑단이 다리를 벌리면 계단처럼 들쭉날쭉함", "cause": "허벅지가 10°를 넘게 돌면 밑단 옆 엉덩이를 덜 자름", "fix": "이 옷의 허벅지 · 종아리를 ±10°까지만 돌림(item_rules.json, 바지에도 적용: page.html wornItemRules · ruled, 엔진 rig.rs ruled)", "guard": "tests/test_combo_check.py test_a_coat_over_trousers_keeps_its_hem_as_the_legs_part"},
-  {"date": "2026-12-26", "cases": ["arm|setup/setup056|think|arm"], "what": "setup056이 손을 올리기 시작할 때 팔꿈치에 살색 선이 보임 (124px)", "cause": "몸 앞 팔 사본의 피부 아래팔은 팔꿈치 위로 1px 겹치는데, 비치는 소매(불투명도 0.85)는 꼭 맞게 잘려 그만큼 피부가 드러났다", "fix": "0.5보다 불투명한 아래팔 조각은 모두 1px 겹친다 (auto_rig.split_at_elbow)", "guard": "tests/test_regions.py: 비치는 소매와 옅은 선의 자르는 자리"}
+  {"date": "2026-12-26", "cases": ["combo|setup/setup044 · bottom/setup044|동작02|bottom_out", "combo|setup/setup044 · bottom/setup044|춤 이어 추기@27|bottom_out", "combo|setup/setup044 · bottom/setup044|동작 이어 보기@60|bottom_out"], "what": "파츠 v2 코트(setup044)의 옆선과 밑단이 다리를 벌리면 계단처럼 들쭉날쭉함", "cause": "허벅지가 10°를 넘게 돌면 밑단 옆 엉덩이를 덜 자름", "fix": "이 옷의 허벅지 · 종아리를 ±10°까지만 돌림(item_rules.json, 바지에도 적용: page.html wornItemRules · ruled, 엔진 rig.rs ruled)", "guard": "tests/test_combo_check.py test_a_coat_over_trousers_keeps_its_hem_as_the_legs_part"}
  ]
 }

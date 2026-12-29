@@ -171,8 +171,7 @@
   한계(`legLimits`)가 더 좁으면 그 한계까지다. 「저장된 값으로」로 되돌린다.
   「저장」(`POST /api/joint-rules`, 앱에는 없음)은 묻고 나서 `catalog/joint_rules.json`(git 파일, `joint_rules.py`가 읽음)을 쓰고 서버를 다시 켠다.
   그 뒤 ▶ 재생·모션 생성·연기·엔진 묶음이 새 범위를 쓴다. 범위에 걸리는 모션은 조각이 낡은 것이 되어(`motion_hash`) 다시 생성해야 하고,
-  엔진 기준 파일도 다시 만든다(`engine/scripts/fixtures.sh` → `cargo test`, 기준 파일이 이 json을 원본으로 적는다). 다리 범위를 넓혔으면
-  `tools/outfit_check.py`로 옷 밖으로 나온 다리를 본다.
+  엔진 기준 파일도 다시 만든다(`engine/scripts/fixtures.sh` → `cargo test`, 기준 파일이 이 json을 원본으로 적는다).
 - **파츠 v1 / 파츠 v2**: 스튜디오 상단의 파츠 시스템 선택(「카탈로그」 옆)을 따른다. 파츠 v1이 이 탭(위의 모든 것)이고, 파츠 v2는 예전
   「테스트 > 리깅 테스트」 탭(`catalog/rig_test/index.html`, `docs/parts-v2.md`)이다.
 - 스페셜 아이템(통형·동물형·고양이)의 모션 타입은 아직 따르지 않는다(팔이 없는 몸에서는 팔 조작이 보이지 않는다).

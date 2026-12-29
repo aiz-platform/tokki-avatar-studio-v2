@@ -65,8 +65,7 @@ def app_server(tmp_path_factory):
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
-    env = {**os.environ, "AVATAR_APP": "1", "APP_VERSION": VERSION, "AVATAR_MOTION_DRAFTS_DIR": str(folder / "drafts"),
-           "AVATAR_ITEM_DRAFTS_DIR": str(folder / "item_drafts"), "AVATAR_TIMING_LOG": str(folder / "timing.jsonl"),
+    env = {**os.environ, "AVATAR_APP": "1", "APP_VERSION": VERSION, "AVATAR_ITEM_DRAFTS_DIR": str(folder / "item_drafts"), "AVATAR_TIMING_LOG": str(folder / "timing.jsonl"),
            "AVATAR_REVEAL_LOG": os.devnull, "AVATAR_OUTPUT_DIR": str(folder / "exports")}
     proc = subprocess.Popen([sys.executable, str(ROOT / "tools" / "studio_server.py"), "--port", str(port)],
                             cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

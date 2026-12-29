@@ -46,7 +46,7 @@ SEED = ROOT / "catalog"  # what git keeps: the settings a version folder starts 
 FIXTURE = ROOT / "tests" / "fixtures" / "catalog"  # the catalog 0.52.5 (the tests'): the version of the work of before
 LEGACY_VERSION = "0.52.5"  # (migrate_legacy)
 SETTINGS = ("accessory_parts.json", "hair_motion.json")  # what a version folder keeps of the designers' settings
-WORK = ("rigged", "check_runs", "check_cache", "check_kept", "check_store")  # what a version folder keeps of the work
+WORK = ("rigged", "check_runs", "check_kept")  # what a version folder keeps of the work
 REVIEWED = "reviewed.json"  # a version folder's: the redrawn items whose settings were saved in it (reviewed, mark_reviewed)
 NAME_LENGTH = 32
 RESERVED = ("current",)  # names in CATALOGS that are not version folders: the pointer file's
@@ -338,7 +338,6 @@ def _items_of(slots):
 def legacy_work():
     """[(the work's name in a version folder, where it was before versions)]: what migrate_legacy moves."""
     return [("rigged", ROOT / "catalog" / "rigged"), ("check_runs", ROOT / "build" / "check_runs"),
-            ("check_cache", ROOT / "build" / "check_cache"), ("check_store", ROOT / "build" / "check_store"),
             ("check_kept", ROOT / "check_kept")]
 
 

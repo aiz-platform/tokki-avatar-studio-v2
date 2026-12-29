@@ -23,7 +23,7 @@ def test_each_sample_is_a_conversation_both_avatars_act():
 
 def test_the_script_samples_are_acted_whole():
     """드라마·연극 대본: each monologue acted line for line, every line said (the tags taken from the stage directions
-    known to the actor, the rest left out); left out of the acting check (tools/check_all.py)."""
+    known to the actor, the rest left out)."""
     acting_samples = json.loads((ROOT / "catalog" / "acting_samples.json").read_text())["samples"]
     scripts = [s for s in acting_samples if s.get("group")]
     assert len(scripts) >= 20 and len({s["id"] for s in acting_samples}) == len(acting_samples)
@@ -32,11 +32,6 @@ def test_the_script_samples_are_acted_whole():
         assert "(" not in "".join(line["text"] for line in s["lines"]), s["id"]  # no stage directions left
         perf = acting.perform(s)
         assert len(perf.lines) == len(s["lines"]), s["id"]
-    import check_all
-    checked = {s["id"] for s in check_all.checked_samples()}
-    assert not checked & {s["id"] for s in scripts} and checked == {"all"}  # 전체 감정 보기 only
-    quick = {s["id"] for s in check_all.checked_samples(quick=True)}
-    assert len(quick) == 3 and not quick & ({s["id"] for s in scripts} | {"all"})  # short ones: the quick check stays quick
 
 
 def test_the_comparison_messages_each_say_what_to_expect():

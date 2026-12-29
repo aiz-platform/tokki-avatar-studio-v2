@@ -1,6 +1,6 @@
 """The studio's 점검 tab: every check at once, kept as a run to look through and compare with the last.
 
-usage: .venv/bin/python tools/check_all.py [--groups motions acting parts arm outline same] [--quick] [--workers 4] [--progress-json]
+usage: .venv/bin/python tools/check_all.py [--groups move outline combo same] [--quick] [--workers 4] [--progress-json]
   -> build/check_runs/<run id>/summary.json (+ images/): the issues found, each marked new (not in the last run
      that checked its group) or ignored (catalog/check_ignores.json: dismissed in the studio as no problem), and
      against the checklist (mark): the same case hidden in an earlier run, or once fixed (catalog/check_fixed.json)
@@ -8,29 +8,17 @@ usage: .venv/bin/python tools/check_all.py [--groups motions acting parts arm ou
      A run picked in the 점검 tab (보관) is copied to check_kept/<run id>/ (keep), to load after build/ is cleared.
        .venv/bin/python tools/check_all.py --checklist   # docs/check-checklist.md from the two, nothing checked
 
-groups (in the 점검 tab's rows: 공통, then 파츠 v1's, then 파츠 v2's)
-  motions  (common) the representative combinations (catalog/check_combos.json) x every motion (pipeline/checks.py:
-           flickers, jumps, not starting / ending at rest, the arm in front)
-  acting   (common) the sample scripts (catalog/acting_samples.json) x a combination of each face (pipeline/checks.py:
-           flickers, jumps, a trembling mouth)
-  parts    (v1, 의상 영역) every outfit's regions (tools/outfit_check.py: slivers riding an arm, cut lines, outfits dragged or left
-           by the arm and leg motions)
-  arm      (v1) the arm drawn in front (tools/arm_front_check.py): the rest pose as its copies switch on, every item
-  outline  (v2) the outfits worn as parts v2 x the 리깅 테스트 poses (tools/pose_rig_lab/outline_check.py: kinks,
+groups (of the outfits converted to parts v2, as the 리깅 테스트 page draws them)
+  move     every motion of v2 in each outfit (tools/pose_rig_lab/motion_check.py: the 모션 tab's 모션 점검)
+  outline  the outfits worn as parts v2 x the 리깅 테스트 poses (tools/pose_rig_lab/outline_check.py: kinks,
            steps, gaps, specks and curves drawn as polygons in the outline, as a person tracing it with a pen finds
            them; and at rest a paint of the asset the outfit lost much of, 무늬 빠짐)
-  combo    (v2, 조합) every top and every pair of shoes worn with every bottom in those poses, where the two meet, and
+  combo    (조합) every top and every pair of shoes worn with every bottom in those poses, where the two meet, and
            every one-piece outfit worn whole
            (tools/pose_rig_lab/combo_check.py: the backdrop through the waist or over a shoe, slivers of a garment past the other)
-  same     (v2, 확인된 그림) the same outfits (and the one-piece ones) and poses against the pictures of them looked at and kept (check_base/, git
+  same     (확인된 그림) the same outfits (and the one-piece ones) and poses against the pictures of them looked at and kept (check_base/, git
            ignores it; approve): whatever changed since, in any way. One with none kept is listed too, never passed by itself
-Each group is of a parts system (PARTS): v1's are of the items as the pipeline rigs them, v2's of the outfits converted
-for the 리깅 테스트 (a v1 item is not checked in v2's poses); the common ones look at what any parts system draws (a
-frame flickering, the face) and are run on v1's combinations till v2 is in the pipeline.
---quick: the items once fixed (arm: QUICK, parts: REGRESSIONS), the quick combinations, 3 scripts on one face, a top
-and a bottom of v2, and three of its items with every bottom.
-The motions and the acting are made in a store of their own (build/check_store, AVATAR_CHECK_STORE): made once,
-then only what changed, and never the studio's.
+--quick: a few outfits of each group (QUICK_*).
 """
 import argparse
 import base64
@@ -39,7 +27,6 @@ import math
 import os
 import shutil
 import sys
-import tempfile
 import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
@@ -56,28 +43,15 @@ RUNS = Path(os.environ.get("AVATAR_CHECK_RUNS") or catalog_store.work_path("chec
 KEPT = Path(os.environ.get("AVATAR_CHECK_KEPT")  # the runs picked to keep (the 점검 tab's 보관)
             or catalog_store.work_path("check_kept", data_path("check_kept")))
 BASE = Path(os.environ.get("AVATAR_CHECK_BASE") or data_path("check_base"))  # the v2 outfits' pictures kept as right (approve)
-STORE = Path(os.environ.get("AVATAR_CHECK_STORE") or catalog_store.work_path("check_store", data_path("build", "check_store")))
-COMBOS = ROOT / "catalog" / "check_combos.json"
 IGNORES = Path(os.environ.get("AVATAR_CHECK_IGNORES") or data_path("catalog", "check_ignores.json"))
 FIXED = Path(os.environ.get("AVATAR_CHECK_FIXED") or ROOT / "catalog" / "check_fixed.json")  # written as they are fixed
 CHECKLIST = Path(os.environ.get("AVATAR_CHECKLIST") or ROOT / "docs" / "check-checklist.md")  # made from the two
-SAMPLES = ROOT / "catalog" / "acting_samples.json"
-GROUPS = {"motions": "모션", "acting": "액팅", "parts": "의상 영역", "arm": "몸 앞 팔", "move": "모션 v2", "outline": "외곽선", "combo": "조합", "same": "확인된 그림"}  # (run in this order)
-PARTS = {"motions": "common", "acting": "common", "parts": "v1", "arm": "v1", "move": "v2", "outline": "v2", "combo": "v2", "same": "v2"}  # each group's row
+GROUPS = {"move": "모션 v2", "outline": "외곽선", "combo": "조합", "same": "확인된 그림"}  # (run in this order)
 OUTLINE_KINDS = {"꺾임": "kink", "턱": "step", "틈": "gap", "조각": "speck", "각진 곡선": "facet", "끊김": "apart", "맨살 선": "seam", "안쪽 꺾임": "inner", "무늬 빠짐": "lost", "피부 비침": "skin", "맨다리 틈": "legslit"}  # (outline_check's)
-ALL_KINDS = {"pop": "깜빡임", "jump": "급변", "rest": "시작·끝 자세", "arm": "몸 앞 팔", "mouth": "입 떨림",
-             "parts": "의상 영역", "waist_gap": "허리 틈", "shoe_gap": "신발 틈", "top_out": "상의 조각", "bottom_out": "하의 조각", "shoe_out": "신발 조각", "skin_out": "살 조각", "belly_out": "배 위 하의", "arm_out": "팔 비침", "side_step": "옆선 턱",
+ALL_KINDS = {"pop": "깜빡임", "jump": "급변", "rest": "시작·끝 자세",
+             "waist_gap": "허리 틈", "shoe_gap": "신발 틈", "top_out": "상의 조각", "bottom_out": "하의 조각", "shoe_out": "신발 조각", "skin_out": "살 조각", "belly_out": "배 위 하의", "arm_out": "팔 비침", "side_step": "옆선 턱",
              "speed": "관절이 튐", "swap": "앞뒤가 튐", "hand": "숨은 손이 보임", "foot": "발이 들뜸", "ankle": "발목 길이가 바뀜", "shape": "모양이 튐",  # (motion_check.js's; its "rest" as above)
              "changed": "기준과 다름", "nobase": "기준 없음", **{k: v for v, k in OUTLINE_KINDS.items()}}  # (as the 점검 tab names them)
-QUICK_PARTS = ["top/top005", "top/top011", "top/top013", "top/top021", "top/top025", "top/top029", "top/top034",
-               "setup/setup011", "setup/setup018", "setup/setup019", "setup/setup033"]
-CHECKED_SAMPLE = "all"  # the full check's acting: 전체 감정 보기, every emotion tag in one script
-QUICK_SCRIPTS = 3  # the quick check's: the first short samples (전체 감정 보기 alone takes a quarter of an hour)
-ACTING_FACES = ("basic", "coat", "varsity", "sailor")  # a combination of each face (인상 1-4)
-PART_LABELS = {"drag": "팔 모션에서 어긋난 픽셀", "poke": "다리 벌릴 때 옷 밖으로 나온 다리", "arm_sliver": "팔에 딸려 가는 가는 조각",
-               "left_sliver": "몸통에 남는 가는 조각", "cut_line": "길이 방향으로 잘린 선", "arm_hem": "팔을 따라가는 하의·손 아래 조각",
-               "skirt_move": "움직이는 치마 허리·가운데"}
-SAME_PLACE = 0.6  # the arm in front: two items' changes are one problem when this share of the smaller is in the other
 OUTLINE_SAME = 2.0  # lab units (the asset's 200 x 280): an outfit's finding this near another pose's is the same one
 OUTLINE_CELL = 2.0  # lab: where an outline finding is, in cells this big (a fix may move it a little)
 OUTLINE_SHOT = 10.0  # lab each way of a finding: its picture
@@ -112,14 +86,9 @@ def case_of(issue):
 
 
 def _same(a, b):
-    """Is b the problem a is, found on another target? A motion or an acting: the same motion (or script), frame and
-    words (the face is the same under any outfit: a mouth trembling on a line shows on every combination acting it).
-    The arm in front: the rest pose changing at the same place (items alike but for their colors: "where", the
-    canvas cells changed by that arm's copies)."""
+    """Is b the problem a is, found on another target?"""
     if (a["group"], a["kind"]) != (b["group"], b["kind"]):
         return False
-    if a["group"] in ("motions", "acting"):
-        return all(a.get(k) == b.get(k) for k in ("motion", "sample", "frame", "message"))
     if a["group"] == "move":  # one motion's, whatever is worn
         return a["motion"] == b["motion"] and (a["kind"] != "shape" or math.dist(a["at"], b["at"]) <= COMBO_SAME)  # (shape: the outfit's)
     if a["group"] == "same":  # one outfit's, in all its poses: looked at and kept together
@@ -128,11 +97,7 @@ def _same(a, b):
         return a["pose"] == b["pose"] and a["target"][:3] == b["target"][:3] and math.dist(a["at"], b["at"]) <= COMBO_SAME
     if a["group"] == "outline":  # one outfit's, at the same place in other poses
         return a["target"] == b["target"] and math.dist(a["at"], b["at"]) <= OUTLINE_SAME
-    wa, wb = a.get("where"), b.get("where")
-    if not wa or not wb or wa["side"] != wb["side"] or not wa["cells"] or not wb["cells"]:
-        return False
-    ca, cb = ({tuple(c) for c in w["cells"]} for w in (wa, wb))
-    return len(ca & cb) >= SAME_PLACE * min(len(ca), len(cb))
+    return False  # (a kept run's of parts v1)
 
 
 def members(issue):
@@ -211,7 +176,7 @@ def write_checklist():
     from motion_names import LABELS  # (kind, Korean label) per motion
     motion = lambda m: LABELS.get(m, ("", m))[1] if m else ""  # noqa: E731
 
-    def case_text(case):  # "motions|인상3 · 원피스 · 바벨|thanks|jump" -> 모션 · 인상3 · 원피스 · 바벨 · 감사 · 급변
+    def case_text(case):  # "outline|top/top003|베이직|kink" -> 외곽선 · top/top003 · 베이직 · 꺾임
         group, target, name, kind = case.split("|")[:4]
         return " · ".join(x for x in (GROUPS.get(group, group), target, motion(name), ALL_KINDS.get(kind, kind)) if x)
     lines = ["# 점검 체크리스트", "",
@@ -294,18 +259,6 @@ def unkeep_all():
     return len(kept)
 
 
-def combos(quick=False):
-    return [c for c in json.loads(COMBOS.read_text())["combos"] if c.get("quick") or not quick]
-
-
-def base_selection(slot, item):
-    sel = {"faceexpression": "faceexpression001-01", "hair": "hair001", "top": "top003", "bottom": "bottom001"}
-    if slot == "setup":
-        sel.pop("top"), sel.pop("bottom")
-    sel[slot] = item
-    return sel
-
-
 class Run:
     """A run being made: its folder, its issues, and its pictures written as files."""
 
@@ -353,162 +306,6 @@ class Run:
         summary = self.save(final=True)
         write_checklist()  # (the checklist kept as it is after each run)
         return summary
-
-
-def run_parts(run, quick, workers, progress):
-    sys.path.insert(0, str(ROOT / "tools"))
-    import catalog_rig
-    import outfit_check
-    from catalog_model import Catalog
-    catalog = Catalog()
-    todo = [tuple(s.split("/")) for s in QUICK_PARTS] if quick else \
-        [(slot, it["id"]) for slot in outfit_check.SLOTS for it in catalog.slots[slot]["items"]
-         if catalog.item_layers(slot, it["id"])]
-    head_box = catalog_rig.reference_head_box(catalog)
-    done = 0
-    with ProcessPoolExecutor(workers, initializer=outfit_check._init, initargs=(head_box,)) as pool:
-        jobs = {pool.submit(outfit_check.check, slot, item): (slot, item) for slot, item in todo}
-        for job in as_completed(jobs):
-            slot, item = jobs[job]
-            done += 1
-            progress(done, len(todo), f"파츠 {slot}/{item}")
-            try:
-                row = job.result()
-            except Exception as e:  # noqa: BLE001 - listed, the rest go on
-                run.summary["failed"].append({"group": "parts", "target": f"{slot}/{item}", "error": str(e)[:300]})
-                continue
-            if row and row["over"]:
-                what = ", ".join(f"{PART_LABELS.get(k, k)} {v}" for k, v in row["over"].items())
-                run.add({"group": "parts", "target": f"{slot}/{item}", "kind": "parts", "mode": "motion",
-                         "selection": base_selection(slot, item), "motion": "wave",
-                         "message": f"{what} (왼쪽: 손 흔들기 0프레임의 조각, 가운데: 가장 어긋난 팔 프레임, 오른쪽: 다리 벌림)"},
-                        row.get("png"))
-    return len(todo)
-
-
-def run_arm(run, quick, workers, progress):
-    sys.path.insert(0, str(ROOT / "tools"))
-    import arm_front_check as afc
-    from catalog_model import Catalog
-    catalog = Catalog()
-    specs = afc.QUICK if quick else [f"{s}/{i['id']}" for s in afc.SLOTS for i in catalog.slots[s]["items"]]
-    done = 0
-    with ProcessPoolExecutor(workers, initializer=afc._worker_init) as pool:
-        jobs = {pool.submit(afc.rest_check, spec): spec for spec in specs}
-        for job in as_completed(jobs):
-            spec = jobs[job]
-            done += 1
-            progress(done, len(specs), f"몸 앞 팔 {spec}")
-            try:
-                _, changed, picture, where = job.result()
-            except Exception as e:  # noqa: BLE001
-                run.summary["failed"].append({"group": "arm", "target": spec, "error": str(e)[:300]})
-                continue
-            if changed > afc.REST_LIMIT:
-                slot, item = spec.split("/")
-                run.add({"group": "arm", "target": spec, "kind": "arm", "mode": "motion", "motion": "think",
-                         "frame": 1, "selection": afc.selection(slot, item), "where": where,
-                         "message": f"몸 앞 팔을 켜면 쉬는 자세가 {changed}px 바뀝니다(생각 중에 손이 올라가기 시작할 때 깜빡임)"},
-                        picture)
-    return len(specs)
-
-
-def _store():
-    """The check store for the motions and the acting (AVATAR_RIGGED_DIR is set before catalog_rig is imported)."""
-    import catalog_rig
-    catalog_rig.WORK = STORE.parent / "check_items"
-    return catalog_rig
-
-
-def _check_worker():
-    """A worker checking stored motions or acting: its own folder for the rigs it makes live (live_compose writes
-    the items' scenes; two workers writing the same file raced)."""
-    import tempfile
-    import catalog_rig
-    catalog_rig.WORK = Path(tempfile.mkdtemp(prefix="check_items_"))
-
-
-def _motions_job(selection):
-    import checks
-    return checks.check_motions(selection)
-
-
-def _acting_job(selection, script):
-    import checks
-    return checks.check_acting(selection, script)
-
-
-def _make(combos_, motions, progress, what, workers=1):
-    """Make the combinations' motions in the check store: every item of theirs once, in processes side by side (the
-    manifest is written by this one alone: catalog_rig.generate)."""
-    catalog_rig = _store()
-    from catalog_model import Catalog
-    catalog = Catalog()
-    items = list(dict.fromkeys(i for combo in combos_ for i in catalog.selected_items(combo["selection"])))
-    progress(0, len(items), f"{what} 조합 {len(combos_)}개: 만들기(바뀐 것만)")
-    catalog_rig.generate(items, motions, catalog=catalog, workers=workers,
-                         # (the group's share done is its checks': the making says where it is, not how far)
-                         progress=lambda done, total, msg: progress(0, 1, f"{what} 만들기 {done}/{total}: {msg}"))
-
-
-def run_motions(run, quick, workers, progress):
-    todo = combos(quick)
-    _make(todo, None, progress, "모션", workers)
-    done = 0
-    with ProcessPoolExecutor(workers, initializer=_check_worker) as pool:
-        jobs = {pool.submit(_motions_job, c["selection"]): c for c in todo}
-        for job in as_completed(jobs):
-            combo = jobs[job]
-            done += 1
-            progress(done, len(todo), f"모션 {combo['name']}")
-            try:
-                result = job.result()
-            except Exception as e:  # noqa: BLE001
-                run.summary["failed"].append({"group": "motions", "target": combo["name"], "error": str(e)[:300]})
-                continue
-            for issue in result["issues"]:
-                run.add({"group": "motions", "target": combo["name"], "kind": issue["kind"], "mode": "motion",
-                         "selection": combo["selection"], "motion": issue["motion"], "frame": issue["frame"],
-                         "message": issue["message"]}, issue.get("image"))
-            for name in result["missing"]:
-                run.summary["failed"].append({"group": "motions", "target": combo["name"], "error": f"{name}: 만들지 못함"})
-    return len(todo)
-
-
-def checked_samples(quick=False):
-    """The acting samples the check acts: 전체 감정 보기 only, every emotion tag in one script (all 13 short samples x
-    each face took 30 of the check's 42 minutes); the quick check, the first short ones. The rest (and the 드라마·연극
-    대본) are to watch in the 액팅 tab."""
-    samples = json.loads(SAMPLES.read_text())["samples"]
-    if quick:
-        return [s for s in samples if not s.get("group") and s["id"] != CHECKED_SAMPLE][:QUICK_SCRIPTS]
-    return [s for s in samples if s["id"] == CHECKED_SAMPLE]
-
-
-def run_acting(run, quick, workers, progress):
-    catalog_rig = _store()
-    samples = checked_samples(quick)
-    faces = [c for c in combos() if c["id"] in (ACTING_FACES[:1] if quick else ACTING_FACES)]
-    _make(faces, list(catalog_rig.LIVE_REFERENCE) + ["idle"], progress, "액팅", workers)
-    todo = [(combo, sample) for combo in faces for sample in samples]
-    done = 0
-    with ProcessPoolExecutor(workers, initializer=_check_worker) as pool:
-        jobs = {pool.submit(_acting_job, c["selection"], {"lines": s["lines"]}): (c, s) for c, s in todo}
-        for job in as_completed(jobs):
-            combo, sample = jobs[job]
-            target = f"{combo['name']} · {sample['title']}"
-            done += 1
-            progress(done, len(todo), f"액팅 {target}")
-            try:
-                result = job.result()
-            except Exception as e:  # noqa: BLE001
-                run.summary["failed"].append({"group": "acting", "target": target, "error": str(e)[:300]})
-                continue
-            for issue in result["issues"]:
-                run.add({"group": "acting", "target": target, "kind": issue["kind"], "mode": "acting",
-                         "selection": combo["selection"], "sample": sample["id"], "t": issue["t"],
-                         "frame": issue["frame"], "message": issue["message"]}, issue.get("image"))
-    return len(todo)
 
 
 def v2_outfits():
@@ -800,19 +597,6 @@ def approve(run_id, issue_id=None):
     return len(picked)
 
 
-_no_user_motions = None  # the empty folder isolate_stores points the designers' motions at (removed when we exit)
-
-
-def isolate_stores():
-    """The stores a check run makes and reads, set before catalog_rig is imported: the check store for the rigs
-    (never the studio's) and an empty folder for the motions designers made on this Mac (user_motions): the full
-    check is of the code's motions, and catalog_rig.generate(items, None) makes every one all_motions() lists."""
-    global _no_user_motions
-    os.environ["AVATAR_RIGGED_DIR"] = str(STORE)
-    _no_user_motions = tempfile.TemporaryDirectory(prefix="check_user_motions_")
-    os.environ["AVATAR_USER_MOTIONS_DIR"] = _no_user_motions.name
-
-
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--groups", nargs="+", choices=list(GROUPS), default=list(GROUPS))
@@ -827,7 +611,6 @@ def main():
         write_checklist()
         print(CHECKLIST)
         return 0
-    isolate_stores()  # (before catalog_rig is imported)
     run = Run(args.groups, args.quick, args.items, args.types)
     run.save()  # (listed as going from the start)
     order = [g for g in GROUPS if g in args.groups]
@@ -839,16 +622,11 @@ def main():
             line = {"done": n, "total": len(order), "message": f"[{GROUPS[order[n]]} {done}/{total}] {message}",
                     "run": run.id, "part": round(done / total, 4) if total else 0}  # (how far into this group)
             print(json.dumps(line, ensure_ascii=False) if args.progress_json else line["message"], flush=True)
-        checked = {"parts": lambda: run_parts(run, args.quick, args.workers, progress),
-                   "arm": lambda: run_arm(run, args.quick, args.workers, progress),
-                   "motions": lambda: run_motions(run, args.quick, args.workers, progress),
-                   "acting": lambda: run_acting(run, args.quick, args.workers, progress),
-                   "move": lambda: run_move(run, args.quick, args.workers, progress),
+        checked = {"move": lambda: run_move(run, args.quick, args.workers, progress),
                    "outline": lambda: run_outline(run, args.quick, args.workers, progress),
                    "combo": lambda: run_combo(run, args.quick, args.workers, progress),
                    "same": lambda: run_same(run, args.workers, progress)}[group]()
-        run.summary["groups"][group] = {"checked": checked, "seconds": round(time.time() - started),
-                                        "parts": PARTS[group]}
+        run.summary["groups"][group] = {"checked": checked, "seconds": round(time.time() - started)}
         run.save()  # (the 점검 tab shows each group as it is done)
     summary = run.finish()
     result = {"run": run.id, "groups": summary["groups"], "failed": len(summary["failed"])}

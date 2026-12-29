@@ -88,7 +88,7 @@ def test_an_items_plan_card_is_used_in_chrome(store, tmp_path):  # noqa: F811
     past Tab, a side picked with the focus kept (and previewed), the preview's boxes picking where it moves (none left
     stops 저장), 연출안 받기 with the fake connection and 「다시 연출안 생성하기」 asking first (tests/viewer_items.js)."""
     (tmp_path / "drafts").mkdir()
-    for server in run_server(store, {"MOTION_AI": "fake", "AVATAR_MOTION_DRAFTS_DIR": str(tmp_path / "drafts")}):
+    for server in run_server(store, {"MOTION_AI": "fake"}):
         done = subprocess.run(["node", str(ROOT / "tests" / "viewer_items.js"), server],
                               capture_output=True, text=True, cwd=ROOT)
         assert done.returncode == 0, done.stderr[-3000:]
@@ -158,8 +158,7 @@ def test_every_tab_opens_without_a_script_error(store, tmp_path):  # noqa: F811
     drafts: never this Mac's build/motion_drafts or user_motions)."""
     (tmp_path / "drafts").mkdir()
     (tmp_path / "user_motions").mkdir()
-    for server in run_server(store, {"AVATAR_MOTION_DRAFTS_DIR": str(tmp_path / "drafts"),
-                                     "AVATAR_USER_MOTIONS_DIR": str(tmp_path / "user_motions")}):
+    for server in run_server(store, {"AVATAR_USER_MOTIONS_DIR": str(tmp_path / "user_motions")}):
         every_tab_opens(server)
 
 
@@ -210,7 +209,7 @@ def test_the_app_page_opens_every_tab_and_saves_an_outfits_changes(store, tmp_pa
     (tmp_path / "drafts").mkdir()
     (tmp_path / "user_motions").mkdir()
     for server in run_server(store, {"AVATAR_APP": "1", "APP_VERSION": "20261124-abc1234",
-                                     "AVATAR_MOTION_DRAFTS_DIR": str(tmp_path / "drafts"), "AVATAR_OUTFIT_DRAFTS_DIR": str(tmp_path / "outfits"),
+                                     "AVATAR_OUTFIT_DRAFTS_DIR": str(tmp_path / "outfits"),
                                      "AVATAR_USER_MOTIONS_DIR": str(tmp_path / "user_motions"), "AVATAR_DATA_DIR": str(tmp_path / "data")}):
         done = subprocess.run(["node", str(ROOT / "tests" / "viewer_app_mode.js"), server],
                               capture_output=True, text=True, cwd=ROOT)

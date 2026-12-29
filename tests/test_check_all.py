@@ -1,6 +1,5 @@
 """tools/check_all.py and the studio's 점검 tab: runs kept, issues new or not against the last run, dismissible."""
 import json
-import os
 import re
 import shutil
 import subprocess
@@ -9,7 +8,6 @@ from pathlib import Path
 
 import pytest
 
-import catalog_rig
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
@@ -30,7 +28,7 @@ def runs(tmp_path, monkeypatch):
     return tmp_path
 
 
-def make_run(run_id, issues, groups=("motions",)):
+def make_run(run_id, issues, groups=("move",)):
     run = check_all.Run(list(groups), quick=False)
     run.id, run.dir = run_id, check_all.RUNS / run_id
     run.summary["id"] = run_id
@@ -43,7 +41,7 @@ def make_run(run_id, issues, groups=("motions",)):
 
 
 def issue(frame, kind="pop", motion="wave", sel=SEL):
-    return {"group": "motions", "target": "인상1 · 반팔", "kind": kind, "mode": "motion", "selection": sel,
+    return {"group": "move", "target": "인상1 · 반팔", "kind": kind, "mode": "motion", "selection": sel,
             "motion": motion, "frame": frame, "message": "..."}
 
 
@@ -52,10 +50,10 @@ def test_an_issue_is_new_only_the_first_run_it_shows_and_dismissed_ones_stay_hid
     assert [i["new"] for i in first["issues"]] == [False]  # no run before it: nothing to compare with
     second = make_run("20260102-000000", [issue(21), issue(40, "jump")])  # (21: the same one, moved a frame)
     assert [(i["frame"], i["new"]) for i in second["issues"]] == [(21, False), (40, True)]
-    assert second["groups"]["motions"]["issues"] == 2 and second["groups"]["motions"]["new"] == 1
+    assert second["groups"]["move"]["issues"] == 2 and second["groups"]["move"]["new"] == 1
     check_all.save_ignores({second["issues"][1]["id"]: {"note": "", "at": 0}})
     third = make_run("20260103-000000", [issue(21), issue(40, "jump")])
-    assert [i["ignored"] for i in third["issues"]] == [False, True] and third["groups"]["motions"]["issues"] == 1
+    assert [i["ignored"] for i in third["issues"]] == [False, True] and third["groups"]["move"]["issues"] == 1
 
 
 def test_a_case_hidden_or_fixed_before_is_marked_when_it_comes_back_and_listed_in_the_checklist(runs):
@@ -71,55 +69,55 @@ def test_a_case_hidden_or_fixed_before_is_marked_when_it_comes_back_and_listed_i
     second = make_run("20260102-000000", [issue(33), issue(47, "jump")])  # (frames moved)
     hidden, jump = second["issues"]
     assert not hidden["ignored"] and hidden["hiddenBefore"] == {"at": 1, "note": "그림이 원래 그렇다"}
-    assert jump["fixedBefore"]["fix"] == "고친 곳" and second["groups"]["motions"]["issues"] == 2  # both open
+    assert jump["fixedBefore"]["fix"] == "고친 곳" and second["groups"]["move"]["issues"] == 2  # both open
     text = check_all.CHECKLIST.read_text()
     assert "그림이 원래 그렇다" in text and "고친 곳" in text and "인상1 · 반팔" in text
 
 
 def test_the_same_problem_on_other_targets_is_listed_once(runs):
-    """A mouth trembling on a line shows on every face acting it, an arm copy covering a pocket on every color of the
-    outfit: one issue, the other targets under it. Hidden once, the case of each target is hidden; new only when
-    none of its targets had it."""
-    def acting(face, frame=1594, message="입을 1초에 5.3번 여닫습니다"):
-        return {"group": "acting", "target": f"{face} · 전체 감정 보기", "kind": "mouth", "mode": "acting",
-                "selection": SEL, "sample": "all", "t": frame / 30, "frame": frame, "message": message}
-
-    def arm(item, px, cells, side="R"):
-        return {"group": "arm", "target": f"setup/{item}", "kind": "arm", "mode": "motion", "motion": "think", "frame": 1,
-                "selection": SEL, "message": f"{px}px", "where": {"side": side, "cells": cells}}
-    pocket = [[74, 105], [74, 106], [74, 107]]
-    found = [acting("인상2"), acting("인상1"), acting("인상1", 1599, "입이 떨립니다"), acting("인상2", 1599, "입이 떨립니다"),
-             arm("setup022", 69, pocket + [[80, 120], [80, 121]]), arm("setup021", 34, pocket),
-             arm("setup030", 50, [[60, 90], [60, 91]]), arm("setup031", 40, pocket, side="L")]
-    first = make_run("20260101-000000", found, groups=("arm", "acting"))
+    """A motion's problem shows on every outfit worn: one issue, the other targets under it. Hidden once, the case of
+    each target is hidden; new only when none of its targets had it."""
+    def move(item, kind="hand", at=(80, 120)):
+        return {"group": "move", "target": f"top/{item}", "kind": kind, "mode": "move", "motion": "wave", "frame": 1, "at": at, "message": item}
+    # (모양이 튐 is the outfit's own: one problem only at one place)
+    found = [move("top002"), move("top001"), move("top001", "foot"), move("top003", "shape"), move("top004", "shape", (20, 20))]
+    first = make_run("20260101-000000", found)
     assert [(i["target"], [a["target"] for a in i.get("also", [])]) for i in first["issues"]] == [
-        ("인상1 · 전체 감정 보기", ["인상2 · 전체 감정 보기"]), ("인상1 · 전체 감정 보기", ["인상2 · 전체 감정 보기"]),
-        ("setup/setup021", ["setup/setup022"]), ("setup/setup030", []), ("setup/setup031", [])]
-    assert first["groups"]["acting"]["issues"] == 2 and first["groups"]["arm"]["issues"] == 3
+        ("top/top001", ["top/top002"]), ("top/top001", []), ("top/top003", []), ("top/top004", [])]
+    assert first["groups"]["move"]["issues"] == 4
     assert check_all.fold(first["issues"]) == first["issues"]  # (folded already: as it is)
     # the first target fixed: the others still have it, so it is not new; one more target is not a new problem either
-    second = make_run("20260102-000000", [acting("인상2"), acting("인상3"), arm("setup022", 69, pocket)], groups=("arm", "acting"))
-    assert [(i["target"], i["new"]) for i in second["issues"]] == [("인상2 · 전체 감정 보기", False), ("setup/setup022", False)]
+    second = make_run("20260102-000000", [move("top002"), move("top005")])
+    assert [(i["target"], i["new"]) for i in second["issues"]] == [("top/top002", False)]
     # hidden with the cases of all its targets: back on another of them, it is marked hidden before
-    one = first["issues"][2]
+    one = first["issues"][0]
     check_all.save_ignores({one["id"]: {"note": "주머니", "at": 1, "run": "20260101-000000", "case": check_all.case_of(one),
                                         "cases": [check_all.case_of(m) for m in check_all.members(one)]}})
-    third = make_run("20260103-000000", [arm("setup022", 69, pocket)], groups=("arm",))
+    third = make_run("20260103-000000", [move("top002")])
     assert third["issues"][0]["hiddenBefore"] == {"at": 1, "note": "주머니"}
+
+
+def test_a_kept_run_of_parts_v1_is_still_read(runs):
+    old = [{"group": "arm", "target": f"setup/{i}", "kind": "arm", "motion": "think", "frame": 1, "message": "px"} for i in ("setup021", "setup022")]
+    assert check_all.mark(check_all.fold(old_ids(old)), "20260101-000000") and check_all.fold(old_ids(old)) == old_ids(old)
+
+
+def old_ids(issues):
+    return [{**i, "id": check_all.fingerprint(i)} for i in issues]
 
 
 def test_a_run_still_going_shows_its_groups_but_is_no_last_run(runs):
     """A run is saved after each group (the tab shows them as they finish); one not finished (still going, or
     stopped) is not what the next run compares with."""
     make_run("20260101-000000", [issue(20)])
-    going = check_all.Run(["motions", "acting"], quick=False)
+    going = check_all.Run(["move", "outline"], quick=False)
     going.id, going.dir = "20260102-000000", check_all.RUNS / "20260102-000000"
     going.summary["id"] = going.id
     (going.dir / "images").mkdir(parents=True, exist_ok=True)
-    going.summary["groups"]["motions"] = {"checked": 1, "seconds": 0}
+    going.summary["groups"]["move"] = {"checked": 1, "seconds": 0}
     going.add(issue(60, "jump"))
     saved = going.save()
-    assert saved["finished"] is None and saved["groups"]["motions"]["issues"] == 1
+    assert saved["finished"] is None and saved["groups"]["move"]["issues"] == 1
     assert json.loads((going.dir / "summary.json").read_text())["finished"] is None
     third = make_run("20260103-000000", [issue(20), issue(60, "jump")])
     assert [i["new"] for i in third["issues"]] == [False, True]  # against the first (finished) run
@@ -149,42 +147,6 @@ def test_a_kept_run_is_a_copy_that_stays_when_the_runs_are_cleared(runs):
     check_all.keep("20260103-000000", "하나"), check_all.keep("20260104-000000", "둘")
     assert check_all.unkeep_all() == 2 and not list(check_all.KEPT.glob("*/summary.json"))
     assert check_all.run_dir("20260103-000000") == check_all.RUNS / "20260103-000000"  # (the runs themselves stay)
-
-
-def test_the_combinations_are_real_and_each_face_acts(catalog):
-    combos = check_all.combos()
-    assert len({c["id"] for c in combos}) == len(combos) >= 8
-    for c in combos:
-        assert all(catalog.item(slot, item) for slot, item in c["selection"].items()), c["id"]
-    faces = {c["selection"]["faceexpression"][:17] for c in combos if c["id"] in check_all.ACTING_FACES}
-    assert faces == {f"faceexpression00{k}" for k in range(1, 5)}
-    assert any(c.get("quick") for c in combos) and check_all.combos(quick=True) != combos
-
-
-def test_the_full_check_never_makes_or_checks_a_motion_designers_made(tmp_path, monkeypatch):
-    """check_all makes the motions through catalog_rig.generate(items, None) = every motion of all_motions() and
-    checks those the check store lists: the motions designers made on this Mac (user_motions) stay out of it."""
-    import motion_edit
-    import user_motions
-    folder = tmp_path / "made"
-    monkeypatch.setattr(user_motions, "USER_MOTIONS_DIR", folder)
-    edit, _ = motion_edit.clean_edit({"frames": 30, "face_span": [4, 26], "keys": []}, None)
-    user_motions.save("u_made", "만든 모션", "동작", motion_edit.build(edit, None, "u_made"), edit, "", None)
-    listed = ("import json, sys; sys.path.insert(0, 'tools'); import check_all; {setup}; import catalog_rig; "
-              "print(json.dumps([n for n in catalog_rig.store_info()['motions'] if n.startswith('u_')]))")
-    env = {**os.environ, "AVATAR_USER_MOTIONS_DIR": str(folder), "AVATAR_CHECK_STORE": str(tmp_path / "store")}
-
-    def motions_listed(setup):
-        proc = subprocess.run([sys.executable, "-c", listed.format(setup=setup)], cwd=ROOT, env=env,
-                              capture_output=True, text=True, check=True)
-        return json.loads(proc.stdout)
-    assert motions_listed("pass") == ["u_made"]  # (the studio's store has it)
-    assert motions_listed("check_all.isolate_stores()") == []
-    # main() sets the stores first, before any run is made
-    monkeypatch.setattr(sys, "argv", ["check_all.py", "--groups", "parts"])
-    monkeypatch.setattr(check_all, "isolate_stores", lambda: (_ for _ in ()).throw(RuntimeError("isolated")))
-    with pytest.raises(RuntimeError, match="isolated"):
-        check_all.main()
 
 
 @pytest.mark.skipif(not CHROME.exists() or not shutil.which("node"), reason="needs Chrome and node")
@@ -295,13 +257,8 @@ def test_an_outfit_changed_from_its_kept_pictures_is_found_and_one_with_none_is_
     assert (found["pose"], found["kind"]) == ("대기", "changed") and abs(found["at"][0] - 95.2) < 0.5 and abs(found["at"][1] - 168.5) < 0.5
 
 
-def test_each_parts_system_has_its_own_checks():
-    """v1's groups are of the items the pipeline rigs; the outline (parts v2) is of the 리깅 테스트's v2 outfits
-    alone, in its poses: a v1 item is never checked there."""
-    assert set(check_all.PARTS) == set(check_all.GROUPS)
-    assert [g for g, p in check_all.PARTS.items() if p == "v2"] == ["move", "outline", "combo", "same"]
-    assert [g for g, p in check_all.PARTS.items() if p == "common"] == ["motions", "acting"]
-    assert list(check_all.GROUPS) == [g for row in ("common", "v1", "v2") for g, p in check_all.PARTS.items() if p == row]
+def test_the_checks_are_of_the_outfits_converted():
+    assert list(check_all.GROUPS) == ["move", "outline", "combo", "same"]
     path = list(sys.path)
     outfits = check_all.v2_outfits()
     assert sys.path == path  # (the lab's folder is not left in front of the pipeline's)

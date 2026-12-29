@@ -26,7 +26,7 @@ catalogs/                      (git 제외, .gitignore의 `catalogs/`)
     art.json                   그림 해시: 해시를 만든 방식(`recipe`), 장면 해시, 아이템마다의 해시(9절). 불러올 때 만든다(2단계 전에 불러온 버전에는 없다)
     reviewed.json              이 버전에서 설정을 저장한 아이템(그림이 바뀌지 않은 아이템도 저장하면 적힌다. 처음 저장할 때 만든다, 9절)
     rigged/                    모션 조각 저장소
-    check_runs/  check_cache/  check_store/  check_kept/     점검 기록 · 캐시 · 점검용 조각 · 보관한 기록
+    check_runs/  check_kept/     점검 기록 · 보관한 기록
   .incoming-<id>/              불러오는 중인 폴더(끝나면 이름이 바뀌어 들어가고, 실패하면 지워진다)
 ```
 
@@ -45,7 +45,7 @@ catalogs/                      (git 제외, .gitignore의 `catalogs/`)
 | 아이템 움직임 설정 | `accessory_parts.json`, `hair_motion.json` |
 | 모션 조각 저장소 | `rigged/` |
 | 그림 해시 · 설정을 확인한 아이템 | `art.json`, `reviewed.json` |
-| 점검 기록 · 캐시 · 점검용 조각 · 보관 | `check_runs/`, `check_cache/`, `check_store/`, `check_kept/` |
+| 점검 기록 · 보관 | `check_runs/`, `check_kept/` |
 
 | **버전과 상관없이 하나** (지금 자리 그대로) | 위치 |
 |---|---|
@@ -189,7 +189,7 @@ catalogs/                      (git 제외, .gitignore의 `catalogs/`)
 
 ## 6. 예전 구조 옮기기 (이미 스튜디오를 쓰던 맥)
 
-예전에는 모션 조각이 `catalog/rigged`, 점검이 `build/check_runs` · `build/check_cache` · `build/check_store` · `check_kept`에 있었다. 이 코드로 서버를 처음
+예전에는 모션 조각이 `catalog/rigged`, 점검이 `build/check_runs` · `check_kept`에 있었다. 이 코드로 서버를 처음
 켜면 한 번 `catalogs/0.52.5/`로 옮긴다(`catalog_store.migrate_legacy`). 그래서 이 맥은 「카탈로그 없음」을 거치지 않고 하던 작업을 이어 간다.
 
 - 조건: `catalogs/`에 불러온 버전이 없고 `catalog/rigged/`가 있을 때. `AVATAR_CATALOG_DIR` 또는 `AVATAR_CATALOGS_DIR`가 정해져 있으면(시험) 하지 않는다.
@@ -211,7 +211,7 @@ catalogs/                      (git 제외, .gitignore의 `catalogs/`)
 - `AVATAR_CATALOGS_DIR`: `catalogs/` 대신 쓸 폴더. 불러오기 · 전환 · 옮기기를 시험할 때 시험마다 따로 만든 폴더를 준다.
 - `AVATAR_CATALOG_FETCH_FROM=<카탈로그 폴더>`(시험 전용): 에셋을 내려받지 않고 그 폴더의 같은 경로 파일을 복사한다(`catalog_store.default_fetch`).
   브라우저 시험이 띄운 서버처럼 monkeypatch가 닿지 않는 곳에서 네트워크 없이 불러오기를 돌린다. 그 폴더에 없는 파일은 내려받기 실패와 같게 처리된다.
-- 도구(`tools/outfit_check.py` 등)는 지금 버전의 카탈로그를 읽는다. 다른 카탈로그로 돌리려면 `AVATAR_CATALOG_DIR=<폴더>`를 준다. git worktree에는
+- 도구(`tools/output_hashes.py` 등)는 지금 버전의 카탈로그를 읽는다. 다른 카탈로그로 돌리려면 `AVATAR_CATALOG_DIR=<폴더>`를 준다. git worktree에는
   `catalogs/`가 없으므로 `AVATAR_CATALOG_DIR=tests/fixtures/catalog`를 준다.
 - 2단계 시험: `tests/test_catalog_art.py`(해시 · 비교 · 조각 가져오기), `test_catalog_store.py`(불러오기의 `art.json` · `diff` · 가져오기, `reviewed.json`),
   `test_catalog_server.py` · `test_item_motion_server.py`(요약 개수, manifest의 `catalog`, 저장이 `reviewed.json`에 적힘, 이력의 `catalogVersion`),
