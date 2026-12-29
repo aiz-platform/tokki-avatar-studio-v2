@@ -23,8 +23,8 @@ CASES = {
     "dress": ("gloves", "setup045", {"auto_celebrate": "celebrate"}),       # (gloves in its hands, glasses, confetti)
     "animal": ("sleeveless", "setup036", {"squat": "nervous", "auto_thanks": "thanks"}),  # (a hat; a face not as long as its motion)
 }
-# (what it carries besides, by case: a swaying tail on the back and a water gun in the left hand; a barbell in both)
-CARRIED = {"back": {"bditem": "backitem019", "bddeco": "item024"}, "barbell": {"bddeco": "item013"}}
+# (what it carries besides, by case: a swaying tail on the back and a water gun in the left hand; a barbell in both; a see-through wand, for the engine's own test)
+CARRIED = {"back": {"bditem": "backitem019", "bddeco": "item024"}, "barbell": {"bddeco": "item013"}, "wand": {"bddeco": "item005"}}
 # (no motion whose face runs slower than it for the tail: the page sways it with the face, the engine by the app's clock)
 CASES |= {c: ("wind", {"top": "top/top002", "bottom": "bottom/bottom001", "shoes": "shoes/shoes001", "socks": ""}, {"st_wave": "wave", "auto_smile": "smile"} | more)
           for c, more in (("back", {}), ("barbell", {"lunge": "nervous"}))}

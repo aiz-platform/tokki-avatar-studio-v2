@@ -8,8 +8,8 @@ use std::sync::Arc;
 // Measured: 0.0034 (the hand's heart, which the page draws under the hat and the engine, as on a body of parts v1, over
 // it), and 0.0064 where confetti falls (the page draws it behind the head, the engine in front as v1's).
 const MAX_OFF: f64 = 0.004;
-// (and of a barbell half gone: the engine fades each shape, the page the whole, so the bar shows through the plates)
-const MAX_OFF_CONFETTI: f64 = 0.007;
+// (and of a barbell half gone: the engine fades each shape, the page the whole, so the bar shows through the plates: 0.0076)
+const MAX_OFF_CONFETTI: f64 = 0.008;
 
 fn body(case: &str) -> Arc<WornBody> {
     let path = out_dir().join(format!("worn/{case}.json"));
@@ -25,15 +25,34 @@ fn kit() -> Arc<V2Kit> {
     Arc::new(V2Kit::from_json(&std::fs::read(out_dir().join("worn/v2/kit.json")).expect("no fixtures: run engine/scripts/fixtures.sh")).unwrap())
 }
 
-#[test]
-fn a_worn_bodys_motions_are_the_pages() {
-    // (with the things carried, not among the fixture bundle's: the pictures' own)
+/// The fixture bundle with the things carried, which are not among its own.
+fn bundle_carried() -> Bundle {
     let (mut files, more) = (files_of(out_dir().join("bundle")), files_of(out_dir().join("worn/carried")));
     let [mut manifest, theirs] = [&files, &more].map(|f| serde_json::from_slice::<serde_json::Value>(&f["manifest.json"]).unwrap());
     for (k, v) in theirs["items"].as_object().unwrap() { manifest["items"][k] = v.clone() }
     files.extend(more.into_iter().filter(|(name, _)| name.starts_with("items/")));
     files.insert("manifest.json".into(), manifest.to_string().into_bytes());
-    let bundle = Bundle::from_files(&files).unwrap();
+    Bundle::from_files(&files).unwrap()
+}
+
+/// 스쿼트 has the arms' copies in front from its first frame: a see-through ring was drawn on both arms, twice as deep.
+#[test]
+fn what_a_hand_holds_is_drawn_once_under_an_arms_copy_in_front() {
+    let mut worn = selection(&common::combo("wind"));
+    worn.insert("bddeco".into(), "item005".into());
+    let mut engine = AvatarEngine::new(&bundle_carried(), &worn).unwrap();
+    assert!(engine.missing().is_empty(), "{:?}", engine.missing());
+    engine.wear(Some(rigged(&kit(), &["top/top002", "bottom/bottom001"])));
+    let after = engine.motion_duration("squat").unwrap() + 0.01;
+    let mut at = |start: f64| { engine.play_motion("squat", start, 0.0).unwrap(); engine.seek(after); engine.render(545, 763).to_vec() };
+    let (rest, first) = (at(0.0), at(after));
+    let far = rest.chunks(4).zip(first.chunks(4)).filter(|(a, b)| a.iter().zip(*b).any(|(x, y)| x.abs_diff(*y) > 24)).count();
+    assert!(far < 545 * 763 / 250, "{far} pixels"); // (0.18%: the sleeves' edges; twice drawn 1.07%)
+}
+
+#[test]
+fn a_worn_bodys_motions_are_the_pages() {
+    let bundle = bundle_carried();
     let picks: Vec<serde_json::Value> = serde_json::from_slice(&std::fs::read(out_dir().join("worn/picks.json")).unwrap()).unwrap();
     let native = out_dir().join("native");
     std::fs::create_dir_all(&native).unwrap();

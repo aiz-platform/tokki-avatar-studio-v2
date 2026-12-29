@@ -1043,6 +1043,8 @@ impl<'a> Draw<'a> {
     fn dressed(&mut self, id: usize, order: &[usize]) -> Nodes {
         let bone_of = |i: &&usize| self.k.rig.elements[**i].bone;
         let on = match bone_of(&&id) { Some(TORSO) => ON_TORSO, Some(b) if is_fore(b) => IN_HAND[side_of(b)], _ => return self.part(id) };
+        // (its copy in front all in: what the hand holds is there alone, a see-through ring showed twice as deep)
+        if !self.in_front && [&self.st.front, &self.st.raised].into_iter().flatten().any(|c| c.1 >= 1.0 && bone_of(&&id).is_some_and(|b| c.0.contains(&b))) { return self.part(id) }
         let same = |i: &&usize| bone_of(i) == bone_of(&&id);
         let first = on != ON_TORSO && order.iter().find(same) == Some(&id);
         let last = order.iter().rfind(same) == Some(&id);

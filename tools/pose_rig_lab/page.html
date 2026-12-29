@@ -1667,6 +1667,8 @@ function rigSvg(st) {
   const clothed = (id) => { const b = BONE_OF[id];
     if (!av || !["head", "torso", "foreL", "foreR"].includes(b)) return part(id);
     if (b === "head") return id === firstOf[b] ? worn(b, true) : "";
+    // (its copy in front all in: what the hand holds is there alone, a see-through ring showed twice as deep, item005 스쿼트)
+    if (!inFront && [st.front, st.raised].some((c) => c && c.a >= 1 && c.bones.includes(b))) return part(id);
     return (id === firstOf[b] && b !== "torso" ? worn(b, false) : "") + part(id) + (id === lastOf[b] ? worn(b, true) : "") + (id === lastFore ? worn("both", true) : ""); };
   const sf = !av && !bodyOnly && st.studio && STUDIO_FACE && STUDIO_FACE.motions[st.studio.name];
   const faceLayer = (layer) => sf && sf.layers[layer] ?
