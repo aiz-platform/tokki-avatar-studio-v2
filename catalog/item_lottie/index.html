@@ -34,13 +34,12 @@
 const $ = (id) => document.getElementById(id), picks = {};
 const LABELS = { motion: "모션", top: "상의", bottom: "하의", shoes: "신발", socks: "양말", setup: "셋업", faceexpression: "표정", hair: "헤어", headwear: "모자", headitem: "머리 장식", faceitem: "안경", beard: "수염", facedeco: "얼굴 장식", bditem: "바디템", bddeco: "든 것" };
 const EXTRAS = ["headwear", "headitem", "faceitem", "beard", "facedeco", "bditem", "bddeco"], HEADS = ["faceexpression", "hair", ...EXTRAS], items = (slot) => RELEASE.items.filter((i) => i.slot === slot);  // (none picked for the face: the sample head)
-const SOCKS = RELEASE.items.some((i) => i.slot === "socks");  // (then shoes can be off)
 const of = (slot, item) => RELEASE.items.find((i) => i.slot === slot && i.item === item);
 for (const [slot, label] of Object.entries(LABELS)) {
   if (HEADS.includes(slot) && !items(slot).length) continue;
   const line = document.createElement("label"), select = picks[slot] = document.createElement("select");
   const list = slot === "motion" ? RELEASE.motions.map((m) => [m.name, m.label]) : slot === "setup" ? [["", "없음"], ...RELEASE.items.filter((i) => ["setup", "spitem"].includes(i.slot)).map((i) => [`${i.slot}/${i.item}`, i.item])]
-    : [...(slot === "socks" || EXTRAS.includes(slot) ? [["", "없음"]] : slot === "faceexpression" ? [["", "샘플 머리"]] : []), ...RELEASE.items.filter((i) => i.slot === slot).map((i) => [i.item, i.item]), ...(slot === "shoes" && SOCKS ? [["none", "없음 (양말만)"]] : [])];
+    : [...(slot === "socks" || EXTRAS.includes(slot) ? [["", "없음"]] : slot === "faceexpression" ? [["", "샘플 머리"]] : []), ...RELEASE.items.filter((i) => i.slot === slot && !(slot === "socks" && i.item === "none")).map((i) => [i.item, i.item]), ...(slot === "shoes" ? [["none", "없음"]] : [])];
   for (const [value, text] of list) select.add(new Option(text, value));
   select.onchange = show;
   line.append(label + " ", select);
@@ -79,7 +78,7 @@ async function show() {
   const whole = picks.setup.value;  // (worn with nothing else)
   for (const slot of ["top", "bottom", "shoes", "socks"]) picks[slot].disabled = !!whole;
   for (const slot of ["hair", ...EXTRAS]) if (picks[slot]) picks[slot].disabled = !picks.faceexpression.value;
-  const parts = [...headOf(whole || `bottom/${bottom}`), ...(whole ? partsOf(...whole.split("/")) : [...partsOf("top", top, `bottom/${bottom}`), ...partsOf("bottom", bottom, `top/${top}`), ...(picks.shoes.value === "none" ? [] : partsOf("shoes", picks.shoes.value, `bottom/${bottom}`)), ...(picks.socks.value ? partsOf("socks", picks.socks.value, `bottom/${bottom}`) : [])])]
+  const parts = [...headOf(whole || `bottom/${bottom}`), ...(whole ? partsOf(...whole.split("/")) : [...partsOf("top", top, `bottom/${bottom}`), ...partsOf("bottom", bottom, `top/${top}`), ...(picks.shoes.value === "none" ? [] : partsOf("shoes", picks.shoes.value, `bottom/${bottom}`)), ...(picks.socks.value || picks.shoes.value === "none" ? partsOf("socks", picks.socks.value || "none", `bottom/${bottom}`) : [])])]
     .sort((a, b) => a.band - b.band);
   const keyOf = (p) => p.file.replace(/^lottie\//, "").replace(/\.-?[\d_]+\.lottie$/, "");
   try { await Promise.all([...new Set(parts.map(keyOf))].map(load)); } catch (e) { $("frame").textContent = e.message; return; }

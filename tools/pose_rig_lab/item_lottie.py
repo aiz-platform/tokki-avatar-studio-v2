@@ -42,6 +42,7 @@ HEAD = "head/sample"  # the page's own head, so that the folder's page shows a p
 # The bands, from the back; what is drawn at one band is all one item's. Between a top's a leg goes: LEG again and again, each
 # foot from a new start (LEGS on: a leg lifted in front of the body)
 LEG = ("skin", "long sock", "cloth", "sock", "foot", "shoe")  # (foot: the bare foot in a shoe, in the sock's colour with one on)
+BARE = "socks/none"  # a bare foot (item_frames.js): a sock worn without shoes alone
 LEG_OF = ("bottom", "socks", "bottom", "socks", "shoes", "shoes")
 BACK, ARMS_BEHIND, BODY, TUCK, ARMS, FRONT, ARMS_OVER, FRONT_OVER = -1, 0, 100, 199, 200, 300, 4000, 5000
 WORN_BACK, WORN_FRONT = -1000, 1000  # of what is on the head, + the catalog's band: behind the body, over it; what is on the back is as far again behind
@@ -432,7 +433,7 @@ def build(motions, out, made=(), items=None, check=0, tell=print):
     out, made, roles = Path(out), list(made), tuple(Catalog().bindings)
     items = items or items_of()
     tops, bottoms, shoes = (items[slot] for slot in SLOTS)
-    socks = items.get(SOCKS) or []
+    socks = [*(items.get(SOCKS) or []), BARE]
     feet = [(s, "") for s in shoes] + [("none", k) for k in socks[:1]]  # (what a hem is tried on: socks alone too)
     known = {m["name"]: m for m in motions_of(made)}
     if unknown := [m for m in motions if m not in known]:
@@ -513,11 +514,12 @@ def build(motions, out, made=(), items=None, check=0, tell=print):
                     jobs.append(((*worn, motion, 0, *(socks[:1] if worn[2] == "none" else [])), (slot, f"{name}.{i + 1}", out, motion, roles)))
                     kinds.append((f"{slot}/{name}", {"with": partners, **({"shoes": on} if len(hems) > 1 else {})}))
             # a sock with every bottom, in shoes (left out of the picture: which pair it is changes only what they hide) and alone
-            tried = [((tops[0], b, s, motion, some, k), (roles, ("top", "bottom", SOCKS))) for k in socks for s in (shoes[0], "none") for b in bottoms]
+            ways = [(k, s) for k in socks for s in (shoes[0], "none") if (k, s) != (BARE, shoes[0])]
+            tried = [((tops[0], b, s, motion, some, k), (roles, ("top", "bottom", SOCKS))) for k, s in ways for b in bottoms]
             got, many = each(pool, made, tried, pieces, steps("양말 비교", len(tried))), len(bottoms)
-            found = pool.map(alike, [SOCKS] * (2 * len(socks)), [list(zip(bottoms, got[i:i + many])) for i in range(0, len(got), many)])
+            found = pool.map(alike, [SOCKS] * len(ways), [list(zip(bottoms, got[i:i + many])) for i in range(0, len(got), many)])
             for i, of in enumerate(found):
-                item, alone = socks[i // 2], i % 2 == 1
+                item, alone = ways[i][0], ways[i][1] == "none"
                 for j, partners in enumerate(of):
                     jobs.append(((tops[0], partners[0], "none" if alone else shoes[0], motion, 0, item), (SOCKS, f"{item.split('/')[1]}.{'alone' if alone else 'on'}{j + 1}", out, motion, roles)))
                     kinds.append((item, {"with": partners, "alone": alone}))
@@ -533,8 +535,8 @@ def build(motions, out, made=(), items=None, check=0, tell=print):
             if check:
                 outfits = [(t, b, s) for t in tops for b in bottoms for s in shoes]
                 outfits = [o for of in (outfits, [(w, "", "") for w in wholes]) for o in random.Random(motion).sample(of, min(check, len(of)))]
-                for o in random.Random(motion).sample([(t, b, s, k) for t in tops for b in bottoms for s in [*shoes, "none"] for k in socks], min(check, len(tops) * len(bottoms) * (len(shoes) + 1) * len(socks))):
-                    outfits.append(o)
+                shod = [(t, b, s, k) for t in tops for b in bottoms for s in [*shoes, "none"] for k in socks if s == "none" or k != BARE]
+                outfits += random.Random(motion).sample(shod, min(check, len(shod)))
                 jobs = [((*o[:3], motion, 0, *o[3:]), (sorted({re.sub(r"^lottie(/.+)\.-?[\d_]+\.lottie$", r"data\1.js", p["file"]) for ps in parts_for(listed, motion, *o).values() for p in ps}), out, roles, colours.get(o[3]) if o[3:] else None)) for o in outfits]
                 off += [(got, motion, *o) for o, got in zip(outfits, each(pool, made, jobs, stack_off, steps("확인", len(jobs)))) if got]
                 if onhead:  # (whole heads, on some outfits)
@@ -589,7 +591,7 @@ def main():
         import item_types
         items = {slot: item_types.representatives(of) if slot in (*SLOTS, *WHOLE, SOCKS) else of for slot, of in items.items()}
     release = build(args.motions, args.out, made, items, args.check, lambda line: print(line, flush=True))
-    print(json.dumps({"items": len(release["items"]) - 1, "motions": len(release["motions"])}))
+    print(json.dumps({"items": sum(i["item"] not in ("sample", "none") for i in release["items"]), "motions": len(release["motions"])}))
 
 
 if __name__ == "__main__":

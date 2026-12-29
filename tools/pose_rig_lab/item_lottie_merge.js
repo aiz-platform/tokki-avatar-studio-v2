@@ -1,13 +1,14 @@
 // An outfit of an item Lottie release (item_lottie.py) as one Lottie, for one player in place of one a file: a reference
 // to port to Swift or Kotlin. docs/item-lottie-merge.md.
 
-// worn: {slot: item}, e.g. {top: "top001", bottom: "bottom001", socks: "socks001"} (no shoes: left out) -> the parts to load, from the back
+// worn: {slot: item}, e.g. {top: "top001", bottom: "bottom001", socks: "socks001"} (no shoes: left out; no socks either: bare feet) -> the parts to load, from the back
 function pick(release, motion, worn) {
   const find = (slot, item) => release.items.find((i) => i.slot === slot && i.item === item);
   const key = (slot) => worn[slot] && `${slot}/${worn[slot]}`;
   const outfit = key("bottom") || key("setup") || key("spitem"), shoes = key("shoes") || "none";
   const hat = worn.headwear && find("headwear", worn.headwear), covers = hat?.covers || [];
   const on = Object.entries(worn).filter(([, item]) => item);
+  if (worn.bottom && !worn.shoes && !worn.socks) on.push(["socks", "none"]);  // bare feet
   if (worn.head !== "sample" && find("head", "marks")) on.push(["head", "marks"]);  // the motion's own marks, on any head but the sample
   return on.flatMap(([slot, item]) => {
     const kinds = find(slot, item)?.motions[motion];

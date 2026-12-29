@@ -166,6 +166,7 @@ def test_a_release_put_together_draws_what_the_page_draws(tmp_path):
     assert [k for k in kinds["head/sample"] if "setup/setup034" in k][0] != [k for k in kinds["head/sample"] if "bottom/bottom006" in k][0]  # (a robe leans less)
     assert kinds["shoes/shoes003"] == [["bottom/bottom006"], ["bottom/bottom032"]]
     assert [k.get("shoes") for i in release["items"] if i["item"] == "bottom006" for k in i["motions"]["auto_celebrate"]] == [["shoes/shoes003", "none"], ["shoes/shoes014"]]  # (none: socks alone)
+    assert [k["alone"] for i in release["items"] if (i["slot"], i["item"]) == ("socks", "none") for k in i["motions"]["auto_celebrate"] if k["parts"]] and "colour" not in next(i for i in release["items"] if i["item"] == "none")
     assert {i["item"]: i["covers"] for i in release["items"] if i["slot"] == "headwear"} == {"headwear001": ["front_hair"], "headwear002": ["front_hair", "back_hair"]}
     assert all({p["band"] for k in i["motions"]["auto_celebrate"] for p in k["parts"]} == {1675 if i["item"] == "headwear001" else 1630} for i in release["items"] if i["slot"] == "headwear")
     files = [p for i in release["items"] for k in i["motions"]["auto_celebrate"] for p in k["parts"]]
@@ -173,7 +174,7 @@ def test_a_release_put_together_draws_what_the_page_draws(tmp_path):
     seen = subprocess.run(["node", str(Path(__file__).with_name("item_lottie_page.js")), str(out / "index.html")], capture_output=True, text=True)
     assert seen.returncode == 0, seen.stderr
     seen = json.loads(seen.stdout)
-    assert seen["errors"] == [] and [n >= 5 for n in seen["parts"]] == [True, True]
+    assert seen["errors"] == [] and [n >= 5 for n in seen["parts"]] == [True, True] and seen["bare"]
 
 
 @pytest.mark.skipif(not CHROME.exists() or not shutil.which("node"), reason="needs Chrome and node")
@@ -187,4 +188,4 @@ def test_the_release_tab_saves_it(tmp_path):
     assert said == {"groups": ["동작", "감정", "운동 · 춤"], "before": {"text": "내보내기", "disabled": True}, "after": {"text": "내보내기", "disabled": False},
                     "note": "아이템 3개의 Lottie를 모션 1개로 내보냈습니다", "errors": []}
     made, = (tmp_path / "output").glob("*/item-lottie/release.json")
-    assert [i["item"] for i in json.loads(made.read_text())["items"]] == ["sample", "top001", "bottom001", "shoes001"]
+    assert [i["item"] for i in json.loads(made.read_text())["items"]] == ["sample", "top001", "bottom001", "shoes001", "none"]

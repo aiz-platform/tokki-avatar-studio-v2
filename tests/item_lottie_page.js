@@ -1,4 +1,4 @@
-// The page of an item Lottie folder, opened from the disk: {parts: how many are stacked with each bottom, errors}
+// The page of an item Lottie folder, opened from the disk: {parts: how many are stacked with each bottom, errors, bare: a foot with nothing on is among them}
 const puppeteer = require('../tools/node_modules/puppeteer-core');
 
 (async () => {
@@ -10,6 +10,7 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     await page.evaluate((v) => { picks.bottom.value = v; return show(); }, bottom);
     parts.push(await page.$$eval('#stage svg', (all) => all.filter((s) => s.querySelector('path')).length));
   }
-  console.log(JSON.stringify({ parts, errors }));
+  const bare = await page.evaluate(async () => { picks.shoes.value = 'none'; picks.socks.value = ''; await show(); return $('files').textContent.includes('/none.'); });
+  console.log(JSON.stringify({ parts, errors, bare }));
   await browser.close();
 })().catch((e) => { console.error(e); process.exit(1); });
