@@ -31,6 +31,8 @@ function dyed(layer, colour) {
 function merge(release, motion, worn, files) {
   const parts = pick(release, motion, worn);
   const sock = worn.socks && release.items.find((i) => i.slot === "socks" && i.item === worn.socks).colour;
+  const own = parts.find((p) => p.loop);
+  if (own) throw new Error(`혼자 반복하는 아이템이라 하나로 합칠 수 없습니다. 파일마다 따로 재생하세요: ${own.file}`);
   const layers = [...parts].reverse().flatMap((p) => {  // (a Lottie's first layer is its front one)
     if (!files[p.file]) throw new Error(`파일을 읽지 않았습니다: ${p.file}`);
     return files[p.file].layers.map((layer) => (p.foot && sock ? dyed(layer, sock) : layer));

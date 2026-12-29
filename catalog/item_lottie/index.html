@@ -71,6 +71,7 @@ const load = (key) => PARTS[key] ? Promise.resolve() : new Promise((ok, no) => {
   s.src = `data/${key}.js`; s.onload = ok; s.onerror = () => no(new Error(`${s.src}를 읽지 못했습니다`));
   document.head.append(s);
 });
+let own = 0;  // (frames gone by, a motion's start or not: for what plays round by itself, a part with "loop")
 let players = [], playing = true, at = 0, began = performance.now(), asked = 0;
 async function show() {
   const mine = ++asked, top = picks.top.value, bottom = picks.bottom.value;
@@ -87,7 +88,7 @@ async function show() {
   const sock = !whole && picks.socks.value && of("socks", picks.socks.value).colour;
   players = parts.map((p) => {
     const div = $("stage").appendChild(document.createElement("div"));
-    return lottie.loadAnimation({ container: div, renderer: "svg", loop: false, autoplay: false, animationData: ((data) => (p.foot && sock ? dyed(data, sock) : data))(structuredClone(PARTS[keyOf(p)].find(([band]) => band === p.band)[1])) });
+    return Object.assign(lottie.loadAnimation({ container: div, renderer: "svg", loop: false, autoplay: false, animationData: ((data) => (p.foot && sock ? dyed(data, sock) : data))(structuredClone(PARTS[keyOf(p)].find(([band]) => band === p.band)[1])) }), { own: p.loop });
   });
   $("files").replaceChildren(...[...parts].reverse().map((p) => {
     const row = document.createElement("tr");
@@ -100,16 +101,17 @@ async function show() {
 const frames = () => RELEASE.motions.find((m) => m.name === picks.motion.value).frames;
 function draw(f) {
   at = f;
-  players.forEach((p) => p.goToAndStop(f, true));
+  players.forEach((p) => p.goToAndStop(p.own ? own % p.own : f, true));
   $("at").max = frames() - 1; $("at").value = f;
   $("frame").textContent = `${Math.floor(f)} / ${frames()}`;
 }
 (function tick() {
+  if (playing) own = performance.now() / 1000 * RELEASE.fps;
   if (playing && players.length) draw((performance.now() - began) / 1000 * RELEASE.fps % frames());
   requestAnimationFrame(tick);
 })();
 $("play").onclick = () => { playing = !playing; $("play").textContent = playing ? "멈춤" : "재생"; began = performance.now() - at / RELEASE.fps * 1000; };
-$("at").oninput = () => { playing = false; $("play").textContent = "재생"; draw(Number($("at").value)); };
+$("at").oninput = () => { playing = false; $("play").textContent = "재생"; own = Number($("at").value); draw(Number($("at").value)); };
 show();
 </script>
 </html>

@@ -108,6 +108,19 @@ def test_what_is_in_a_hand_lies_by_its_arm():
     assert {band: [leaf["op"] for leaf in of] for band, of in item_lottie.split_worn(markup, ())["wand"].items()} == {200.8701: [1], 4000.8701: [1]}  # (no hand through it as it comes in front)
 
 
+def test_the_bowl_of_noodles_plays_round_by_itself(tmp_path):
+    """spitem004, the designer's own motion: behind the head (over the back hair) and before it, its first drawing its last too."""
+    (key, loop), = item_lottie.loops().items()
+    assert (key, loop["frames"], len(loop["back"]), len(loop["front"])) == ("spitem/spitem004", 100, 4, 6)
+    parts = item_lottie.write_loop(key, loop, tmp_path, ())
+    assert [(p["band"], p["loop"], p["file"]) for p in parts] == [(b, 100, f"lottie/loop/spitem004.{b}.lottie") for b in (-955, 4000)]
+    made = json.loads((tmp_path / "data" / "loop" / "spitem004.js").read_text().partition("=")[2])
+    assert [data["op"] for _, data in made] == [100, 100]
+    for _, data in made:
+        first, later, last = item_lottie.drawn(data, [0, 50, 100])
+        assert item_lottie.apart(first[None], last[None]) == 0 < item_lottie.apart(first[None], later[None])
+
+
 def test_only_a_place_as_wide_as_it_is_seen_counts():
     a = np.zeros((1, 20, 20, 3), np.uint8)
     thin, wide = a.copy(), a.copy()
@@ -141,7 +154,7 @@ def test_a_page_that_stops_on_the_way_is_asked_for_the_rest(monkeypatch):
 def test_a_release_put_together_draws_what_the_page_draws(tmp_path):
     """A skirt and trousers, a boot and a slipper: the two tucks of a top, the two shapes of the boot, the hem that lies otherwise on the slipper; and the folder's page plays it."""
     out = tmp_path / "item-lottie"
-    items = ["top/top001", "bottom/bottom006", "bottom/bottom032", "shoes/shoes003", "shoes/shoes014", "setup/setup001", "setup/setup034", "spitem/spitem001",
+    items = ["top/top001", "bottom/bottom006", "bottom/bottom032", "shoes/shoes003", "shoes/shoes014", "setup/setup001", "setup/setup034", "spitem/spitem001", "spitem/spitem004",
              "socks/socks007", "base/face001", "faceexpression/faceexpression001-01", "hair/hair001", "headwear/headwear001", "headwear/headwear002"]
     ran = subprocess.run([sys.executable, "tools/pose_rig_lab/item_lottie.py", "--motions", "auto_celebrate", "--out", str(out), "--items", *items, "--check", "4"],
                          cwd=ROOT, env={**os.environ, "AVATAR_CATALOG_DIR": str(ROOT / "tests" / "fixtures" / "catalog")}, capture_output=True, text=True)
@@ -149,7 +162,7 @@ def test_a_release_put_together_draws_what_the_page_draws(tmp_path):
     assert "off " not in ran.stdout
     release = json.loads((out / "release.json").read_text())
     kinds = {f"{i['slot']}/{i['item']}": [k["with"] for k in i["motions"]["auto_celebrate"]] for i in release["items"]}
-    assert kinds["setup/setup034"] == kinds["spitem/spitem001"] == [None]
+    assert kinds["setup/setup034"] == kinds["spitem/spitem001"] == kinds["spitem/spitem004"] == [None]
     assert [k for k in kinds["head/sample"] if "setup/setup034" in k][0] != [k for k in kinds["head/sample"] if "bottom/bottom006" in k][0]  # (a robe leans less)
     assert kinds["shoes/shoes003"] == [["bottom/bottom006"], ["bottom/bottom032"]]
     assert [k.get("shoes") for i in release["items"] if i["item"] == "bottom006" for k in i["motions"]["auto_celebrate"]] == [["shoes/shoes003", "none"], ["shoes/shoes014"]]  # (none: socks alone)

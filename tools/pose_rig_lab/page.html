@@ -675,7 +675,21 @@ function wornItemRules() {
 // little shorter as the body goes down, off the floor as both feet are
 const special = () => (typeof SPITEMS_V2 !== "undefined" && SPITEMS_V2 || {})[$("outfitSetup")?.value];
 const TAIL_SWAY = 6, TAIL_LEAN = 2, TAIL_EVERY = 60;  // degrees a tail sways while a motion plays, and for each the body leans; frames
+// one the designer animated (spitem_loop.py): as it moves by itself, whatever the body does; the head in it is the motion's
+// (a piece has its name: Lottie 내보내기 took a bowl's shape for the steam before it, gone by then)
+function loopSvg(sp, layer, st) {
+  const f = Math.round((st.clock || 0) * 30) % sp.loop.frames, of = (v) => (Array.isArray(v) ? v[f] : v);
+  return sp.loop[layer].map((p, i) => `<g id="loop-${layer}-${i}"${p.m ? ` transform="matrix(${p.m[f].map(f6).join(" ")})"` : ""}${p.o ? ` opacity="${p.o[f]}"` : ""}>${of(p.svg)}</g>`).join("");
+}
+// (the bowl stays where it is: the head in it goes up and down less the further it goes, or its chin came up out of the bowl
+// in a jump and its eyes sank into it in a lunge)
+const BOWL_UP = 6, BOWL_DOWN = 9;
+function inBowl(head) {
+  const at = (m) => apply(m, [100, RIG.pivots.head[1]])[1], dy = at(head) - at(worlds(down, true).head), most = dy < 0 ? BOWL_UP : BOWL_DOWN;
+  return mul(tr(0, most * Math.tanh(dy / most) - dy), head);
+}
 function specialSvg(st, W, sp) {
+  if (sp.loop) return loopSvg(sp, "front", st);
   const rest = worlds(down, true), feet = (w) => ["L", "R"].map((sd) => apply(w["calf" + sd], [RIG.pivots["calf" + sd][0], sp.foot]));
   const [now, was] = [feet(W), feet(rest)], neck = [100, RIG.pivots.head[1]], C = [100, sp.foot];
   const B = [100 + (now[0][0] + now[1][0] - was[0][0] - was[1][0]) / 2, sp.foot + Math.min(0, Math.max(now[0][1] - was[0][1], now[1][1] - was[1][1]))];
@@ -1041,6 +1055,7 @@ function avatarLayers(av, W, st, bone, over) {
 function rigSvg(st) {
   st = ruled(st);  // (the 관절 허용 범위: every drawing, the poses, the motions, the grid, within the joints' ranges)
   const W = worlds(st, $("useOffsets").checked);
+  if (special()?.loop) W.head = inBowl(W.head);
   const FM = st.face ? faceMarkup(st.face) : null;
   let s = "";
   // a parts v2 outfit in place of the sample's shirt: all its pieces on a bone where the first shirt part of that
@@ -1662,7 +1677,7 @@ function rigSvg(st) {
     }
     const bodyOn = done.has("torso");
     s += BONE_OF[id] === "head" ? ownedBy("head", dressed(id)) : dressed(id);
-    if (id === "-") s += ownedBy("back", faceLayer("back")) + worn("torso", false) + (bodyOnly ? liveMark("back") : "") + worn("head", false);  // (over the backdrop, under the body)
+    if (id === "-") s += ownedBy("back", faceLayer("back")) + worn("torso", false) + (bodyOnly ? liveMark("back") : "") + worn("head", false) + (sp?.loop ? `<g data-v2="special">${loopSvg(sp, "back", st)}</g>` : "");  // (over the backdrop, under the body)
     if (!bodyOn && done.has("torso") && done.has("skirt")) s += ownedBy("tuck", tucked());
     if (v2) s += creased();  // (over the later of the body and that arm)
     if (id === "front_hair") s += ownedBy("head", faceLayer("over"));
@@ -3959,7 +3974,7 @@ function curve(keys, f) {
 }
 const mirror = (keys) => keys.map(([f, v]) => [f, -v]);
 function trackState(m, f) {
-  const s = clone(down); s.moving = true;
+  const s = clone(down); s.moving = true; s.clock = f / 30;
   for (const [ch, keys] of Object.entries(m.tracks)) {
     const v = curve(keys, f);
     if (ch === "rx") s.root.move[0] = v; else if (ch === "ry") s.root.move[1] = v; else if (ch === "ra") s.root.angle = v;
@@ -4474,7 +4489,7 @@ function motionState(m, frame) {
 // the player under the preview, as the studio's (viewer.html .player): play / pause, the frame bar, the time, and under
 // the gear the speed and 반복. `cur` is what it plays (a motion picked, or ▶ 재생's pose in and out), `picked` the
 // motion's button pressed, `playing` truthy only while it runs (the page's other redraws wait for it then)
-let raf = null, playing = null, picked = null, cur = null, frame = 0, speed = 1;
+let raf = null, playing = null, picked = null, cur = null, frame = 0, speed = 1, before = 0;  // (before: the frames of the rounds already played, for what moves by itself to go on over a motion's start)
 // 모션 크기 (세부 조정): a motion's joints turned `motionSize` times as far from the rest pose, the body moved as much
 // (the designer's joint offsets as they are); ▶ 재생's pose in and out as it is
 let motionSize = 1;
@@ -4486,7 +4501,7 @@ function sizedState(st) {
   s.root.move = st.root.move.map((v) => v * motionSize);
   return s;
 }
-function renderFrame() { state = sizedState(motionAt(cur, frame)); toSliders(); draw(); drawPlayer(); }
+function renderFrame() { state = sizedState(motionAt(cur, frame)); if (state.clock !== undefined) state.clock += before / 30; toSliders(); draw(); drawPlayer(); }
 function run() {
   cancelAnimationFrame(raf);
   let last = performance.now();
@@ -4495,7 +4510,7 @@ function run() {
     frame += (now - last) / 1000 * 30 * speed; last = now;
     const end = motionEnd(cur);
     if (frame >= end) {
-      if (cur.loop || $("repeat").checked) frame %= end;
+      if (cur.loop || $("repeat").checked) { before += frame - frame % end; frame %= end; }
       else { frame = end; renderFrame(); pause(); return; }
     }
     renderFrame();
@@ -4507,7 +4522,7 @@ function run() {
 function pause() { cancelAnimationFrame(raf); raf = null; playing = null; drawPlayer(); }
 function play(key) {
   stopMotion();
-  cur = MOTIONS[key]; picked = key; frame = 0; shownPose = null; drawPoseBtns(); drawMotionBtns();
+  cur = MOTIONS[key]; picked = key; frame = before = 0; shownPose = null; drawPoseBtns(); drawMotionBtns();
   $("motionDesc").textContent = cur.desc || "";
   run();
 }

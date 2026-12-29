@@ -163,7 +163,7 @@ def spitems_v2():
         out[f.stem] = {k: got[k].group(3).strip() if k in got else "" for k in ("feet", "tail", "body")} | \
             {"foot": float(re.search(r'data-foot="([\d.]+)"', body).group(1)), "over": "data-over" in body,
              "pivot": [float(v) for v in re.search(r'data-pivot="([\d. ]+)"', tail.group(2)).group(1).split()] if tail else None}
-    return out
+    return out | {f.stem: json.loads(f.read_text()) for f in sorted(SPITEMS_V2.glob("*.json"))}  # (the designer's own motion: spitem_loop.py, "loop")
 
 
 def studio_motions():
@@ -218,7 +218,7 @@ def main():
                    .replace("/*TOP_FITS*/null", TOP_FITS.read_text() if TOP_FITS.exists() else "{}")
                    .replace("/*PARTS_EDIT_JS*/", PARTS_EDIT.read_text())
                    .replace("/*MOTION_CHECK_JS*/", MOTION_CHECK.read_text()))
-    V2_LIST.write_text(json.dumps([*V2_ITEMS, *(f"{slot}/{f.stem}" for slot, at in (("setup", SETUPS_V2), ("shoes", SHOES_V2), ("socks", SOCKS_V2), ("spitem", SPITEMS_V2)) for f in sorted(at.glob("*.svg")))]) + "\n")
+    V2_LIST.write_text(json.dumps([*V2_ITEMS, *(f"{slot}/{f.stem}" for slot, at in (("setup", SETUPS_V2), ("shoes", SHOES_V2), ("socks", SOCKS_V2), ("spitem", SPITEMS_V2)) for f in sorted(at.glob("*.svg"))), *(f"spitem/{f.stem}" for f in sorted(SPITEMS_V2.glob("*.json")))]) + "\n")
     print(OUT, f"{OUT.stat().st_size // 1024} KB")
     for n, p in rig["poses"].items():
         big = {b: g for b, g in p["gaps"].items() if g > 0.5}

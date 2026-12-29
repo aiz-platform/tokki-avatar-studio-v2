@@ -49,6 +49,7 @@ LATE = 50            # over its band: the forearm drawn last, for what the other
 # what is in a hand: its arm's band + the catalog's / 1000 (what the hand closes round: as much over the band under it), a bddeco a hair over a bditem (a sack) of the same band
 BEHIND = 0.25        # the arms behind the body, under the legs' 1: each upper arm drawn after its own hand is so much over it, and the other hand after that again (what is in a hand is / 4 there)
 BODY_BAND = 135      # the page's: a layer of the catalog under it lies behind the body
+SPITEM_BACK = 45     # the catalog's: what a special item has behind the head, over the back hair
 SAMPLES = 5          # drawings of a motion two items are tried together in, and one of each order the pieces are drawn in
 OFF, WIDE = 40, 3    # 0-255: a pixel is another colour; px: a place that wide off is seen, a thinner one is an edge
 SLIGHT = 20          # so many such places are let be (a hem 1-2 px lower): under it a top was split in 3.6 kinds for 2.1, over it in no fewer
@@ -252,6 +253,22 @@ def write_worn(line, worn, out, motion, roles, whole=False):
     return {name: written([f.get(name, {}) for f in frames], slot, stem, out, motion, roles) for name, (slot, stem) in worn.items()}
 
 
+def loops():
+    """{"spitem/<id>": its own motion} of the special items the designer animated (spitem_loop.py)."""
+    return {f"spitem/{f.stem}": json.loads(f.read_text())["loop"] for f in sorted((Path(__file__).parent / "spitems_v2").glob("*.json"))}
+
+
+def write_loop(key, loop, out, roles):
+    """Such an item's parts, once for every motion: they play round by themselves ("loop": their frames), beside the outfit's."""
+    def drawn_at(layer, f):
+        of = lambda v: v[f] if isinstance(v, list) else v
+        svg = "".join(f'<g id="loop-{layer}-{i}" transform="matrix({" ".join(map(str, p["m"][f] if "m" in p else (1, 0, 0, 1, 0, 0)))})" opacity="{p["o"][f] if "o" in p else 1}">{of(p["svg"])}</g>' for i, p in enumerate(loop[layer]))
+        return lottie.merged(lottie.Frame(svg.replace('fill="#F39F8D"', 'fill="#F39F8D" data-color="body"'), roles).leaves)
+    frames = [{WORN_BACK + SPITEM_BACK: drawn_at("back", f), ARMS_OVER: drawn_at("front", f)} for f in [*range(loop["frames"]), 0]]
+    slot, name = key.split("/")
+    return [{**p, "loop": loop["frames"]} for p in written(frames, slot, name, out, "loop", roles)]
+
+
 def written(parts, slot, stem, out, motion, roles):
     import lottie_compat
     made, listed = [], []
@@ -415,6 +432,7 @@ def build(motions, out, made=(), items=None, check=0, tell=print):
     if unknown := [m for m in motions if m not in known]:
         raise ValueError(f"없는 모션입니다: {', '.join(unknown)}")
     onhead, covers = worn_of(items.get("worn", ()))
+    rounds = {key: write_loop(key, loop, out, roles) for key, loop in loops().items() if key in items.get("spitem", ())}
     listed, off, colours = defaultdict(dict), [], sock_colours()
     with ProcessPoolExecutor(WORKERS) as pool:
         for n, motion in enumerate(motions):
@@ -497,6 +515,9 @@ def build(motions, out, made=(), items=None, check=0, tell=print):
                 for j, partners in enumerate(of):
                     jobs.append(((tops[0], partners[0], "none" if alone else shoes[0], motion, 0, item), (SOCKS, f"{item.split('/')[1]}.{'alone' if alone else 'on'}{j + 1}", out, motion, roles)))
                     kinds.append((item, {"with": partners, "alone": alone}))
+            for item, parts in rounds.items():
+                listed[item][motion] = [{"with": None, "parts": parts}]
+            wholes = [w for w in wholes if w not in rounds]
             for item in wholes:
                 slot, name = item.split("/")
                 jobs.append(((item, "", "", motion, 0), (slot, f"{name}.1", out, motion, roles)))

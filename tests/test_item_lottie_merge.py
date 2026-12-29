@@ -26,7 +26,7 @@ def release_of(items):
             for band, file in parts.items():
                 files[file] = item_lottie.file_of([(file, [FILL])], 60, file)
         listed.append({"slot": slot, "item": item, **more, "motions": {"wave": [
-            {**goes, "parts": [{"band": band, "file": file, **({"foot": True} if item_lottie.is_foot(band) else {})} for band, file in parts.items()]} for goes, parts in kinds]}})
+            {**goes, "parts": [{"band": band, "file": file, **({"foot": True} if item_lottie.is_foot(band) else {}), **({"loop": 100} if file.startswith("loop") else {})} for band, file in parts.items()]} for goes, parts in kinds]}})
     return {"fps": item_lottie.lottie.FPS, "width": item_lottie.lottie.CANVAS[0], "height": item_lottie.lottie.CANVAS[1], "motions": [{"name": "wave", "frames": 60}], "items": listed}, files
 
 
@@ -41,6 +41,7 @@ ITEMS = {
     "shoes/s1": ({}, [({"with": ["bottom/b1", "bottom/b2"]}, {11: "s1.foot", 12: "s1"})]),
     "socks/k1": ({"colour": "#FF8000"}, [({"with": ["bottom/b1", "bottom/b2"], "alone": alone}, {10: f"k1.{alone}"}) for alone in (False, True)]),
     "setup/w1": ({}, [({"with": None}, {100: "w1"})]),
+    "spitem/n1": ({}, [({"with": None}, {4000: "loop.n1"})]),
 }
 
 
@@ -75,6 +76,6 @@ def test_an_outfit_is_picked_and_put_together_as_the_export_does(worn):
 
 
 def test_what_cannot_be_put_together_is_refused():
-    out, *_ = merged({"top": "t9", "bottom": "b1"}, {"top": "t1"}, {"setup": "w1", "socks": "k1"})
-    assert [o["error"].split(":")[0] for o in out] == ["릴리즈에 없습니다", "함께 입을 모양이 없습니다", "함께 입을 모양이 없습니다"]
+    out, *_ = merged({"top": "t9", "bottom": "b1"}, {"top": "t1"}, {"setup": "w1", "socks": "k1"}, {"head": "sample", "spitem": "n1"})
+    assert [o["error"].split(":")[0] for o in out] == ["릴리즈에 없습니다", "함께 입을 모양이 없습니다", "함께 입을 모양이 없습니다", "혼자 반복하는 아이템이라 하나로 합칠 수 없습니다. 파일마다 따로 재생하세요"]
     assert "top/t9" in out[0]["error"] and "socks/k1" in out[2]["error"]
