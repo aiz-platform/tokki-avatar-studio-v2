@@ -15,8 +15,8 @@
 "use strict";
 
   const WORK_ZIP_MAX = 32 << 20;  // studio_server.WORK_IMPORT_ZIP_MAX
-  const WORK_GROUP_TITLES = { accessory: "악세사리·바디템 움직임 설정", hair: "헤어 움직임 설정", type: "스페셜 아이템 모션 타입", outfit: "의상 조정 · 조각 수정",
-                              motion: "내가 만든 모션", release: "릴리즈 표시", set: "세트", draft: "올린 SVG 시안", memo: "메모",
+  const WORK_GROUP_TITLES = { accessory: "악세사리·바디템 움직임 설정", hair: "헤어 움직임 설정", outfit: "의상 조정 · 조각 수정",
+                              motion: "내가 만든 모션", set: "세트", draft: "올린 SVG 시안", memo: "메모",
                               kept: "모션 점검에서 괜찮다고 한 것", ignore: "문제 아님으로 숨긴 점검", history: "작업 내역" };
   const WORK_STATE_WORDS = { new: "새로 추가", differs: "파일의 내용으로 바뀜", same: "같아서 그대로", copy: "사본으로 추가", skip: "불러올 수 없음" };
   let workImport = null;  // {zip: base64, plan} of the zip being asked about (the dialog open)
@@ -297,7 +297,7 @@
   };
   // 「불러왔습니다: 모션 2 · 세트 1. 이전 작업은 work-….zip에 저장했습니다」
   function workImportedText(got) {
-    const words = { accessory: "악세사리·바디템 설정", hair: "헤어 설정", type: "모션 타입", outfit: "의상 조정", motion: "모션", release: "릴리즈 표시", set: "세트", draft: "SVG 시안",
+    const words = { accessory: "악세사리·바디템 설정", hair: "헤어 설정", outfit: "의상 조정", motion: "모션", set: "세트", draft: "SVG 시안",
                     memo: "메모", kept: "괜찮다고 한 점검 결과", ignore: "숨긴 점검", history: "작업 내역" };
     const said = Object.entries(got.added).filter(([, n]) => n).map(([g, n]) => `${words[g]} ${n}`);
     if (!said.length) return "이미 모두 같습니다";

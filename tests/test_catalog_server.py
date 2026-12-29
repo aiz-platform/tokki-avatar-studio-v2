@@ -1,7 +1,7 @@
 """The studio server's catalogs (tools/studio_server.py's /api/catalogs*): the versions listed, a master catalog loaded
 as a job, a switch that writes current and restarts the server, a version deleted; with no catalog, the APIs that need
 one answer 409 and the page gets an empty viewer data; this Mac's work of before versions moved once
-(catalog_store.migrate_legacy). A real server in this process (test_motion_create_server's), no network: the download
+(catalog_store.migrate_legacy). A real server in this process (studio_fixtures'), no network: the download
 is the fixture's files (test_catalog_store.fake_fetch)."""
 import http.client
 import json
@@ -259,7 +259,7 @@ def test_names_outside_the_list_are_refused(server, catalogs):  # noqa: F811
 def test_no_catalog_answers_409_and_an_empty_viewer_data(server, catalogs):  # noqa: F811
     status, out = _post(server, "/api/item-motion/item", {"item": "hair017"})
     assert status == 409 and out == {"error": "카탈로그를 먼저 불러오세요", "noCatalog": True}, (status, out)
-    status, out = _post(server, "/api/rig", {"selection": {}})
+    status, out = _post(server, "/api/jobs", {"selection": {}})
     assert status == 409 and out["noCatalog"] is True, (status, out)
     status, out = _raw(server, "GET", "/api/manifest")
     assert status == 409 and out["noCatalog"] is True, (status, out)

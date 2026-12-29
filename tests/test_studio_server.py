@@ -50,50 +50,6 @@ def test_get_store_info_caches_until_pipeline_mtime_changes():
     assert len(calls) == 2  # mtime moved on: a rerun
 
 
-def test_store_info_is_made_again_after_a_user_motion_is_saved(monkeypatch):
-    """A motion made in the studio is kept in the user_motions folder, not in pipeline/: the helper also re-runs
-    the subprocess when that folder's time moves, so the motion list has it without restarting the server."""
-    studio_server._store_info_cache["mtime"] = None
-    studio_server._store_info_cache["data"] = None
-    calls = []
-
-    def fake_run(cmd, **kwargs):
-        calls.append(cmd)
-        return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps({"format": 4, "motions": {}}), stderr="")
-
-    folder_times = iter([0.0, 0.0, 5.0, 5.0, 7.0])
-    monkeypatch.setattr(studio_server.user_motions, "dir_mtime", lambda: next(folder_times))
-    same_pipeline = lambda: 1.0  # noqa: E731
-
-    for expected_runs in (1, 1, 2, 2, 3):  # no folder; the same; a motion saved; the same; another one saved
-        studio_server.get_store_info(run=fake_run, mtime_fn=same_pipeline)
-        assert len(calls) == expected_runs
-
-
-def test_an_unreadable_user_motion_file_does_not_break_the_manifest(tmp_path, monkeypatch):
-    """The real path: get_store_info runs pipeline/catalog_rig.py --store-info in a subprocess and reads its stdout as
-    JSON. A designer motion file that cannot be read is named on stderr and left out; the good one is listed."""
-    import motion_edit
-    import user_motions
-    folder = tmp_path / "made"
-    monkeypatch.setattr(user_motions, "USER_MOTIONS_DIR", folder)
-    monkeypatch.setenv("AVATAR_USER_MOTIONS_DIR", str(folder))  # (what the subprocess reads)
-    edit, _ = motion_edit.clean_edit({"frames": 30, "face_span": [4, 26], "keys": []}, None)
-    user_motions.save("u_good", "멀쩡한 모션", "동작", motion_edit.build(edit, None, "u_good"), edit, "", None)
-    (folder / "u_broken.json").write_text("{not json")
-    studio_server._store_info_cache["mtime"] = None
-    studio_server._store_info_cache["data"] = None
-    try:
-        info = studio_server.get_store_info()
-    finally:
-        studio_server._store_info_cache["mtime"] = None
-        studio_server._store_info_cache["data"] = None
-    assert info["motions"]["u_good"]["label"] == ["동작", "멀쩡한 모션"] and "u_broken" not in info["motions"]
-    proc = subprocess.run([sys.executable, str(ROOT / "pipeline" / "catalog_rig.py"), "--store-info"],
-                          cwd=ROOT, capture_output=True, text=True, check=True)
-    assert json.loads(proc.stdout) == info and "u_broken.json" in proc.stderr
-
-
 def test_get_store_info_propagates_subprocess_failure():
     studio_server._store_info_cache["mtime"] = None
     studio_server._store_info_cache["data"] = None
@@ -143,28 +99,6 @@ def test_sets_reject_bad_ids_and_selections(tmp_path, monkeypatch):
     (tmp_path / "sets").mkdir(exist_ok=True)
     (tmp_path / "sets" / "broken.json").write_text("{nope")
     assert studio_server.list_sets() == []
-
-
-
-def test_motion_type_api_validates_and_writes(tmp_path, monkeypatch):
-    import motion_types
-    path = tmp_path / "motion_types.json"
-    monkeypatch.setattr(motion_types, "MOTION_TYPES", path)
-    info = studio_server.motion_types_info()
-    assert info["types"] == {"human": "사람", "tub": "통형", "animal": "동물형", "cat": "고양이(spitem003 전용)",
-                             "suit": "팔 고정 옷(동물 옷·기모노)", "legfix": "꼭짓점 많은 옷(다리 고정)"}
-    assert info["legFixed"] == ["bottom/bottom012"]  # (found by its points: regions.HEAVY_POINTS)
-    assert info["default"] == "tub" and "setup037" in info["suits"]  # (the animal suits: catalog/fixes.json)
-    assert studio_server.save_motion_type("spitem001", {"type": "suit"})[0] == 400  # an outfit's type, not picked here
-    assert studio_server.save_motion_type("spitem001", {"type": "legfix"})[0] == 400
-    assert studio_server.save_motion_type("spitem001", {"type": "cat"})[0] == 400  # the cat's own
-    assert studio_server.save_motion_type("spitem003", {"type": "cat"})[0] == 200
-    assert studio_server.save_motion_type("spitem003", {"type": "animal"})[0] == 200
-    assert motion_types.load(path) == {"spitem003": "animal"}
-    assert studio_server.save_motion_type("spitem003", {"type": "human"})[0] == 400
-    assert studio_server.save_motion_type("hair001", {"type": "tub"})[0] == 404
-    assert studio_server.save_motion_type("spitem001", "tub")[0] == 400
-    assert studio_server.motion_types_info()["assigned"] == {"spitem003": "animal"}
 
 
 def test_a_motion_is_exported_as_a_lottie_into_a_dated_folder(tmp_path, monkeypatch):

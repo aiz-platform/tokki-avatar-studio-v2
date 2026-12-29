@@ -1,7 +1,7 @@
 """The studio in the Mac app (AVATAR_APP=1): the features the app leaves out (연기: 액팅 · 채팅, 출시: 엔진 빌드,
 the 점검 of the 모션 tab) answer 404 and nothing else changes; without AVATAR_APP the studio is as it was. The app's server
 is a process of its own (the variable is read when the module is imported); the studio without it is the in-process
-server of test_motion_create_server. The page's side is tests/test_viewer.py's (tests/viewer_app_mode.js)."""
+server of studio_fixtures. The page's side is tests/test_viewer.py's (tests/viewer_app_mode.js)."""
 import json
 import os
 import socket
@@ -23,22 +23,19 @@ VERSION = "20261124-abc1234"
 REFUSAL = {"error": "앱에 없는 기능입니다"}
 # each is an endpoint of a left-out feature that answers something else (400, 200) outside the app
 BLOCKED = [("POST", "/api/acting"), ("POST", "/api/acting/write"), ("POST", "/api/chat"), ("POST", "/api/chat/prepare"),
-           ("GET", "/api/chat/options"), ("POST", "/api/checks"),
+           ("GET", "/api/chat/options"),
            ("GET", "/api/engine-package"), ("POST", "/api/engine-package")]
 # the same features' other calls, which answer 404 outside the app, so the studio without the app mode is not asked them
 ALSO_BLOCKED = [("GET", "/api/models"), ("GET", "/api/acting/write"),
                 ("GET", "/api/chat?x=1"), ("POST", "/api/outfit-drafts/adopt")]
-# what the tabs that stay call (the page's fetchJson of 편집 · 세트 · 아바타 with 모션 만들기 · 헤어 · 악세사리 · 바디템 with the
-# item editor · 리깅 · 히스토리, the 카탈로그 menu and 설정): GETs answer 200, the POSTs are asked with nothing to do
+# what the tabs that stay call (the page's fetchJson of 아이템 · 세트 with the item editor · 모션 · 리깅, the 카탈로그 menu and 설정): GETs answer 200, the POSTs are asked with nothing to do
 # (a refusal of 400 is an answer of the studio, 404 is the app's)
-KEPT_GETS = ["/app-mode.js", "/viewer.html", "/api/catalogs", "/api/manifest", "/api/sets", "/api/motion-types",
-             "/api/rig/options", "/api/jobs", "/api/motion-ai/settings", "/api/motion-drafts", "/api/item-drafts",
-             "/api/rig-test/hips", "/api/check-runs", "/lab/joints/?embed", "/api/item-lottie", "/api/outfit-drafts", "/api/outfit-drafts/items", "/api/outfit-drafts/top001", "/rig_test/index.html?draft=top001"]
-KEPT_POSTS = ["/api/rig", "/api/lab/joints/package", "/api/outfit-drafts", "/api/outfit-drafts/again", "/api/outfit-drafts/parts", "/api/outfit-drafts/confirm",
-              "/api/outfit-drafts/trash", "/api/rig-test/parts/check", "/api/outfit-drafts/note", "/api/rig/package", "/api/timing", "/api/export/lottie", "/api/motion-create/preview",
-              "/api/motion-create/face", "/api/motion-create/base-marks", "/api/motion-create/import",
-              "/api/motion-create/revert", "/api/motion-create/export-gif", "/api/user-motions", "/api/export/reveal",
-              "/api/export/work", "/api/item-motion/item", "/api/item-motion/preview", "/api/item-motion/save", "/api/motion-drafts/delete", "/api/item-drafts/delete", "/api/catalogs/load", "/api/catalogs/refetch",
+KEPT_GETS = ["/app-mode.js", "/viewer.html", "/api/catalogs", "/api/manifest", "/api/sets", "/api/jobs", "/api/motion-ai/settings", "/api/item-drafts", "/api/motion-v2",
+             "/api/rig-test/hips", "/api/check-runs", "/api/item-lottie", "/api/outfit-drafts", "/api/outfit-drafts/items", "/api/outfit-drafts/top001", "/rig_test/index.html?draft=top001"]
+KEPT_POSTS = ["/api/outfit-drafts", "/api/outfit-drafts/again", "/api/outfit-drafts/parts", "/api/outfit-drafts/confirm",
+              "/api/outfit-drafts/trash", "/api/rig-test/parts/check", "/api/outfit-drafts/note", "/api/timing", "/api/export/lottie", "/api/motion-create/export-gif",
+              "/api/motion-v2/save", "/api/motion-v2/trash", "/api/export/reveal",
+              "/api/export/work", "/api/item-motion/item", "/api/item-motion/preview", "/api/item-motion/save", "/api/item-drafts/delete", "/api/catalogs/load", "/api/catalogs/refetch",
               "/api/catalogs/switch", "/api/catalogs/delete", "/api/motion-ai/settings"]
 
 
@@ -119,11 +116,11 @@ def test_without_a_data_folder_the_app_shows_the_outfits_values_and_saves_none(a
 
 def test_jobs_of_left_out_features_are_refused_in_the_app(app_server):
     # (the kinds of job the 연기 · 패키지 tabs queue: studio_server.APP_LEFT_OUT_ACTIONS, as the worker names them)
-    for action in ("check", "package"):
+    for action in ("package",):
         status, _, _, raw = app_server.call("POST", "/api/jobs", {"action": action})
         assert (status, json.loads(raw)) == (404, REFUSAL), action
     # the jobs that stay are asked as before: no 404 (a request with nothing to make is a 400, an unknown kind too)
-    for action in ("generate", "delete", "bogus"):
+    for action in ("generate", "bogus"):
         assert app_server.status("POST", "/api/jobs", {"action": action}) == 400, action
 
 
@@ -133,7 +130,6 @@ def test_the_kept_features_answer_in_the_app(app_server):
     for path in KEPT_POSTS:
         assert app_server.status("POST", path, {}) not in (404, 415, 500), path
     assert app_server.status("POST", "/api/export/work", {}) == 200  # (a zip of what there is, in the test's export folder)
-    assert app_server.status("POST", "/api/rig", {}) == 400
 
 
 def test_app_mode_js(app_server, server):  # noqa: F811
@@ -173,7 +169,7 @@ def test_without_app_mode_nothing_is_blocked(server, monkeypatch):  # noqa: F811
     for method, path in BLOCKED + ALSO_BLOCKED:
         assert studio_server.app_blocked(method, path) is False, (method, path)
     # (a job of any kind is refused or taken as it was: 400 for the kind the queue never takes from the page)
-    assert studio.status("POST", "/api/jobs", {"action": "check"}) == 400
+    assert studio.status("POST", "/api/jobs", {"action": "package"}) == 400
 
 
 def test_app_blocked_is_decided_by_the_path_in_the_app(monkeypatch):
@@ -181,8 +177,8 @@ def test_app_blocked_is_decided_by_the_path_in_the_app(monkeypatch):
     for method, path in BLOCKED + ALSO_BLOCKED:
         assert studio_server.app_blocked(method, path) is True, (method, path)
     # (a path that only starts with a left-out one's name is not that feature's)
-    for path in KEPT_GETS + KEPT_POSTS + ["/api/jobs/abc123", "/api/rig/channels", "/api/check", "/api/acting-x",
-                                          "/api/chatty", "/labs/joints/", "/check-runsx"]:
+    for path in KEPT_GETS + KEPT_POSTS + ["/api/jobs/abc123", "/api/check", "/api/acting-x",
+                                          "/api/chatty", "/check-runsx"]:
         assert studio_server.app_blocked("GET", path) is False, path
 
 

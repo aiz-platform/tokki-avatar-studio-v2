@@ -146,8 +146,6 @@ def server(tmp_path, monkeypatch):
     for module in (user_motions, motion_v2):
         monkeypatch.setattr(module, "USER_MOTIONS_DIR", made)
     monkeypatch.setattr(local_settings, "ENV_FILE", tmp_path / ".env.local")
-    monkeypatch.setattr(studio_server, "DRAFTS_DIR", tmp_path / "drafts")
-    monkeypatch.setattr(studio_server, "IMPORTS_DIR", tmp_path / "imports")
     monkeypatch.setattr(studio_server, "TIMING_LOG", tmp_path / "timing.jsonl")
     studio_server._store_info_cache.update(mtime=None, data=None)
     if not _worker:  # (the module's workers, once, as main() starts them)

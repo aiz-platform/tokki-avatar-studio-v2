@@ -26,10 +26,6 @@ os.environ.setdefault("AVATAR_CHECK_CACHE", "off")
 # (test_equivalence.MOTIONS), before any fixture runs, and every pipeline module reads the folder when it is imported.
 _NO_USER_MOTIONS = tempfile.TemporaryDirectory(prefix="avatar_user_motions_")
 os.environ["AVATAR_USER_MOTIONS_DIR"] = _NO_USER_MOTIONS.name
-# nor the Lottie files a designer handed the motion maker (build/motion_imports/): a folder of the tests' own, which the
-# studio server reads when it is imported (the maker's tests put it in a folder of their own each, too)
-_NO_IMPORTS = tempfile.TemporaryDirectory(prefix="avatar_motion_imports_")
-os.environ["AVATAR_MOTION_IMPORTS_DIR"] = _NO_IMPORTS.name
 # nor the item versions kept on this Mac (build/item_drafts/): only the newest 50 stay, and the tests' own pushed the
 # designer's out
 _NO_ITEM_DRAFTS = tempfile.TemporaryDirectory(prefix="avatar_item_drafts_")
@@ -86,7 +82,6 @@ def work_folders(tmp_path, monkeypatch):
     monkeypatch.setenv("AVATAR_OUTFIT_DRAFTS_DIR", str(tmp_path / "outfit_drafts"))
     monkeypatch.setattr(check_all, "IGNORES", tmp_path / "check_ignores.json")
     monkeypatch.setattr(check_all, "CHECKLIST", tmp_path / "check-checklist.md")
-    for name in ("DRAFTS_DIR", "ITEM_DRAFTS_DIR", "IMPORTS_DIR"):
-        monkeypatch.setattr(studio_server, name, tmp_path / name.lower())
+    monkeypatch.setattr(studio_server, "ITEM_DRAFTS_DIR", tmp_path / "item_drafts_dir")
     for name in ("TOP_FITS", "HIP_WIDTHS", "ITEM_RULES_V2", "PART_OVERRIDES"):
         monkeypatch.setattr(studio_server, name, tmp_path / getattr(studio_server, name).name)

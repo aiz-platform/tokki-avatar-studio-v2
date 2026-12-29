@@ -1,5 +1,5 @@
-"""작업 내보내기: the designer's work (the item settings of the catalog version in use, the motion-type settings the studio
-saved, the motions made in 모션 만들기, the sets) bundled into one output/work-<날짜_NN>.zip for the developers, and shown in
+"""작업 내보내기: the designer's work (the item settings of the catalog version in use, the motions made, the
+sets) bundled into one output/work-<날짜_NN>.zip for the developers, and shown in
 the Finder. Every file the export reads is in a folder of the test's own."""
 import datetime
 import json
@@ -17,10 +17,8 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 import catalog_store  # noqa: E402
 import local_settings  # noqa: E402
-import motion_types  # noqa: E402
 import studio_server  # noqa: E402
 import motion_v2  # noqa: E402
-import user_motions  # noqa: E402
 from studio_fixtures import _raw, server  # noqa: E402,F401  (the studio in this process, on a free port)
 
 DAY = datetime.date(2026, 11, 24)
@@ -28,43 +26,37 @@ APP = "20261124-abc1234"
 KEY = "sk-ant-api03-FAKE-work-export-key-0123456789"
 SETTINGS = {"accessory_parts.json": '{\n "item001": {"wave": 1}\n}\n', "hair_motion.json": '{\n "hair002": {"tip": 2}\n}\n',
             "reviewed.json": '{"items": ["accessory/item001"]}'}
-MOTION_TYPES = '{\n "spitem001": "tub"\n}\n'
-MOTIONS = {"u_hungry.json": '{"name": "u_hungry"}', "u_nod.json": '{"name": "u_nod"}'}
+MOTIONS = {"m2_0000000a.json": '{"name": "m2_0000000a"}', "m2_0000000b.json": '{"name": "m2_0000000b"}'}
 SETS = {"couple.json": '{"id": "couple"}', "solo.json": '{"id": "solo"}'}
 EVERYTHING = ["manifest.json", "catalog/accessory_parts.json", "catalog/hair_motion.json", "catalog/reviewed.json",
-              "settings/motion_types.json", "user_motions/u_hungry.json", "user_motions/u_nod.json", "sets/couple.json",
-              "sets/solo.json"]
+              "user_motions/v2/m2_0000000a.json", "user_motions/v2/m2_0000000b.json", "sets/couple.json", "sets/solo.json"]
 
 
 @pytest.fixture
 def work(tmp_path, monkeypatch, work_folders):
-    """A designer's work in folders of the test's own: a loaded catalog version (catalogs/v1, with the item settings), the
-    motion-type setting saved, two motions (and one in the trash), two sets, the export folder (not made yet) and an app
+    """A designer's work in folders of the test's own: a loaded catalog version (catalogs/v1, with the item settings), two
+    motions (and one in the trash), two sets, the export folder (not made yet) and an app
     version in the environment. Returns the folders."""
     version = tmp_path / "catalogs" / "v1"
     version.mkdir(parents=True)
     (version / "meta.json").write_text(json.dumps({"version": "0.52.5", "name": "v1", "loadedAt": 1}))
     for name, text in SETTINGS.items():
         (version / name).write_text(text)
-    types = tmp_path / "motion_types.json"
-    types.write_text(MOTION_TYPES)
-    motions, sets = tmp_path / "user_motions", tmp_path / "sets"
+    motions, sets = tmp_path / "user_motions" / "v2", tmp_path / "sets"
     (motions / ".trash").mkdir(parents=True)
     sets.mkdir()
     for name, text in MOTIONS.items():
         (motions / name).write_text(text)
-    (motions / ".trash" / "u_gone-20261120T101010101010.json").write_text('{"name": "u_gone", "trashed": 1}')
+    (motions / ".trash" / "m2_0000000c-20261120T101010101010.json").write_text('{"name": "m2_0000000c", "trashed": 1}')
     for name, text in SETS.items():
         (sets / name).write_text(text)
     monkeypatch.setenv("AVATAR_CATALOG_DIR", str(version))
     monkeypatch.setenv("APP_VERSION", APP)
-    monkeypatch.setattr(motion_types, "MOTION_TYPES", types)
-    monkeypatch.setattr(user_motions, "USER_MOTIONS_DIR", motions)
-    monkeypatch.setattr(motion_v2, "USER_MOTIONS_DIR", motions)
+    monkeypatch.setattr(motion_v2, "USER_MOTIONS_DIR", motions.parent)
     monkeypatch.setattr(studio_server, "SETS_DIR", sets)
     monkeypatch.setattr(studio_server, "OUTPUT_DIR", tmp_path / "output")
     monkeypatch.setattr(local_settings, "ENV_FILE", tmp_path / ".env.local")
-    return {"version": version, "types": types, "motions": motions, "sets": sets, "out": tmp_path / "output"}
+    return {"version": version, "motions": motions, "sets": sets, "out": tmp_path / "output"}
 
 
 def opened(work, made):
@@ -86,9 +78,8 @@ def test_the_work_export_holds_the_settings_motions_and_sets(work):
         assert set(manifest) == {"app", "made", "catalog", "files"}
         for name, text in SETTINGS.items():
             assert z.read(f"catalog/{name}").decode() == text
-        assert z.read("settings/motion_types.json").decode() == MOTION_TYPES
         for name, text in MOTIONS.items():
-            assert z.read(f"user_motions/{name}").decode() == text
+            assert z.read(f"user_motions/v2/{name}").decode() == text
         for name, text in SETS.items():
             assert z.read(f"sets/{name}").decode() == text
     assert sorted(p.name for p in work["out"].iterdir()) == ["work-2026-11-24_01.zip"]  # (nothing else is written)
@@ -112,14 +103,16 @@ def test_the_work_export_never_holds_the_key(work, monkeypatch):
 def test_trashed_motions_stay_out(work):
     with opened(work, studio_server.export_work(DAY)) as z:
         names = z.namelist()
-    assert [n for n in names if n.startswith("user_motions/")] == ["user_motions/u_hungry.json", "user_motions/u_nod.json"]
-    assert not [n for n in names if "trash" in n or "u_gone" in n]
+    assert [n for n in names if n.startswith("user_motions/")] == ["user_motions/v2/m2_0000000a.json", "user_motions/v2/m2_0000000b.json"]
+    assert not [n for n in names if "trash" in n or "m2_0000000c" in n]
     # (a motion the designer deleted since is out, one made since is in)
-    (work["motions"] / "u_hungry.json").unlink()
-    (work["motions"] / "u_new.json").write_text('{"name": "u_new"}')
+    (work["motions"] / "m2_0000000a.json").unlink()
+    (work["motions"] / "m2_0000000d.json").write_text('{"name": "m2_0000000d"}')
+    (work["motions"] / "notes.json").write_text("{}")  # (no motion's name)
+    (work["motions"].parent / "u_old.json").write_text("{}")  # (parts v1's: no part of a work)
     with opened(work, studio_server.export_work(DAY)) as z:
-        assert [n for n in z.namelist() if n.startswith("user_motions/")] == ["user_motions/u_new.json",
-                                                                              "user_motions/u_nod.json"]
+        assert [n for n in z.namelist() if n.startswith("user_motions/")] == ["user_motions/v2/m2_0000000b.json",
+                                                                              "user_motions/v2/m2_0000000d.json"]
 
 
 def test_two_exports_a_day_take_two_numbers(work):
@@ -169,11 +162,9 @@ def test_without_a_catalog_the_export_still_holds_motions_and_sets(work, monkeyp
 
 
 def test_what_was_never_saved_is_not_in_the_zip(work):
-    """reviewed.json is there only once an item was saved in the version, the motion-type setting only once it was saved
-    (the data folder's copy), a motion or a set only when one was made."""
+    """reviewed.json is there only once an item was saved in the version, a motion or a set only when one was made."""
     (work["version"] / "reviewed.json").unlink()
     (work["version"] / "hair_motion.json").unlink()
-    work["types"].unlink()
     shutil.rmtree(work["motions"])  # (the folders of an app that has made none yet are not there at all)
     shutil.rmtree(work["sets"])
     made = studio_server.export_work(DAY)
@@ -295,25 +286,16 @@ def test_a_work_zip_the_mac_does_not_let_the_studio_write_says_where_to_allow_it
 
 
 def test_a_link_among_the_motions_or_the_sets_is_not_followed_into_the_zip(work, tmp_path):
-    """A *.json in user_motions/ or sets/ that is a symbolic link (to .env.local, to any file elsewhere) is left out: the
+    """A *.json in user_motions/v2/ or sets/ that is a symbolic link (to .env.local, to any file elsewhere) is left out: the
     zip holds the designer's own files of those folders only."""
     secret = tmp_path / ".env.local"
     secret.write_text(f"ANTHROPIC_API_KEY={KEY}\n")
-    (work["motions"] / "u_link.json").symlink_to(secret)
+    (work["motions"] / "m2_0000000e.json").symlink_to(secret)
     (work["sets"] / "linked.json").symlink_to(work["sets"] / "solo.json")
     made = studio_server.export_work(DAY)
     assert made["files"] == EVERYTHING
     with opened(work, made) as z:
         assert all(KEY.encode() not in z.read(name) for name in z.namelist())
-
-
-def test_a_v2_motion_goes_in_beside_the_others_and_its_trash_stays_out(work):
-    (work["motions"] / "v2" / ".trash").mkdir(parents=True)
-    for file in ("m2_0000000a.json", "m2_0000000b.json", "notes.json", ".trash/m2_0000000c-20261224T101010101010.json"):
-        (work["motions"] / "v2" / file).write_text('{"label": "인사"}')
-    (work["motions"] / "v2" / "m2_0000000d.json").symlink_to(work["types"])
-    assert [f for f in studio_server.export_work(DAY)["files"] if "/v2/" in f] == [
-        "user_motions/v2/m2_0000000a.json", "user_motions/v2/m2_0000000b.json"]
 
 
 def test_the_export_takes_no_pick(server, work):

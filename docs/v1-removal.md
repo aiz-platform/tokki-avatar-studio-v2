@@ -197,7 +197,7 @@ v1만 보는 시험(함께 삭제) [확인: import 기준]
 | 1 | (끝, 2026-12-29) 막는 것을 먼저 푼다: B-6 · B-1 · B-2 · B-7. 아무것도 지우지 않는다 | |
 | 2 | (끝, 2026-12-29: 기본으로 하는 대신 `--parts`를 없앴다) `--parts=v2`를 기본으로 한다(`studio.sh`, 서버). 앱의 이름과 id는 6절 5를 정한 뒤 | `test_app_mode.py` |
 | 3 | (끝, 2026-12-29) 화면: B-5(`rig_engine.js`를 `engine/fixtures/`로), v1 스크립트 7개, `viewer.html`의 칸, 3절의 화면 줄, 화면 시험 | `engine/scripts/fixtures.sh` → `cargo test`(B-5), `test_app_mode.py`(없어진 이름을 쓰면 오류가 난다), 스튜디오를 열어 메뉴마다 한 번씩 |
-| 4 | 서버: 표식(2절 끝), 1-4의 엔드포인트, 작업 분기, zip의 v1 부분 | `test_work_import.py`, `test_item_motion_server.py`, `test_motion_v2.py` |
+| 4 | (끝, 2026-12-29) 서버: 표식(2절 끝), 1-4의 엔드포인트, 작업 분기, zip의 v1 부분 | `test_work_import.py`, `test_item_motion_server.py`, `test_motion_v2.py` |
 | 5 | 점검: `check_all`의 네 묶음, `checks.py`, 의상 점검 도구 4개, `joint_split/`, `render_server.js`, `app/build.sh` · `page_script.js`의 해당 줄 | 스튜디오 점검 탭의 빠른 점검, `app/build.sh` → `app/verify.sh` |
 | 6 | `lottie_release` · `catalog/release/`, 모션 만들기 모듈, `user_motions`, `motion_graphics`, B-3 · B-4, `tests/fixtures/user_motions/`와 만드는 도구, v1 데이터 | `fixtures.sh` → `cargo test`, 엔진 패키지 한 번 |
 | 7 | 모션 타입: `motion_types.py`, `acting` · `engine_bundle` · `rig_package` · `catalog_rig`, Rust | `fixtures.sh` → `cargo test --features gpu`, iOS · 웹 예제 |

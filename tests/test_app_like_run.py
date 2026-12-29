@@ -218,10 +218,6 @@ def test_the_app_runs_from_a_read_only_copy_and_writes_only_to_its_folders(tmp_p
             "front": {"follow": "strong", "wind": None}, "back": {"follow": "strong", "wind": "weak"}}})
         app.wait_job(hair["job"]["id"])
         assert "hair017" in json.loads((data / "catalogs" / first / "hair_motion.json").read_text())
-        # a special item's motion type: a setting of the repository's, saved in the data folder
-        assert app.ask("PUT", "/api/motion-types/spitem001", {"type": "animal"})["assigned"]["spitem001"] == "animal"
-        assert json.loads((data / "catalog" / "motion_types.json").read_text())["spitem001"] == "animal"
-
         # an outfit's 의상 조정 and pieces: over the bundle's, item by item, in the data folder; taken out as work
         fits = app.get("/api/rig-test/top-fits")
         assert fits["canSave"] is True and fits["saved"]["top/top009"]["length"] == "normal"
@@ -260,13 +256,11 @@ def test_the_app_runs_from_a_read_only_copy_and_writes_only_to_its_folders(tmp_p
         app.ask("PUT", "/api/sets/app-like-1", {"name": "세트 하나", "catalogVersion": first, "selection": selection})
         assert [s["id"] for s in app.get("/api/sets")["sets"]] == ["app-like-1"]
 
-        # a Lottie, exported: the pose played on that avatar, written under the export folder
-        rig = app.post("/api/rig", {"selection": selection, "mode": "play"})
-        assert rig["lottie"]["layers"], rig["missing"]
-        out = app.post("/api/export/lottie", {"motion": "app_like_pose", "lottie": rig["lottie"]})
+        # a Lottie, exported: the item's preview, written under the export folder
+        out = app.post("/api/export/lottie", {"motion": "app_like_pose", "lottie": preview["lottie"]})
         assert out["folderName"] in os.listdir(exports) and (exports / out["folderName"] / "app_like_pose.json").is_file()
 
-        gif = app.post("/api/motion-create/export-gif", {"motion": "app_like_pose", "lottie": rig["lottie"],
+        gif = app.post("/api/motion-create/export-gif", {"motion": "app_like_pose", "lottie": preview["lottie"],
                                                          "folder": out["folderName"]})
         assert (exports / out["folderName"] / "app_like_pose.gif").is_file() and gif["frames"] > 1
 
@@ -283,30 +277,14 @@ def test_the_app_runs_from_a_read_only_copy_and_writes_only_to_its_folders(tmp_p
         again = app.get("/api/motion-ai/settings")
         assert (again["keySet"], again["mode"], again["effort"]) == (True, "fake", "low") and KEY not in json.dumps(again)
 
-        # a motion with a new graphic asked for (the AI's examples), played on the avatar (the graphic's picture is written
-        # in build/), kept as the studio's own motion
-        job = app.post("/api/motion-create", {"request": "화남을 진행하면서 머리 이마 위로 불꽃이 위로 로켓처럼 폭팔하는 모션",
-                                              "base": "angry", "style": "new"})
+        # a motion asked for by words (the AI's examples), kept as the studio's own and deleted: to the trash in the data folder
+        job = app.post("/api/motion-v2/create", {"request": "손 흔들어 줘"})
         made = app.wait_job(job["id"])["result"]
-        draft = made["draftId"]
-        assert made["graphics"] and (data / "build" / "motion_drafts" / f"{draft}.json").is_file()
-        played = app.post("/api/motion-create/preview", {"draftId": draft, "selection": selection})
-        assert played["lottie"]["layers"] and list((data / "build" / "motion_graphics").glob("*.svg"))
-        app.post("/api/user-motions", {"action": "save", "draftId": draft, "name": "u_app_like", "label": "앱 시험",
-                                       "kind": "동작"})
-        assert (data / "user_motions" / "u_app_like.json").is_file()
-        assert "u_app_like" in app.get("/api/manifest")["motions"]
-        # a Lottie that carries a draft's motion handed back in: the base kept for the maker (build/motion_imports)
-        kept = app.post("/api/export/lottie", {"motion": "draft_v1", "draftId": draft, "lottie": played["lottie"],
-                                               "folder": out["folderName"]})
-        handed_in = json.loads((exports / kept["folderName"] / "draft_v1.json").read_text())
-        imported = app.post("/api/motion-create/import", {"lottie": handed_in})
-        assert imported["base"].startswith("import:") and any((data / "build" / "motion_imports").glob("*.json"))
-        # the motion deleted: its file goes to the trash in the data folder
-        deleted = app.post("/api/user-motions", {"action": "delete", "name": "u_app_like"})
-        if deleted["job"]:
-            app.wait_job(deleted["job"]["id"])
-        assert (data / "user_motions" / ".trash").is_dir() and not (data / "user_motions" / "u_app_like.json").exists()
+        name = app.post("/api/motion-v2/save", {"motion": made["motion"], "label": "앱 시험", "request": "손 흔들어 줘"})["name"]
+        kept = data / "user_motions" / "v2"
+        assert (kept / f"{name}.json").is_file()
+        app.post("/api/motion-v2/trash", {"do": "trash", "name": name})
+        assert (kept / ".trash").is_dir() and not (kept / f"{name}.json").exists()
 
         # the same catalog loaded as another version (a master that differs) and switched to: the server runs itself again
         again = {**master, "version": f"{first}-app"}
@@ -332,7 +310,7 @@ def test_the_app_runs_from_a_read_only_copy_and_writes_only_to_its_folders(tmp_p
         assert word not in log, (word, log[-2000:])
     assert log.count("다시 시작합니다") >= 2  # (the first start pins the catalog and runs again; the switch runs it again)
     assert snapshot(src) == before  # (the sources: the same files with the same contents, nothing new in them)
-    for name in ("catalogs", "build", "sets", "user_motions", ".env.local", "catalog", "build/studio_timing.jsonl"):
+    for name in ("catalogs", "build", "sets", "user_motions", ".env.local", "build/studio_timing.jsonl"):
         assert (data / name).exists(), (name, sorted(os.listdir(data)))
     assert [name for name in os.listdir(exports)] == [out["folderName"]]
     assert keys_in(data) == [".env.local"] and keys_in(exports) == [] and KEY not in log

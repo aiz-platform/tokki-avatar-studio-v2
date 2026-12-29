@@ -54,10 +54,9 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     await page.click('#work-import-ok');
     await page.waitForFunction(() => document.getElementById('work-import').hidden, { timeout: 20000 });
     await page.waitForFunction(() => document.getElementById('toast').textContent.startsWith('불러왔습니다'));
-    await v2Page.waitForFunction(() => document.querySelector('[data-m^="m2_"]'), { timeout: 20000 });
+    await v2Page.waitForFunction(() => [...document.querySelectorAll('[data-m^="m2_"] b')].some((b) => b.textContent === '끄덕'), { timeout: 20000 });
     v2.push(await made());
     const sets = await page.evaluate(async () => (await (await fetch('api/sets')).json()).sets.map((s) => [s.id, s.name]));
-    const types = await page.evaluate(async () => (await (await fetch('api/motion-types')).json()).assigned);
     await page.click('#btn-memo-menu');
     const memoItems = await page.evaluate(() => [...document.querySelectorAll('#memo-list > button')].map((b) => b.textContent));
     await (await page.$('#memo-import-file')).uploadFile(process.argv[4]);
@@ -65,7 +64,7 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     const memo = await page.evaluate(() => ({ rows: [...document.querySelectorAll('.memo-row')].map((r) => [r.querySelector('b').textContent, !!r.closest('details')]),
       count: document.getElementById('btn-memo-menu').textContent, meta: document.getElementById('memos-meta').textContent, done: document.querySelector('.memo-done > summary').textContent }));
     process.stdout.write(JSON.stringify({ memoItems, memo, first, afterExport, second, shut, dialog,
-                                          toasts, v2, sets, types, errors }));
+                                          toasts, v2, sets, errors }));
   } finally {
     await browser.close();
   }

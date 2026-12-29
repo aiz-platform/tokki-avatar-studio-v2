@@ -23,9 +23,7 @@ OWN_FOLDERS = {
     "AVATAR_USER_MOTIONS_DIR": "user_motions",
     "AVATAR_CATALOG_ITEMS_DIR": "catalog_items",
     "AVATAR_OUTPUT_DIR": "output",
-    "AVATAR_MOTION_DRAFTS_DIR": "motion_drafts",
     "AVATAR_ITEM_DRAFTS_DIR": "item_drafts",
-    "AVATAR_MOTION_IMPORTS_DIR": "motion_imports",
     "AVATAR_TIMING_LOG": "studio_timing.jsonl",
     "AVATAR_MOTION_AI_USAGE": "usage.jsonl",
     "AVATAR_MOTION_TYPES": "motion_types.json",
@@ -54,9 +52,7 @@ found = {
     "scene_default": inspect.signature(catalog_scene.build_scene).parameters["out_dir"].default,
     "sets": studio_server.SETS_DIR,
     "output": studio_server.OUTPUT_DIR,
-    "drafts": studio_server.DRAFTS_DIR,
     "item_drafts": studio_server.ITEM_DRAFTS_DIR,
-    "imports": studio_server.IMPORTS_DIR,
     "timing": studio_server.TIMING_LOG,
     "item_preview": studio_server.ITEM_PREVIEW_WORK,
     "motion_types": motion_types.MOTION_TYPES,
@@ -119,9 +115,7 @@ def test_every_writer_follows_the_data_root(tmp_path):
         "scene_default": str(data / "build" / "catalog_scene"),
         "sets": str(data / "sets"),
         "output": str(data / "output"),
-        "drafts": str(data / "build" / "motion_drafts"),
         "item_drafts": str(data / "build" / "item_drafts"),
-        "imports": str(data / "build" / "motion_imports"),
         "timing": str(data / "build" / "studio_timing.jsonl"),
         "item_preview": str(data / "build" / "item_motion_preview"),
         "motion_types": None,  # (no file of its own: the setting's place, app_paths.writable_setting)
@@ -145,9 +139,7 @@ def test_without_the_variable_every_writer_stays_in_the_repository(tmp_path):
         "scene_default": str(ROOT / "build" / "catalog_scene"),
         "sets": str(ROOT / "sets"),
         "output": str(ROOT / "output"),
-        "drafts": str(ROOT / "build" / "motion_drafts"),
         "item_drafts": str(ROOT / "build" / "item_drafts"),
-        "imports": str(ROOT / "build" / "motion_imports"),
         "timing": str(ROOT / "build" / "studio_timing.jsonl"),
         "item_preview": str(ROOT / "build" / "item_motion_preview"),
         "motion_types": None,
@@ -163,9 +155,7 @@ def test_an_existing_variable_wins_over_the_data_root(tmp_path):
     assert found["usage_path"] == own["AVATAR_MOTION_AI_USAGE"]
     assert found["sets"] == own["AVATAR_SETS_DIR"]
     assert found["output"] == own["AVATAR_OUTPUT_DIR"]
-    assert found["drafts"] == own["AVATAR_MOTION_DRAFTS_DIR"]
     assert found["item_drafts"] == own["AVATAR_ITEM_DRAFTS_DIR"]
-    assert found["imports"] == own["AVATAR_MOTION_IMPORTS_DIR"]
     assert found["timing"] == own["AVATAR_TIMING_LOG"]
     assert found["motion_types"] == own["AVATAR_MOTION_TYPES"]
     # what has no variable of its own follows the data folder

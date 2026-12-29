@@ -4,7 +4,7 @@ usage: .venv/bin/python tools/studio_server.py [--port 8765]
 then open http://127.0.0.1:8765/viewer.html
 A studio server already on the port is stopped first (another program there is left alone).
 
-The viewer's 모션 tab needs it: a page opened from file:// can neither run
+The viewer needs it: a page opened from file:// can neither run
 the rigging pipeline nor load the rigged fragments. Listens on 127.0.0.1 only.
 
 API (JSON)
@@ -58,9 +58,6 @@ API (JSON)
   GET  /api/sets              {"sets": [...]}: the saved sets (sets/<id>.json), oldest first
   PUT  /api/sets/<id>         {"name", "createdAt", "catalogVersion", "selection"} -> written to sets/<id>.json
   DELETE /api/sets/<id>       -> {"deleted": bool}
-  GET  /api/motion-types      {"types": {id: name}, "default", "assigned": {special item: type}}
-                              (also in /api/manifest as "motionTypes")
-  PUT  /api/motion-types/<id> {"type"}: a special item's motion type -> catalog/motion_types.json
   GET  /api/rig-test/hips     {"saved": {item: mode}, "canSave": bool}: the 리깅 테스트 page's 엉덩이 폭 chosen for each
                               parts v2 bottom
   GET  /api/rig-test/parts    {"saved": {item: {index: {"from", "paths"}}}, "canSave": bool}: the 리깅 테스트 page's
@@ -88,7 +85,7 @@ API (JSON)
                               each top's own 길이 · 밑단 폭 (tools/pose_rig_lab/top_fits.json); a top not in it: as drawn
   PUT  /api/rig-test/top-fits {"item": "top/<id>", "fit": as above ("": as drawn)} -> written there (none:
                               back to as drawn), all of them back; another site's page: 403
-  GET  /api/rig/reflect       {"engine": {"checked", "changed": [file]}, "rigTest": {"stale": [file]}}: the 리깅 tab's 반영하기, 엔진 빌드:
+  GET  /api/rig/reflect       {"engine": {"checked", "changed": [file]}, "rigTest": {"stale": [file]}}: the 리깅 테스트's 반영하기, 엔진 빌드:
                               the sources the engine's references were made from that changed since (engine/fixtures/
                               out/sources.json's hashes), and the files saved on the 리깅 테스트 that its page has not got
   POST /api/rig-test/build    {} -> {"stale": []}: the 리깅 테스트's page made again (build.py --page-only); the app: 404
@@ -127,9 +124,6 @@ API (JSON)
   PUT  /api/rig-test/hips     {"item": "bottom/<id>", "mode": "" | "match" | "half" | "orig"} -> written to
                               tools/pose_rig_lab/hip_widths.json (git: the page is built from it, docs/parts-v2.md);
                               the app answers it as a left-out feature's (the file is in its bundle)
-  POST /api/checks            {"kind": "motions", "selection": {...}, "motions"?: [...]} or
-                              {"kind": "acting", "selection": {...}, "script": {...}} -> a job (as /api/jobs) whose
-                              "result" is pipeline/checks.py's: {"kind", "checked", "missing", "issues": [...]}
   POST /api/check-runs        {"groups": ["parts", "arm", "motions", "acting", "move", "outline", "combo", "same"], "quick": bool, "types"?: bool (대표 점검), "items"?: [v2 outfit]} -> a job running
                               tools/check_all.py (the 점검 tab); its "result": {"run": id, ...}
   GET  /api/check-runs        [{"id", "started", "finished", "quick", "groups", "kept"}], newest first: the runs
@@ -177,26 +171,13 @@ API (JSON)
                               "gestures", "marks"}, each {name: its name in Korean}; "places": each named look's
                               [x, y]; and the presets to start from
                               ("presets": catalog/direction_presets.json, "groups": their groups' names)
-  GET  /api/rig/options      what the 리깅 tab offers (rig_pose.options): channels, feelings, marks, effects, gestures
-  POST /api/rig               {"selection", "face", "feel", "look", "marks", "effects", "arms", "legs", "leg_limits",
-                              "heart", "gesture",
-                              "mode": "play" | "hold"} -> {"lottie", "missing", "frames", "made"}: a pose put
-                              together by hand, played from rest into it and back (or held), on the avatar (rig_pose)
-  POST /api/rig/package       {"selection"} -> the avatar's rig package (rig_package.build): the engine prototype
-                              (engine/fixtures/rig_engine.js) draws and moves it in the browser
-  GET  /api/rig/channels      the face's answer to each channel and feeling, sampled (rig_package.channel_tables)
   POST /api/chat/prepare      {"me": selection, "other": selection} -> {"made", "missing"}: both avatars' items made
                               (static look + talk) and rigged for the chat, back when ready (the 채팅 tab on entering)
-  POST /api/export/lottie     {"motion": name, "lottie": {...}, "folder"?, "draftId"?} -> {"path", "folder",
-                              "folderName", "bytes"}: a motion as
-                              the 모션 tab plays it, saved as output/<YYYY-MM-DD_NN>/<motion>.json (the 모션 tab's
-                              내보내기: its first motion makes the day's next folder, the rest name it in "folder"; at
-                              most 64 MB); refused when iOS / Android would play it otherwise (lottie_compat).
-                              The file's meta carries the motion it was made of: {"g": "avatar-studio",
-                              "avatarStudio": {"format": 1, "name", "label", "kind", "motion": motion_data}}, found
-                              by the server: the studio's motion of that name (none: no marker), or with "draftId"
-                              the kept draft's motion ("name" null, its "label" the request's first 16 characters,
-                              its "kind" the base's, else 동작; 400 for a draft not kept) and "motion" only a file name
+  POST /api/export/lottie     {"motion": name, "lottie": {...}, "folder"?} -> {"path", "folder",
+                              "folderName", "bytes"}: a motion as the page plays it, saved as
+                              output/<YYYY-MM-DD_NN>/<motion>.json (내보내기: its first motion makes the day's next
+                              folder, the rest name it in "folder"; at most 64 MB); refused when iOS / Android would
+                              play it otherwise (lottie_compat)
   POST /api/timing            {"what", "ms", ...}: a step the page timed, into build/studio_timing.jsonl with the
                               server's own (every API request and its steps, every job): tools/timing_report.py
   GET  /api/motion-ai/settings the AI connection of 모션 만들기 (local_settings.ai_settings: {"mode", "keySet", "keyTail",
@@ -205,71 +186,15 @@ API (JSON)
   POST /api/motion-ai/settings {"mode"?, "apiKey"?, "model"?, "effort"?, "maxTokens"?} -> written to
                               .env.local and set in the server's environment (an empty apiKey keeps the key) -> the
                               settings as GET gives them
-  POST /api/motion-create     {"request" (at most 2000 characters), "base"?: a motion's name, "images"?: [{"mediaType",
-                              "data": base64, at most 5 MB}, at most 3], "style"?: "reuse" (default) | "new" (the designer's way
-                              with graphics: motion_ai.STYLES), "fromDraft"?: a kept draft's id to go on from (its
-                              own base is the base, a "base" sent with it is not read; its kept edit layer, never one
-                              the body carries, is what the AI changes, its reasons emptied; 400 for a draft not
-                              kept), "plan"?: the plan the designer settled on the card (motion_plan.clean_plan with
-                              the base and the scope; 400 for one it refuses, and with motion_plan.plan_block's
-                              sentence for one that cannot be made as it is: nothing to make, an ask with no way
-                              picked, a way picked that adds a graphic; before the AI is paid), "scope"?:
-                              {"mode": "all"} | {"mode": "parts", "parts": [...]} (motion_brief.clean_scope; 400
-                              likewise), "area"?: {"anchor", "box"} (사용자 설정: the area the designer drew, in r
-                              from the anchor; motion_brief.clean_area, 400 likewise; without a plan the AI is told
-                              of it and the make's new graphics are brought into it), "mark"?: a mark of the 기호 box
-                              (motion_brief.IMPORTABLE)}; a body with "brief" (the form before plans) is a 400 of
-                              motion_plan.OLD_PLAN
-                              -> a job (action "create", as /api/jobs: run
-                              by a worker of its own, so the other jobs never wait behind it; 409 while a make or a
-                              plan is going) asking the AI for the motion; its "result": {"draftId", "edit",
-                              "fixes", "warnings", "usage", "note", "mode" (the connection's), "base", "style", "from"
-                              (the draft it went on from or null), "graphics": [{"name", "anchor", "svg"}] (the
-                              motion's graphics, drawn by the studio from the cleaned numbers; [] when none), "plan"
-                              (the plan it was made from, with the designer's picks, removals and comments: what
-                              이어서 고치기 opens as the card; null without one and for a draft kept before plans),
-                              "candidates" and "checks" (of that plan, as /api/motion-plan gives them; {} without one),
-                              "scope" (the parts compared in: the plan's items', else the scope's; [] the whole
-                              motion), "outside": [{"part", "label", "why"}] (the parts changed outside them; [] when
-                              none or no scope), "compare": {"draft": id} | {"base": name} | null (what it is
-                              compared with), "area" (the area or null), "mark"}, the draft kept in
-                              build/motion_drafts/<draftId>.json (the 50 newest;
-                              one kept before these fields has none of them); "usage" on the job when the AI answered
-                              (paid for) even if the answer could not be used
-  POST /api/motion-plan       {"request", "base"?, "images"?, "style"?, "scope"?, "area"?, "mark"?, "fromDraft"? (as
-                              /api/motion-create; the plan's new graphics seated in the area), "plan"? (the card's
-                              plan to refine, with the designer's picks, removals and comments: 400 for one
-                              clean_plan refuses), "planRequest"? (the request that plan was asked with; when it is
-                              given and differs from "request" the AI is told it with the new one and the refined
-                              plan is the AI's whole, else what has no comment comes back as the designer left it),
-                              "selection"} -> a job (action "plan", the
-                              make's queue: 409 while a make or a plan is going) asking the AI for the plan; its
-                              "result": {"plan" (cleaned: its items those of the scope's parts), "fixes" (may carry
-                              the AI's words: the page escapes them), "usage", "mode", "face": {"canvas", "r",
-                              "anchors", "sizes"} (the selection's face, px; the sizes in r) or null, "fresh" (the
-                              plan's graphics the base and the draft have not got), "checks": {graphic: [line]}
-                              (motion_plan.plan_checks), "candidates": {graphic: [a data URL of an SVG per shape
-                              candidate]} (motion_graphics.candidate_svg)}
-  POST /api/motion-create/revert {"draftId", "part"} -> a new draft with that part put back as the draft compared
-                              with had it (no AI, no job): a make's result with "usage" 0, "from" the draft,
-                              "revertOf" the part; 400 "비교할 이전 시안이 없습니다" when there is nothing to compare
-  POST /api/motion-create/face {"selection"} -> {"face" (as /api/motion-plan's), "parts": {part: [[x0, y0, x1, y1],
-                              ...] canvas px}, "marks"}: the avatar's parts (motion_parts.FIXED) where they are drawn
-                              at rest, each its pieces (the two eyes apart), for the area of 사용자 설정 (the parts it
-                              covers); the marks the 기호 box brings in ({mark: {"label", "name", "anchor",
-                              "shapes", "part"}}); 400 for a selection that is none or a face
-                              the catalog has not got
-  POST /api/motion-create/base-marks {"base"} -> {"marks": [mark, ...]}: the marks of motion_brief.IMPORTABLE the base
-                              plays (in that order), for 편집 to pick one in the 기호 box; 400 for a base that is none
   POST /api/export/work       {} or {"only": "memos"} (memo-<YYYY-MM-DD_NN>.zip) -> {"path": "output/work-<YYYY-MM-DD_NN>.zip", "files": [the names in the zip]}: all of this
                               studio's settings and work in one zip (「작업 내보내기」, the app and the repository's studio
                               alike; the day's next number, taken by creating the file so two at once take two):
                               manifest.json {"app": $APP_VERSION, else the repository's short commit hash, "" with none,
                               "made": ISO time, "catalog": {"name": the version's folder, "version"} or null with no version
                               in use, "files": the names in the zip}, catalog/ accessory_parts.json, hair_motion.json and
-                              reviewed.json of the version in use (those there), settings/ motion_types.json,
-                              code_tests.json and check_ignores.json, user_motions/*.json and v2/*.json, sets/*.json,
-                              history/ motions, items and imports, outfits/outfit_values.json, memos/, drafts/ (the SVGs
+                              reviewed.json of the version in use (those there), settings/check_ignores.json,
+                              user_motions/v2/*.json, sets/*.json, history/items/*.json, outfits/outfit_values.json,
+                              memos/, drafts/ (the SVGs
                               uploaded). Never the API key or .env.local, the catalog and its assets, the motions' pieces
                               (rigged/), the trashes or the check records. 400 in Korean for a file that cannot be read or
                               written; JSON from this server's own page only, as 모션 만들기's POSTs
@@ -280,7 +205,7 @@ API (JSON)
                               catalog version in use; 400 in Korean for a file that is no work zip
   POST /api/import/work       {"zip", "only"?: "memos"} -> {"backup": the work zip this studio's work went to first, or null, "added":
                               {group: n}, "renamed": [{"group", "from", "to"}], "replaced": [{"name", "trashId"}], "job": the
-                              items rigged again or null, "deleteJob": the replaced motions' pieces deleted or null,
+                              items rigged again or null,
                               "plan"}: all of it taken, the zip's in place of what both have (a motion or a draft of mine to
                               its trash), what only this studio has left as it is (work_import_apply).
                               Both JSON from this server's own page only, as 모션 만들기's POSTs
@@ -292,62 +217,18 @@ API (JSON)
                               gone, a computer that is no Mac);
                               JSON from this server's own page only, as 모션 만들기's POSTs. AVATAR_REVEAL_LOG (tests): the
                               command written to that file, not run
-  POST /api/motion-create/import {"lottie": a Lottie} -> a Lottie that carries no studio marker (meta.avatarStudio) is
-                              only for reference: {"reference": true, "label"}; one that carries its motion is a base:
-                              {"base", "label", "known", "frames"?}: "known" true when it is a motion of the studio's
-                              (the base is its name, nothing written), else the base is "import:<id>", kept in
-                              build/motion_imports/<id>.json (the 20 newest) and taken as a "base" (or the base of a
-                              kept draft) by every request above; a draft over it is saved as a motion made over none;
-                              400 for a body that is no Lottie and a marker that cannot be read (body up to 24 MB)
   POST /api/motion-create/export-gif {"motion": name, "lottie": {...}, "folder"?} -> {"path", "folder", "folderName",
                               "bytes", "frames"}: the Lottie the maker's 「Lottie 내보내기」 sends, drawn frame by frame
                               (rlottie) and written as an animated GIF, output/<YYYY-MM-DD_NN>/<motion>.gif: at the
                               Lottie's frame rate (up to 50), looping for ever, on the preview's white, 400 px wide at most
                               (up to 300 frames); to share, with no motion in it (up to 64 MB of body; 400 in Korean for
                               a Lottie that cannot be a GIF)
-  POST /api/lottie-release/check {"motions": [name, ...]} -> {"ok": [name], "blocked": [{"motion", "reason"}],
-                              "unsupported": [{"motion", "reason"}], "items": n, "unsupportedItems": n, "toGenerate": n}:
-                              which motions a Lottie 릴리즈 can make (lottie_release.check_motions: the definitions' verdict
-                              alone; blocked: an arm comes in front of the body, unsupported: a designer's motion), how many
-                              items it makes parts of and lists as not released, and how many of the first have pieces to
-                              make (not current in the store: information for the confirmation, no verdict); 400 for a
-                              motion that is no motion's or a list that is none. JSON from this server's own page only, as
-                              모션 만들기's POSTs
-  POST /api/lottie-release    {"motions": [name, ...]} -> a job (as /api/jobs, action "release", on the general queue) that
-                              makes the motions' pieces for every item released (a generation: what is current is skipped,
-                              the ones that fail are the job's "failures" and the list's "stale" / "failed"; message
-                              「생성 n/m」) and then the folder (message 「조립 n/m」): its "result" {"path":
-                              "output/<YYYY-MM-DD_NN>/lottie-release", "folder": "output/<YYYY-MM-DD_NN>", "folderName",
-                              "summary": lottie_release.build_release's}, in a new dated folder each time (the one a
-                              release.json is in is never written again). 400 (in Korean, a line for each motion, no job
-                              made) when a motion is not "ok" in the check, 409 while a release is queued or running. The
-                              environment variable AVATAR_RELEASE_ITEMS ("slot/item,slot/item", tests only) limits the items
   GET  /api/item-lottie       the v2 motions an 아이템별 Lottie can be made of: [{"name", "label", "group", "frames"}]
                               (the page's own, and the designer's put into the release)
   POST /api/item-lottie       {"motions": [name, ...]} -> a job (action "itemlottie", the general queue): the motions of
                               every v2 top, bottom and pair of shoes as Lotties of their own (tools/pose_rig_lab/
                               item_lottie.py) in a new output/<YYYY-MM-DD_NN>/item-lottie; its "result" {"path", "folder",
                               "items", "motions"}. 409 while one is going
-  POST /api/export/data       {"items": [[slot, item], ...] | "all": true, "motions": [name, ...]} -> a job (action "data", the general
-                              queue): the motions as the engine reads them, for those items alone (engine_bundle.py
-                              --items, the designer motions whatever their mark), into a new output/<YYYY-MM-DD_NN>/data;
-                              its "result" {"path", "folder", "folderName", "leftOut", "notRigged"}. 400 for a motion that
-                              is none, 409 while one is going (the motion tab's 데이터 내보내기: run_data_export)
-  POST /api/motion-create/preview {"draftId", "selection"} -> {"lottie", "frames", "missing", "made"}: the draft played on
-                              the avatar (as /api/rig: its items made first); {"base", "selection"} with no draft: the
-                              base as it is (the maker plays the base chosen while no draft is shown)
-  GET  /api/motion-drafts     the 히스토리 tab's list of the kept drafts: {"works": [{"drafts": [{"id", "created",
-                              "request" (its first 120 characters, one line), "base", "baseLabel", "plan" (whether it
-                              was made from a plan), "savedAs" (the name it was saved as, or null), "graphics" (their
-                              names), "from"}, ...]}, ...], "kept": DRAFTS_KEPT}: a work a first draft and every kept
-                              draft gone on from it (by "from"; one whose "from" is not kept starts a work of its
-                              own), its drafts in make order, the works newest first (by their newest draft); a file
-                              that cannot be read is left out
-  POST /api/motion-drafts/delete {"ids": [...]} -> {"deleted": n}: those drafts' files gone (작업 내역's red bin, asked
-                              first on the page; one not kept is let be); 400 for ids that are not drafts' (delete_drafts)
-  GET  /api/motion-drafts/<id> a kept draft's result as a make gives it (draft_result), with its "request", "savedAs"
-                              and "created": what the 히스토리 tab opens in the maker's 이력; 400 for an id that is
-                              none, 404 for a draft not kept or a file that cannot be read (read_draft's sentence)
   POST /api/item-motion/item  {"item"} -> what the 악세사리 · 바디템 tabs edit the item's own secondary motion with: its
                               saved settings as a plan among them (item_motion_info)
   POST /api/item-motion/preview {"item", "plan" or "rules", "selection", "alone"?} -> {"lottie", ..., "box"}: the item
@@ -366,21 +247,6 @@ API (JSON)
   POST /api/item-drafts/delete {"ids": [...]} -> {"deleted": n}: those versions' files gone, as the drafts' above
   GET  /api/item-drafts/<id>  a kept version with its plan (read_item_draft); 400 for an id that is none, 404 for one
                               not kept (both GETs: 403 for an Origin that is not this server's own)
-  POST /api/user-motions      {"action": "save", "draftId", "name": "u_...", "label", "kind": "동작"|"감정", "replace"?}
-                              -> {"name", "label", "kind"} (the draft's file notes the name: "savedAs", its time
-                              kept, so the drafts kept stay the same); {"action": "delete", "name"} -> {"deleted", "trashId", "job":
-                              the delete job of its rigged fragments or null} (the file goes to the trash);
-                              {"action": "trashed"} -> {"items": [{"id", "name", "label", "kind", "trashed"}]};
-                              {"action": "restore", "id"} -> {"name"}; {"action": "purge", "id"} -> {"purged"};
-                              {"action": "import", "data"} -> {"name"}; {"action": "mark", "names", "stage": "test"|"release"}
-                              -> {"marked", "refused"} (릴리즈 표시: mark_motions)
-  GET  /api/user-motions/<name>/export  the motion's file (user_motions.export), for import elsewhere
-                              (모션 만들기's requests above and the drafts' GETs: 403 for an Origin that is not this server's own, and their
-                              POSTs 415 unless the body is said to be application/json: a page of another site must
-                              not spend the team's key, delete a motion or write .env.local)
-  GET  /lab/joints/           the 모아보기 tab's page (tools/joint_split/page.html), in a frame
-  POST /api/lab/joints/package {"selection"} -> its rig package (tools/joint_split/export.package: every item rigged
-                              on the spot, the limb joints)
   GET  /app-mode.js           `window.AVATAR_APP = {"version": $APP_VERSION or ""};` in the app (AVATAR_APP=1), else
                               `window.AVATAR_APP = null;`, and `window.AVATAR_ENGINE_BUILD = true|false;` (ENGINE_BUILD):
                               the page (catalog/viewer.html) reads it before its scripts
@@ -394,16 +260,12 @@ The Mac app (AVATAR_APP=1, APP_MODE: read once, as the module is imported) leave
   /api/acting*            액팅 (POST /api/acting, /api/acting/write)
   /api/chat*              채팅 (POST /api/chat, /api/chat/prepare, GET /api/chat/options)
   /api/models             the model servers' addresses, which 액팅 and 채팅 show and nothing else asks
-  POST /api/joint-rules   {foldL, raiseL, raiseR, foldR, hipOut, hipIn, knee} (degrees: joint_rules.EDITABLE) -> the
-                              리깅 tab's 관절 허용 범위 written to catalog/joint_rules.json and the server run again (restart) to
-                              read them; 400 for a value out of range, 409 while a job goes. Not in the app (its bundle's file)
   POST /api/models/acting {"model", "adapter"?} -> 202: the acting model loading on a llama-server this studio starts
                               (액팅 · 채팅 「엔진 불러오기」, tools/model_loader.py; GET /api/models "load" says how it went);
                               400 for no such file, 409 while one loads or for a model the studio was started with
-  /api/checks             the 점검 of the 액팅 tab (POST)
   /api/engine-package     the 릴리즈 tab's 엔진 빌드
-and a POST /api/jobs of a kind of job the page would queue only from them (APP_LEFT_OUT_ACTIONS: "check", "package"). What the tabs that stay call is never refused: /api/jobs (generate, delete), /api/manifest, /api/sets,
-/api/motion-types, /api/rig*, /api/motion-*, /api/item-*, /api/user-motions*, /api/export/*, /api/import/work*, /api/lottie-release*, /api/catalogs*, /api/timing
+and a POST /api/jobs of a kind of job the page would queue only from them (APP_LEFT_OUT_ACTIONS: "package"). What the tabs that stay call is never refused: /api/jobs (generate), /api/manifest, /api/sets,
+/api/rig-test*, /api/motion-*, /api/item-*, /api/export/*, /api/import/work*, /api/catalogs*, /api/timing
 and the pages and files. Without AVATAR_APP nothing here is refused: the studio is as it was.
 """
 import argparse
@@ -411,7 +273,6 @@ import base64
 import binascii
 import contextlib
 import copy
-import dataclasses
 import datetime
 import errno
 import hashlib
@@ -428,7 +289,6 @@ import tempfile
 import threading
 import time
 import traceback
-import unicodedata
 import uuid
 import zipfile
 from http import HTTPStatus
@@ -438,8 +298,6 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "pipeline"))
-import numpy as np  # noqa: E402
-from svgpathtools import parse_path  # noqa: E402
 
 import accessories  # noqa: E402
 import app_paths  # noqa: E402
@@ -452,27 +310,14 @@ import item_brief  # noqa: E402
 import item_plan  # noqa: E402
 import check_all  # noqa: E402
 import engine_package  # noqa: E402
-import face_channels  # noqa: E402
 import memos  # noqa: E402
 import local_settings  # noqa: E402
 import lottie_compat  # noqa: E402
-import lottie_release  # noqa: E402
 import ai_client  # noqa: E402
-import motion_ai  # noqa: E402
-import motion_brief  # noqa: E402
-import motion_data  # noqa: E402
-import motion_edit  # noqa: E402
-import motion_graphics  # noqa: E402
-import motion_parts  # noqa: E402
-import motion_plan  # noqa: E402
-import motion_style  # noqa: E402
 import motion_types  # noqa: E402
 import motion_v2  # noqa: E402
 import outfit_drafts  # noqa: E402
-import regions  # noqa: E402
-import user_motions  # noqa: E402
 from catalog_model import Catalog  # noqa: E402
-from svg_to_lottie import cubic_at, load_svg_paths, segment_to_cubic  # noqa: E402
 
 CATALOG_DIR = ROOT / "catalog"
 PIPELINE_DIR = ROOT / "pipeline"
@@ -486,24 +331,12 @@ RIG_TEST_FRAMES = 301  # a motion of the 리깅 테스트 (10 seconds; its longe
 RIG_TEST_EXPORT_MAX = 512 << 20  # its frames as the page draws them (a checked skirt: 1 MB a frame)
 MAX_EXPORT = 64 << 20  # a Lottie exported (a knit skirt flaring with the legs was 18 MB)
 MOTION_NAME = re.compile(r"[A-Za-z0-9_-]{1,64}")
-# 모션 만들기: the drafts (each one the AI made, before it is saved) and what a request may carry
-DRAFTS_DIR = Path(os.environ.get("AVATAR_MOTION_DRAFTS_DIR") or app_paths.data_path("build", "motion_drafts"))
-DRAFTS_KEPT = 50
 # the item editor's versions (이력): each plan asked, refined or saved of an item (keep_item_draft), the newest kept
 ITEM_DRAFTS_DIR = Path(os.environ.get("AVATAR_ITEM_DRAFTS_DIR") or app_paths.data_path("build", "item_drafts"))
 ITEM_DRAFTS_KEPT = 50
 DRAFT_ID = re.compile(r"[0-9a-f]{12}")
-# a Lottie handed in that carries its motion (MARKER_KEY) is the base of a make: kept here under `import:<id>`, the
-# IMPORTS_KEEP newest (import_lottie, base_motion)
-IMPORTS_DIR = Path(os.environ.get("AVATAR_MOTION_IMPORTS_DIR") or app_paths.data_path("build", "motion_imports"))
-IMPORTS_KEEP = 20
-IMPORT_BASE = re.compile(r"import:[0-9a-f]{16}")
-IMPORT_ID = re.compile(r"[0-9a-f]{16}")
-IMPORT_LABEL_MAX = user_motions.LABEL_MAX   # a marker's label's characters (a motion saved is held to it: studio_marker)
-IMPORT_FRAMES_MAX = 600        # a marker's motion's frames (the longest motion of the studio's has 120)
 CREATE_REQUEST_MAX = 2000      # a request's characters
 CREATE_BODY_MAX = 24 << 20     # a request with its reference images (3 of 5 MB, base64)
-USER_MOTION_BODY_MAX = 16 << 20  # a motion file imported (every frame in it)
 LOGGED_REQUEST = 80            # a request's characters a job's label (and so its log and timing line) shows
 
 # ---------------------------------------------------------------- timing: how long each thing took
@@ -552,7 +385,6 @@ lock = threading.Lock()
 store_info_lock = threading.Lock()
 _store_info_cache = {"mtime": None, "data": None}
 sets_lock = threading.Lock()
-motion_types_lock = threading.Lock()
 
 
 # ---------------------------------------------------------------- saved sets: sets/<id>.json
@@ -608,13 +440,6 @@ def delete_set(set_id):
 
 # ---------------------------------------------------------------- 내보내기: a motion saved as a Lottie
 EXPORT_FOLDER = re.compile(r"\d{4}-\d{2}-\d{2}_\d{2,3}")  # 2026-11-10_01: a day's exports numbered
-# Every Lottie the studio writes carries the motion it was made of, in its "meta" (next to "g": "avatar-studio"), so a
-# file exported earlier can be the base of a new motion. The page never says which motion that is: the server finds it
-# (by the file's name, or by the kept draft the page names) and writes it.
-MARKER_KEY = "avatarStudio"
-MARKER_FORMAT = 1
-DRAFT_LABEL_MAX = 16  # a draft's characters in the marker's label: the start of its request
-LABEL_BARRED = ("Cc", "Cs", "Zl", "Zp")  # the categories of the characters a marker's label may not have (read_marker)
 
 
 def export_denied():
@@ -659,71 +484,6 @@ def export_folder(folder=None, today=None):
     raise ValueError(f"{day}: 오늘 내보내기 폴더가 너무 많습니다")
 
 
-def import_label(label):
-    """`label` as read_marker takes a label, or "" when nothing is left of it: a line break or a tab a blank, any other
-    control character gone (LABEL_BARRED), the blanks at the ends cut off, at most IMPORT_LABEL_MAX characters. A label of a
-    motion saved before the length was held to, or a draft's (the start of its request, which may have a control
-    character in it), is not the studio's to refuse when it hands the motion out."""
-    if not isinstance(label, str):
-        return ""
-    kept = "".join((" " if c.isspace() else "") if unicodedata.category(c) in LABEL_BARRED else c for c in label)
-    return kept.strip()[:IMPORT_LABEL_MAX].strip()
-
-
-def studio_marker(motion, name, label, kind, avatar=None):
-    """What a Lottie carries in meta[MARKER_KEY]: the motion as plain data (motion_data), under the name it has in the
-    studio (None for a draft, which has none yet), its label and its kind (동작 | 감정). The label is one the import
-    takes (import_label): the motion's name, else "모션", when nothing is left of it. Whatever the studio writes, it reads.
-    avatar: {"selection", "stamp"} of a 모션 탭 export (the avatar it was composed for and catalog_rig.compose_stamp);
-    no key without one (MARKER_FORMAT stays: a key more)."""
-    label = import_label(label) or import_label(name) or import_label(motion.name) or "모션"
-    marker = {"format": MARKER_FORMAT, "name": name, "label": label, "kind": kind,
-              "motion": motion_data.motion_to_data(motion)}
-    if avatar is not None:
-        marker["avatar"] = avatar
-    return marker
-
-
-AVATAR_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")   # a slot's or an item's id in a marker's avatar
-
-
-def export_avatar(body, motion_name):
-    """The avatar of a 모션 탭 export's marker: the body's "selection" (ValueError for one that is no {slot: id or
-    null}) and the stamp of its pieces; None for no selection, or when the motion is not made for it (no stamp).
-    An avatar the marker cannot carry (an odd id) or whose stamp cannot be made is left out of the marker, never the
-    export."""
-    if "selection" not in body:
-        return None
-    selection = clean_selection(body["selection"], "selection")
-    if not all(AVATAR_ID.fullmatch(k) and (v is None or AVATAR_ID.fullmatch(v)) for k, v in selection.items()):
-        return None
-    try:
-        stamp = catalog_rig.compose_stamp(Catalog(), selection, motion_name)
-    except (KeyError, ValueError, TypeError, OSError):
-        return None
-    return None if stamp is None else {"selection": dict(selection), "stamp": stamp}
-
-
-def export_marker(body, file_name):
-    """The marker for an export body, from what the studio has (never from what the page sent): the kept draft named by
-    "draftId" (ValueError, Korean, for one that is not a draft kept: read_draft), else the studio's motion of the name
-    `file_name`, or None when there is none (the endpoint has always taken any name). A draft's label is the start of
-    its request (its blanks one space, its control characters gone; the file name when it has no words) and its kind its
-    base motion's, else 동작. Every label is one read_marker takes (studio_marker)."""
-    labels = catalog_rig.motion_labels()
-    if "draftId" in body:
-        draft, made = read_draft(body["draftId"])
-        base, request = draft.get("base"), draft.get("request")
-        kind = labels[base][0] if isinstance(base, str) and base in labels else "동작"
-        words = import_label(" ".join(request.split()))[:DRAFT_LABEL_MAX].strip() if isinstance(request, str) else ""
-        return studio_marker(made, None, words or file_name, kind)
-    made = catalog_rig.all_motions().get(file_name)
-    if made is None:
-        return None
-    kind, label = labels.get(file_name, ("동작", file_name))
-    return studio_marker(made, file_name, label, kind, export_avatar(body, file_name))
-
-
 def export_body(body):
     """(motion, Lottie) of the body of an export (a Lottie file's or a GIF's), ValueError for one that has a name that is
     no file name or a Lottie that is none."""
@@ -739,22 +499,13 @@ def export_body(body):
 
 
 def export_lottie(body):
-    """A motion the 모션 tab composed (as it plays it), written to output/<YYYY-MM-DD_NN>/<motion>.json: the first motion
-    of a 내보내기 makes the folder (export_folder), the rest of it name that folder. The file carries the motion it was
-    made of in its meta (studio_marker, found by export_marker: the studio's motion of that name, or the kept draft
-    "draftId" names, whose file name is then only a name); a name that is no motion's is written as it came, without
-    a marker (one the page made up is left out)."""
+    """A motion as the page plays it, written to output/<YYYY-MM-DD_NN>/<motion>.json: the first motion of a 내보내기 makes
+    the folder (export_folder), the rest of it name that folder."""
     motion, data = export_body(body)
     off = lottie_compat.problems(data)  # (what iOS / Android would play otherwise: not written)
     if off:
         raise ValueError("iOS·Android에서 다르게 재생될 부분이 있어 저장하지 않았습니다: " + "; ".join(off))
-    marker = export_marker(body, motion)  # (before the folder is made: a draft that is none leaves no empty one)
     lottie = {**data, "nm": motion}
-    meta = data.get("meta")
-    if marker is not None:  # (the page's meta kept; its "g" and its own marker are replaced)
-        lottie["meta"] = {**(meta if isinstance(meta, dict) else {}), "g": "avatar-studio", MARKER_KEY: marker}
-    elif isinstance(meta, dict) and MARKER_KEY in meta:
-        lottie["meta"] = {k: v for k, v in meta.items() if k != MARKER_KEY}
     return write_lottie(motion, lottie, body.get("folder"))
 
 
@@ -890,7 +641,7 @@ def gif_frames(data):
 
 
 def export_gif(body):
-    """A motion the 모션 tab composed (as it plays it), written as an animated GIF to output/<YYYY-MM-DD_NN>/<motion>.gif
+    """A motion as the page plays it, written as an animated GIF to output/<YYYY-MM-DD_NN>/<motion>.gif
     (the folder as export_lottie makes it): every frame of the Lottie at its frame rate, looping for ever, on
     GIF_BACKGROUND. It is only to share and to look at: it carries no motion, so the studio cannot take it in again. The
     Lottie is what the page sent for export_lottie, but need not be what iOS / Android play (lottie_compat is not asked).
@@ -939,20 +690,16 @@ def repository_commit():
 
 def work_files(version):
     """[(name in the zip, file)] of the designer's work kept as files, in the zip's order: the item settings of the
-    catalog version folder `version` (None: no version in use), the motion-type setting the studio saved (motion_types:
-    with an AVATAR_DATA_DIR the data folder's copy, there once a save made it), the code motions' 릴리즈 표시, the checks
-    hidden as no problem, the motions made (user_motions/*.json, 파츠 v2's in v2/: the trash is a folder of its own), the sets
-    and the 작업 기록 (history/: the motions' drafts, the items' versions, the Lotties handed in as bases). Nothing here
+    catalog version folder `version` (None: no version in use), the checks hidden as no problem, the motions made
+    (user_motions/v2/: the trash is a folder of its own), the sets and the 작업 내역 (history/: the items' versions). Nothing here
     can hold the API key. A motion's, a set's or a record's file that is a symbolic link is left out (it may point at any
     file, .env.local among them)."""
     found = []
     if version is not None:
         found += [(f"catalog/{name}", version / name) for name in (*catalog_store.SETTINGS, catalog_store.REVIEWED)]
-    found.append(("settings/motion_types.json", motion_types._files()[1]))  # (the file the studio saves it to)
-    found += [("settings/code_tests.json", user_motions._code_marks_path()), ("settings/check_ignores.json", check_all.IGNORES)]
-    folders = [("user_motions", user_motions.USER_MOTIONS_DIR, None), ("user_motions/v2", motion_v2.folder(), motion_v2.NAME),
-               ("sets", SETS_DIR, None), ("history/motions", DRAFTS_DIR, DRAFT_ID), ("history/items", ITEM_DRAFTS_DIR, DRAFT_ID),
-               ("history/imports", IMPORTS_DIR, IMPORT_ID)]
+    found.append(("settings/check_ignores.json", check_all.IGNORES))
+    folders = [("user_motions/v2", motion_v2.folder(), motion_v2.NAME),
+               ("sets", SETS_DIR, None), ("history/items", ITEM_DRAFTS_DIR, DRAFT_ID)]
     found += [(f"{name}/{path.name}", path) for name, folder, named in folders for path in sorted(folder.glob("*.json"))
               if (named is None or named.fullmatch(path.stem)) and not path.is_symlink()]
     return [(name, path) for name, path in found if path.is_file()]
@@ -1055,8 +802,8 @@ WORK_IMPORT_BODY_MAX = 44 << 20    # {"zip": its base64}
 WORK_IMPORT_FILES_MAX = 2000       # files in it
 WORK_IMPORT_FILE_MAX = 16 << 20    # one file unpacked (a motion: USER_MOTION_BODY_MAX)
 WORK_IMPORT_TOTAL_MAX = 128 << 20  # all unpacked
-WORK_GROUPS = {"accessory": "악세사리·바디템 움직임 설정", "hair": "헤어 움직임 설정", "type": "스페셜 아이템 모션 타입", "outfit": "의상 조정 · 조각 수정",
-               "motion": "내가 만든 모션", "release": "릴리즈 표시", "set": "세트", "draft": "올린 SVG 시안", "memo": "메모",
+WORK_GROUPS = {"accessory": "악세사리·바디템 움직임 설정", "hair": "헤어 움직임 설정", "outfit": "의상 조정 · 조각 수정",
+               "motion": "내가 만든 모션", "set": "세트", "draft": "올린 SVG 시안", "memo": "메모",
                "kept": "모션 점검에서 괜찮다고 한 것", "ignore": "문제 아님으로 숨긴 점검", "history": "작업 내역"}
 WORK_NOT_ZIP = "작업 zip이 아닙니다. 「작업 내보내기」로 만든 work-날짜_번호.zip을 골라 주세요"
 
@@ -1076,9 +823,9 @@ def work_zip_of(body):
 
 
 def read_work_zip(raw):
-    """What a work zip holds: {"manifest", "accessory", "hair", "types", "outfits" (dicts or None), "reviewed" (["slot/item"]),
-    "motions" ({name: record}), "sets" ({id: record}), "drafts" ({key: {file: value}}), "history" ({"motions/<id>": record}),
-    "tests" and "ignores" (dicts or None), "skipped" (names in it that are no part of a work)}. Only the
+    """What a work zip holds: {"manifest", "accessory", "hair", "outfits" (dicts or None), "reviewed" (["slot/item"]),
+    "motions" ({name: record}), "sets" ({id: record}), "drafts" ({key: {file: value}}), "history" ({"items/<id>": record}),
+    "ignores" (a dict or None), "skipped" (names in it that are no part of a work, 파츠 v1's motions and their settings among them)}. Only the
     names 작업 내보내기 writes are read (no path is ever made of a name); ValueError (Korean) for a file that is no zip
     of a work, one too big, and a file in it that is not JSON."""
     try:
@@ -1107,11 +854,10 @@ def read_work_zip(raw):
             except (UnicodeDecodeError, ValueError, RecursionError):
                 raise ValueError(f"{info.filename[:80]}이(가) {'SVG' if info.filename.endswith('.svg') else 'JSON'}이 아닙니다") from None
 
-        work = {"tests": None, "ignores": None, "drafts": {}, "history": {}, "manifest": None, "accessory": None, "hair": None, "types": None, "outfits": None, "reviewed": [], "motions": {},
+        work = {"ignores": None, "drafts": {}, "history": {}, "manifest": None, "accessory": None, "hair": None, "outfits": None, "reviewed": [], "motions": {},
                 "sets": {}, "memos": [], "kept": [], "skipped": []}
         single = {"manifest.json": "manifest", "catalog/accessory_parts.json": "accessory",
-                  "catalog/hair_motion.json": "hair", "settings/motion_types.json": "types",
-                  "outfits/outfit_values.json": "outfits", "settings/code_tests.json": "tests",
+                  "catalog/hair_motion.json": "hair", "outfits/outfit_values.json": "outfits",
                   "settings/check_ignores.json": "ignores"}
         for info in infos:
             name = info.filename
@@ -1123,8 +869,6 @@ def read_work_zip(raw):
                 items = read(info)
                 items = items.get("items") if isinstance(items, dict) else None
                 work["reviewed"] = [i for i in items if isinstance(i, str)] if isinstance(items, list) else []
-            elif folder == "user_motions" and stem and user_motions.is_user_name(stem):
-                work["motions"][stem] = read(info)
             elif folder == "user_motions" and stem and stem.startswith("v2/") and motion_v2.NAME.fullmatch(stem[3:]):
                 work["motions"][stem[3:]] = read(info)
             elif name in ("memos/memos.json", "memos/kept.json"):
@@ -1142,7 +886,7 @@ def read_work_zip(raw):
                 work["skipped"].append(name[:120])
     if not isinstance(work["manifest"], dict):
         raise ValueError(WORK_NOT_ZIP)
-    for key in ("accessory", "hair", "types", "outfits", "tests", "ignores"):
+    for key in ("accessory", "hair", "outfits", "ignores"):
         if work[key] is not None and not isinstance(work[key], dict):
             raise ValueError(f"{key}: 설정 파일이 JSON 객체가 아닙니다")
     return work
@@ -1155,40 +899,19 @@ def work_entry(group, key, name, state, note=""):
     return {"group": group, "key": key, "name": name, "state": state, "note": note}
 
 
-WORK_HISTORY = re.compile(r"(?:motions|items)/[0-9a-f]{12}|imports/[0-9a-f]{16}")
-
-
-def history_file(key):
-    kind, name = key.split("/")
-    return {"motions": DRAFTS_DIR, "items": ITEM_DRAFTS_DIR, "imports": IMPORTS_DIR}[kind] / f"{name}.json"
+WORK_HISTORY = re.compile(r"items/[0-9a-f]{12}")
 
 
 def clean_history(key, record):
-    """A record of a work zip's 작업 기록 as this studio keeps it, its motion looked over as a file's is and its pictures drawn
-    again here (never the zip's own SVG); ValueError otherwise."""
-    kind, name = key.split("/")
+    """An item's version of a work zip's 작업 내역 as this studio keeps it; ValueError otherwise."""
     try:
-        if kind == "imports":
-            label, of, _, motion = read_marker({"format": MARKER_FORMAT, "label": record["label"], "kind": record["kind"], "motion": record["motion"]})
-            return {"label": label, "kind": of, "motion": motion_data.motion_to_data(motion)}
-        if record["id"] != name or not 0 <= record["created"] < 1 << 33 or not isinstance(record["request"], str):
-            raise ValueError
-        if kind == "items":
-            if record["slot"] not in ITEM_SLOT_LABELS or record["kind"] not in ITEM_DRAFT_KINDS or not isinstance(record["plan"], dict) \
-                    or not isinstance(record["item"], str) or not re.fullmatch(r"[A-Za-z0-9_]{1,64}", record["item"]):
-                raise ValueError
+        if record["id"] == key.partition("/")[2] and 0 <= record["created"] < 1 << 33 and isinstance(record["request"], str) \
+                and record["slot"] in ITEM_SLOT_LABELS and record["kind"] in ITEM_DRAFT_KINDS and isinstance(record["plan"], dict) \
+                and isinstance(record["item"], str) and re.fullmatch(r"[A-Za-z0-9_]{1,64}", record["item"]):
             return record
-        motion_data.check_motion_data(record["motion"], IMPORT_FRAMES_MAX)
-        motion = motion_data.motion_from_data(record["motion"])
-        user_motions._check_graphics(motion, record["motion"].get("graphics"))
-        if not isinstance(record["edit"], dict):
-            raise ValueError
-        clean = {**record, "graphics": [{"name": g["name"], "anchor": g["anchor"], "svg": motion_graphics.preview_svg(g, motion)}
-                                        for g in motion.graphics or []]}
-        draft_result(clean)
-        return clean
-    except Exception:  # noqa: BLE001 - whatever is wrong with it, it is one answer (never the file's words)
-        raise ValueError("작업 내역을 읽을 수 없습니다") from None
+    except (KeyError, TypeError):
+        pass
+    raise ValueError("작업 내역을 읽을 수 없습니다")
 
 
 def clean_ignores(got):
@@ -1203,22 +926,6 @@ def clean_ignores(got):
                 or not (isinstance(e.get("cases", []), list) and all(map(case, e.get("cases", [])))):
             continue
         out[fid] = {k: e[k] for k in ("note", "at", "run", "case", "cases", "message") if k in e}
-    return out
-
-
-def release_changes(work, entries):
-    """{motion: whether 릴리즈} of the marks a work zip has otherwise than this studio, of the motions that stay as they
-    are (one that comes in brings its own mark) and the code's."""
-    same = {e["key"].split("/", 1)[1] for e in entries if e["group"] == "motion" and e["state"] == "same"}
-    marks = user_motions.release_marks()
-    out = {n: r.get("release") is True for n, r in work["motions"].items()
-           if n in same and user_motions.is_user_name(n) and (r.get("release") is True) != (n in marks)
-           and not r["motion"].get("graphics")}
-    if work["tests"] is not None:
-        names = work["tests"].get("test")
-        tests = {n for n in names if isinstance(n, str)} if isinstance(names, list) else set()
-        code = {n for n in catalog_rig.all_motions() if not user_motions.is_user_name(n)}
-        out.update({n: n not in tests for n in sorted(code) if (n in tests) != (n in user_motions.code_tests())})
     return out
 
 
@@ -1273,52 +980,19 @@ def work_import_plan(work):
     settings("hair", work["hair"], hair_motion.load(hair_motion.HAIR_MOTION),
              lambda item: hair_motion.HAIR_SLOT if catalog.item(hair_motion.HAIR_SLOT, item) else None,
              hair_check, hair_same)
-    types_here = motion_types.load()
-    for item, value in (work["types"] or {}).items():  # (the data folder's: not of a catalog version, but of its items)
-        key = f"type/{item}"
-        problems = motion_types.errors({item: value}, catalog)
-        if problems:
-            entries.append(work_entry("type", key, item, "skip", problems[0][:160]))
-        else:
-            state = "new" if item not in types_here else "same" if types_here[item] == value else "differs"
-            entries.append(work_entry("type", key, item, state))
     entries += outfit_entries(work["outfits"] or {})
     for name, record in work["motions"].items():
         key = f"motion/{name}"
         label = record.get("label") if isinstance(record, dict) and isinstance(record.get("label"), str) else ""
         shown = f"{label.strip()[:40]} ({name})" if label.strip() else name
-        if motion_v2.NAME.fullmatch(name):  # (파츠 v2's: a store of its own)
-            shown = f"파츠 v2 · {shown}"
-            try:
-                record = motion_v2.record_of(record, name)
-            except (ValueError, TypeError) as e:
-                entries.append(work_entry("motion", key, shown, "skip", f"모션을 읽을 수 없습니다: {str(e)[:120]}"))
-                continue
-            mine = motion_v2.mine(name)
-            taken = (motion_v2.folder() / f"{name}.json").exists()
-            entries.append(work_entry("motion", key, shown, "new" if not taken else "same" if mine == record else "differs" if mine else "copy"))
-            continue
         try:
-            if not isinstance(record, dict) or record.get("name") != name:
-                raise ValueError("파일 이름과 모션 이름이 맞지 않습니다")
-            user_motions.check_import(record)
-        except ValueError as e:
+            record = motion_v2.record_of(record, name)
+        except (ValueError, TypeError) as e:
             entries.append(work_entry("motion", key, shown, "skip", f"모션을 읽을 수 없습니다: {str(e)[:120]}"))
             continue
-        path = user_motions.USER_MOTIONS_DIR / f"{name}.json"
-        try:
-            here = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
-        except (OSError, ValueError):
-            here = {}  # (a file of that name this studio cannot read: the zip's comes in beside it)
-        # (one that differs by the release mark alone is the same motion: release_changes takes the mark; one
-        # taken in is made then, so its time says nothing)
-        unmarked = lambda r: {k: v for k, v in r.items() if k not in ("release", "created")} if isinstance(r, dict) else r  # noqa: E731
-        same = here is not None and unmarked(here) == unmarked(record)
-        entries.append(work_entry("motion", key, shown, "new" if here is None else "same" if same
-                                  else "differs" if readable_user_motion(path, name) else "copy"))
-    released = release_changes(work, entries)
-    if released:
-        entries.append(work_entry("release", "release", f"모션 {len(released)}개", "differs"))
+        mine = motion_v2.mine(name)
+        taken = (motion_v2.folder() / f"{name}.json").exists()
+        entries.append(work_entry("motion", key, shown, "new" if not taken else "same" if mine == record else "differs" if mine else "copy"))
     sets_here = {s["id"]: s for s in list_sets()}
     for set_id, record in work["sets"].items():
         key = f"set/{set_id}"
@@ -1359,7 +1033,7 @@ def work_import_plan(work):
             entries.append(work_entry("history", f"history/{name}", name, "skip", str(e)))
             continue
         try:
-            mine = json.loads(history_file(name).read_text())
+            mine = json.loads((ITEM_DRAFTS_DIR / f"{name.partition('/')[2]}.json").read_text())
         except FileNotFoundError:
             mine = None
         except (OSError, ValueError):
@@ -1390,15 +1064,6 @@ def free_set_id(set_id):
 WORK_REPLACE_UNREADABLE = "내 모션 파일을 읽지 못해 대체하지 못했습니다. 다시 불러와 주세요"
 
 
-def readable_user_motion(path, name):
-    """My motion's record when its file reads as a motion as user_motions.trash reads it (user_motions._read), else None:
-    only such a file can go to the trash for a zip's motion."""
-    try:
-        return user_motions._read(path, name)
-    except (ValueError, OSError):
-        return None
-
-
 def replace_user_motions(entries, work):
     """The motions that take the place of mine (`entries`, of work_import_plan's), done before anything else is written: every
     one of mine is read again under user_motions_lock (taken away or broken since the plan: ValueError "<name>:
@@ -1407,42 +1072,23 @@ def replace_user_motions(entries, work):
     names = [e["key"].split("/", 1)[1] for e in entries]
     with user_motions_lock:
         for name in names:
-            v2 = motion_v2.NAME.fullmatch(name)
-            if (motion_v2.mine(name) if v2 else readable_user_motion(user_motions.USER_MOTIONS_DIR / f"{name}.json", name)) is None:
+            if motion_v2.mine(name) is None:
                 raise ValueError(f"{name}: {WORK_REPLACE_UNREADABLE}")
-        replaced = []
-        for name in names:
-            try:
-                replaced.append({"name": name, "trashId": replace_user_motion(name, work["motions"][name])})
-            except ValueError:  # (its sentence may quote the file: not sent back)
-                raise ValueError(f"{name}: {WORK_REPLACE_UNREADABLE}") from None
-    return replaced
-
-
-def replace_user_motion(name, record):
-    """Mine of `name` to the trash and the zip's record kept under that name, with the zip's release mark. -> the trash id.
-    The caller holds user_motions_lock."""
-    if motion_v2.NAME.fullmatch(name):
-        return motion_v2.take_in(record, name, replace=True)[1]
-    motion = user_motions.check_import(record)
-    trash_id = user_motions.trash(name)
-    user_motions.save(name, record["label"], record["kind"], dataclasses.replace(motion, name=name),
-                      record.get("edit", {}), record.get("request", ""), record.get("base"),
-                      release=record.get("release") is True)
-    return trash_id
+        try:
+            return [{"name": name, "trashId": motion_v2.take_in(work["motions"][name], name, replace=True)[1]} for name in names]
+        except ValueError:  # (its sentence may quote the file: not sent back)
+            raise ValueError(WORK_REPLACE_UNREADABLE) from None
 
 
 def work_import_apply(body):
     """POST /api/import/work {"zip": base64, "only"?: "memos" (「메모 불러오기」: the memos in it alone)} -> {"backup": the work zip this studio's work went to first (None: nothing to
     take), "added": {group: count}, "renamed": [{"group", "from", "to"}], "replaced": [{"name", "trashId"}], "job" (the items
-    whose settings came in rigged again, a generate job as a save's; None for none), "deleteJob" (the pieces of the motions
-    replaced, deleted as 모션 탭's 삭제 does; None for none), "plan" (work_import_plan's answer, read again now)}. All that is
+    whose settings came in rigged again, a generate job as a save's; None for none), "plan" (work_import_plan's answer, read again now)}. All that is
     new here, differs or can only be a copy comes in; "same" and "skip" do not."""
     work = read_work_zip(work_zip_of(body))
     plan = work_import_plan(work)
     only_memos = body.get("only") == "memos"
     taken = [e for e in plan["entries"] if e["state"] in ("new", "differs", "copy") and (not only_memos or e["group"] in ("memo", "kept"))]
-    released = release_changes(work, plan["entries"])
     saves = any(e["state"] == "differs" for e in taken) if only_memos else taken  # (memos: only when words of mine give way)
     backup = export_work(only_memos=only_memos)["path"] if saves else None  # (one that cannot be written refuses it all: nothing is lost)
     # (the replacements first: the one step that may find this studio changed since the plan, so it fails before any
@@ -1467,13 +1113,6 @@ def work_import_apply(body):
                     mark_item_reviewed(key)
                 items.append((e["slot"], e["name"]))
                 added[e["group"]] += 1
-    if picked("type"):
-        with motion_types_lock:
-            config = motion_types.load()
-            for e in picked("type"):
-                config[e["name"]] = work["types"][e["name"]]
-                added["type"] += 1
-            motion_types.save(config)
     for e in picked("outfit"):
         _, kind, item = e["key"].split("/", 2)
         OUTFIT_KINDS[kind][4](item, work["outfits"][kind][item])
@@ -1483,8 +1122,7 @@ def work_import_apply(body):
         if e["key"] in replace:  # (done first: replace_user_motions)
             added["motion"] += 1
             continue
-        got = (motion_v2.take_in(work["motions"][name], name)[0] if motion_v2.NAME.fullmatch(name)
-               else user_motions.import_(work["motions"][name]))
+        got = motion_v2.take_in(work["motions"][name], name)[0]
         added["motion"] += 1
         if got != name:
             renamed.append({"group": "motion", "from": name, "to": got})
@@ -1499,14 +1137,6 @@ def work_import_apply(body):
     for e in picked("memo"):
         memos.take_in(got_memos[e["key"]])
         added["memo"] += 1
-    if picked("release"):
-        with user_motions_lock:
-            for name, on in released.items():
-                if user_motions.is_user_name(name):
-                    user_motions.set_release(name, on)
-                else:
-                    user_motions.set_code_stage(name, "release" if on else "test")
-        added["release"] = len(released)
     for e in picked("draft"):
         key, v = outfit_drafts.take_in(e["key"].split("/", 1)[1], work["drafts"][e["key"].split("/", 1)[1]])
         new_job([], None, False, f"시안: {work['drafts'][key]['draft.json']['name']} v{v}", "outfitdraft", inputs={"key": key, "v": v})
@@ -1519,7 +1149,7 @@ def work_import_apply(body):
             check_all.write_checklist()
     for e in picked("history"):
         key = e["key"].split("/", 1)[1]
-        path, record = history_file(key), work["history"][key]
+        path, record = ITEM_DRAFTS_DIR / f"{key.partition('/')[2]}.json", work["history"][key]
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix(".tmp")
         tmp.write_text(json.dumps(record, ensure_ascii=False))
@@ -1531,16 +1161,12 @@ def work_import_apply(body):
         added["kept"] = len(memos.kept_new(work["kept"])[1])
         memos.take_kept(work["kept"])
     job = new_job(items, None, True, f"작업 불러오기: 아이템 {len(items)}개") if items else None
-    gone = [r["name"] for r in replaced]  # (their pieces are of the motions trashed: deleted, made again by the designer)
-    stale = [tuple(key.split("/", 1)) for key, entry in catalog_rig.load_manifest()["items"].items()
-             if any(name in entry.get("motions", {}) for name in gone)] if gone else []
-    delete_job = new_job(stale, gone, False, f"불러온 모션으로 대체: {', '.join(gone)}", "delete") if stale else None
     return {"backup": backup, "added": added, "renamed": renamed, "replaced": replaced, "job": summary(job) if job else None,
-            "deleteJob": summary(delete_job) if delete_job else None, "plan": work_import_plan(work)}
+            "plan": work_import_plan(work)}
 
 
 # 내보내기: the exports there are, newest first (GET /api/export/recent), for 작업 ▾'s 「최근 내보낸 것」: the dated folders
-# (Lottie · GIF · Lottie 릴리즈) and the work zips, each by the path POST /api/export/reveal takes
+# (Lottie · GIF · 아이템별 Lottie) and the work zips, each by the path POST /api/export/reveal takes
 RECENT_EXPORTS = 10
 
 
@@ -1569,7 +1195,7 @@ def recent_exports():
 
 
 # 내보내기's notice pressed: what was exported shown in the Finder (POST /api/export/reveal). Only what the exports write:
-# output/<YYYY-MM-DD_NN> (the 모션 tab's 내보내기, many files), a <motion>.json / .gif in it (the maker's) or a
+# output/<YYYY-MM-DD_NN> (many files), a <motion>.json / .gif in it or a
 # work- or memo-<YYYY-MM-DD_NN>.zip of output/ itself (작업 내보내기, 메모 내보내기)
 REVEAL_FILE = re.compile(r"[A-Za-z0-9_-]{1,64}\.(json|gif)")
 REVEAL_REFUSED = "path: 내보낸 파일이나 폴더(output/날짜_번호)의 경로가 아닙니다"
@@ -1813,80 +1439,14 @@ def gesture_names():
     return {**whole, **{g: tag for tag, g in reversed(acting.GESTURE_TAGS.items())}}  # (a recipe's motion played whole)
 
 
-def ensure_arm_fragments(catalog, selection):
-    """The live acting rigs an item only when a stored motion moved it (catalog_rig.LIVE_REFERENCE): a held item made
-    with the talk alone stays still, and would not go while the arms move. The think (the arm in front, the held items
-    going) made for the items that have not had it, as a job in the queue."""
-    manifest = catalog_rig.load_manifest()
-    if "previousFormat" in manifest:
-        return []
-    shared = catalog_rig.shared_rigs(catalog)
-    todo = []
-    for slot, item in catalog.selected_items(selection):
-        src = catalog_rig.rig_source(shared, slot, item)
-        if "think" not in manifest["items"].get("/".join(src), {}).get("motions", {}) and src not in todo:
-            todo.append(src)
-    if todo:
-        job = new_job(todo, ["think"], False, "리깅 탭 준비: 팔 조각")
-        deadline = time.time() + FACE_WAIT
-        while job["state"] in ("queued", "running") and time.time() < deadline:
-            time.sleep(0.2)
-    return todo
-
-
-def rig_pose_play(body):
-    """POST /api/rig: {"lottie", "missing", "frames", "made"} of a pose put together in the 리깅 tab (rig_pose), on the
-    selection's avatar (the items it needs made first: ensure_items, ensure_arm_fragments)."""
-    import rig_pose
-    selection = body.get("selection") if isinstance(body, dict) else None
-    if not isinstance(selection, dict) or not all(isinstance(k, str) and (v is None or isinstance(v, str))
-                                                  for k, v in selection.items()):
-        raise ValueError("selection must be {slot: item id or null}")
-    req = rig_pose.clean(body)
-    catalog = Catalog()
-    with stage("ensure"):
-        made = ensure_items(catalog, [selection], "리깅 탭 준비") + ensure_arm_fragments(catalog, selection)
-    with acting_lock, stage("compose"):
-        if acting_state["head_box"] is None:
-            acting_state["head_box"] = catalog_rig.reference_head_box(catalog)
-        rigs, geo, brows = acting_state["rigs"], None, False
-        face = selection.get(catalog_rig.FACE_SLOT)
-        if face:  # the arms' geometry (the hand's heart follows the hand): any face's rig has the body's
-            src = catalog_rig.rig_source(catalog_rig.shared_rigs(catalog), catalog_rig.FACE_SLOT, face)
-            if src not in rigs:
-                rigs[src] = catalog_rig.item_rig(catalog, *src, acting_state["head_box"])
-            geo = rigs[src][1].geometry["arms"]["R"]
-            from auto_rig import BROWS_PART
-            brows = any(p["name"] == BROWS_PART for p in rigs[src][1].parts)  # drawn brows (인상 2)
-        # (a special item or an animal suit: the arms stay put, as in its motions)
-        mtype = motion_types.type_of_selection(catalog, selection)[0]
-        if req["motion"]:  # (모션: one of the avatar's played whole, as the motion tab plays it: its type's version)
-            whole = catalog_rig.all_motions().get(req["motion"])
-            if whole is None:
-                raise ValueError(f"그런 모션이 없습니다: {req['motion']}")
-            motion = motion_types.variant(rig_pose.sized(whole, req["motion_size"]), mtype)
-        else:
-            motion = motion_types.stripped(rig_pose.pose_motion(req, geo, mtype), mtype)
-        lottie, missing = catalog_rig.live_compose(catalog, selection, motion, acting_state["head_box"], rigs)
-    from auto_rig import CHEEK_PART
-    return {"lottie": lottie, "missing": missing, "frames": motion.frames, "made": ["/".join(s) for s in made],
-            "face": {"brows": brows, "cheeks": bool(selection.get(CHEEK_PART))}}  # cheeks: a 볼 꾸미기 to raise
-
-
-# ---------------------------------------------------------------- 모션 만들기: the AI connection, drafts, saving
-# The designer asks for a plan first if they like (a job: motion_ai.ask_plan -> motion_plan.clean_plan), then for a
-# motion (a job: motion_ai.generate -> motion_edit.clean_edit -> held to the plan -> build -> style_warnings, the parts
-# changed outside the scope listed), the draft is kept in DRAFTS_DIR, a part outside put back without the AI
-# (revert_draft), played on the avatar (create_preview) and saved as a motion of the studio's (user_motions). The
-# request and its images (and a plan, a scope) go to the job through create_inputs, never into the job itself: the
-# job is shown to the page, printed and timed, and those carry at most LOGGED_REQUEST characters of the request. The
-# API key is written to .env.local and os.environ and never answered, printed or timed.
+# ---------------------------------------------------------------- the AI connection, and the jobs that ask it
+# What an AI job needs (the request whole, its pictures, the plan to refine) goes to it through create_inputs, never into
+# the job itself: the job is shown to the page, printed and timed, and those carry at most LOGGED_REQUEST characters of the
+# request. The API key is written to .env.local and os.environ and never answered, printed or timed.
 settings_lock = threading.Lock()
 user_motions_lock = threading.Lock()
-imports_lock = threading.Lock()  # a Lottie handed in: written and the old ones pruned as one step (import_lottie)
 create_lock = threading.Lock()  # a make asked for: checked against the one going and queued as one step
-# job id -> what a create job (clean_create) or a plan job (clean_plan_request) not yet run needs: the request whole,
-# the images, the edit layer to go on from, the plan, the scope (as private as the request: never in the job)
+# job id -> what a job not yet run needs (as private as the request: never in the job)
 create_inputs = {}
 SETTING_NAMES = {"mode": "MOTION_AI", "apiKey": "ANTHROPIC_API_KEY", "model": "MOTION_AI_MODEL",
                  "effort": "MOTION_AI_EFFORT", "maxTokens": "MOTION_AI_MAX_TOKENS"}
@@ -1895,23 +1455,18 @@ SETTING_NAMES = {"mode": "MOTION_AI", "apiKey": "ANTHROPIC_API_KEY", "model": "M
 APP_ENV_NAMES = (*SETTING_NAMES.values(), "AVATAR_ASSET_BASE_URL")
 MODEL_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:@-]{0,99}")
 API_KEY_MAX = 400
-DRAFT_MOTION = "u_draft"  # a draft's motion's name until it is saved under its own
-NO_SUCH_TRASHED = "휴지통에 그런 모션이 없습니다"  # (user_motions' answer for an id the trash has not got: sent as it is)
-# 모션 만들기's POSTs (and 내보내기's 「Finder에서 열기」: it runs a command on this Mac; 작업 내보내기 writes a file; Lottie 릴리즈
-# writes a folder of many files): JSON only, and from this server's own page only (Handler.motion_post)
-MOTION_POSTS = ("/api/motion-ai/settings", "/api/motion-create", "/api/motion-create/preview", "/api/user-motions",
-                "/api/motion-plan", "/api/motion-create/revert", "/api/motion-create/face",
-                "/api/motion-create/import", "/api/motion-create/base-marks", "/api/motion-create/export-gif",
+# 모션 만들기's POSTs (and 내보내기's 「Finder에서 열기」: it runs a command on this Mac; 작업 내보내기 writes a file): JSON only, and from this server's own page only (Handler.motion_post)
+MOTION_POSTS = ("/api/motion-ai/settings", "/api/motion-create/export-gif",
                 "/api/item-motion/item", "/api/item-motion/preview", "/api/item-motion/save", "/api/item-motion/plan",
                 "/api/export/reveal", "/api/export/work", "/api/catalogs/load", "/api/catalogs/refetch",
-                "/api/catalogs/switch", "/api/catalogs/delete", "/api/lottie-release/check", "/api/lottie-release", "/api/item-lottie", "/api/export/data", "/api/import/work/check",
+                "/api/catalogs/switch", "/api/catalogs/delete", "/api/item-lottie", "/api/import/work/check",
                 "/api/import/work", "/api/models/acting",
-                "/api/joint-rules", "/api/rig-test/parts/check", "/api/rig-test/build", "/api/rig-test/export", "/api/rig-test/export-data", "/api/rig-test/avatar",
+                "/api/rig-test/parts/check", "/api/rig-test/build", "/api/rig-test/export", "/api/rig-test/export-data", "/api/rig-test/avatar",
                 "/api/motion-v2/create", "/api/motion-v2/plan", "/api/motion-v2/save", "/api/motion-v2/trash", "/api/motion-v2/link",
                 "/api/motion-v2/cancel", "/api/outfit-drafts", "/api/outfit-drafts/again", "/api/outfit-drafts/note", "/api/outfit-drafts/parts",
                 "/api/outfit-drafts/trash", "/api/outfit-drafts/confirm", "/api/outfit-drafts/adopt", "/api/memos", "/api/memos/done", "/api/memos/keep",
-                "/api/motion-drafts/delete", "/api/item-drafts/delete")
-CREATE_ACTIONS = ("create", "plan", "itemplan", "partcheck", "motionv2", "motionv2plan")  # the jobs that ask the AI: a queue of their own, one at a time
+                "/api/item-drafts/delete")
+CREATE_ACTIONS = ("itemplan", "partcheck", "motionv2", "motionv2plan")  # the jobs that ask the AI: a queue of their own, one at a time
 CATALOG_POSTS = ("/api/catalogs/load", "/api/catalogs/refetch", "/api/catalogs/switch", "/api/catalogs/delete")
 # the Mac app (see the head's last section): the features it leaves out, answered 404 (app_blocked) and not drawn by the page
 APP_MODE = os.environ.get("AVATAR_APP") == "1"
@@ -1920,10 +1475,10 @@ APP_MODE = os.environ.get("AVATAR_APP") == "1"
 ENGINE_BUILD = os.environ.get("AVATAR_ENGINE_BUILD") == "1" and not APP_MODE
 ENGINE_BUILD_OFF = "엔진 빌드가 꺼져 있습니다. ./studio.sh --engine-build로 켜거나 .env.local에 AVATAR_ENGINE_BUILD=1을 둡니다"
 APP_VERSION = os.environ.get("APP_VERSION", "")  # (the app's own, `<YYYYMMDD>-<git short hash>`; none from a checkout)
-APP_LEFT_OUT = ("/api/outfit-drafts/adopt", "/api/joint-rules", "/api/rig-test/build", "/api/rig/reflect", "/api/acting", "/api/chat", "/api/models", "/api/checks",
+APP_LEFT_OUT = ("/api/outfit-drafts/adopt", "/api/rig-test/build", "/api/rig/reflect", "/api/acting", "/api/chat", "/api/models",
                 "/api/engine-package")
 # (of the 시안's only 반영, which writes git files; its checks are drawn by the app itself: app/page_script.js)
-APP_LEFT_OUT_ACTIONS = ("check", "package")  # the jobs of the 연기 tab's 점검 and the 패키지 tab (new_job's action)
+APP_LEFT_OUT_ACTIONS = ("package",)  # the job of the 패키지 tab (new_job's action)
 APP_REFUSAL = {"error": "앱에 없는 기능입니다"}
 
 
@@ -2162,215 +1717,6 @@ def save_ai_settings(body):
     return local_settings.ai_settings()
 
 
-def _clean_ask(body):
-    """{"request", "style", "baseName", "base", "images", "fromId", "draft", "draftMotion", "area", "had"} of a body
-    that asks the AI (a make or a plan); ValueError (Korean) when it is not one: an empty or too long request, a base
-    that is no motion, images the AI cannot take (motion_ai's types, sizes and count), a style there is none of, a
-    draft not kept, an area (사용자 설정) motion_brief.clean_area refuses. With "fromDraft" the base is that draft's own
-    (a "base" sent with it is not read) and "draft" its kept record. "had" the graphics' names of the base and that
-    draft (a graphic of none of them is new)."""
-    if not isinstance(body, dict):
-        raise ValueError("요청은 JSON 객체여야 합니다")
-    request = body.get("request")
-    if not isinstance(request, str) or not request.strip():
-        raise ValueError("요청을 적어 주세요")
-    request = request.strip()
-    if len(request) > CREATE_REQUEST_MAX:
-        raise ValueError(f"요청은 {CREATE_REQUEST_MAX}자까지 쓸 수 있습니다")
-    style = "reuse" if body.get("style") is None else body["style"]
-    if not isinstance(style, str) or style not in motion_ai.STYLES:
-        raise ValueError(f"방식은 {', '.join(motion_ai.STYLES)} 중 하나여야 합니다")
-    draft = draft_motion = from_id = None
-    base_name, base = body.get("base") or None, None
-    if body.get("fromDraft") is not None:
-        from_id = body["fromDraft"]
-        draft, draft_motion = read_draft(from_id)  # (ValueError, Korean, for an id that is not one or a draft not kept)
-        base_name = draft.get("base") or None
-        gone = "이어서 고칠 시안의 베이스 모션을 찾지 못했습니다"
-    else:
-        gone = "베이스 모션을 찾지 못했습니다"
-    if base_name is not None:
-        if not isinstance(base_name, str):  # (a list or an object is no motion's name, nor a key to look up)
-            raise ValueError("베이스는 모션 이름(글)이어야 합니다")
-        base = base_motion(base_name)
-        if base is None:
-            raise ValueError(f"{gone}: {base_name[:64]}")
-    images = body.get("images") or None
-    try:
-        ai_client.image_blocks(images)  # (the checks the AI's request makes of them, before a job is queued)
-    except ai_client.MotionAIError as e:
-        raise ValueError(str(e)) from None
-    area = motion_brief.clean_area(body.get("area"))  # (ValueError, Korean: the screen's own value, never fitted)
-    mark = motion_brief.clean_mark(body.get("mark"))  # (likewise: a mark that cannot be brought in is refused)
-    had = {g["name"] for m in (base, draft_motion) if m is not None for g in m.graphics or []}
-    return {"request": request, "style": style, "baseName": base_name, "base": base, "images": images,
-            "fromId": from_id, "draft": draft, "draftMotion": draft_motion, "area": area, "had": had, "mark": mark}
-
-
-def mark_tracks(base, mark):
-    """The base's tracks that play the shape of the mark brought in (motion_parts.part_of_track as the mark's own part:
-    `mark:<clip>`), sorted; [] with no base or no mark. These are left out of the make (drop) so the mark shows once."""
-    if base is None or mark is None:
-        return []
-    part = motion_parts.part_of_track(mark)
-    return sorted(t for t in {*base.bones, *base.morphs, *base.opacity, *base.tints}
-                  if motion_parts.part_of_track(t) == part)
-
-
-def unpicked_marks(base, mark):
-    """The marks of the 기호 box (motion_brief.IMPORTABLE) the base plays other than the one picked (`mark`, or None:
-    none picked), each with the base's tracks of it (mark_tracks): {mark: [tracks]}. The made motion shows only the mark
-    the designer picked, so these are left out of it (and out of the base as the maker previews it). Marks the box has
-    not got (관자놀이 땀, 입김, 가슴 두근, 윙크 별) are the base's as they are."""
-    return {m: got for m in motion_brief.IMPORTABLE if m != mark and (got := mark_tracks(base, m))}
-
-
-def without_unpicked_marks(motion, unpicked):
-    """A copy of the Motion without the tracks of `unpicked` (unpicked_marks), or the Motion itself when there are
-    none: what the maker previews a base as."""
-    tracks = {t for got in unpicked.values() for t in got}
-    if not tracks:
-        return motion
-    return dataclasses.replace(motion, **{field: {k: v for k, v in getattr(motion, field).items() if k not in tracks}
-                                          for field in ("bones", "morphs", "opacity", "tints")})
-
-
-def with_mark_shown(motion, mark):
-    """A copy of the base Motion that plays the mark picked (`mark`, or None: none) as a make starts it where the base
-    does not play it (mark_tracks): its graphic (motion_brief.imported_graphic, drawn as the mark is, shown through
-    the base's face span; with_imported) added. The Motion itself when there is no mark, the base plays it, or the
-    base's graphics fill the motion (motion_graphics.MAX_GRAPHICS: a make has no room for it either)."""
-    if mark is None or mark_tracks(motion, mark) or len(motion.graphics or []) >= motion_graphics.MAX_GRAPHICS:
-        return motion
-    graphics = motion_graphics.clean_graphics([motion_brief.imported_graphic(mark, motion.frames, motion.face_span)],
-                                              motion.frames, [])
-    bones, opacity = motion_graphics.graphic_tracks(graphics, motion.frames)
-    return dataclasses.replace(motion, bones={**motion.bones, **bones}, opacity={**motion.opacity, **opacity},
-                               graphics=copy.deepcopy(motion.graphics or []) + motion_graphics.defs(graphics))
-
-
-def drop_unpicked_marks(answer, unpicked, fixes):
-    """The AI's answer (before clean_edit) with the base's tracks of the marks not picked (unpicked_marks) in its "drop"
-    too, each mark said in `fixes`. An answer that is no object or whose drop is no list is left for clean_edit to
-    refuse; the answer given is not changed."""
-    if not unpicked or not isinstance(answer, dict) or not isinstance(answer.get("drop", []), list):
-        return answer
-    had = answer.get("drop", [])
-    more = [t for got in unpicked.values() for t in got if t not in had]
-    if not more:
-        return answer
-    for m, got in unpicked.items():
-        if any(t not in had for t in got):
-            fixes.append(f"베이스의 기호 {motion_brief.mark_label(m)}: 뺌 (기호 칸에서 고르지 않음)")
-    return {**answer, "drop": list(had) + more}
-
-
-def without_unpicked_clips(edit, mark, fixes):
-    """The cleaned edit layer without the marks it plays (edit["marks"]) that are the clip of a mark of the 기호 box
-    other than the one picked (`mark`, or None): only the mark picked shows. Each said in `fixes`; the edit given is
-    not changed."""
-    keep = motion_brief.mark_clip(mark) if mark is not None else None
-    barred = {motion_brief.mark_clip(m) for m in motion_brief.IMPORTABLE} - {keep}
-    gone = [x for x in edit.get("marks") or [] if x["name"] in barred]
-    if not gone:
-        return edit
-    for name in dict.fromkeys(x["name"] for x in gone):
-        fixes.append(f"{motion_parts.label(f'mark:{name}')}: 뺌 (기호 칸에서 고르지 않음)")
-    return {**edit, "marks": [x for x in edit["marks"] if x["name"] not in barred]}
-
-
-def _with_parts(parts, more):
-    """The parts with each of `more` not in them (motion_parts.in_scope) added; [] (the whole motion) stays []."""
-    if not parts:
-        return parts
-    return list(parts) + [p for p in more if not motion_parts.in_scope(p, parts)]
-
-
-def _compare_of(ask):
-    """(the compare record of a make: {"draft": id} | {"base": name} | None, the Motion it is compared with or None):
-    the draft it goes on from, else its base, else none (made from rest)."""
-    if ask["fromId"] is not None:
-        return {"draft": ask["fromId"]}, ask["draftMotion"]
-    if ask["base"] is not None:
-        return {"base": ask["baseName"]}, ask["base"]
-    return None, None
-
-
-PLAN_UNREADABLE = "연출안을 읽지 못했습니다"
-
-
-def _clean_body_plan(given, base, scope):
-    """(the cleaned plan, what cleaning fixed) of a plan a body carries (the card's: motion_plan.clean_plan with the
-    base and the scope's parts); ValueError (Korean: PLAN_UNREADABLE and why) for one it refuses."""
-    try:
-        return motion_plan.clean_plan(given, base, scope or None)
-    except ValueError as e:
-        raise ValueError(f"{PLAN_UNREADABLE}: {e}") from None
-
-
-def plan_parts(plan):
-    """The parts a plan's items name (motion_parts' ids, in the items' order, each once): what a make of it is compared
-    in (outside_of). [] when none."""
-    return list(dict.fromkeys(p for item in plan["items"] for p in item["parts"]))
-
-
-def clean_create(body):
-    """What a create job needs (create_inputs) from a POST /api/motion-create body: {"request", "baseName", "base",
-    "images", "style", "previous", "fromId", "plan", "planFixes", "scope", "parts", "compare", "compareMotion",
-    "area", "had"}; ValueError (Korean) when it is not one (_clean_ask; a body with "brief", the form before the plan:
-    motion_plan.OLD_PLAN; a plan motion_plan.clean_plan refuses, PLAN_UNREADABLE and why; a scope clean_scope refuses;
-    a plan motion_plan.plan_block says cannot be made: that sentence, before the AI is paid). The plan is cleaned with
-    the base and the scope (what cleaning fixed in "planFixes"); size own on a graphic of it other than the mark brought
-    in's is a mark's size (motion_brief.own_only_imported, said there too); the base's items of the 기호 칸's marks are
-    removed exactly when the mark picked is none of theirs (motion_plan.held_to_mark, as the card shows them). With "fromDraft" previous is that draft's
-    kept, cleaned edit layer, its reasons emptied (the draft keeps its own): the AI is never given an edit layer the
-    body carries (a field the make does not take is not read at all). "scope" the parts the body chose, "parts" those
-    the made motion is compared in (the plan's items' parts when there is a plan and they name any, else the scope's;
-    [] the whole motion); "area" the area the designer drew (사용자 설정) or None, "had" the graphics of the base and
-    the draft gone on from. "mark" the existing mark the designer brought in (기호 가져와서 고치기: a key of
-    motion_brief.IMPORTABLE) or None; "markOwned" whether the base or that draft has its graphic already (then that
-    one is changed: the AI is not told to bring another in), "markDrop" the base's tracks that play the mark
-    (mark_tracks: left out of the make), "unpicked" the base's other marks of the 기호 box with their tracks
-    (unpicked_marks: left out too). With a mark its graphic is in the scope told (when one is chosen) and its graphic
-    and the base's mark left out are in the parts compared."""
-    ask = _clean_ask(body)
-    if body.get("brief") is not None:   # (the brief's card is gone: the screen asks for a plan anew)
-        raise ValueError(motion_plan.OLD_PLAN)
-    previous = None
-    if ask["draft"] is not None:
-        previous = ask["draft"].get("edit")
-        if not isinstance(previous, dict):
-            raise ValueError("시안 파일을 읽지 못했습니다. 다시 만들어 주세요")
-        if previous.get("reasons"):
-            previous = {**previous, "reasons": []}
-    mark = ask["mark"]
-    name = motion_brief.IMPORTABLE[mark] if mark is not None else None
-    owned = name in ask["had"]
-    scope = motion_brief.clean_scope(body.get("scope"))
-    if mark is not None:   # (before the plan is cleaned with it, as clean_plan_request does)
-        scope = _with_parts(scope, [f"graphic:{name}"])
-    plan, plan_fixes = None, []
-    if body.get("plan") is not None:
-        plan, plan_fixes = _clean_body_plan(body["plan"], ask["base"], scope)
-        plan, more = motion_brief.own_only_imported(plan, mark)   # (own: the mark brought in's alone)
-        plan_fixes = plan_fixes + more
-        blocked = motion_plan.plan_block(plan, mark)   # (no AI paid for a motion at rest or a pick not made)
-        if blocked:
-            raise ValueError(blocked)
-        plan, more = motion_plan.held_to_mark(plan, mark)   # (the base's marks: the 기호 칸 decides, as on the card)
-        plan_fixes = plan_fixes + more
-    drop = mark_tracks(ask["base"], mark)
-    parts = (plan_parts(plan) if plan is not None else []) or scope
-    if mark is not None:
-        parts = _with_parts(parts, [f"graphic:{name}"] + ([motion_parts.part_of_track(mark)] if drop else []))
-    compare, compare_motion = _compare_of(ask)
-    return {"request": ask["request"], "baseName": ask["baseName"], "base": ask["base"], "images": ask["images"],
-            "style": ask["style"], "previous": previous, "fromId": ask["fromId"], "plan": plan,
-            "planFixes": plan_fixes, "scope": scope, "parts": parts,
-            "compare": compare, "compareMotion": compare_motion, "area": ask["area"], "had": ask["had"],
-            "mark": mark, "markOwned": owned, "markDrop": drop, "unpicked": unpicked_marks(ask["base"], mark)}
-
-
 def clean_draft_selection(selection):
     """The selection of a body ({slot: item id or None}); ValueError (Korean) otherwise."""
     if not isinstance(selection, dict) or not all(isinstance(k, str) and (v is None or isinstance(v, str))
@@ -2379,174 +1725,27 @@ def clean_draft_selection(selection):
     return selection
 
 
-def clean_plan_request(body):
-    """What a plan job needs (create_inputs) from a POST /api/motion-plan body: {"request", "base", "images", "style",
-    "scope", "previousPlan", "keep", "selection", "had", "area", "mark"}; ValueError (Korean) when it is not one
-    (_clean_ask, a scope clean_scope refuses, a plan clean_plan refuses: PLAN_UNREADABLE and why, a "planRequest" that
-    is no text, a selection that is none). "previousPlan" the card's plan to refine (the body's "plan", cleaned with
-    the base and the scope; None: a plan asked anew, a draft's own plan is not read here: the screen opens it as the
-    card and sends it back to refine it); "keep" whether the refined plan keeps what the designer left uncommented
-    (motion_plan.keep_uncommented): True when the request is the one that plan was asked with, which the body says in
-    "planRequest" (the text the screen asked it with; left out: the same), False when it changed (the plan is then the
-    AI's whole); "planRequest" that request when it changed (the AI is told it with the new one; an empty or too long
-    one is refused), else None; "continuing" whether that changed request goes on from a draft ("fromDraft" with the
-    plan: the AI is told the plan made the motion gone on from, motion_ai.CONTINUE_TEXT, in place of
-    REQUEST_CHANGED_TEXT). "had" the graphics' names of the base and the draft gone on from (a plan's graphic of none of them is
-    new); "area" the area the designer drew (사용자 설정) or None; "mark" the existing mark the designer brought in or
-    None (its graphic is in the scope told, when one is chosen)."""
-    ask = _clean_ask(body)
-    scope = motion_brief.clean_scope(body.get("scope"))
-    if ask["mark"] is not None:
-        scope = _with_parts(scope, [f"graphic:{motion_brief.IMPORTABLE[ask['mark']]}"])
-    previous = keep = plan_request = None
-    if body.get("plan") is not None:
-        previous, _ = _clean_body_plan(body["plan"], ask["base"], scope)
-        asked = body.get("planRequest")
-        if asked is not None and not isinstance(asked, str):
-            raise ValueError("planRequest는 글이어야 합니다")
-        keep = asked is None or asked.strip() == ask["request"]
-        if not keep:
-            if not asked.strip() or len(asked.strip()) > CREATE_REQUEST_MAX:
-                raise ValueError(f"planRequest는 {CREATE_REQUEST_MAX}자까지의 글이어야 합니다")
-            plan_request = asked.strip()
-    selection = clean_draft_selection(body.get("selection"))
-    return {"request": ask["request"], "base": ask["base"], "images": ask["images"], "style": ask["style"],
-            "scope": scope, "previousPlan": previous, "keep": bool(keep), "planRequest": plan_request,
-            "continuing": plan_request is not None and ask["fromId"] is not None,
-            "selection": selection, "had": ask["had"], "area": ask["area"], "mark": ask["mark"]}
-
-
-def create_label(request, what="모션 만들기"):
+def create_label(request, what):
     return f"{what}: " + " ".join(request.split())[:LOGGED_REQUEST]
 
 
-def prune_drafts():
-    """Only the DRAFTS_KEPT newest drafts are kept."""
-    try:
-        drafts = sorted(DRAFTS_DIR.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
-        for path in drafts[DRAFTS_KEPT:]:
-            path.unlink(missing_ok=True)
-    except OSError:
-        pass  # (one removed while we looked: the next draft prunes again)
+DRAFT_LIST_REQUEST = 120  # a version's request's characters in the 작업 내역 list (one line)
+DRAFTS_DELETED_MAX = 200  # the ids one delete names at most (a work has at most ITEM_DRAFTS_KEPT)
 
 
-def write_draft(draft):
-    DRAFTS_DIR.mkdir(parents=True, exist_ok=True)
-    path = DRAFTS_DIR / f"{draft['id']}.json"
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(draft, ensure_ascii=False))
-    tmp.replace(path)
-    prune_drafts()
-
-
-def read_draft(draft_id):
-    """(the draft's record, its Motion); ValueError (Korean) for an id that is not one or a draft not kept."""
-    if not isinstance(draft_id, str) or not DRAFT_ID.fullmatch(draft_id):
-        raise ValueError("시안 id가 올바르지 않습니다")
-    try:
-        draft = json.loads((DRAFTS_DIR / f"{draft_id}.json").read_text())
-        return draft, motion_data.motion_from_data(draft["motion"])
-    except FileNotFoundError:
-        raise ValueError(f"시안을 찾지 못했습니다 (최근 {DRAFTS_KEPT}개만 남습니다)") from None
-    except (OSError, ValueError, KeyError, TypeError):
-        raise ValueError("시안 파일을 읽지 못했습니다. 다시 만들어 주세요") from None
-
-
-drafts_lock = threading.Lock()  # (a save noting its name on a draft's file: one at a time)
-
-
-def note_saved(draft_id, name):
-    """The kept draft's file with "savedAs": the name it was just saved as (the 히스토리 tab shows it), its time as it
-    was (prune_drafts keeps the newest by it: a save does not make an old draft new). A file that cannot be read or
-    written is left as it is: the motion is saved all the same."""
-    path = DRAFTS_DIR / f"{draft_id}.json"
-    with drafts_lock:
-        try:
-            was = path.stat()
-            draft = json.loads(path.read_text())
-            if not isinstance(draft, dict):
-                return
-            draft["savedAs"] = name
-            tmp = path.with_suffix(".tmp")
-            try:
-                tmp.write_text(json.dumps(draft, ensure_ascii=False))
-                # (its time set before it takes the draft's place: pruning never sees it as the newest, even briefly)
-                os.utime(tmp, ns=(was.st_atime_ns, was.st_mtime_ns))
-                tmp.replace(path)
-            except OSError:
-                tmp.unlink(missing_ok=True)   # (the draft's file left as it was)
-                raise
-        except (OSError, ValueError):
-            pass
-
-
-DRAFT_LIST_REQUEST = 120  # a draft's request's characters in the 히스토리 list (one line)
-
-
-def base_label(base, labels):
-    """A draft's base as the 히스토리 list names it: None for none (made from scratch), 가져온 Lottie for one handed
-    in, a motion by its label (`labels`: catalog_rig.motion_labels), else its name."""
-    if not isinstance(base, str) or not base:
-        return None
-    if IMPORT_BASE.fullmatch(base):
-        return "가져온 Lottie"
-    return labels[base][1] if base in labels else base
-
-
-def listed_draft(path):
-    """{"id", "created", "request", "base", "from", "plan", "savedAs", "graphics"} of a kept draft's file for the
-    히스토리 list, or None for one that cannot be read (not JSON, not a draft's record). Its words are as kept: the page
-    escapes them."""
-    try:
-        draft = json.loads(path.read_text())
-        created = draft.get("created")
-        if not isinstance(created, (int, float)) or isinstance(created, bool):
-            created = path.stat().st_mtime   # (a draft kept before its time was)
-    except (OSError, ValueError, AttributeError):
-        return None
-    if not isinstance(draft.get("motion"), dict):
-        return None
-    request, base, saved = draft.get("request"), draft.get("base"), draft.get("savedAs")
-    graphics = draft.get("graphics") if isinstance(draft.get("graphics"), list) else []
-    return {"id": path.stem, "created": created,
-            "request": " ".join(request.split())[:DRAFT_LIST_REQUEST] if isinstance(request, str) else "",
-            "base": base if isinstance(base, str) and base else None,
-            "from": draft["from"] if isinstance(draft.get("from"), str) else None,
-            "plan": isinstance(draft.get("plan"), dict), "savedAs": saved if isinstance(saved, str) else None,
-            "graphics": [g["name"] for g in graphics if isinstance(g, dict) and isinstance(g.get("name"), str)]}
-
-
-def list_drafts():
-    """GET /api/motion-drafts -> {"works": [{"drafts": [...]}], "kept": DRAFTS_KEPT}: the kept drafts (listed_draft:
-    only DRAFTS_DIR is read, and the motions' labels) by work, a first draft and every draft gone on from it ("from",
-    through the drafts kept: one whose "from" is not kept starts a work of its own), each work's drafts in make order
-    (by "created"), the works newest first (by their newest draft's)."""
-    try:
-        paths = [p for p in DRAFTS_DIR.glob("*.json") if DRAFT_ID.fullmatch(p.stem)]
-    except OSError:
-        paths = []
-    labels = catalog_rig.motion_labels()
-    drafts = [{**d, "baseLabel": base_label(d["base"], labels)} for d in map(listed_draft, paths) if d is not None]
-    return {"works": works_of(drafts), "kept": DRAFTS_KEPT}
-
-
-DRAFTS_DELETED_MAX = 200  # the ids one delete names at most (a work has at most DRAFTS_KEPT)
-
-
-def delete_drafts(body, folder=None, lock=None):
-    """POST /api/motion-drafts/delete (and /api/item-drafts/delete: folder ITEM_DRAFTS_DIR) {"ids": [...]} ->
-    {"deleted": n}: the files of those drafts gone, one not kept let be (작업 내역's red bin, the page asks first). Every id
-    is checked before any goes: ValueError for ids that are not drafts' (DRAFT_ID: no path)."""
-    folder = DRAFTS_DIR if folder is None else folder
+def delete_item_drafts(body):
+    """POST /api/item-drafts/delete {"ids": [...]} -> {"deleted": n}: the files of those versions gone, one not kept let be
+    (작업 내역's red bin, the page asks first). Every id is checked before any goes: ValueError for ids that are not
+    versions' (DRAFT_ID: no path)."""
     ids = body.get("ids") if isinstance(body, dict) else None
     if not isinstance(ids, list) or not 0 < len(ids) <= DRAFTS_DELETED_MAX \
             or not all(isinstance(i, str) and DRAFT_ID.fullmatch(i) for i in ids):
         raise ValueError("지울 시안이 올바르지 않습니다")
     deleted = 0
-    with lock or drafts_lock:
+    with item_drafts_lock:
         for draft_id in dict.fromkeys(ids):
             try:
-                (folder / f"{draft_id}.json").unlink()
+                (ITEM_DRAFTS_DIR / f"{draft_id}.json").unlink()
                 deleted += 1
             except FileNotFoundError:
                 pass
@@ -2574,961 +1773,13 @@ def works_of(drafts):
     return [{"drafts": w} for w in listed]
 
 
-def opened_draft(draft_id):
-    """GET /api/motion-drafts/<id>: the kept draft's result as a make gives it (draft_result) with its "request",
-    "savedAs" and "created", for the 히스토리 tab to put in 이력. ValueError (read_draft's Korean) otherwise."""
-    draft, _ = read_draft(draft_id)
-    if not isinstance(draft, dict):
-        raise ValueError("시안 파일을 읽지 못했습니다. 다시 만들어 주세요")
-    request, saved, created = draft.get("request"), draft.get("savedAs"), draft.get("created")
-    return {**draft_result({**draft, "id": draft_id}), "request": request if isinstance(request, str) else "",
-            "savedAs": saved if isinstance(saved, str) else None,
-            "created": created if isinstance(created, (int, float)) and not isinstance(created, bool) else None}
-
-
-def base_motion(name):
-    """The Motion a make's base `name` names, or None when there is none: a motion of the studio's (the code's and the
-    designer's: catalog_rig.all_motions), or `import:<id>`, a Lottie handed in (import_lottie) that is still kept. Every
-    place that reads a base by its name asks here, so a name is understood the same everywhere."""
-    if not isinstance(name, str):   # (a list or an object is no motion's name, nor a key to look up)
-        return None
-    if IMPORT_BASE.fullmatch(name):
-        try:
-            record = json.loads((IMPORTS_DIR / f"{name.split(':', 1)[1]}.json").read_text(encoding="utf-8"))
-            return motion_data.motion_from_data(record["motion"])
-        except Exception:  # noqa: BLE001 - not there (the newest IMPORTS_KEEP stay) or not a motion: no base
-            return None
-    return catalog_rig.all_motions().get(name)
-
-
-def prune_imports(newest=None):
-    """Only the IMPORTS_KEEP newest imported files are kept (`newest`, the one just written, is the newest all the same
-    when the clock of the files cannot tell it from the others)."""
-    try:
-        kept = sorted(IMPORTS_DIR.glob("*.json"), key=lambda p: (p == newest, p.stat().st_mtime_ns), reverse=True)
-        for path in kept[IMPORTS_KEEP:]:
-            path.unlink(missing_ok=True)
-    except OSError:
-        pass  # (one removed while we looked: the next import prunes again)
-
-
-UNREADABLE_MARKER = "가져온 Lottie의 모션 데이터를 읽을 수 없습니다"
-
-
-def read_marker(marker):
-    """(label, kind, name, Motion) of the marker (what export_lottie writes in a Lottie's meta[MARKER_KEY]) of a Lottie
-    handed in; ValueError (UNREADABLE_MARKER and why, Korean) unless it is a marker of this format: its label not blank,
-    at most IMPORT_LABEL_MAX characters and with no line break or control character, its name none or a motion's name
-    (MOTION_NAME), its motion one motion_data.check_motion_data passes (its name, frames, names, keys, eases and colors:
-    what reaches the AI's prompt and the screen is as the studio's own motions are; at most IMPORT_FRAMES_MAX frames)
-    whose graphics are as the maker leaves them (user_motions._check_graphics: a file is not a paid answer, nothing is
-    fixed). A kind that is none of user_motions.KINDS is 동작. What the file holds is never quoted back."""
-    def unreadable(why):
-        return ValueError(f"{UNREADABLE_MARKER}: {why}")
-    if not isinstance(marker, dict):
-        raise unreadable("표식이 객체가 아닙니다")
-    version = marker.get("format")
-    if type(version) is not int or version != MARKER_FORMAT:   # (not True, nor 1.0)
-        raise unreadable("지원하지 않는 표식 형식입니다")
-    label = marker.get("label")
-    if not isinstance(label, str) or not label.strip() or len(label) > IMPORT_LABEL_MAX \
-            or any(unicodedata.category(c) in LABEL_BARRED for c in label):
-        raise unreadable(f"표시 이름은 공백이 아닌 {IMPORT_LABEL_MAX}자 이하여야 하고 줄바꿈·제어 문자는 넣을 수 없습니다")
-    name = marker.get("name")
-    if name is not None and (not isinstance(name, str) or not MOTION_NAME.fullmatch(name)):
-        raise unreadable("모션 이름이 맞지 않습니다")
-    data = marker.get("motion")
-    if not isinstance(data, dict):
-        raise unreadable("모션 데이터가 없습니다")
-    try:
-        motion_data.check_motion_data(data, IMPORT_FRAMES_MAX)
-    except ValueError as e:   # (a fixed sentence: it never has what the file holds in it)
-        raise unreadable(str(e)) from None
-    try:
-        motion = motion_data.motion_from_data(data)
-    except Exception:  # noqa: BLE001 - whatever is wrong with the data, it is one answer
-        raise unreadable("모션 데이터의 모양이 맞지 않습니다") from None
-    try:
-        user_motions._check_graphics(motion, data.get("graphics"))
-    except Exception:  # noqa: BLE001 - its sentences quote the file's own words: not sent back
-        raise unreadable("모션의 그림이 맞지 않습니다") from None
-    kind = marker["kind"] if marker.get("kind") in user_motions.KINDS else "동작"
-    return label.strip(), kind, name, motion
-
-
-def import_lottie(body):
-    """POST /api/motion-create/import {"lottie": a Lottie} (what the maker's 「Lottie 가져오기」 hands in):
-    - a Lottie that carries no marker is only for reference -> {"reference": True, "label": its "nm" (40 characters, or "")};
-    - one that carries its motion (read_marker) whose name is a motion of the studio's, the very motion -> {"base": that
-      name, "label", "known": True}, nothing written;
-    - any other is written to IMPORTS_DIR as the base `import:<id>` (id: the first 16 characters of the sha256 of its label,
-      kind and motion, so the same one handed in twice is one base, and the newest again), the IMPORTS_KEEP newest kept
-      -> {"base", "label", "known": False, "frames"}.
-    ValueError (Korean) for a body that is no Lottie and a marker that cannot be read (read_marker)."""
-    lottie = body.get("lottie") if isinstance(body, dict) else None
-    if not isinstance(lottie, dict):
-        raise ValueError("Lottie(JSON)가 아닙니다")
-    meta = lottie.get("meta")
-    if not isinstance(meta, dict) or MARKER_KEY not in meta:
-        nm = lottie.get("nm")
-        return {"reference": True, "label": nm[:IMPORT_LABEL_MAX] if isinstance(nm, str) else ""}
-    label, kind, name, motion = read_marker(meta[MARKER_KEY])
-    data = motion_data.motion_to_data(motion)
-    known = catalog_rig.all_motions().get(name) if name is not None else None
-    if known is not None and json.loads(json.dumps(motion_data.motion_to_data(known))) == json.loads(json.dumps(data)):
-        return {"base": name, "label": label, "known": True}
-    record = {"label": label, "kind": kind, "motion": data}
-    try:
-        sorted_text = json.dumps(record, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
-        import_id = hashlib.sha256(sorted_text.encode("utf-8")).hexdigest()[:16]
-        text = json.dumps(record, ensure_ascii=False).encode("utf-8")
-    except UnicodeEncodeError:   # (a lone surrogate in a name: its message quotes it)
-        raise ValueError(f"{UNREADABLE_MARKER}: 글자를 읽을 수 없습니다") from None
-    path = IMPORTS_DIR / f"{import_id}.json"
-    with imports_lock:
-        try:
-            IMPORTS_DIR.mkdir(parents=True, exist_ok=True)
-            tmp = path.with_suffix(".tmp")
-            tmp.write_bytes(text)
-            tmp.replace(path)   # (written again when it is there: the file's time is the base's, and it is the newest)
-        except OSError:
-            raise ValueError("가져온 Lottie를 보관하지 못했습니다") from None
-        prune_imports(path)
-    return {"base": f"import:{import_id}", "label": label, "known": False, "frames": motion.frames}
-
-
-def drop_plan_layers(answer, plan, base, fixes):
-    """The AI's answer (before clean_edit) with the base's layers the designer removed (✕ on an item the base has:
-    motion_plan.plan_drop) in its "drop" too, each item said in `fixes` (its title and how many names it drops). An
-    answer that is no object or whose drop is no list is left for clean_edit to refuse; the answer given is not
-    changed."""
-    if base is None or not isinstance(answer, dict) or not isinstance(answer.get("drop", []), list):
-        return answer
-    had = list(answer.get("drop", []))
-    more = []
-    for item in plan["items"]:
-        if not (item["removed"] and item["base"]):
-            continue
-        names = [n for n in motion_plan.plan_drop({**plan, "items": [item]}, base) if n not in had + more]
-        if names:
-            more += names
-            fixes.append(f"항목 {item['title'] or item['id']}: 베이스의 층을 뺌 (연출안에서 뺀 항목, {len(names)}개)")
-    return {**answer, "drop": had + more} if more else answer
-
-
-def drop_redrawn(answer, plan, base, fixes):
-    """The AI's answer (before clean_edit) with each graphic of the base named as a graphic the plan draws
-    (motion_plan.kept_graphics) in its "drop" too, said in `fixes`: the plan's graphic redraws it, so the motion holds
-    one of that name (the plan's, its picked shape locked) and clean_edit does not rename the answer's. An answer that
-    is no object or whose drop is no list is left for clean_edit to refuse; the answer given is not changed."""
-    if base is None or not isinstance(answer, dict) or not isinstance(answer.get("drop", []), list):
-        return answer
-    had = list(answer.get("drop", []))
-    theirs = {g["name"] for g in base.graphics or []}
-    more = [g["name"] for g in motion_plan.kept_graphics(plan) if g["name"] in theirs and g["name"] not in had]
-    for name in more:
-        fixes.append(f"새 그림 {name}: 베이스의 같은 이름의 그림을 빼고 연출안의 그림으로 다시 그림")
-    return {**answer, "drop": had + more} if more else answer
-
-
-def base_graphics_kept(edit, base):
-    """How many of the base's graphics the edit layer keeps (those not in its drop): they count toward the cap."""
-    return len({g["name"] for g in (base.graphics or [])} - set(edit["drop"])) if base is not None else 0
-
-
-def make_room(graphics, kept, keep, need, fixes, said):
-    """(the graphics with room for `need` more within motion_graphics.MAX_GRAPHICS, `kept` of the base's counted too;
-    whether there is that room): the one way a make makes room. A graphic whose name is in `keep` (the plan's, whose
-    shapes the designer picked, and the 기호 box's mark) is never left out; the others (the answer's own) are, from the
-    back, each said in `fixes` as `said` (a sentence of {name}). Where leaving all those out would not make the room,
-    nothing is left out (nor said). The list given is not changed."""
-    graphics = list(graphics)
-    fixed = sum(1 for g in graphics if g["name"] in keep)
-    if kept + fixed + need > motion_graphics.MAX_GRAPHICS:
-        return graphics, kept + len(graphics) + need <= motion_graphics.MAX_GRAPHICS
-    while kept + len(graphics) + need > motion_graphics.MAX_GRAPHICS:
-        gone = next((g for g in reversed(graphics) if g["name"] not in keep), None)
-        if gone is None:
-            break
-        graphics.remove(gone)
-        fixes.append(said.format(name=gone["name"]))
-    return graphics, kept + len(graphics) + need <= motion_graphics.MAX_GRAPHICS
-
-
-def plan_keeps(plan, mark):
-    """The names of the graphics a make never leaves out to make room: the plan's (None: none) and the mark's."""
-    names = {g["name"] for g in plan["graphics"]} if plan is not None else set()
-    return names | ({motion_brief.IMPORTABLE[mark]} if mark is not None else set())
-
-
-def room_for_plan(edit, plan, base, mark, fixes):
-    """The cleaned edit layer with room made, before motion_plan.lock_shapes, for each graphic the plan draws that the
-    answer has not got (within motion_graphics.MAX_GRAPHICS with the base's kept: make_room, so lock_shapes never
-    leaves one out itself): the answer's own graphics are left out from the back, never the plan's nor the 기호 box's
-    mark (an answer's graphic of it keeps its own shape); said. The graphics of items the designer removed are not
-    counted (lock_shapes leaves them out, said). The edit given is not changed."""
-    gone = {i["graphic"] for i in plan["items"] if i["kind"] == "graphic" and i["removed"]}
-    graphics = edit.get("graphics") or []
-    stay = [g for g in graphics if g["name"] not in gone]
-    have = {g["name"] for g in stay}
-    missing = sum(1 for g in motion_plan.kept_graphics(plan) if g["name"] not in have)
-    if not missing:
-        return edit
-    said = f"새 그림 {{name}}: 뺌 (상한 {motion_graphics.MAX_GRAPHICS}개에 연출안의 그림 자리를 냄)"
-    left, _ = make_room(stay, base_graphics_kept(edit, base), plan_keeps(plan, mark), missing, fixes, said)
-    left = {id(g) for g in left}
-    return {**edit, "graphics": [g for g in graphics if id(g) in left or g["name"] in gone]}
-
-
-def within_graphics_cap(edit, plan, base, mark, fixes):
-    """The cleaned edit layer with no more graphics than motion_graphics.MAX_GRAPHICS counting the base's it keeps
-    (base_graphics_kept): motion_plan.lock_shapes adds the plan's graphics knowing only the edit's. Past the cap the
-    answer's own graphics are left out from the back (make_room: never the plan's nor the 기호 box's mark); only where
-    that is not enough (the plan's graphics and the base's alone are past it) the plan's from the back; the mark's
-    never; each said. The edit given is not changed."""
-    kept = base_graphics_kept(edit, base)
-    said = f"새 그림 {{name}}: 뺌 (베이스의 그림 {kept}개와 함께 상한 {motion_graphics.MAX_GRAPHICS}개를 넘어서)"
-    if kept + len(edit.get("graphics") or []) <= motion_graphics.MAX_GRAPHICS:
-        return edit
-    graphics, room = make_room(edit.get("graphics") or [], kept, plan_keeps(plan, mark), 0, fixes, said)
-    planned, ours = plan_keeps(plan, None), plan_keeps(None, mark)
-    while not room:   # (the plan's and the base's alone are past it: the answer's own first, then the plan's)
-        free = [g for g in graphics if g["name"] not in ours]
-        if not free:
-            break
-        gone = next((g for g in reversed(free) if g["name"] not in planned), free[-1])
-        graphics.remove(gone)
-        fixes.append(said.format(name=gone["name"]))
-        room = kept + len(graphics) <= motion_graphics.MAX_GRAPHICS
-    return {**edit, "graphics": graphics}
-
-
-def run_create(job, progress):
-    """A create job: the AI asked once (never again by itself), with the plan and the scope if any; its answer
-    checked (with a plan: given the plan's length and its graphics' anchors first, motion_brief.prepare of
-    motion_plan.plan_frame; the base's layers the designer removed dropped: drop_plan_layers, and the base's graphics
-    a graphic of the plan is named as: drop_redrawn), the picked shapes
-    locked (motion_plan.lock_shapes, within the cap with the base's graphics: within_graphics_cap), held to the plan's
-    places and spans (motion_brief.apply_brief of plan_frame: the canvas fit last) and made into a motion, the draft
-    kept (keep_draft) -> {"draftId", DRAFT_RESULT...}: "from" the draft it went on from or None, "plan" the plan or
-    None, "outside" the parts changed outside the plan's parts (else the scope) from the draft gone on from (else the
-    base), "compare" which one that was, "area" the area the designer drew or None. With an area and no plan the AI
-    is told of the area and the make's new graphics (not the base's or the draft's) are brought into it
-    (motion_brief.area_brief: made smaller to fit and put in its middle, never bigger), what that changed said in the
-    fixes; with a plan the plan's places are followed (seated in the area when the plan was asked: the area is not
-    told again). With an existing mark brought in its graphic is kept in the make (with_imported, or the base's or
-    the draft's: kept_owned) and shown once (the base's tracks of it dropped: drop_base_mark; its own part left out
-    where the layer plays its clip: without_played_mark); in an area it alone may grow, unless the plan places it.
-    JobFailed (Korean) when the AI could not be asked or its answer cannot be used (cleaned or built: the usage on the
-    job all the same)."""
-    inputs = create_inputs.pop(job["id"], None)
-    if inputs is None:
-        raise JobFailed("요청 내용을 찾지 못했습니다. 다시 만들어 주세요")
-    base, plan = inputs["base"], inputs["plan"]
-    frame = motion_plan.plan_frame(plan) if plan is not None else None
-    steps = job["timing"] = {"mode": local_settings.mode()}
-    started = time.time()
-    progress(0, 2, "Claude에게 모션을 묻는 중")
-    # (the plan when there is one, and the scope if parts were chosen; a make with neither asks as before)
-    told = {"plan": plan} if plan is not None else {}
-    if inputs["scope"]:
-        told["scope"] = inputs["scope"]
-    area = inputs["area"]
-    if plan is None and area is not None:  # (with a plan its new graphics were seated in the area when it was asked)
-        told["area"] = area
-    mark = inputs["mark"]
-    imported = mark is not None and not inputs["markOwned"]   # (one the base or the draft has is changed as it is)
-    if imported:
-        told["mark"] = mark
-    try:
-        got = motion_ai.generate(inputs["request"], base, inputs["images"], inputs["style"], inputs["previous"], **told)
-    except ai_client.MotionAIError as e:
-        raise JobFailed(f"Claude에게 모션을 받지 못했습니다: {e}") from None
-    steps["ask"] = round(time.time() - started, 2)
-    job["usage"] = got["usage"]  # (paid for, even when the answer cannot be used)
-    progress(1, 2, "받은 모션을 검사하고 만드는 중")
-    started = time.time()
-    answer, fixes = got["edit"], list(inputs["planFixes"])
-    if plan is not None:
-        answer, more = motion_brief.prepare(answer, frame)
-        fixes += more
-    # (only the mark picked shows: before the plan's removed layers, so a base's mark item the 기호 칸 left out is said
-    # as the 기호 칸's)
-    answer = drop_unpicked_marks(answer, inputs["unpicked"], fixes)
-    if plan is not None:
-        answer = drop_plan_layers(answer, plan, base, fixes)
-        answer = drop_redrawn(answer, plan, base, fixes)
-    if inputs["markDrop"]:
-        answer = drop_base_mark(answer, inputs["markDrop"], mark, fixes)
-    try:
-        edit, more = motion_edit.clean_edit(answer, base)
-    except ValueError as e:
-        raise JobFailed(f"AI가 준 모션 데이터를 쓸 수 없습니다: {str(e)[:300]}") from None
-    fixes += more
-    edit = without_unpicked_clips(edit, mark, fixes)
-    seated = []  # the graphics brought into the area: sized by the designer, as a plan's are
-    name = motion_brief.IMPORTABLE[mark] if mark is not None else None
-    try:
-        if plan is not None:   # (the picked shapes first: the mark brought in then has its room among them)
-            edit = motion_plan.lock_shapes(room_for_plan(edit, plan, base, mark, fixes), plan, fixes)
-        if imported:
-            edit = with_imported(edit, mark, base, fixes, keep=plan_keeps(plan, None))
-        elif mark is not None:  # (the base's or the draft's graphic of it: kept)
-            edit = kept_owned(edit, mark, base, inputs["previous"] if inputs["fromId"] is not None else None, fixes,
-                              keep=plan_keeps(plan, None))
-        if plan is not None:
-            edit = within_graphics_cap(edit, plan, base, mark, fixes)
-            edit, more = motion_brief.apply_brief(edit, frame)   # (the canvas fit last)
-            fixes += more
-            ours = [g for g in edit.get("graphics") or [] if g["name"] == name
-                    and g["name"] not in {b["name"] for b in frame["graphics"]}]
-            if area is not None and ours:   # (the mark brought in, not placed by the plan: it fills the box)
-                held = motion_brief.area_brief(ours, area, edit["frames"])
-                edit, more = motion_brief.apply_brief(edit, held, motion_brief.AREA_WORDS, grow=True)
-                fixes += more
-                seated.append(name)
-        elif area is not None:  # (the new graphics of this make alone into the area: not the base's or the draft's)
-            fresh = [g for g in edit.get("graphics") or [] if g["name"] not in inputs["had"] and g["name"] != name]
-            held = motion_brief.area_brief(fresh, area, edit["frames"])
-            edit, more = motion_brief.apply_brief(edit, held, motion_brief.AREA_WORDS, grow=False)
-            fixes += more
-            seated = [g["name"] for g in held["graphics"]]
-            # the mark brought in (or the graphic of it the make goes on from): the designer sized it by the box, so
-            # it is made bigger to fill it too
-            ours = [g for g in edit.get("graphics") or [] if g["name"] == name]
-            if ours:
-                held = motion_brief.area_brief(ours, area, edit["frames"])
-                edit, more = motion_brief.apply_brief(edit, held, motion_brief.AREA_WORDS, grow=True)
-                fixes += more
-                seated.append(name)
-        motion = without_played_mark(motion_edit.build(edit, base, DRAFT_MOTION), edit, mark, fixes)
-    except Exception as e:  # noqa: BLE001 - the usage is on the job already; the page shows the reason as it is
-        traceback.print_exc()
-        raise JobFailed(f"받은 모션 데이터로 모션을 만들지 못했습니다: {str(e)[:300]}") from None
-    result = keep_draft(edit, fixes, motion, request=inputs["request"], base_name=inputs["baseName"], base=base,
-                        style=inputs["style"], usage=got["usage"], mode=got["mode"], from_id=inputs["fromId"],
-                        plan=plan, parts=inputs["parts"], compare=inputs["compare"],
-                        compare_motion=inputs["compareMotion"],
-                        compare_edit=inputs["previous"] if inputs["fromId"] is not None else None, area=area,
-                        seated=seated, mark=mark)
-    steps["build"] = round(time.time() - started, 2)
-    progress(2, 2, f"시안 완료 (고친 곳 {len(fixes)}개, 경고 {len(result['warnings'])}개)")
-    return result
-
-
-# (a draft's "plan": the plan it was made from, with the designer's picks, removals and comments, for 이어서 고치기 to
-# open as the card; None for one made without a plan, and for one kept before plans, whose "brief" is read no more)
-DRAFT_RESULT = ("edit", "fixes", "warnings", "usage", "note", "mode", "base", "style", "from", "graphics", "plan",
-                "scope", "outside", "compare", "area", "mark")
-
-
-def drop_base_mark(answer, tracks, mark, fixes):
-    """The AI's answer (before clean_edit) with the base's tracks that play the mark brought in (mark_tracks) in its
-    "drop" too, so the made motion shows the mark once: its new graphic. What it adds is said in `fixes`. An answer
-    that is no object or whose drop is no list is left for clean_edit to refuse; the answer given is not changed."""
-    if not isinstance(answer, dict) or not isinstance(answer.get("drop", []), list):
-        return answer
-    had = answer.get("drop", [])
-    more = [t for t in tracks if t not in had]
-    if not more:
-        return answer
-    fixes.append(f"베이스의 기호 {motion_brief.mark_label(mark)}: 뺌 ({', '.join(more)}; 가져온 기호와 겹쳐 두 번 "
-                 "보이지 않게)")
-    return {**answer, "drop": list(had) + more}
-
-
-def with_imported(edit, mark, base, fixes, keep=()):
-    """The cleaned edit layer with the graphic of the mark brought in (motion_brief.imported_graphic: its shape as it
-    is drawn, shown through the layer's face span) added where the answer has none of that name, said in `fixes`;
-    the designer picked it, so it is not left out: where the motion is full (motion_graphics.MAX_GRAPHICS with the
-    base's graphics kept) the answer's last own graphic is left out for it (make_room: never one named in `keep`, the
-    plan's whose shapes the designer picked; said), and only with none to leave out is it not added (said). The edit
-    given is not changed."""
-    name, label = motion_brief.IMPORTABLE[mark], motion_brief.mark_label(mark)
-    graphics = list(edit.get("graphics") or [])
-    if any(g["name"] == name for g in graphics):
-        return edit
-    said = f"새 그림 {{name}}: 뺌 (상한 {motion_graphics.MAX_GRAPHICS}개에 디자이너가 가져온 기호 {label}의 자리를 냄)"
-    graphics, room = make_room(graphics, base_graphics_kept(edit, base), set(keep) | {name}, 1, fixes, said)
-    if not room:
-        fixes.append(f"새 그림 {name}: 그림이 상한 {motion_graphics.MAX_GRAPHICS}개라 가져온 기호 {label}을 더하지 못함")
-        return edit
-    # (cleaned as the answer's are: an opacity on each shape, a line's width in two decimals; nothing to say)
-    graphics += motion_graphics.clean_graphics([motion_brief.imported_graphic(mark, edit["frames"], edit["face_span"])],
-                                               edit["frames"], [])
-    fixes.append(f"새 그림 {name}: 답에 없어 디자이너가 가져온 기호 {label}의 모양 그대로 더함 (얼굴 구간 동안 보임)")
-    return {**edit, "graphics": graphics}
-
-
-def kept_owned(edit, mark, base, previous, fixes, keep=()):
-    """The cleaned edit layer with the graphic of the mark brought in that the make goes on from (the draft's, in
-    `previous`, its cleaned edit layer, or the base's) kept where the answer left it out: the designer chose it. The
-    draft's is put back (cleaned again for this layer's length; where the base has one of that name too, the base's
-    is dropped as the draft did) and the base's is taken out of the drop; each said in `fixes`. Where the motion is
-    full, the answer's last own graphic is left out for it (make_room: never one named in `keep`, the plan's; said);
-    where there is still no room, that is said. The edit given is not changed."""
-    name, label = motion_brief.IMPORTABLE[mark], motion_brief.mark_label(mark)
-    graphics = list(edit.get("graphics") or [])
-    if any(g["name"] == name for g in graphics):
-        return edit
-    in_base = base is not None and any(g["name"] == name for g in base.graphics or [])
-    old = next((g for g in (previous or {}).get("graphics") or [] if isinstance(g, dict) and g.get("name") == name),
-               None)
-    said = f"새 그림 {{name}}: 뺌 (상한 {motion_graphics.MAX_GRAPHICS}개에 디자이너가 고른 기호 {label}의 자리를 냄)"
-    full = f"새 그림 {name}: 그림이 상한 {motion_graphics.MAX_GRAPHICS}개라 이어서 고친 시안의 그림을 되돌리지 못함"
-    if old is not None:
-        drop = list(edit["drop"]) + ([name] if in_base and name not in edit["drop"] else [])
-        taken = {g["name"] for g in (base.graphics or [])} - set(drop) if base is not None else set()
-        graphics, room = make_room(graphics, len(taken), set(keep) | {name}, 1, fixes, said)
-        if not room:
-            fixes.append(full)
-            return edit
-        if previous.get("frames") == edit["frames"]:   # (cleaned for this length already: as the draft has it)
-            got = [copy.deepcopy(old)]
-        else:
-            got = motion_graphics.clean_graphics([old], edit["frames"], [], taken, kept=len(taken) + len(graphics))
-        if not got:
-            fixes.append(full)
-            return edit
-        fixes.append(f"새 그림 {name}: 답에 없어 이어서 고친 시안의 그림을 되돌림 (디자이너가 고른 기호 {label})")
-        return {**edit, "graphics": graphics + got, "drop": drop}
-    if in_base and name in edit["drop"]:
-        # (the base's back: one more of the base's kept, so room for it among the answer's own)
-        graphics, room = make_room(graphics, base_graphics_kept(edit, base), set(keep), 1, fixes, said)
-        if not room:
-            fixes.append(f"새 그림 {name}: 그림이 상한 {motion_graphics.MAX_GRAPHICS}개라 베이스의 그림을 되돌리지 못함")
-            return edit
-        fixes.append(f"새 그림 {name}: 답이 베이스의 그림을 빼서 되돌림 (디자이너가 고른 기호 {label})")
-        return {**edit, "graphics": graphics, "drop": [d for d in edit["drop"] if d != name]}
-    return edit
-
-
-def without_played_mark(motion, edit, mark, fixes):
-    """The built motion without the tracks of the parts the mark brought in is drawn from (motion_brief.drawn_parts:
-    anger; the thought and its dots, the bulb and its rays; star_a but not star_b, twinkle_a but not twinkle_b/c)
-    where the edit layer plays its clip (mark_clip) as well: its new graphic takes their place, so the mark shows
-    once. Said in `fixes`. The motion is changed in place and given back."""
-    if mark is None or motion_brief.mark_clip(mark) not in {x["name"] for x in edit.get("marks") or []}:
-        return motion
-    gone = [tracks.pop(part) for part in motion_brief.drawn_parts(mark)
-            for tracks in (motion.bones, motion.morphs, motion.opacity, motion.tints) if part in tracks]
-    if gone:
-        fixes.append(f"기호 {motion_brief.mark_label(mark)}: 가져온 기호와 겹쳐 원래 기호는 뺌")
-    return motion
-
-
-def outside_of(motion, edit, parts, compare_motion, compare_edit, base):
-    """[{"part", "label", "why"}] of the parts the made motion (built from its cleaned layer `edit` over `base`) changed
-    outside `parts` (motion_parts.in_scope) from the one it is compared with (motion_parts.edit_changed_parts:
-    compare_motion, built from compare_edit, the draft's cleaned layer, or the base itself when that is None), "why"
-    the edit layer's reason for the part or "". [] when parts is [] (the whole motion) or there is nothing to compare
-    with."""
-    if not parts or compare_motion is None:
-        return []
-    why = {}
-    for line in edit.get("reasons") or []:
-        why.setdefault(line["part"], line["why"])
-    changed = motion_parts.edit_changed_parts(compare_motion, motion, edit, compare_edit, base)
-    return [{"part": p, "label": motion_parts.label(p), "why": why.get(p, "")}
-            for p in changed if not motion_parts.in_scope(p, parts)]
-
-
-NOT_ALL_BACK = "{label}: 다른 부위와 함께 움직여 다 되돌리지 못했습니다"
-
-
-def plan_warnings(edit, plan):
-    """What the made motion's graphics do off the plan, in Korean (only said): of each graphic the plan draws
-    (motion_plan.plan_frame), never seen within its span, smaller than its size or its box (the canvas won), another
-    move, fewer pieces seen at once than its count (motion_brief.graphic_warnings)."""
-    wanted = {g["name"]: g for g in motion_plan.plan_frame(plan)["graphics"]}
-    out = []
-    for g in edit.get("graphics") or []:
-        if g["name"] in wanted:
-            out += motion_brief.graphic_warnings(g, wanted[g["name"]], edit["frames"])
-    return out
-
-
-def keep_draft(edit, fixes, motion, *, request, base_name, base, style, usage, mode, from_id, parts, compare,
-               compare_motion, compare_edit, plan=None, brief=None, revert_of=None, area=None, seated=(), mark=None):
-    """The draft of a made motion (its cleaned edit layer over `base`, held to the plan if any, and built) written to
-    DRAFTS_DIR -> its result: {"draftId", DRAFT_RESULT..., "revertOf" (a part put back: revert_draft)}: "plan" the
-    plan it was made from (with the designer's picks, removals and comments) or None, "area" the area the designer
-    drew (사용자 설정) or None, "mark" the existing mark the designer brought in or None, the warnings (the style's, the
-    plan's graphics' when there is a plan: plan_warnings, and NOT_ALL_BACK when the part put back is still changed
-    outside; the graphics the plan draws, those brought into the area (`seated`, kept on the draft as "areaSeated")
-    and the graphic of the mark brought in are the designer's size, not warned of as bigger than the marks),
-    "graphics" each of the motion's graphics as {"name", "anchor", "svg"} (motion_graphics.preview_svg: drawn by the
-    studio from the cleaned numbers, never the AI's own markup; [] when none), "scope" the parts compared in, "outside"
-    the parts changed outside them (outside_of, compare_edit the layer of the draft compared with or None). `brief`:
-    the brief of a draft kept before plans, put back on the record of a revert of it as it was (read no more). What
-    only shows the draft failing keeps the draft (the answer is paid for), with a warning line saying so."""
-    seated = [name for name in seated or [] if isinstance(name, str)]
-    try:
-        drawn = {g["name"] for g in motion_plan.plan_frame(plan)["graphics"]} if plan is not None else set()
-    except Exception:  # noqa: BLE001 - (a plan of a draft's record: read as it was kept)
-        drawn = set()
-    sized = frozenset(drawn) | frozenset(seated)
-    if mark is not None:
-        sized |= {motion_brief.IMPORTABLE[mark]}
-    try:
-        warnings = motion_style.style_warnings(motion, sized=sized)
-    except Exception:  # noqa: BLE001
-        traceback.print_exc()
-        warnings = ["스타일 경고를 검사하지 못했습니다"]
-    if plan is not None:
-        try:
-            warnings = warnings + plan_warnings(edit, plan)
-        except Exception:  # noqa: BLE001
-            traceback.print_exc()
-            warnings = warnings + ["연출안과 다른 곳을 검사하지 못했습니다"]
-    try:
-        graphics = [{"name": g["name"], "anchor": g["anchor"], "svg": motion_graphics.preview_svg(g, motion)}
-                    for g in motion.graphics or []]
-    except Exception:  # noqa: BLE001
-        traceback.print_exc()
-        graphics = []
-        warnings = warnings + ["새 그림 미리보기를 만들지 못했습니다"]
-    try:
-        # (the base's marks not picked, left out by the 기호 box, are no change outside the parts)
-        unpicked = [motion_parts.part_of_track(m) for m in unpicked_marks(base, mark)]
-        outside = outside_of(motion, edit, _with_parts(parts, unpicked), compare_motion, compare_edit, base)
-    except Exception:  # noqa: BLE001
-        traceback.print_exc()
-        outside = []
-        warnings = warnings + ["범위 밖 변경을 검사하지 못했습니다"]
-    if revert_of is not None and any(o["part"] == revert_of for o in outside):
-        warnings = warnings + [NOT_ALL_BACK.format(label=motion_parts.label(revert_of))]
-    draft = {"id": uuid.uuid4().hex[:12], "request": request, "base": base_name, "edit": edit, "fixes": fixes,
-             "warnings": warnings, "usage": usage, "mode": mode, "note": edit.get("note", ""),
-             "style": style, "from": from_id, "graphics": graphics, "plan": plan, "scope": list(parts),
-             "outside": outside, "compare": compare, "area": area, "mark": mark, "created": time.time(),
-             "motion": motion_data.motion_to_data(motion)}
-    if brief is not None:
-        draft["brief"] = brief
-    if revert_of is not None:
-        draft["revertOf"] = revert_of
-    if seated:
-        draft["areaSeated"] = seated
-    write_draft(draft)
-    return draft_result(draft)
-
-
-DRAFT_LISTS = ("fixes", "warnings", "graphics", "scope", "outside")  # (none on a draft kept before them: [])
-
-
-def draft_result(draft):
-    """The result the page gets of a kept draft's record: {"draftId", DRAFT_RESULT..., "candidates", "checks"
-    (plan_pictures of its plan), "revertOf" (a part put back: revert_draft)}. A make, a revert (keep_draft) and the
-    히스토리 tab opening a draft (opened_draft) all give it so; a field a draft was kept before is none ([] for a list)."""
-    plan = draft.get("plan") if isinstance(draft.get("plan"), dict) else None
-    revert_of = draft.get("revertOf")
-    return {"draftId": draft["id"],
-            **{k: draft.get(k, [] if k in DRAFT_LISTS else None) for k in DRAFT_RESULT}, **plan_pictures(plan),
-            **({"revertOf": revert_of} if isinstance(revert_of, str) else {})}
-
-
-def plan_pictures(plan):
-    """{"candidates", "checks"} of a draft's plan, as the plan job gives them (candidate_pictures, motion_plan.
-    plan_checks), so 이어서 고치기 opens the card with its shapes drawn and what was said of them; {} each with no plan.
-    Drawn anew from the kept plan, not kept on the draft's file; one that cannot be drawn is none (the draft is made)."""
-    if plan is None:
-        return {"candidates": {}, "checks": {}}
-    try:
-        candidates = candidate_pictures(plan, [])
-    except Exception:  # noqa: BLE001 - (the draft is made: its card without pictures)
-        traceback.print_exc()
-        candidates = {}
-    try:
-        checks = motion_plan.plan_checks(plan)
-    except Exception:  # noqa: BLE001
-        traceback.print_exc()
-        checks = {}
-    return {"candidates": candidates, "checks": checks}
-
-
-def face_of(catalog, selection):
-    """{"canvas": [w, h], "r", "anchors": {anchor: [x, y]}, "sizes": {size: motion_brief.size_target}} of the
-    selection's face (the sample face when none is chosen): its rig's marks (geometry["marks"], canvas px) with the head
-    box the preview composes with (catalog_rig.reference_head_box), so the screen draws a plan's places on the avatar
-    it shows. The sizes are in r (those of SIZES_IN_R: a mark's own size, motion_brief.OWN, has none). ValueError
-    (Korean) for a face the catalog has not got."""
-    face = selection.get(catalog_rig.FACE_SLOT) or catalog_rig.SAMPLE_FACE
-    if catalog.item(catalog_rig.FACE_SLOT, face) is None:
-        raise ValueError("selection의 얼굴 아이템을 카탈로그에서 찾지 못했습니다")
-    with acting_lock:
-        if acting_state["head_box"] is None:
-            acting_state["head_box"] = catalog_rig.reference_head_box(catalog)
-        src = catalog_rig.rig_source(catalog_rig.shared_rigs(catalog), catalog_rig.FACE_SLOT, face)
-        rigs = acting_state["rigs"]
-        if src not in rigs:
-            rigs[src] = catalog_rig.item_rig(catalog, *src, acting_state["head_box"])
-        _, rig, canvas, _ = rigs[src]
-    marks = rig.geometry["marks"]
-    return {"canvas": [int(v) for v in canvas], "r": float(marks["r"]),
-            "anchors": {a: [float(v) for v in marks[a]] for a in motion_graphics.ANCHORS},
-            "sizes": {s: motion_brief.size_target(s) for s in motion_brief.SIZES_IN_R}}
-
-
-EYE_BONES = ("eyes", "pupils")  # the bones of the eyes drawn at rest (part_of_track takes any bone it does not know
-# for the eyes: a hood's sniffing nose, a cat suit's paw)
-ARM_REGIONS = {regions.ARM_L: "arm_L", regions.ARM_R: "arm_R"}  # a cut part's arm pieces (splitting: data-region)
-CURVE_SAMPLES = 24  # points along each curve of a part for its box (the handles overshoot)
-# the parts drawn only by a motion (hidden at rest, an effect: the cheeks' flush), whose place is that of their drawing
-REST_HIDDEN_PARTS = ("cheeks",)
-
-
-def rest_part(rig, name, bone):
-    """The part (motion_parts.FIXED) a rig part not cut into regions is drawn for at rest, or None: a part the face
-    names (face_channels.REGION_OF: the brows, the mouth, the teeth...), else its bone's part, else its parent bone's
-    (a hood's sniffing nose is the head's, a held prop the body's)."""
-    if name in face_channels.REGION_OF:
-        return face_channels.REGION_OF[name]
-    while bone:
-        if bone in EYE_BONES:
-            return "eyes"
-        part = motion_parts.part_of_track(bone)
-        if part in motion_parts.FIXED and part != "eyes":
-            return part
-        bone = rig.bones[bone].parent if bone in rig.bones else None
-    return None
-
-
-def _subpath_points(d, shift):
-    """[the points along a subpath's curves (CURVE_SAMPLES each), in canvas px] of each subpath of a path (one path
-    may draw both eyes)."""
-    ts = np.linspace(0.0, 1.0, CURVE_SAMPLES)
-    out = []
-    for sub in parse_path(d).continuous_subpaths():
-        curves = [cubic_at([np.array([z.real, z.imag]) for z in segment_to_cubic(seg)], ts) for seg in sub]
-        if curves:
-            out.append(np.concatenate(curves) + shift)
-    return out
-
-
-def part_boxes(catalog, selection):
-    """{part: [[x0, y0, x1, y1], ...]} (canvas px, one decimal, within the canvas) of the selection's avatar at rest:
-    each part's pieces, the boxes of its drawn subpaths put together where they overlap (_blobs: the left and the right
-    eye apart), those under MIN_PIECE of its largest left out. What is drawn: each rig part of its items drawn at rest
-    (not hidden, no effect, a layer the catalog shows: as the preview stacks them) by its outline, by the part it is
-    drawn for (motion_parts.FIXED only): a part cut into regions (the body, an outfit) its arm pieces for the arms and
-    the rest for the body, any other rest_part's. The parts of REST_HIDDEN_PARTS (the cheeks: a flush a motion shows)
-    are where their drawing is, hidden or an effect as they are. The rigs are the preview's (the same head box and kept
-    rigs)."""
-    visible = {}
-    for layer in catalog.layers(selection):
-        visible.setdefault((layer.slot, layer.item), set()).add(layer.layer_key)
-    shared = catalog_rig.shared_rigs(catalog)
-    drawn, canvas = [], catalog_rig.CANVAS  # (rig, part, cut into regions) of what is drawn at rest
-    with acting_lock:
-        if acting_state["head_box"] is None:
-            acting_state["head_box"] = catalog_rig.reference_head_box(catalog)
-        rigs = acting_state["rigs"]
-        for slot, item in catalog.selected_items(selection):
-            src = catalog_rig.rig_source(shared, slot, item)
-            if src not in rigs:
-                rigs[src] = catalog_rig.item_rig(catalog, *src, acting_state["head_box"])
-            _, rig, canvas, owned = rigs[src]
-            shown = visible.get((slot, item), set())
-            for p in rig.parts:
-                if p["name"] not in owned:
-                    continue
-                cut = p["name"] in rig.skins
-                whole = None if cut else rest_part(rig, p["name"], p.get("bone"))
-                if whole in REST_HIDDEN_PARTS and owned[p["name"]][0] in (*shown, "effect"):
-                    drawn.append((rig, p, cut, whole))   # (hidden at rest, an effect: at its place all the same)
-                elif (cut or whole in motion_parts.FIXED) and owned[p["name"]][0] in shown and not p.get("hidden") \
-                        and p.get("role") != "generated":
-                    drawn.append((rig, p, cut, whole))
-    boxes = {}
-    for rig, p, cut, whole in drawn:
-        shift = np.array([p["x"], p["y"]], float)
-        for path in load_svg_paths(ROOT / p["svg"]):
-            region = path["attrs"].get("data-region", "")
-            part = ((ARM_REGIONS.get(int(region)) if region.isdigit() else None) or "body") if cut else whole
-            for pts in _subpath_points(path["d"], shift):
-                lo, hi = pts.min(axis=0), pts.max(axis=0)
-                boxes.setdefault(part, []).append([float(lo[0]), float(lo[1]), float(hi[0]), float(hi[1])])
-    w, h = canvas
-    out = {}
-    for part in motion_parts.FIXED:
-        pieces = [[round(min(max(v, 0.0), lim), 1) for v, lim in zip(b, (w, h, w, h))]
-                  for b in _blobs(boxes.get(part, []))]
-        pieces = [b for b in pieces if b[0] < b[2] and b[1] < b[3]]
-        largest = max((_area(b) for b in pieces), default=0.0)
-        pieces = [b for b in pieces if _area(b) >= MIN_PIECE * largest]
-        if pieces:
-            out[part] = pieces
-    return out
-
-
-MIN_PIECE = 0.1  # a piece of a part smaller than this share of the part's largest piece is left out (a dot on a cheek
 # would light the cheeks under any box around it)
-
-
-def _area(b):
-    return (b[2] - b[0]) * (b[3] - b[1])
-
-
-def _blobs(boxes):
-    """The boxes ([x0, y0, x1, y1]) put together where they overlap or touch, again till none do (the two eyes, the two
-    cheeks come out apart): their boxes, left to right (then top to bottom)."""
-    out = []
-    for b in boxes:
-        b = list(b)
-        while True:
-            hit = next((o for o in out if b[0] <= o[2] and o[0] <= b[2] and b[1] <= o[3] and o[1] <= b[3]), None)
-            if hit is None:
-                break
-            out.remove(hit)
-            b = [min(b[0], hit[0]), min(b[1], hit[1]), max(b[2], hit[2]), max(b[3], hit[3])]
-        out.append(b)
-    return sorted(out, key=lambda b: (b[0], b[1]))
-
-
-def importable_marks():
-    """{mark: {"label", "name", "anchor", "shapes", "part"}} of each existing mark that can be brought in
-    (motion_brief.IMPORTABLE, in its order): its name on the screen, the new graphic's name, the anchor and the shapes
-    (in r from the anchor, from the reference face's record: motion_brief.imported_shapes, as the AI is given them),
-    for the screen to draw it on the preview, and its part (motion_plan.MARK_PARTS: the plan card shows a base's item
-    of it as the 기호 칸 decides, motion_plan.item_marks)."""
-    parts = {m: p for p, m in motion_plan.MARK_PARTS.items()}
-    return {mark: {"label": motion_brief.mark_label(mark), "name": name,
-                   "anchor": motion_graphics.reference()["marks"][mark]["anchor"],
-                   "shapes": motion_brief.imported_shapes(mark), "part": parts[mark]}
-            for mark, name in motion_brief.IMPORTABLE.items()}
-
-
-def face_places(body):
-    """POST /api/motion-create/face {"selection"} -> {"face": face_of, "parts": part_boxes, "marks": importable_marks}
-    of the avatar shown: where the screen draws the area (사용자 설정), which parts it covers and the marks it can
-    bring in. ValueError (Korean) for a selection that is none."""
-    if not isinstance(body, dict):
-        raise ValueError("요청은 JSON 객체여야 합니다")
-    selection = clean_draft_selection(body.get("selection"))
-    catalog = Catalog()
-    return {"face": face_of(catalog, selection), "parts": part_boxes(catalog, selection), "marks": importable_marks()}
-
-
-def base_marks(body):
-    """POST /api/motion-create/base-marks {"base"} -> {"marks": [...]}: the marks a base plays that the 기호 box can bring
-    in (motion_brief.IMPORTABLE, in its order: a mark whose clip the base has tracks of, mark_tracks), for 편집 of a motion
-    to pick its mark. ValueError (Korean) for a base that is no motion (base_motion: an imported one too)."""
-    if not isinstance(body, dict):
-        raise ValueError("요청은 JSON 객체여야 합니다")
-    name = body.get("base")
-    base = base_motion(name) if isinstance(name, str) else None
-    if base is None:
-        raise ValueError(f"베이스 모션을 찾지 못했습니다: {name[:64]}" if isinstance(name, str)
-                         else "베이스는 모션 이름(글)이어야 합니다")
-    return {"marks": [m for m in motion_brief.IMPORTABLE if mark_tracks(base, m)]}
-
-
-def candidate_pictures(plan, fixes):
-    """{graphic name: [a picture of each of its shape candidates]} of a cleaned plan (motion_graphics.candidate_svg:
-    data URLs drawn by the studio from the cleaned numbers, never the AI's markup). The plan is paid for: a graphic
-    whose pictures cannot be drawn gets none ([]), said in `fixes`."""
-    out = {}
-    for g in plan["graphics"]:
-        try:
-            out[g["name"]] = [motion_graphics.candidate_svg(c["pieces"], g["anchor"]) for c in g["candidates"]]
-        except Exception:  # noqa: BLE001
-            traceback.print_exc()
-            out[g["name"]] = []
-            fixes.append(f"새 그림 {g['name']}: 모양 후보 그림을 그리지 못함")
-    return out
-
-
-KEEP_FAILED = "코멘트 없는 항목을 그대로 두지 못해 받은 연출안을 그대로 씀"
-
-
-def run_plan(job, progress):
-    """A plan job: the AI asked once for the plan of the request (to refine: with the card's plan as the designer left
-    it), the answer cleaned (motion_plan.clean_plan: with the base, and its items held to the parts chosen, if any) ->
-    {"plan", "fixes", "usage", "mode", "face" (face_of the avatar shown; None when it could not be rigged), "fresh"
-    (the plan's graphics the base and the draft gone on from have not got: the ones the screen shows on the preview),
-    "checks" (motion_plan.plan_checks: {graphic: lines said before the make}), "candidates" (candidate_pictures)}. A
-    refine of the request the card's plan was asked with keeps what the designer did not comment on as they left it
-    (motion_plan.keep_uncommented, then cleaned again: the stages' indices fitted, said, and an ask whose picked way
-    adds a graphic left out once one is drawn, else left unpicked, said; where that cleaning refuses it, the AI's
-    cleaned plan as it is, KEEP_FAILED said); one of a changed request is asked with the request the plan was asked
-    with too (motion_ai.REQUEST_CHANGED_TEXT; going on from a draft, motion_ai.CONTINUE_TEXT: what the new request
-    does not touch kept as it is) and is the AI's plan whole. With an area the designer drew (사용자 설정) the AI is told of it and the answer's fresh
-    graphics are seated in it (motion_brief.seat_in_area, before what is kept is put back), what that changed in the
-    fixes. With an existing mark the designer brought in the AI is told of it, unless the base or the draft has that
-    graphic already; the make adds its graphic where the plan has none (with_imported). Size own is the mark brought
-    in's alone: another mark of it is made a mark's size (motion_brief.own_only_imported, said). The fixes may carry
-    the AI's words (an item's title): the screen escapes them. JobFailed (Korean) when the AI could not be asked or
-    its answer is no plan (the usage on the job all the same; the answer's values not said)."""
-    inputs = create_inputs.pop(job["id"], None)
-    if inputs is None:
-        raise JobFailed("요청 내용을 찾지 못했습니다. 다시 만들어 주세요")
-    base, scope = inputs["base"], inputs["scope"] or None
-    steps = job["timing"] = {"mode": local_settings.mode()}
-    started = time.time()
-    progress(0, 2, "Claude에게 연출안을 묻는 중")
-    area, mark, previous = inputs["area"], inputs["mark"], inputs["previousPlan"]
-    name = motion_brief.IMPORTABLE[mark] if mark is not None else None
-    owned = name in inputs["had"]
-    told = {"area": area} if area is not None else {}
-    if mark is not None and not owned:
-        told["mark"] = mark
-    if inputs["planRequest"] is not None:   # (the request changed: the AI is told the one the plan was asked with)
-        told["previous_request"] = inputs["planRequest"]
-        if inputs["continuing"]:   # (going on from a draft: what the new request does not touch kept as it is)
-            told["continuing"] = True
-    try:
-        got = motion_ai.ask_plan(inputs["request"], base, inputs["images"], inputs["style"], scope=scope,
-                                 previous_plan=previous, **told)
-    except ai_client.MotionAIError as e:
-        raise JobFailed(f"Claude에게 연출안을 받지 못했습니다: {e}") from None
-    steps["ask"] = round(time.time() - started, 2)
-    job["usage"] = got["usage"]  # (paid for, even when the answer cannot be used)
-    progress(1, 2, "받은 연출안을 검사하는 중")
-    try:
-        plan, fixes = motion_plan.clean_plan(got["plan"], base, scope)
-    except ValueError:  # (not said here: the plan's values stay out of the job's message and log)
-        raise JobFailed("AI가 준 연출안을 쓸 수 없습니다. 다시 물어 주세요") from None
-    plan, more = motion_brief.own_only_imported(plan, mark)   # (own: the mark brought in's alone)
-    fixes += more
-    if area is not None:  # (the AI's new graphics: those the designer left as they were are put back after)
-        fresh = [g["name"] for g in plan["graphics"] if g["name"] not in inputs["had"]]
-        plan, more = motion_brief.seat_in_area(plan, area, fresh, mark)   # (the mark's graphic: an effect of it)
-        fixes += more
-    if previous is not None and inputs["keep"]:
-        said = []   # (an ask whose picked way adds a graphic: drawn and gone, or to be picked again)
-        try:
-            kept, more = motion_plan.clean_plan(motion_plan.keep_uncommented(previous, plan, said), base, scope)
-        except ValueError:   # (not said with its values: they stay out of the job's message and log)
-            fixes.append(KEEP_FAILED)
-        else:
-            plan, fixes = kept, fixes + said + more
-    try:
-        face = face_of(Catalog(), inputs["selection"])
-    except Exception:  # noqa: BLE001 - the plan is paid for: kept, the screen without the avatar's places
-        traceback.print_exc()
-        face = None
-    try:
-        checks = motion_plan.plan_checks(plan)
-    except Exception:  # noqa: BLE001 - (paid for: kept, nothing said before the make)
-        traceback.print_exc()
-        checks = {}
-    candidates = candidate_pictures(plan, fixes)
-    fresh = [g["name"] for g in plan["graphics"] if g["name"] not in inputs["had"]]
-    progress(2, 2, f"연출안 완료 (고친 곳 {len(fixes)}개)")
-    return {"plan": plan, "fixes": fixes, "usage": got["usage"], "mode": got["mode"], "face": face, "fresh": fresh,
-            "checks": checks, "candidates": candidates}
-
-
-NOTHING_TO_COMPARE = "비교할 이전 시안이 없습니다"
-
-
-def compared(compare):
-    """(the cleaned edit layer of the draft compared with, or None for a base; the Motion compared with) of a draft's
-    compare record; ValueError (NOTHING_TO_COMPARE) when there is none (made from rest, a draft kept before it, that
-    draft no longer kept, the base gone)."""
-    if isinstance(compare, dict) and isinstance(compare.get("draft"), str):
-        try:
-            previous, motion = read_draft(compare["draft"])
-        except ValueError:
-            raise ValueError(NOTHING_TO_COMPARE) from None
-        if isinstance(previous.get("edit"), dict):
-            return previous["edit"], motion
-    elif isinstance(compare, dict) and isinstance(compare.get("base"), str):
-        motion = base_motion(compare["base"])
-        if motion is not None:
-            return None, motion
-    raise ValueError(NOTHING_TO_COMPARE)
-
-
-def revert_draft(body):
-    """POST /api/motion-create/revert {"draftId", "part"} -> a new draft with that one part put back as the one the
-    draft was compared with had it (motion_parts.revert_part on its edit layer, cleaned and built, not held to the plan
-    again; the AI not asked): the result of a make (keep_draft) with "usage" 0, "from" the draft and "revertOf" the
-    part; its plan (None for a draft kept before plans: its brief kept on the record as it was), scope, compare, base,
-    style and area the draft's (no area for a draft kept before areas), its
-    parts changed outside counted again (a warning when
-    the part is still among them). ValueError (Korean) for a part that is none, a draft not kept, or nothing to compare
-    with."""
-    if not isinstance(body, dict):
-        raise ValueError("요청은 JSON 객체여야 합니다")
-    part = body.get("part")
-    if not motion_parts.known(part):
-        raise ValueError("되돌릴 부위를 알 수 없습니다")
-    draft_id = body.get("draftId")
-    draft, _ = read_draft(draft_id)
-    edit = draft.get("edit")
-    if not isinstance(edit, dict):
-        raise ValueError("시안 파일을 읽지 못했습니다. 다시 만들어 주세요")
-    previous, compare_motion = compared(draft.get("compare"))
-    base_name, base = draft.get("base") or None, None
-    if base_name is not None:  # (the base gone: nothing to put a part back over, as compared says)
-        base = base_motion(base_name)
-        if base is None:
-            raise ValueError(NOTHING_TO_COMPARE)
-    reverted = motion_parts.revert_part(edit, part, previous, base)
-    reverted["reasons"] = [r for r in reverted.get("reasons") or [] if r.get("part") != part]  # (put back: no why)
-    edit, fixes = motion_edit.clean_edit(reverted, base)
-    # (not held to the plan again: what is put back is as it was, and the rest was held already; the plan's
-    # warnings are said all the same)
-    mark = draft.get("mark")
-    mark = mark if isinstance(mark, str) and mark in motion_brief.IMPORTABLE else None  # (none on a draft before marks)
-    motion = without_played_mark(motion_edit.build(edit, base, DRAFT_MOTION), edit, mark, fixes)
-    kept = draft.get("areaSeated")
-    # (the graphics brought into the area stay the designer's size; one put back is as it was before, not the area's)
-    seated = [n for n in kept if isinstance(n, str) and f"graphic:{n}" != part] if isinstance(kept, list) else []
-    return keep_draft(edit, fixes, motion, request=draft.get("request", ""), base_name=base_name, base=base,
-                      style=draft.get("style", "reuse"), usage={"inputTokens": 0, "outputTokens": 0, "costUsd": 0.0},
-                      mode=draft.get("mode"), from_id=draft_id,
-                      plan=draft["plan"] if isinstance(draft.get("plan"), dict) else None,
-                      brief=draft["brief"] if isinstance(draft.get("brief"), dict) else None,
-                      parts=draft.get("scope") or [], compare=draft.get("compare"), compare_motion=compare_motion,
-                      compare_edit=previous, revert_of=part, area=draft.get("area"), seated=seated, mark=mark)
-
-
-def clean_preview(body):
-    """(the Motion, the selection) of a POST /api/motion-create/preview body: a draft's ("draftId"), or with "base" and no
-    draft a base's (the maker plays the base chosen while no draft is shown: base_motion, an imported one too) as a make
-    of it will keep it: without its marks of the 기호 box other than "mark", the one picked (absent or "": none;
-    without_unpicked_marks), and the one picked shown where the base does not play it (with_mark_shown); ValueError
-    (Korean) otherwise."""
-    if not isinstance(body, dict):
-        raise ValueError("요청은 JSON 객체여야 합니다")
-    if body.get("draftId") is None and body.get("base") is not None:
-        name = body["base"]
-        motion = base_motion(name) if isinstance(name, str) else None
-        if motion is None:
-            raise ValueError(f"베이스 모션을 찾지 못했습니다: {name[:64]}" if isinstance(name, str)
-                             else "베이스는 모션 이름(글)이어야 합니다")
-        mark = motion_brief.clean_mark(body.get("mark") or None)
-        motion = with_mark_shown(without_unpicked_marks(motion, unpicked_marks(motion, mark)), mark)
-        return motion, clean_draft_selection(body.get("selection"))
-    _, motion = read_draft(body.get("draftId"))
-    return motion, clean_draft_selection(body.get("selection"))
-
-
-def create_preview(motion, selection):
-    """POST /api/motion-create/preview {"draftId", "selection"} (clean_preview): the draft played on the selection's
-    avatar, as the motion tab will play it once saved (its motion type's version: motion_types.variant), the items it
-    needs made first (as rig_pose_play) -> {"lottie", "frames", "missing", "made"}."""
-    catalog = Catalog()
-    with stage("ensure"):
-        made = ensure_items(catalog, [selection], "모션 만들기 준비") + ensure_arm_fragments(catalog, selection)
-    with acting_lock, stage("compose"):
-        if acting_state["head_box"] is None:
-            acting_state["head_box"] = catalog_rig.reference_head_box(catalog)
-        mtype = motion_types.type_of_selection(catalog, selection)[0]
-        lottie, missing = catalog_rig.live_compose(catalog, selection, motion_types.variant(motion, mtype),
-                                                   acting_state["head_box"], acting_state["rigs"])
-    return {"lottie": lottie, "frames": motion.frames, "missing": missing, "made": ["/".join(s) for s in made]}
 
 
 # ---------------------------------------------------------------- 악세사리 · 바디템 tabs: an item's own secondary motion
 ITEM_SLOTS = ("bditem", "bddeco", "headwear", "headitem", "faceitem")  # the slots whose items move on their own
 ITEM_EDIT_SLOTS = ITEM_SLOTS + (hair_motion.HAIR_SLOT,)  # and the hair, which bends (hair_motion): the 헤어 tab
 HAIR_PREVIEW_MOTION = "tease"  # the motion a hair is previewed in till the designer picks another (its head turns)
-# the avatar an item is previewed on: the face, its skin colour and the hair of 편집's avatar (the client fills the
-# required slots' defaults), and the item
-ITEM_AVATAR_SLOTS = ("faceexpression", "faceexpression_palette", "hair", "hair_palette")
 ITEM_RULE_KEYS = ("ids", "side", "layer", "hand", "piece", "cut", "move", "from", "of", "around")
 ITEM_IDS_MAX = 60
 ITEM_PREVIEW_WORK = app_paths.data_path("build", "item_motion_preview")  # its scenes: apart from what a generate reads
@@ -4216,151 +2467,6 @@ def hair_motion_save(catalog, item, body, request, from_id):
     return {"item": item, "settings": settings, "fixes": fixes, "job": summary(job), "draftId": draft_id, "plan": plan}
 
 
-def user_motion_action(body):
-    """POST /api/user-motions:
-    {"action": "save", "draftId", "name", "label", "kind", "replace"?} -> {"name", "label", "kind"}: the draft kept as
-        a motion of the studio's (a name already kept only with "replace": true; a label of at most
-        user_motions.LABEL_MAX characters: a Lottie exported carries it);
-    {"action": "delete", "name"} -> {"deleted", "trashId", "job"}: the motion's file moved to the trash (user_motions.trash:
-        it waits there under "trashId") and its rigged fragments removed (a delete job over the items the manifest has it
-        for; "job" its summary, None when none had it);
-    {"action": "trashed"} -> {"items": [{"id", "name", "label", "kind", "trashed"}, ...]}: the trash, the latest first;
-    {"action": "restore", "id"} -> {"name"}: a trashed motion a motion again, under its name or name_2... when that is
-        taken (its rigged fragments were removed with the delete: they are made again like any motion's);
-    {"action": "purge", "id"} -> {"purged": id}: a trashed motion removed for good;
-    {"action": "import", "data": a motion file} -> {"name"}: kept under its name, or name_2... when that is taken;
-    {"action": "mark", "names": [name, ...], "stage": "test" | "release"} -> {"marked": [name], "refused": [{"name",
-        "reason"}]}: 릴리즈 표시's mark of motions, the code's (user_motions.set_code_stage) and the designers' (set_release:
-        the engine bundle takes the 릴리즈 ones); one that draws a graphic of its own is refused 릴리즈, the rest go on.
-    ValueError (Korean) otherwise; for a file of the trash or of the motions' folder that cannot be read a fixed sentence
-    (what the file holds, which the checks quote, is never sent back)."""
-    if not isinstance(body, dict):
-        raise ValueError("요청은 JSON 객체여야 합니다")
-    action = body.get("action")
-    if action == "save":
-        draft, motion = read_draft(body.get("draftId"))
-        name = body.get("name")
-        if not user_motions.is_user_name(name):
-            raise ValueError("모션 이름은 u_로 시작하는 영문 소문자·숫자·밑줄이어야 합니다 (u_ 뒤 1~40자)")
-        with user_motions_lock:
-            if (user_motions.USER_MOTIONS_DIR / f"{name}.json").exists() and body.get("replace") is not True:
-                raise ValueError(f"{name}: 이미 있는 이름입니다. 다른 이름을 쓰거나 덮어쓰기를 골라 주세요")
-            base = draft["base"]   # (a base handed in as a Lottie is not a motion of the studio's: made over none)
-            was_released = name in user_motions.release_marks()
-            record = user_motions.save(name, body.get("label"), body.get("kind"),
-                                       dataclasses.replace(motion, name=name), draft["edit"], draft["request"],
-                                       None if isinstance(base, str) and IMPORT_BASE.fullmatch(base) else base)
-        note_saved(body["draftId"], name)  # (the 히스토리 tab's row says it was saved, and as what)
-        # a save is a motion made or changed: 테스트 (user_motions.save). One that was 릴리즈 says it is no more
-        return {**{k: record[k] for k in ("name", "label", "kind")},
-                **({"releaseDropped": True} if was_released else {})}
-    if action == "delete":
-        name = body.get("name")
-        if not user_motions.is_user_name(name):
-            raise ValueError("스튜디오에서 만든 모션(u_로 시작)만 지울 수 있습니다")
-        with user_motions_lock:
-            if not (user_motions.USER_MOTIONS_DIR / f"{name}.json").is_file():
-                raise ValueError(f"{name}: 그런 모션이 없습니다")
-            try:
-                trash_id = user_motions.trash(name)
-            except ValueError:  # (the file cannot be read: what it holds, which the check quotes, is not sent back)
-                raise ValueError("모션 파일을 읽지 못해 휴지통으로 옮기지 못했습니다") from None
-        items = [tuple(key.split("/", 1)) for key, entry in catalog_rig.load_manifest()["items"].items()
-                 if name in entry.get("motions", {})]
-        job = new_job(items, [name], False, f"만든 모션 삭제: {name}", "delete") if items else None
-        return {"deleted": name, "trashId": trash_id, "job": summary(job) if job else None}
-    if action == "trashed":
-        with user_motions_lock:  # (read each time: a purge or a restore moves no folder time to key a cache on)
-            return {"items": user_motions.trashed()}
-    if action == "restore":
-        with user_motions_lock:
-            try:
-                return {"name": user_motions.restore(body.get("id"))}
-            except ValueError as e:
-                if str(e) == NO_SUCH_TRASHED:
-                    raise
-                raise ValueError("휴지통의 모션 파일을 읽지 못했습니다") from None  # (as above: the file's content not echoed)
-    if action == "purge":
-        trash_id = body.get("id")
-        with user_motions_lock:
-            user_motions.purge(trash_id)  # (ValueError NO_SUCH_TRASHED for an id that is none or not in the trash)
-        return {"purged": trash_id}
-    if action == "import":
-        with user_motions_lock:
-            return {"name": user_motions.import_(body.get("data"))}
-    if action == "mark":
-        return mark_motions(body.get("names"), body.get("stage"))
-    raise ValueError('action은 "save", "delete", "trashed", "restore", "purge", "import", "mark" 중 하나여야 합니다')
-
-
-def mark_motions(names, stage):
-    """릴리즈 표시: motions marked 테스트 ("test") or 릴리즈 ("release") -> {"marked": [name], "refused": [{"name", "reason"}]}.
-    A name that is no motion of the code's nor a designer's file is a ValueError before anything is marked; a designer
-    motion that draws a graphic of its own is refused 릴리즈 (the engine cannot draw it yet) and the others go on."""
-    if stage not in user_motions.STAGES:
-        raise ValueError('stage는 "test" 또는 "release"여야 합니다')
-    if not isinstance(names, list) or not names or not all(isinstance(n, str) for n in names):
-        raise ValueError("names: 표시할 모션 이름의 목록이어야 합니다")
-    code = lottie_release.code_motion_names()
-    marked, refused = [], []
-    with user_motions_lock:
-        unknown = [n for n in names if n not in code and not (user_motions.is_user_name(n)
-                                                              and (user_motions.USER_MOTIONS_DIR / f"{n}.json").is_file())]
-        if unknown:
-            raise ValueError(f"그런 모션이 없습니다: {', '.join(unknown[:5])}")
-        for name in dict.fromkeys(names):
-            if name in code:
-                user_motions.set_code_stage(name, stage)
-                marked.append(name)
-                continue
-            try:
-                user_motions.set_release(name, stage == "release")
-                marked.append(name)
-            except ValueError as e:
-                # (a file that cannot be read: what it holds, which the checks quote, is not sent back)
-                refused.append({"name": name, "reason": str(e) if str(e) == user_motions.RELEASE_GRAPHICS
-                                else user_motions.RELEASE_UNREADABLE})
-    return {"marked": marked, "refused": refused}
-
-
-def rig_package(body):
-    """POST /api/rig/package: the rig package of the selection's avatar (rig_package.build), for the engine prototype
-    to draw and move in the browser (the items it needs made first, as for /api/rig)."""
-    import rig_package as package
-    selection = body.get("selection") if isinstance(body, dict) else None
-    if not isinstance(selection, dict) or not all(isinstance(k, str) and (v is None or isinstance(v, str))
-                                                  for k, v in selection.items()):
-        raise ValueError("selection must be {slot: item id or null}")
-    catalog = Catalog()
-    with stage("ensure"):
-        ensure_items(catalog, [selection], "리깅 탭 준비")
-        ensure_arm_fragments(catalog, selection)
-    with acting_lock, stage("build"):
-        if acting_state["head_box"] is None:
-            acting_state["head_box"] = catalog_rig.reference_head_box(catalog)
-        return package.build(catalog, selection, acting_state["head_box"], acting_state["rigs"])
-
-
-JOINT_LAB = ROOT / "tools" / "joint_split"  # the 모아보기 tab (its page, its package)
-
-
-def lab_joint_package(body):
-    """POST /api/lab/joints/package: the selection's rig package for 모아보기 (tools/joint_split:
-    every item rigged on the spot, outfits skinned too, and the limb joints), from the rigs the 리깅 tab keeps."""
-    selection = body.get("selection") if isinstance(body, dict) else None
-    if not isinstance(selection, dict) or not all(isinstance(k, str) and (v is None or isinstance(v, str))
-                                                  for k, v in selection.items()):
-        raise ValueError("selection must be {slot: item id or null}")
-    if str(JOINT_LAB) not in sys.path:
-        sys.path.insert(0, str(JOINT_LAB))
-    import export as joint_export
-    catalog = Catalog()
-    with acting_lock:
-        if acting_state["head_box"] is None:
-            acting_state["head_box"] = catalog_rig.reference_head_box(catalog)
-        return joint_export.package(catalog, selection, acting_state["rigs"], acting_state["head_box"])
-
-
 def write_lines(body):
     """POST /api/acting/write: a new monologue on an acting sample's theme by the on-device models
     (dialogue_writer: WRITER_URL writes, ACTING_URL tags) -> {"lines", "tagged"}; ValueError for an unknown
@@ -4604,28 +2710,7 @@ def chat(body):
             "gestures": gesture_names(), "marks": mark_names(), "acts": acting.ACT_LABELS, "minP": sure_from()}
 
 
-# ---------------------------------------------------------------- motion types (special items)
-def motion_types_info():
-    return {"types": motion_types.TYPES, "default": motion_types.DEFAULT, "assigned": motion_types.load(),
-            "suits": sorted(motion_types.suits()),  # (outfits whose arms stay put: catalog/fixes.json)
-            "legFixed": motion_types.leg_fixed_items(Catalog())}  # (of too many points: the legs stay still)
-
-
-def save_motion_type(item, body, catalog=None):
-    """(status, payload) of PUT /api/motion-types/<item>: {"type"} -> catalog/motion_types.json."""
-    catalog = catalog or Catalog()
-    if not catalog.item(motion_types.SPITEM_SLOT, item):
-        return HTTPStatus.NOT_FOUND, {"error": f"{item} is not a special item"}
-    t = body.get("type") if isinstance(body, dict) else None
-    with motion_types_lock:
-        config = {**motion_types.load(), item: t}
-        errs = motion_types.errors(config, catalog)
-        if errs:
-            return HTTPStatus.BAD_REQUEST, {"error": "; ".join(errs)}
-        motion_types.save(config)
-    return HTTPStatus.OK, motion_types_info()
-
-
+# ---------------------------------------------------------------- the outfits' values (의상 조정, 조각 수정)
 # The outfits' values (each top's fit, each bottom's hip width and leg ranges, the pieces replaced) are git files, written
 # where they are by the studio from a checkout. The app's are in its bundle: it keeps what it saves in one file of its
 # data folder, {file's stem: {item: value, null for back to the default}}, over the bundle's item by item, so an outfit
@@ -5166,11 +3251,10 @@ def accessory_parts_mtime():
 def get_store_info(run=subprocess.run, mtime_fn=pipeline_mtime):
     """catalog_rig.store_info(), from a fresh subprocess (pipeline/catalog_rig.py --store-info),
     so edits to the rig or the motions apply without restarting the server. Cached until a
-    pipeline file's mtime changes, a motion made in the studio is saved, replaced or deleted (the user_motions
-    folder's time), a hair's settings are saved (its fragments are made from them: catalog_rig.wanted_hash) or an
+    pipeline file's mtime changes, a hair's settings are saved (its fragments are made from them: catalog_rig.wanted_hash) or an
     item's (accessory_parts.json: the manifest's "accessories"), so a repeated /api/manifest does not re-run the
     pipeline."""
-    mtime = (mtime_fn(), user_motions.dir_mtime(), hair_settings_mtime(), accessory_parts_mtime())
+    mtime = (mtime_fn(), hair_settings_mtime(), accessory_parts_mtime())
     with store_info_lock:
         if _store_info_cache["data"] is not None and _store_info_cache["mtime"] == mtime:
             return _store_info_cache["data"]
@@ -5206,8 +3290,8 @@ def new_job(items, motions, force, label, action="generate", check=None, inputs=
 
 
 def create_going():
-    """The create or plan job queued or running, or None (one at a time: POST /api/motion-create and
-    /api/motion-plan answer 409 meanwhile)."""
+    """The job that asks the AI (CREATE_ACTIONS) queued or running, or None (one at a time: the POSTs answer 409
+    meanwhile)."""
     with lock:
         return next((j for j in jobs.values() if j["action"] in CREATE_ACTIONS and j["state"] in ("queued", "running")),
                     None)
@@ -5233,9 +3317,8 @@ def worker(source=None):
         if stopped:
             job_stops.pop(job_id, None)
             continue
-        action = {"delete": "삭제", "create": "모션 만들기", "plan": "모션 연출안",
-                  "itemplan": "아이템 연출안", "partcheck": "조각 검사", "motionv2": "v2 모션 만들기", "motionv2plan": "v2 모션 연출안", "catalog": "카탈로그 불러오기",
-                  "release": "Lottie 내보내기", "itemlottie": "아이템별 Lottie 내보내기", "outfitdraft": "시안 점검"}.get(job["action"], "생성")
+        action = {"itemplan": "아이템 연출안", "partcheck": "조각 검사", "motionv2": "v2 모션 만들기", "motionv2plan": "v2 모션 연출안", "catalog": "카탈로그 불러오기",
+                  "itemlottie": "아이템별 Lottie 내보내기", "outfitdraft": "시안 점검"}.get(job["action"], "생성")
         print(f"[job {job_id}] {action} 시작: {job['label']} ({len(job['items'])}개 아이템)", flush=True)
 
         def progress(done, total, message):
@@ -5244,11 +3327,6 @@ def worker(source=None):
             print(f"[job {job_id}] {done}/{total} {message}", flush=True)
 
         try:
-            if job["action"] == "create":
-                job["result"] = run_create(job, progress)
-                job.update(state="done", finished=time.time(), message="시안 완료")
-                print(f"[job {job_id}] 모션 만들기 완료 ({time.time() - job['started']:.1f}s)", flush=True)
-                continue
             if job["action"] == "partcheck":
                 job["result"] = run_part_check(job, progress)
                 job.update(state="done", finished=time.time(), message="검사 완료")
@@ -5276,11 +3354,6 @@ def worker(source=None):
                 job.update(state="done", finished=time.time(), message="연출안 완료")
                 print(f"[job {job_id}] 아이템 연출안 완료 ({time.time() - job['started']:.1f}s)", flush=True)
                 continue
-            if job["action"] == "plan":
-                job["result"] = run_plan(job, progress)
-                job.update(state="done", finished=time.time(), message="연출안 완료")
-                print(f"[job {job_id}] 모션 연출안 완료 ({time.time() - job['started']:.1f}s)", flush=True)
-                continue
             if job["action"] == "catalog":
                 job["result"] = run_catalog(job, progress)
                 job.update(state="done", finished=time.time(), message="카탈로그 불러오기 완료")
@@ -5297,36 +3370,10 @@ def worker(source=None):
                 job.update(state="done", finished=time.time(), fraction=1, message="패키지 완료")
                 print(f"[job {job_id}] 패키지 완료 ({time.time() - job['started']:.1f}s)", flush=True)
                 continue
-            if job["action"] == "data":
-                job["result"] = run_data_export(job, progress)
-                left = len(job["result"]["leftOut"]) + len(job["result"]["notRigged"])
-                job.update(state="done", finished=time.time(), message="완료" if not left else f"완료 (빠진 것 {left}개)")
-                print(f"[job {job_id}] 데이터 내보내기 완료: 빠진 것 {left}개 ({time.time() - job['started']:.1f}s)", flush=True)
-                continue
             if job["action"] == "itemlottie":
                 job["result"] = run_item_lottie(job, progress)
                 job.update(state="done", finished=time.time(), message="완료")
                 print(f"[job {job_id}] 아이템별 Lottie 내보내기 완료 ({time.time() - job['started']:.1f}s)", flush=True)
-                continue
-            if job["action"] == "release":
-                job["result"] = run_release(job, progress)
-                failed = {(f["slot"], f["item"]) for f in job["result"]["summary"]["failed"]}
-                job.update(state="done", finished=time.time(),
-                           message="완료" if not failed else f"완료 (생성 못 한 아이템 {len(failed)}개)")
-                print(f"[job {job_id}] Lottie 릴리즈 완료: 생성 못 한 아이템 {len(failed)}개 "
-                      f"({time.time() - job['started']:.1f}s)", flush=True)
-                continue
-            if job["action"] == "check":
-                job["result"] = run_check(job, progress)
-                n = len(job["result"].get("issues", []))
-                job.update(state="done", finished=time.time(), message=f"점검 완료 (문제 {n}개)" if n else "점검 완료 (문제 없음)")
-                print(f"[job {job_id}] 점검 완료: 문제 {n}개 ({time.time() - job['started']:.1f}s)", flush=True)
-                continue
-            if job["action"] == "delete":
-                removed = catalog_rig.delete([tuple(i) for i in job["items"]], job["motions"], progress)
-                job.update(state="done", finished=time.time(), message=f"삭제 완료 (파일 {removed}개)")
-                print(f"[job {job_id}] 삭제 완료: 파일 {removed}개 "
-                      f"({time.time() - job['started']:.1f}s)", flush=True)
                 continue
             failures = run_generate(job, progress)
             job["failures"] = failures
@@ -5352,32 +3399,6 @@ def worker(source=None):
             timing(f"job:{job['action']}", ran * 1000, label=job["label"], state=job["state"],
                    waited=round(job["started"] - job["created"], 2), items=len(job["items"]),
                    motions=len(job["motions"]) if job["motions"] else "all", **job.get("timing", {}))
-
-
-def run_check(job, progress):
-    """pipeline/checks.py in a fresh process (the code on disk, as run_generate): the result it prints last."""
-    check = job["check"]
-    what = check["selection"] if check["kind"] == "motions" else \
-        {"selection": check["selection"], "script": check["script"]}
-    cmd = [sys.executable, str(ROOT / "pipeline" / "checks.py"), check["kind"], json.dumps(what, ensure_ascii=False),
-           "--progress-json"]
-    if check.get("motions"):
-        cmd += ["--motions", *check["motions"]]
-    proc = subprocess.Popen(cmd, cwd=str(ROOT), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-    result = None
-    for line in proc.stdout:
-        try:
-            msg = json.loads(line)
-        except json.JSONDecodeError:
-            continue
-        if "result" in msg:
-            result = msg["result"]
-        else:
-            progress(msg["done"], msg["total"], msg["message"])
-    err = proc.stderr.read()
-    if proc.wait() != 0 or result is None:
-        raise RuntimeError(err.strip().splitlines()[-1] if err.strip() else f"exit {proc.returncode}")
-    return result
 
 
 def own_rig_page():
@@ -5557,25 +3578,6 @@ def approve_check(body):
         return {"saved": check_all.approve(body["run"], body.get("id"))}
 
 
-def clean_check(body):
-    """(check request, label) of a POST /api/checks body; ValueError when it is not one."""
-    kind = body.get("kind") if isinstance(body, dict) else None
-    if kind not in ("motions", "acting"):
-        raise ValueError('kind must be "motions" or "acting"')
-    if kind == "acting":
-        selection, script = clean_script(body)
-        return {"kind": kind, "selection": selection, "script": script}, "액팅 점검"
-    selection = body.get("selection")
-    if not isinstance(selection, dict) or not all(isinstance(k, str) and (v is None or isinstance(v, str))
-                                                  for k, v in selection.items()):
-        raise ValueError("selection must be {slot: item id or null}")
-    motions = body.get("motions")
-    known = set(catalog_rig.load_manifest().get("motions", {}))
-    if motions is not None and (not isinstance(motions, list) or not all(m in known for m in motions)):
-        raise ValueError("motions: names of stored motions")
-    return {"kind": kind, "selection": selection, "motions": motions}, f"모션 점검 · {str(body.get('label') or '')[:60]}"
-
-
 def run_generate(job, progress):
     """Rig the job's items in a fresh Python process (pipeline/catalog_rig.py), so a
     job always runs the pipeline code on disk: edits to the rig or the motions apply
@@ -5614,20 +3616,13 @@ def run_generate(job, progress):
     return failures
 
 
-# ---------------------------------------------------------------- Lottie 릴리즈: the parts of every item, for the service
-# (pipeline/lottie_release.py). POST /api/lottie-release/check answers on the spot; POST /api/lottie-release queues a job on
-# the general queue (action "release"): the pieces of the motions made for the items released (run_generate: what is
-# current is skipped), then the folder (build_release) in output/<YYYY-MM-DD_NN>/lottie-release. build_release refuses a
-# folder that has a release.json already, so every release makes a dated folder of its own (export_folder), never one named.
-RELEASE_DIR = "lottie-release"
-RELEASE_MARK_NEW, RELEASE_MARK_REALIGN = "신규", "다시 맞춰야 함"  # (the catalog diff's words, catalog_diff_info)
-release_lock = threading.Lock()  # a release asked for: checked against the one going and queued as one step
+# ---------------------------------------------------------------- 아이템별 Lottie of parts v2 (the 출시 tab)
+release_lock = threading.Lock()  # one asked for: checked against the one going and queued as one step
 
 
 def clean_release(body):
-    """The motion names of a POST /api/lottie-release(/check) body {"motions": [name, ...]}: one or more, each once, in the
-    form of a motion's name (MOTION_NAME). ValueError, Korean, for anything else. That the studio has a motion of that name
-    is lottie_release.check_motions' to say (it raises the same ValueError for one it has not)."""
+    """The motion names of a POST /api/item-lottie body {"motions": [name, ...]}: one or more, each once, in the form of a
+    motion's name (MOTION_NAME). ValueError, Korean, for anything else."""
     names = body.get("motions") if isinstance(body, dict) else None
     if not isinstance(names, list) or not names:
         raise ValueError('motions: 릴리즈할 모션 이름의 목록이어야 합니다. 예: {"motions": ["smile"]}')
@@ -5638,196 +3633,7 @@ def clean_release(body):
     return names
 
 
-def release_scope(catalog):
-    """([(slot, item)] the pieces are made for, [(slot, item)] the folder lists or None for all of them): the items
-    lottie_release.release_items says (the folder lists the ones it does not release too, as unsupported). The environment
-    variable AVATAR_RELEASE_ITEMS is for the tests only (a release of every item takes minutes): "slot/item,slot/item", and
-    then only those items are made and listed."""
-    only = os.environ.get("AVATAR_RELEASE_ITEMS")
-    if not only:
-        return lottie_release.release_items(catalog), None
-    listed = [tuple(part.strip().partition("/")[::2]) for part in only.split(",") if part.strip()]
-    return [i for i in listed if lottie_release.item_supported(catalog, *i)[0]], listed
-
-
-def release_to_generate(catalog, make, names):
-    """How many of the items `make` (release_scope's: each counted once) have a piece to make for one of the motions
-    `names`: the store has none of the motion for the item, or one made from an older motion, hair setting or tail sway
-    (catalog_rig.is_current: the decision a generation skips what is current by, so this is what the release job would
-    make). Read-only and quick. What cannot be told counts as to be made, never an error: a manifest that cannot be read,
-    a store of an older format, a motion the manifest has no entry of."""
-    items = list(dict.fromkeys(make))
-    try:
-        manifest = catalog_rig.load_manifest()
-        shared = catalog_rig.shared_rigs(catalog)
-    except (OSError, ValueError):
-        return len(items)
-    return sum(1 for slot, item in items
-               if not all(catalog_rig.is_current(manifest, "/".join(catalog_rig.rig_source(shared, slot, item)), motion)
-                          for motion in names))
-
-
-def release_check(body):
-    """POST /api/lottie-release/check {"motions": [name, ...]} -> {"ok": [name], "blocked": [{"motion", "reason"}],
-    "unsupported": [{"motion", "reason"}], "items": how many items a release makes parts of, "unsupportedItems": how many
-    it lists as not released, "toGenerate": how many of the items it makes parts of it has pieces to make for first
-    (release_to_generate: for the person's confirmation, the minutes)}. The verdict is the motions' definitions' alone
-    (lottie_release.check_motions): what a Mac has made does not change it, "toGenerate" alone tells."""
-    names = clean_release(body)
-    verdict = lottie_release.check_motions(names)
-    catalog = Catalog()
-    make, listed = release_scope(catalog)
-    return {**verdict, "items": len(make),
-            "unsupportedItems": len(lottie_release.unsupported_items(catalog)) if listed is None else len(listed) - len(make),
-            "toGenerate": release_to_generate(catalog, make, names)}
-
-
-def start_release(body):
-    """POST /api/lottie-release {"motions": [name, ...]} -> (the job's summary, 202): a release job queued. ValueError (400),
-    Korean, with a line for each motion that cannot be released: then nothing is started (no motion goes on alone). 409 while
-    a release is queued or running (one at a time: both would make the same pieces)."""
-    names = clean_release(body)
-    refused = lottie_release.refusal(names, lottie_release.check_motions(names))
-    if refused:
-        raise ValueError(refused)
-    with release_lock:  # (the check and the queuing as one: two at once never both go)
-        with lock:
-            going = any(j["action"] == "release" and j["state"] in ("queued", "running") for j in jobs.values())
-        if going:
-            return {"error": "이미 Lottie로 내보내고 있습니다. 끝난 뒤에 다시 해 주세요."}, HTTPStatus.CONFLICT
-        job = new_job([], names, False, f"Lottie 내보내기: {len(names)}개 모션", "release")
-    return summary(job), HTTPStatus.ACCEPTED
-
-
-def release_marks():
-    """{"slot/item": ["신규" | "다시 맞춰야 함"]} for build_release: the items the catalog version in use added, and the ones
-    to look at again (catalog_diff_info: an item in both has both)."""
-    diff = catalog_diff_info()
-    marks = {}
-    for key in diff["added"]:
-        marks.setdefault(key, []).append(RELEASE_MARK_NEW)
-    for key in diff["realign"]:
-        marks.setdefault(key, []).append(RELEASE_MARK_REALIGN)
-    return marks
-
-
-def run_release(job, progress):
-    """A release job: the pieces of the job's motions made for the items released (as a generate job's: what is current is
-    skipped, one that cannot be made is in the job's "failures" and goes on), then the folder, in a new dated folder.
-    -> {"path": "output/<YYYY-MM-DD_NN>/lottie-release", "folder": "output/<YYYY-MM-DD_NN>" (what POST /api/export/reveal
-    opens), "folderName", "summary": build_release's}. The progress is 「생성 n/m」, then 「조립 n/m」. What stops the folder
-    (build_release's ValueError, a ReleaseMismatch: the check and the pieces disagree) fails the job in its own words, and the
-    folders made for it are not left empty."""
-    catalog = Catalog()
-    make, listed = release_scope(catalog)
-    job["items"] = [list(item) for item in make]
-    if make:
-        made = dict(job, force=False)  # (a copy of its own: run_generate writes its "timing")
-        job["failures"] = run_generate(made, lambda done, total, message: progress(done, total, f"생성 {done}/{total}"))
-        job["timing"] = made["timing"]
-    folder, began = None, time.time()
-    try:
-        folder = export_folder()  # (a new one each time: build_release refuses a folder that has its release.json)
-        built = lottie_release.build_release(
-            catalog, job["motions"], OUTPUT_DIR / folder / RELEASE_DIR, items=listed, marks=release_marks(),
-            progress=lambda done, total, message: progress(done, total, f"조립 {done}/{total}"))
-    except (ValueError, lottie_release.ReleaseMismatch) as e:
-        if folder:
-            release_dir = OUTPUT_DIR / folder / RELEASE_DIR
-            for empty in (release_dir / "lottie", release_dir, release_dir.parent):
-                try:
-                    empty.rmdir()  # (only when empty)
-                except OSError:
-                    pass
-        raise JobFailed(str(e)) from None
-    job.setdefault("timing", {})["assembled"] = round(time.time() - began, 2)
-    return {"path": f"{OUTPUT_DIR.name}/{folder}/{RELEASE_DIR}", "folder": f"{OUTPUT_DIR.name}/{folder}",
-            "folderName": folder, "summary": built}
-
-
-# ---------------------------------------------------------------- 데이터 내보내기 (the 아바타 tab's 내보내기 bar) and 데이터 릴리즈
-# The picked motions as the engine reads them: pipeline/engine_bundle.py --items (the avatar being edited's items; the
-# 릴리즈 tab's: --all, every item) --motions (the code's picked) --user (the designers' picked, whatever their mark) in a
-# fresh process, into a new output/<YYYY-MM-DD_NN>/data (a job on the general queue, action "data").
-DATA_DIR = "data"
-DATA_ITEMS_MAX = 64
 DATA_PROGRESS = re.compile(r"^\s+(\d+)/(\d+) (\S+)")
-
-
-def clean_data_export(body):
-    """([(slot, item)] or None, [motion name]) of a POST /api/export/data body {"items": [[slot, item], ...], "motions":
-    [name, ...]} (the 아바타 tab's) or {"all": true, "motions"} (the 릴리즈 tab's: every item, None): the avatar's items
-    (each a pair of names) and one or more motions of the studio's (the code's or a designer motion's file), each once.
-    ValueError, Korean, otherwise."""
-    body = body if isinstance(body, dict) else {}
-    items, names = body.get("items"), body.get("motions")
-    name_ok = lambda x: isinstance(x, str) and MOTION_NAME.fullmatch(x)  # noqa: E731
-    if body.get("all") is True and items is None:
-        pass
-    elif not isinstance(items, list) or not items or len(items) > DATA_ITEMS_MAX or not all(
-            isinstance(i, list) and len(i) == 2 and all(name_ok(x) for x in i) for i in items):
-        raise ValueError(f'items: 아바타의 아이템 [슬롯, 아이템] 목록이어야 합니다({DATA_ITEMS_MAX}개까지)')
-    if not isinstance(names, list) or not names or not all(name_ok(n) for n in names) or len(set(names)) != len(names):
-        raise ValueError("motions: 내보낼 모션 이름의 목록이어야 합니다(같은 모션은 한 번)")
-    code = lottie_release.code_motion_names()
-    unknown = [n for n in names if n not in code and not (user_motions.is_user_name(n)
-                                                          and (user_motions.USER_MOTIONS_DIR / f"{n}.json").is_file())]
-    if unknown:
-        raise ValueError(f"그런 모션이 없습니다: {', '.join(unknown[:5])}")
-    return (None if items is None else [tuple(i) for i in dict.fromkeys(tuple(i) for i in items)]), names
-
-
-def start_data_export(body):
-    """POST /api/export/data -> (the job's summary, 202). 409 while one is queued or running."""
-    items, names = clean_data_export(body)
-    with release_lock:
-        with lock:
-            going = any(j["action"] == "data" and j["state"] in ("queued", "running") for j in jobs.values())
-        if going:
-            return {"error": "이미 데이터를 내보내고 있습니다. 끝난 뒤에 다시 해 주세요."}, HTTPStatus.CONFLICT
-        job = new_job(items or [], names, False, f"데이터 내보내기: {len(names)}개 모션",
-                      "data")
-        job["all"] = items is None
-    return summary(job), HTTPStatus.ACCEPTED
-
-
-def run_data_export(job, progress, popen=subprocess.Popen):
-    """A 데이터 내보내기 job: engine_bundle.py in a fresh process into a new dated folder. -> {"path", "folder",
-    "folderName", "leftOut": [{"motion", "reason"}] (a designer motion the engine cannot play yet), "notRigged": [key]}.
-    The progress is the bundle's items. A bundle that stops (a code other than 0, or 1 for items not rigged) fails the
-    job with its last line, and the folders made for it are not left empty."""
-    code = lottie_release.code_motion_names()
-    names = job["motions"]
-    keys = [f"{slot}/{item}" for slot, item in job["items"]]
-    folder = export_folder()
-    out = OUTPUT_DIR / folder / DATA_DIR
-    cmd = [sys.executable, str(ROOT / "pipeline" / "engine_bundle.py"), *(["--all"] if job.get("all") else ["--items", *keys]),
-           "--motions", *[n for n in names if n in code], "--user", *[n for n in names if n not in code],
-           "--out", str(out)]
-    proc = popen(cmd, cwd=str(ROOT), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-    left, not_rigged = [], []
-    for line in proc.stdout:
-        found = DATA_PROGRESS.match(line)
-        if found:
-            progress(int(found[1]), int(found[2]), f"아이템 {found[1]}/{found[2]}")
-        elif line.startswith("  left out: "):
-            motion, _, reason = line[len("  left out: "):].rstrip("\n").partition(": ")
-            left.append({"motion": motion, "reason": reason})
-        elif line.startswith("  not rigged: "):
-            not_rigged.append(line[len("  not rigged: "):].partition(": ")[0])
-    err = proc.stderr.read()
-    if proc.wait() not in (0, 1):  # (1: items not rigged, listed above)
-        for empty in (out, out.parent):
-            try:
-                empty.rmdir()  # (only when empty)
-            except OSError:
-                pass
-        raise JobFailed(err.strip().splitlines()[-1] if err.strip() else f"exit {proc.returncode}")
-    return {"path": f"{OUTPUT_DIR.name}/{folder}/{DATA_DIR}", "folder": f"{OUTPUT_DIR.name}/{folder}",
-            "folderName": folder, "leftOut": left, "notRigged": not_rigged}
-
-
-# ---------------------------------------------------------------- 아이템별 Lottie of parts v2 (the 출시 tab)
 ITEM_LOTTIE_DIR = "item-lottie"
 
 
@@ -5869,7 +3675,7 @@ def run_item_lottie(job, progress):
     """-> {"path", "folder", "items", "motions"}. One that stops leaves its folder without a release.json: not a whole one."""
     folder, made = export_folder(), {}
     out = OUTPUT_DIR / folder / ITEM_LOTTIE_DIR
-    only = os.environ.get("AVATAR_RELEASE_ITEMS")  # (the tests' only, as release_scope's)
+    only = os.environ.get("AVATAR_RELEASE_ITEMS")  # (the tests' only: "slot/item,slot/item")
     with item_lottie_process("--motions", *job["motions"], "--out", str(out), *(["--items", *only.split(",")] if only else [])) as proc:
         for line in proc.stdout:
             if found := DATA_PROGRESS.match(line):
@@ -6054,7 +3860,6 @@ class Handler(SimpleHTTPRequestHandler):
                 entry["ready"] = catalog_rig.ready_motions(manifest, key)
             manifest["motionsNow"] = list(manifest["motions"])
             manifest["sharedRigs"] = catalog_rig.shared_rigs(Catalog())  # a face's colorings share one rig
-            manifest["motionTypes"] = motion_types_info()  # read each time: the studio changes it
             manifest["catalog"] = catalog_diff_info()  # (what the version in use changed; read each time: a save marks)
             return self.send_json(manifest)
         if path == "/api/jobs":
@@ -6070,8 +3875,6 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json(recent_exports())
         if path == "/api/chat/options":
             return self.send_json(chat_options())
-        if path == "/api/motion-types":
-            return self.send_json(motion_types_info())
         if path == "/api/rig-test/hips":
             return self.send_json({"saved": hip_widths(), "canSave": outfits_saved()})
         if path == "/api/rig-test/top-fits":
@@ -6088,12 +3891,6 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json({"saved": item_rules_v2(), "canSave": outfits_saved()})
         if path == "/api/rig/reflect":
             return self.send_json(reflect_info())
-        if path == "/api/rig/options":
-            import rig_pose
-            return self.send_json(rig_pose.options())
-        if path == "/api/rig/channels":
-            import rig_package
-            return self.send_json(rig_package.channel_tables())
         if path == "/api/models":
             return self.send_json(models_info())
         if path == "/api/check-runs":
@@ -6102,7 +3899,7 @@ class Handler(SimpleHTTPRequestHandler):
             if not ENGINE_BUILD:
                 return self.send_json({"error": ENGINE_BUILD_OFF}, HTTPStatus.NOT_FOUND)
             return self.send_json(engine_package.info())
-        if path in MOTION_POSTS or path.startswith(("/api/motion-v2", "/api/user-motions/", "/api/motion-drafts", "/api/item-drafts", "/api/outfit-drafts")):
+        if path in MOTION_POSTS or path.startswith(("/api/motion-v2", "/api/item-drafts", "/api/outfit-drafts")):
             refused = self.foreign_origin()
             if refused:
                 return self.send_json({"error": refused}, HTTPStatus.FORBIDDEN)
@@ -6143,8 +3940,6 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json(motion_v2.saved())
         if path == "/api/motion-v2/trash":
             return self.send_json(motion_v2.trashed())
-        if path == "/api/motion-drafts":
-            return self.send_json(list_drafts())
         if path == "/api/item-drafts":
             return self.send_json(list_item_drafts())
         if path.startswith("/api/item-drafts/"):
@@ -6154,33 +3949,9 @@ class Handler(SimpleHTTPRequestHandler):
             except ValueError as e:
                 return self.send_json({"error": str(e)}, HTTPStatus.NOT_FOUND if DRAFT_ID.fullmatch(draft_id)
                                       else HTTPStatus.BAD_REQUEST)
-        if path.startswith("/api/motion-drafts/"):
-            draft_id = unquote(path[len("/api/motion-drafts/"):])
-            try:
-                return self.send_json(opened_draft(draft_id))
-            except ValueError as e:   # (read_draft's sentence: an id that is none, or a draft not kept or not read)
-                return self.send_json({"error": str(e)}, HTTPStatus.NOT_FOUND if DRAFT_ID.fullmatch(draft_id)
-                                      else HTTPStatus.BAD_REQUEST)
-        if path.startswith("/api/user-motions/") and path.endswith("/export"):
-            name = unquote(path[len("/api/user-motions/"):-len("/export")])
-            if not user_motions.is_user_name(name):
-                return self.send_json({"error": "스튜디오에서 만든 모션(u_로 시작)만 내보낼 수 있습니다"},
-                                      HTTPStatus.BAD_REQUEST)
-            try:
-                return self.send_json(user_motions.export(name))
-            except ValueError as e:
-                return self.send_json({"error": str(e)}, HTTPStatus.NOT_FOUND)
         if path.startswith("/api/check-runs/"):
             data = check_run(unquote(path.rsplit("/", 1)[-1]))
             return self.send_json(data) if data else self.send_json({"error": "no such run"}, HTTPStatus.NOT_FOUND)
-        if path in ("/lab/joints", "/lab/joints/"):  # the 모아보기 tab's page (in a frame)
-            page = (JOINT_LAB / "page.html").read_bytes()
-            self.send_response(HTTPStatus.OK)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Content-Length", str(len(page)))
-            self.send_header("Cache-Control", "no-store")
-            self.end_headers()
-            return self.wfile.write(page)
         if path.startswith("/api/"):
             return self.send_json({"error": "unknown endpoint"}, HTTPStatus.NOT_FOUND)
         return super().do_GET()
@@ -6198,29 +3969,22 @@ class Handler(SimpleHTTPRequestHandler):
         return "다른 사이트에서 보낸 요청은 받지 않습니다. 스튜디오 화면(http://127.0.0.1:포트)에서 해 주세요"
 
     def motion_post(self):
-        """POST of 모션 만들기: /api/motion-ai/settings, /api/motion-create and /api/motion-plan (jobs),
-        /api/motion-create/preview, /api/motion-create/revert, /api/motion-create/face, /api/motion-create/import,
-        /api/motion-create/export-gif, /api/user-motions, /api/export/reveal, /api/export/work, /api/catalogs/* (catalog_post),
-        /api/lottie-release/check and /api/lottie-release (release_check, start_release). They
-        spend the team's key, delete a
+        """The POSTs of MOTION_POSTS. They spend the team's key, delete a
         designer's motion, write .env.local and open the Finder, so a page of another site open in the browser must not reach them: 403
         for an Origin not this server's own (foreign_origin) and 415 for a body that is not said to be JSON (a
         cross-site POST of JSON needs a preflight, which this server never answers; a text/plain one needs none). 400
         with the reason in Korean for a request that is not one (the checks raise ValueError: the reason only in the
-        answer, never logged); 409 for a make or a plan while one of them is going, and for a release while one is going;
-        anything else, the preview's composing too, 500 with its traceback printed."""
+        answer, never logged); 409 for a job of a kind while one is going; anything else 500 with its
+        traceback printed."""
         refused = self.foreign_origin()
         if refused:
             return self.send_json({"error": refused}, HTTPStatus.FORBIDDEN)
         if self.headers.get_content_type() != "application/json":
             return self.send_json({"error": "내용은 JSON(Content-Type: application/json)이어야 합니다"},
                                   HTTPStatus.UNSUPPORTED_MEDIA_TYPE)
-        limit = {"/api/motion-create": CREATE_BODY_MAX, "/api/motion-plan": CREATE_BODY_MAX,
-                 "/api/motion-v2/create": CREATE_BODY_MAX, "/api/motion-v2/plan": CREATE_BODY_MAX,  # (what is attached)
-                 "/api/motion-create/import": CREATE_BODY_MAX,   # (a Lottie is often over 1 MB)
+        limit = {"/api/motion-v2/create": CREATE_BODY_MAX, "/api/motion-v2/plan": CREATE_BODY_MAX,  # (what is attached)
                  "/api/rig-test/export": RIG_TEST_EXPORT_MAX, "/api/rig-test/export-data": RIG_TEST_EXPORT_MAX,
                  "/api/motion-create/export-gif": MAX_EXPORT,    # (the Lottie the Lottie export takes)
-                 "/api/user-motions": USER_MOTION_BODY_MAX,
                  "/api/import/work/check": WORK_IMPORT_BODY_MAX, "/api/import/work": WORK_IMPORT_BODY_MAX,
                  "/api/outfit-drafts": PART_BODY, "/api/outfit-drafts/parts": PART_BODY,
                  "/api/catalogs/load": CATALOG_BODY_MAX}.get(self.path, MAX_BODY)  # (a master catalog: 10 MB)
@@ -6233,25 +3997,9 @@ class Handler(SimpleHTTPRequestHandler):
             body = json.loads(self.rfile.read(length))
             if self.path in CATALOG_POSTS:
                 return self.catalog_post(body)
-            if self.path == "/api/lottie-release/check":
-                return self.send_json(release_check(body))
-            if self.path == "/api/lottie-release":
-                answer, status = start_release(body)
-                return self.send_json(answer, status)
             if self.path == "/api/item-lottie":
                 answer, status = start_item_lottie(body)
                 return self.send_json(answer, status)
-            if self.path == "/api/export/data":
-                answer, status = start_data_export(body)
-                return self.send_json(answer, status)
-            if self.path == "/api/joint-rules":  # (리깅 tab 관절 허용 범위: a git file written, the server run again)
-                if jobs_going():
-                    return self.send_json({"error": JOBS_GOING}, HTTPStatus.CONFLICT)
-                import joint_rules
-                rules = joint_rules.clean_rules(body)
-                joint_rules.save_rules(rules)
-                self.send_json({"restarting": True, "rules": rules})
-                return restart(self.server)
             if self.path in ("/api/outfit-drafts", "/api/outfit-drafts/again", "/api/outfit-drafts/parts"):  # (시안: made and checked as a job)
                 more = {"parts": save_draft_parts(body)} if self.path.endswith("/parts") else {}
                 key, v = (outfit_drafts.add if self.path == "/api/outfit-drafts" else outfit_drafts.again)(body)
@@ -6274,12 +4022,12 @@ class Handler(SimpleHTTPRequestHandler):
                     return self.send_json(model_loader.load(body), HTTPStatus.ACCEPTED)
                 except model_loader.Busy as e:
                     return self.send_json({"error": str(e)}, HTTPStatus.CONFLICT)
-            if self.path in ("/api/motion-create", "/api/motion-plan", "/api/item-motion/plan", "/api/rig-test/parts/check",
+            if self.path in ("/api/item-motion/plan", "/api/rig-test/parts/check",
                              "/api/motion-v2/create", "/api/motion-v2/plan"):
                 with create_lock:  # (the check and the queuing as one: two at once never both go)
                     going = create_going()
                     if going:
-                        busy = {"plan": "이미 연출안을 받고 있습니다", "motionv2plan": "이미 연출안을 받고 있습니다", "itemplan": "이미 아이템 연출안을 받고 있습니다",
+                        busy = {"motionv2plan": "이미 연출안을 받고 있습니다", "itemplan": "이미 아이템 연출안을 받고 있습니다",
                                 "partcheck": "이미 조각을 검사하고 있습니다"}.get(
                             going["action"], "이미 모션을 만들고 있습니다")
                         return self.send_json({"error": f"{busy}. 끝난 뒤에 다시 해 주세요."}, HTTPStatus.CONFLICT)
@@ -6291,48 +4039,29 @@ class Handler(SimpleHTTPRequestHandler):
                         inputs, plan = motion_v2.clean_request(body), self.path.endswith("plan")
                         job = new_job([], None, False, create_label(inputs["request"], "v2 연출안" if plan else "v2 모션"),
                                       "motionv2plan" if plan else "motionv2", inputs=inputs)
-                    elif self.path == "/api/item-motion/plan":
+                    else:
                         inputs = clean_item_plan_request(body)
                         job = new_job([], None, False, create_label(inputs["request"], "아이템 연출안"), "itemplan",
                                       inputs=inputs)
-                    elif self.path == "/api/motion-create":
-                        inputs = clean_create(body)
-                        job = new_job([], None, False, create_label(inputs["request"]), "create", inputs=inputs)
-                    else:
-                        inputs = clean_plan_request(body)
-                        job = new_job([], None, False, create_label(inputs["request"], "모션 연출안"), "plan",
-                                      inputs=inputs)
                 return self.send_json(summary(job), HTTPStatus.ACCEPTED)
-            if self.path == "/api/motion-create/preview":
-                motion, selection = clean_preview(body)
-            else:
-                act = {"/api/motion-ai/settings": save_ai_settings, "/api/user-motions": user_motion_action,
-                       "/api/motion-create/revert": revert_draft, "/api/motion-create/face": face_places,
-                       "/api/motion-create/import": import_lottie, "/api/motion-create/base-marks": base_marks,
-                       "/api/motion-create/export-gif": export_gif, "/api/export/reveal": reveal_export,
-                       "/api/rig-test/export": export_rig_test, "/api/rig-test/export-data": export_rig_test_data,
-                       "/api/rig-test/avatar": rig_test_avatar,
-                       "/api/outfit-drafts/trash": outfit_drafts.trash, "/api/outfit-drafts/note": outfit_drafts.note,
-                       "/api/outfit-drafts/confirm": outfit_drafts.confirm,
-                       "/api/memos": memos.save, "/api/memos/done": memos.set_done, "/api/memos/keep": memos.keep,
-                       "/api/motion-v2/save": save_motion_v2, "/api/motion-v2/trash": trash_motion_v2,
-                       "/api/motion-v2/link": link_motion_v2, "/api/motion-v2/cancel": cancel_motion_v2,
-                       "/api/export/work": lambda body: export_work(only_memos=isinstance(body, dict) and body.get("only") == "memos"),
-                       "/api/import/work/check": work_import_check, "/api/import/work": work_import_apply,
-                       "/api/item-motion/item": item_motion_info, "/api/item-motion/preview": item_motion_preview,
-                       "/api/item-motion/save": item_motion_save, "/api/motion-drafts/delete": delete_drafts,
-                       "/api/item-drafts/delete": lambda body: delete_drafts(body, ITEM_DRAFTS_DIR, item_drafts_lock)}[self.path]
-                return self.send_json(act(body))
+            act = {"/api/motion-ai/settings": save_ai_settings,
+                   "/api/motion-create/export-gif": export_gif, "/api/export/reveal": reveal_export,
+                   "/api/rig-test/export": export_rig_test, "/api/rig-test/export-data": export_rig_test_data,
+                   "/api/rig-test/avatar": rig_test_avatar,
+                   "/api/outfit-drafts/trash": outfit_drafts.trash, "/api/outfit-drafts/note": outfit_drafts.note,
+                   "/api/outfit-drafts/confirm": outfit_drafts.confirm,
+                   "/api/memos": memos.save, "/api/memos/done": memos.set_done, "/api/memos/keep": memos.keep,
+                   "/api/motion-v2/save": save_motion_v2, "/api/motion-v2/trash": trash_motion_v2,
+                   "/api/motion-v2/link": link_motion_v2, "/api/motion-v2/cancel": cancel_motion_v2,
+                   "/api/export/work": lambda body: export_work(only_memos=isinstance(body, dict) and body.get("only") == "memos"),
+                   "/api/import/work/check": work_import_check, "/api/import/work": work_import_apply,
+                   "/api/item-motion/item": item_motion_info, "/api/item-motion/preview": item_motion_preview,
+                   "/api/item-motion/save": item_motion_save,
+                   "/api/item-drafts/delete": delete_item_drafts}[self.path]
+            return self.send_json(act(body))
         except ValueError as e:  # (json.JSONDecodeError is one; NoCatalog too: 409)
             return self.send_refusal(e)
         except Exception as e:  # noqa: BLE001 - the studio shows it
-            traceback.print_exc()
-            return self.send_json({"error": f"{type(e).__name__}: {e}"}, HTTPStatus.INTERNAL_SERVER_ERROR)
-        try:
-            return self.send_json(create_preview(motion, selection))
-        except catalog_store.NoCatalog as e:
-            return self.send_refusal(e)
-        except Exception as e:  # noqa: BLE001 - not the request's fault: shown, and its traceback printed
             traceback.print_exc()
             return self.send_json({"error": f"{type(e).__name__}: {e}"}, HTTPStatus.INTERNAL_SERVER_ERROR)
 
@@ -6370,8 +4099,7 @@ class Handler(SimpleHTTPRequestHandler):
             except (ValueError, TypeError) as e:
                 return self.send_refusal(e)
         if self.path not in ("/api/jobs", "/api/acting", "/api/acting/write", "/api/chat", "/api/chat/prepare",
-                             "/api/checks", "/api/check-runs", "/api/rig", "/api/rig/package",
-                             "/api/lab/joints/package", "/api/engine-package"):
+                             "/api/check-runs", "/api/engine-package"):
             return self.send_json({"error": "unknown endpoint"}, HTTPStatus.NOT_FOUND)
         length = int(self.headers.get("Content-Length") or 0)
         if length <= 0 or length > MAX_BODY:
@@ -6404,19 +4132,11 @@ class Handler(SimpleHTTPRequestHandler):
                 going = next((j for j in jobs.values() if j["action"] == "package" and j["state"] in ("queued", "running")), None)
             job = going or new_job([], None, False, label, "package", request)
             return self.send_json(summary(job), HTTPStatus.ACCEPTED)
-        if self.path == "/api/checks":
-            try:
-                check, label = clean_check(json.loads(self.rfile.read(length)))
-            except (ValueError, TypeError) as e:  # json.JSONDecodeError is a ValueError
-                return self.send_refusal(e)
-            return self.send_json(summary(new_job([], None, False, label, "check", check)), HTTPStatus.ACCEPTED)
-        if self.path in ("/api/acting", "/api/acting/write", "/api/chat", "/api/chat/prepare", "/api/rig",
-                         "/api/rig/package", "/api/lab/joints/package"):
+        if self.path in ("/api/acting", "/api/acting/write", "/api/chat", "/api/chat/prepare"):
             import dialogue_writer
             try:
                 act = {"/api/acting": perform, "/api/acting/write": write_lines, "/api/chat": chat,
-                       "/api/chat/prepare": prepare_chat, "/api/rig": rig_pose_play,
-                       "/api/rig/package": rig_package, "/api/lab/joints/package": lab_joint_package}[self.path]
+                       "/api/chat/prepare": prepare_chat}[self.path]
                 return self.send_json(act(json.loads(self.rfile.read(length))))
             except (ValueError, TypeError) as e:  # json.JSONDecodeError is a ValueError
                 return self.send_refusal(e)
@@ -6432,12 +4152,7 @@ class Handler(SimpleHTTPRequestHandler):
             items, motions = validate(body)
         except (ValueError, TypeError, json.JSONDecodeError) as e:
             return self.send_refusal(e)
-        action = body.get("action", "generate")
-        if action not in ("generate", "delete"):
-            return self.send_json({"error": 'action must be "generate" or "delete"'}, HTTPStatus.BAD_REQUEST)
-        if action == "delete" and not motions:
-            return self.send_json({"error": "delete needs motions"}, HTTPStatus.BAD_REQUEST)
-        job = new_job(items, motions, bool(body.get("force")), str(body.get("label") or "")[:80], action)
+        job = new_job(items, motions, bool(body.get("force")), str(body.get("label") or "")[:80])
         return self.send_json(summary(job), HTTPStatus.ACCEPTED)
 
     def do_PUT(self):
@@ -6476,7 +4191,7 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json(keep_run(unquote(path.split("/")[-2]), body))
             except (ValueError, TypeError) as e:
                 return self.send_refusal(e)
-        if not path.startswith(("/api/sets/", "/api/motion-types/")):
+        if not path.startswith("/api/sets/"):
             return self.send_json({"error": "unknown endpoint"}, HTTPStatus.NOT_FOUND)
         length = int(self.headers.get("Content-Length") or 0)
         if length <= 0 or length > MAX_BODY:
@@ -6485,9 +4200,6 @@ class Handler(SimpleHTTPRequestHandler):
             body = json.loads(self.rfile.read(length))
         except json.JSONDecodeError as e:
             return self.send_json({"error": str(e), "errors": []}, HTTPStatus.BAD_REQUEST)
-        if path.startswith("/api/motion-types/"):
-            status, payload = save_motion_type(unquote(path[len("/api/motion-types/"):]), body)
-            return self.send_json(payload, status)
         try:
             return self.send_json(save_set(unquote(path[len("/api/sets/"):]), body))
         except ValueError as e:
