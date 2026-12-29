@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Builds the Mac app (Apple Silicon, macOS 14+): dist/Avatar Studio-<YYYYMMDD>-<git short hash>.dmg.
 #
-# usage: ./app/build.sh [--dirty]
+# usage: ./app/build.sh [--parts=v1|v2] [--dirty]
+#
+# --parts: the app of that parts system alone, "Avatar Studio v1" / "Avatar Studio v2": a name, an id and folders of its own, so it is
+# installed beside the others and shares no work with them. Without it "Avatar Studio", both picked in its header.
 #
 #   1. the working tree has no uncommitted change to a file git keeps (else it stops; --dirty builds it, "-dirty" in the
 #      version); files git does not keep never go in the app, so they do not count
@@ -21,10 +24,12 @@
 set -euo pipefail
 
 DIRTY=0
+PARTS=
 for arg in "$@"; do
   case "$arg" in
     --dirty) DIRTY=1 ;;
-    *) echo "usage: $0 [--dirty]" >&2; exit 2 ;;
+    --parts=v1 | --parts=v2) PARTS="${arg#--parts=}" ;;
+    *) echo "usage: $0 [--parts=v1|v2] [--dirty]" >&2; exit 2 ;;
   esac
 done
 
@@ -35,6 +40,7 @@ WORK="$APPDIR/build/package"
 PYDIR="$WORK/python"
 STUDIO="$WORK/studio"
 DIST="$REPO/dist"
+NAME="Avatar Studio${PARTS:+ $PARTS}"
 cd "$REPO"
 
 step() { echo; echo "== $*"; }
@@ -52,8 +58,8 @@ if [ -n "$changed" ]; then
 fi
 VERSION="$(date +%Y%m%d)-$(git rev-parse --short HEAD)"
 [ -n "$changed" ] && VERSION="$VERSION-dirty"
-echo "version $VERSION"
-printf '{"version": "%s"}\n' "$VERSION" >"$APPDIR/version.json"
+echo "$NAME, version $VERSION"
+printf '{"version": "%s", "parts": "%s"}\n' "$VERSION" "$PARTS" >"$APPDIR/version.json"
 
 # ---------------------------------------------------------------- 3. the Python
 step "Python (app/python.lock)"
@@ -106,7 +112,7 @@ PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1 "$PY" -I -B -c \
 #   tools/*.py                 studio_server.py and the tools it imports or runs (check_all, engine_package,
 #                              fetch_catalog, timing_report, ...; all the top-level ones: small, none left out by mistake)
 #   catalog/                   the studio's page and scripts, the settings and the first-load settings
-#   tools/pose_rig_lab/        whole: draft.py (포즈별 보기 · 메모, a 시안 made and checked) uses most of it, and its two scripts that
+#   tools/pose_rig_lab/        whole: draft.py (포즈 보기, a 시안 made and checked) uses most of it, and its two scripts that
 #                              draw the page are run by the app itself (page_script.js)
 #   tools/joint_split/         모아보기 (v1)
 #   tools/render_server.js     the 점검 tab's frames of v1 motions, run by the app itself too
@@ -145,8 +151,11 @@ find "$WORK" -name '*.pyc' -type f -delete
 step "electron-builder (arm64 .app)"
 OUT="$APPDIR/build/electron"
 rm -rf "$OUT"
-(cd "$APPDIR" && ./node_modules/.bin/electron-builder --mac dir --arm64 --config electron-builder.yml --publish never)
-BUNDLE="$OUT/mac-arm64/Avatar Studio.app"
+own=()  # (one parts system's: what tells it from the other apps, over electron-builder.yml's)
+[ -z "$PARTS" ] || own=("-c.productName=$NAME" "-c.appId=com.avatarstudio.app.$PARTS"
+  "-c.mac.extendInfo.NSDocumentsFolderUsageDescription=${NAME}가 Lottie · GIF와 작업 내보내기 파일을 문서 폴더의 $NAME/Exports에 저장합니다.")
+(cd "$APPDIR" && ./node_modules/.bin/electron-builder --mac dir --arm64 --config electron-builder.yml ${own[@]+"${own[@]}"} --publish never)
+BUNDLE="$OUT/mac-arm64/$NAME.app"
 [ -d "$BUNDLE" ] || die "$BUNDLE가 없습니다"
 RES="$BUNDLE/Contents/Resources"
 # (the extra resources as they were made: electron-builder leaves nothing out of them)
@@ -178,14 +187,14 @@ echo "app signed"
 
 # ---------------------------------------------------------------- 9. the .dmg, the check
 step ".dmg"
-DMG="$DIST/Avatar Studio-$VERSION.dmg"
+DMG="$DIST/$NAME-$VERSION.dmg"
 STAGE="$APPDIR/build/dmg"
 rm -rf "$STAGE"
 mkdir -p "$STAGE" "$DIST"
-ditto "$BUNDLE" "$STAGE/Avatar Studio.app"
+ditto "$BUNDLE" "$STAGE/$NAME.app"
 ln -s /Applications "$STAGE/Applications"
 rm -f "$DMG"
-hdiutil create -quiet -volname "Avatar Studio" -srcfolder "$STAGE" -fs HFS+ -format UDZO -ov "$DMG"
+hdiutil create -quiet -volname "$NAME" -srcfolder "$STAGE" -fs HFS+ -format UDZO -ov "$DMG"
 rm -rf "$STAGE"
 hdiutil verify "$DMG" >/dev/null
 echo "$DMG"

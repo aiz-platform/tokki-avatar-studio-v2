@@ -69,7 +69,7 @@
     $("memo-list").hidden = !open;
     $("btn-memo-menu").setAttribute("aria-expanded", String(open));
   }
-  $("memo-menu").hidden = !SERVER;
+  $("memo-menu").hidden = !SERVER || PARTS_ONLY === "v1";  // (memos are of the v2 poses and motions)
   $("btn-memo-menu").onclick = () => memoMenuShow($("memo-list").hidden);
   document.addEventListener("click", (e) => { if (!$("memo-menu").contains(e.target)) memoMenuShow(false); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") memoMenuShow(false); });
@@ -116,6 +116,7 @@
   }
   let memosBrought = null;  // how many the file just loaded brought in: said in the window it opens, until opened again
   async function openMemos(brought = null) {
+    if (PARTS_ONLY === "v1") return;
     memosBrought = brought;
     workMenuShut();
     memoMenuShow(false);

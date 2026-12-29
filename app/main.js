@@ -23,6 +23,18 @@ if (toRun) {
   return;
 }
 
+// version.json {"version": "<YYYYMMDD>-<git short hash>", "parts": "" | "v1" | "v2"}: written by the build
+function builtAs() {
+  if (DEV) return { version: 'dev', parts: '' };  // (AVATAR_PARTS=v2 npm start: the environment's own goes to the server)
+  try {
+    const { version, parts } = JSON.parse(fs.readFileSync(path.join(__dirname, 'version.json'), 'utf8'));
+    return { version: typeof version === 'string' && version ? version : 'unknown', parts: ['v1', 'v2'].includes(parts) ? parts : '' };
+  } catch (e) { /* none: the build did not write it */ }
+  return { version: 'unknown', parts: '' };
+}
+const { version: VERSION, parts: PARTS } = builtAs();
+const NAME = lib.appName(PARTS);
+
 const READY_TIMEOUT_MS = 60000;
 const READY_POLL_MS = 200;
 const LOG_ROTATE_BYTES = 10 * 1024 * 1024;
@@ -30,27 +42,17 @@ const LOG_ROTATE_BYTES = 10 * 1024 * 1024;
 // Where it writes: the app's folders (spec section 5), dev's own under app/build so a dev run never touches the
 // designers' work.
 const DEV_BUILD = path.join(__dirname, 'build');
-const LOG_DIR = DEV ? path.join(DEV_BUILD, 'dev-logs') : path.join(HOME, 'Library', 'Logs', 'Avatar Studio');
+const LOG_DIR = DEV ? path.join(DEV_BUILD, 'dev-logs') : path.join(HOME, 'Library', 'Logs', NAME);
 const LOG_FILE = path.join(LOG_DIR, 'server.log');
 const PID_FILE = path.join(LOG_DIR, 'server.pid');  // the running server's pid: what a crashed run of the app left is found by it
 
 // Electron's own state (Chromium's caches, ...) in a folder of its own: by default it would be the data folder itself,
 // the designers' work, and deleting that folder now removes everything.
-app.setName('Avatar Studio');
-app.setPath('userData', DEV ? path.join(DEV_BUILD, 'dev-electron') : path.join(lib.dataDir(HOME), 'electron'));
-
-function appVersion() {
-  if (DEV) return 'dev';
-  try {  // version.json {"version": "<YYYYMMDD>-<git short hash>"}: written by the build
-    const { version } = JSON.parse(fs.readFileSync(path.join(__dirname, 'version.json'), 'utf8'));
-    if (typeof version === 'string' && version) return version;
-  } catch (e) { /* none: the build did not write it */ }
-  return 'unknown';
-}
-const VERSION = appVersion();
+app.setName(NAME);
+app.setPath('userData', DEV ? path.join(DEV_BUILD, 'dev-electron') : path.join(lib.dataDir(HOME, PARTS), 'electron'));
 
 function serverEnvironment() {
-  const env = lib.serverEnv(HOME, process.env, VERSION, DEV ? [process.execPath, __dirname] : [process.execPath]);
+  const env = lib.serverEnv(HOME, process.env, VERSION, DEV ? [process.execPath, __dirname] : [process.execPath], PARTS);
   if (DEV) {
     env.AVATAR_DATA_DIR = path.join(DEV_BUILD, 'dev-data');
     env.AVATAR_OUTPUT_DIR = path.join(DEV_BUILD, 'dev-exports');
@@ -227,7 +229,7 @@ function createWindow() {
     minWidth: 960,
     minHeight: 600,
     show: false,
-    title: 'Avatar Studio',
+    title: NAME,
     backgroundColor: '#f6f6f4',
     webPreferences: {
       contextIsolation: true,
@@ -262,7 +264,7 @@ function buildMenu() {
     {
       label: app.name,
       submenu: [
-        { role: 'about', label: 'Avatar Studio 정보' },
+        { role: 'about', label: `${NAME} 정보` },
         { type: 'separator' },
         { role: 'hide' },
         { role: 'hideOthers' },
@@ -276,7 +278,7 @@ function buildMenu() {
     { role: 'windowMenu' },
   ]));
   // (the same text as the build number too: macOS shows one version, not "1 (1)", when they are alike)
-  app.setAboutPanelOptions({ applicationName: 'Avatar Studio', applicationVersion: VERSION, version: VERSION });
+  app.setAboutPanelOptions({ applicationName: NAME, applicationVersion: VERSION, version: VERSION });
 }
 
 // A save window for what the page downloads (a set file): ~/Downloads/<the name the page gave> to start from.

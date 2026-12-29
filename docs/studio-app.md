@@ -169,6 +169,14 @@ xattr -dr com.apple.quarantine "/Applications/Avatar Studio.app"
 
 앱이 아예 열리지 않으면 3절의 명령을 먼저 해 본다. 그래도 안 되면 앱 버전과 맥 버전(macOS 14 이상인지)을 알려 준다.
 
+## 파츠 버전별 앱
+
+「Avatar Studio v1」과 「Avatar Studio v2」는 파츠 버전 하나만 쓰는 앱이다. 상단에 「파츠 ▾」가 없고, 다른 버전의 화면이 나오지 않는다.
+
+- v1 앱에는 「포즈 보기」 · 「SVG 올리기」 · 「메모」가 없다(모두 v2 옷의 기능). v2 앱에는 「출시」 메뉴가 없다(v1 모션만 내보낸다).
+- 세 앱(「Avatar Studio」, v1, v2)은 나란히 설치할 수 있다. 이 문서의 폴더 이름 `Avatar Studio`는 앱 이름을 따라 `Avatar Studio v1` · `Avatar Studio v2`가 된다.
+- 새로 설치한 앱은 비어 있다. 쓰던 작업은 예전 앱의 「작업 내보내기」로 저장하고 새 앱의 「작업 불러오기」로 넣는다. 카탈로그는 새 앱에서 다시 불러온다.
+
 ## 개발자용
 
 ### 11. 구조
@@ -195,6 +203,7 @@ Apple Silicon 맥에서 한다. 명령과 개발 실행(`npm start`)은 `app/REA
 ```
 (cd app && npm install)          # 처음 한 번
 ./app/build.sh                   # → dist/Avatar Studio-<YYYYMMDD>-<git 짧은 해시>.dmg
+./app/build.sh --parts=v2        # 파츠 v2만 쓰는 앱 「Avatar Studio v2」 (v1도 같다)
 ./app/build.sh --dirty           # 커밋하지 않은 변경이 있어도 빌드, 버전 끝에 -dirty
 ./app/verify.sh "app/build/electron/mac-arm64/Avatar Studio.app"   # 만든 앱 확인 (build.sh가 마지막에 돌린다)
 (cd app && npm test)             # lib.js 시험 (node:test)

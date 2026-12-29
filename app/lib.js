@@ -18,9 +18,14 @@ function freePort() {
   });
 }
 
+/** The app's name, and its folders': one built for a parts system alone ("v1", "v2": build.sh --parts=) is an app of its own. */
+function appName(parts) {
+  return parts ? `Avatar Studio ${parts}` : 'Avatar Studio';
+}
+
 /** The folder the app keeps the designers' work in (and, under it, Electron's own state): `home`'s Application Support. */
-function dataDir(home) {
-  return path.join(home, 'Library', 'Application Support', 'Avatar Studio');
+function dataDir(home, parts) {
+  return path.join(home, 'Library', 'Application Support', appName(parts));
 }
 
 // Taken out of the environment the server inherits: they would send its Python or its Node-based tools (`claude`) somewhere
@@ -33,14 +38,15 @@ const DROPPED_ENV = ['ELECTRON_RUN_AS_NODE', 'NODE_OPTIONS', 'PYTHONHOME', 'PYTH
  * Its own values win over the same names in `base`; the other AVATAR_* variables of `base` pass through (the server
  * reads those first), as do PATH, HOME and SHELL.
  */
-function serverEnv(home, base, version, runner) {
+function serverEnv(home, base, version, runner, parts) {
   const env = { ...base };
   for (const name of DROPPED_ENV) delete env[name];
   return {
     ...env,
     AVATAR_APP: '1',
-    AVATAR_DATA_DIR: dataDir(home),
-    AVATAR_OUTPUT_DIR: path.join(home, 'Documents', 'Avatar Studio', 'Exports'),
+    AVATAR_DATA_DIR: dataDir(home, parts),
+    AVATAR_OUTPUT_DIR: path.join(home, 'Documents', appName(parts), 'Exports'),
+    ...(parts ? { AVATAR_PARTS: parts } : {}),
     PYTHONDONTWRITEBYTECODE: '1',
     PYTHONNOUSERSITE: '1',   // (no packages from the user's own site-packages in the app's Python)
     PYTHONUNBUFFERED: '1',   // (the log shows a line when it is printed)
@@ -197,6 +203,6 @@ async function reapOrphanOrLog(pidFile, log, graceMs) {
 }
 
 module.exports = {
-  freePort, dataDir, serverEnv, pythonCommand, isStudioUrl, isOpenableUrl, killTree,
+  freePort, appName, dataDir, serverEnv, pythonCommand, isStudioUrl, isOpenableUrl, killTree,
   readPidFile, writePidFile, removePidFile, isStudioServerPid, reapOrphan, reapOrphanOrLog,
 };

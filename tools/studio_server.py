@@ -375,7 +375,8 @@ API (JSON)
   GET  /lab/joints/           the 모아보기 tab's page (tools/joint_split/page.html), in a frame
   POST /api/lab/joints/package {"selection"} -> its rig package (tools/joint_split/export.package: every item rigged
                               on the spot, the limb joints)
-  GET  /app-mode.js           `window.AVATAR_APP = {"version": $APP_VERSION or ""};` in the app (AVATAR_APP=1), else
+  GET  /app-mode.js           (with AVATAR_PARTS=v1|v2, ./studio.sh --parts=: `window.AVATAR_PARTS = "v1"|"v2";` too, the page of that one alone)
+                              `window.AVATAR_APP = {"version": $APP_VERSION or ""};` in the app (AVATAR_APP=1), else
                               `window.AVATAR_APP = null;`, and `window.AVATAR_ENGINE_BUILD = true|false;` (ENGINE_BUILD):
                               the page (catalog/viewer.html) reads it before its scripts
 
@@ -612,7 +613,7 @@ def export_denied():
     """What an export the Mac does not let the studio write answers (a PermissionError: the app's exports are in
     ~/Documents, which macOS has the user allow, EPERM till then): what to turn on and where. The folder only is named."""
     return (f"내보내기 폴더({OUTPUT_DIR})에 쓸 수 없습니다. 시스템 설정 → 개인정보 보호 및 보안 → 파일 및 폴더에서 "
-            "Avatar Studio의 '문서 폴더'를 켜 주세요.")
+            f"Avatar Studio{PARTS and ' ' + PARTS}의 '문서 폴더'를 켜 주세요.")
 
 
 def make_output_dir():
@@ -1910,6 +1911,7 @@ APP_MODE = os.environ.get("AVATAR_APP") == "1"
 # .env.local); never in the app
 ENGINE_BUILD = os.environ.get("AVATAR_ENGINE_BUILD") == "1" and not APP_MODE
 ENGINE_BUILD_OFF = "엔진 빌드가 꺼져 있습니다. ./studio.sh --engine-build로 켜거나 .env.local에 AVATAR_ENGINE_BUILD=1을 둡니다"
+PARTS = os.environ.get("AVATAR_PARTS", "")  # "v1" or "v2": the page shows that parts system alone; "": both, picked in its header
 APP_VERSION = os.environ.get("APP_VERSION", "")  # (the app's own, `<YYYYMMDD>-<git short hash>`; none from a checkout)
 APP_LEFT_OUT = ("/api/outfit-drafts/adopt", "/api/joint-rules", "/api/rig-test/build", "/api/rig/reflect", "/api/acting", "/api/chat", "/api/models", "/api/checks",
                 "/api/engine-package")
@@ -5842,7 +5844,8 @@ def app_blocked_job(body):
 def app_mode_script():
     """GET /app-mode.js: how the page learns it is the app's (the version) or not (null)."""
     return (f"window.AVATAR_APP = {json.dumps({'version': APP_VERSION}) if APP_MODE else 'null'};\n"
-            f"window.AVATAR_ENGINE_BUILD = {'true' if ENGINE_BUILD else 'false'};\n").encode()
+            f"window.AVATAR_ENGINE_BUILD = {'true' if ENGINE_BUILD else 'false'};\n"
+            + (f"window.AVATAR_PARTS = {json.dumps(PARTS)};\n" if PARTS else "")).encode()
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -6537,6 +6540,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--port", type=int, default=8765)
     args = ap.parse_args()
+    if PARTS not in ("", "v1", "v2"):
+        ap.error(f"AVATAR_PARTS는 v1이나 v2입니다: {PARTS}")
     load_app_settings()  # (first: what the app saved, as ./studio.sh's .env.local is for a checkout)
     stop_earlier(args.port)  # (first: an earlier server may still be writing its work or loading a catalog)
     catalog_store.clear_incoming()  # (what a load cut off by a stop left)
@@ -6554,7 +6559,7 @@ def main():
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     threading.Thread(target=worker, daemon=True).start()
     threading.Thread(target=create_worker, daemon=True).start()
-    print(f"Avatar Studio: http://127.0.0.1:{args.port}/viewer.html  (Ctrl+C to stop)", flush=True)
+    print(f"Avatar Studio{PARTS and ' ' + PARTS}: http://127.0.0.1:{args.port}/viewer.html  (Ctrl+C to stop)", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

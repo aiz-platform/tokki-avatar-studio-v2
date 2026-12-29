@@ -21,7 +21,7 @@
   let draftToken = 0;
 
   function readDrafts() {
-    if (!SERVER) return;
+    if (!SERVER || PARTS_ONLY === "v1") return;
     const get = (path, was) => fetch(path).then((r) => (r.ok ? r.json() : was));
     Promise.all([get("api/outfit-drafts", drafts), get("api/outfit-drafts/items", itemMemos)]).then((got) => {
       if (JSON.stringify(got) === JSON.stringify([drafts, itemMemos])) return;
@@ -29,7 +29,7 @@
     }).catch(() => {});
   }
   function draftCells(slot) {
-    if (!SERVER || !DRAFT_SLOTS[slot]) return [];
+    if (!SERVER || PARTS_ONLY === "v1" || !DRAFT_SLOTS[slot]) return [];
     const cell = (cls, inner, title, onclick) => {
       const c = document.createElement("button");
       c.type = "button"; c.className = `cell ${cls}`; c.innerHTML = inner; c.title = title; c.onclick = onclick;

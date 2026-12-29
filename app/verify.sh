@@ -61,8 +61,8 @@ else
   fi
 fi
 
-# The version the build wrote (app.asar/version.json: what the window's main.js reads and gives the server).
-VERSION=$(py - "$RES/app.asar" <<'EOF' 2>/dev/null
+# The version the build wrote, and its parts system (app.asar/version.json: what the window's main.js reads and gives the server).
+BUILT=$(py - "$RES/app.asar" <<'EOF' 2>/dev/null
 import json, struct, sys
 with open(sys.argv[1], "rb") as f:
     head = f.read(16)
@@ -71,9 +71,14 @@ with open(sys.argv[1], "rb") as f:
     header = json.loads(f.read(length))
     entry = header["files"]["version.json"]
     f.seek(8 + size + int(entry["offset"]))
-    print(json.loads(f.read(entry["size"]))["version"])
+    built = json.loads(f.read(entry["size"]))
+    print(built["version"], built.get("parts", ""))
 EOF
 )
+VERSION=${BUILT%% *}
+PARTS=${BUILT#* }
+NAME="Avatar Studio${PARTS:+ $PARTS}"
+if [ "$(basename "$APP")" = "$NAME.app" ]; then pass "built as $NAME"; else fail "$(basename "$APP") is built as $NAME"; fi
 if [[ "$VERSION" =~ ^[0-9]{8}-[0-9a-f]{7,}(-dirty)?$ ]]; then
   pass "version $VERSION (app.asar/version.json)"
 else
@@ -103,7 +108,7 @@ LOG="$TMP/server.log"
 if [ -x "$PY" ] && [ -f "$STUDIO/tools/studio_server.py" ]; then
   set -m  # (its own process group: stopped with what it started)
   (cd "$STUDIO" && exec env -i PATH=/usr/bin:/bin:/usr/sbin:/sbin HOME="$VERIFY_HOME" TMPDIR="$TMP/" \
-    AVATAR_APP=1 AVATAR_DATA_DIR="$DATA" AVATAR_OUTPUT_DIR="$EXPORTS" APP_VERSION="$VERSION" \
+    AVATAR_APP=1 AVATAR_DATA_DIR="$DATA" AVATAR_OUTPUT_DIR="$EXPORTS" APP_VERSION="$VERSION" ${PARTS:+AVATAR_PARTS="$PARTS"} \
     PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1 PYTHONUNBUFFERED=1 \
     "$PY" "$STUDIO/tools/studio_server.py" --port "$PORT") >"$LOG" 2>&1 &
   SERVER=$!
@@ -128,6 +133,11 @@ if [ -x "$PY" ] && [ -f "$STUDIO/tools/studio_server.py" ]; then
     else
       fail "/app-mode.js has not the version '$VERSION': $(cat "$TMP/app-mode.js" 2>/dev/null)"
     fi
+    if [ -z "$PARTS" ] || grep -qF "window.AVATAR_PARTS = \"$PARTS\"" "$TMP/app-mode.js" 2>/dev/null; then
+      pass "parts: ${PARTS:-v1 and v2}"
+    else
+      fail "/app-mode.js does not say $PARTS alone"
+    fi
   else
     fail "the server did not answer /api/catalogs; its log:"
     tail -30 "$LOG" | sed 's/^/        /'
@@ -144,7 +154,7 @@ fi
 # Node or Chrome on PATH; on the tests' catalog)
 FIXTURES="$(cd "$(dirname "$0")/.." && pwd)/tests/fixtures/catalog"
 DRAWING=$(ls "$FIXTURES"/assets/bottom/bottom003.*.svg 2>/dev/null | head -1)
-EXE="$APP/Contents/MacOS/Avatar Studio"
+EXE="$APP/Contents/MacOS/$(basename "$APP" .app)"
 if out=$(cd "$STUDIO" && env -i PATH=/usr/bin:/bin:/usr/sbin:/sbin HOME="$VERIFY_HOME" TMPDIR="$TMP/" AVATAR_APP=1 \
   AVATAR_DATA_DIR="$DATA" AVATAR_CATALOG_DIR="$FIXTURES" AVATAR_PAGE_RUNNER="[\"$EXE\"]" \
   PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1 \

@@ -83,6 +83,15 @@ test('serverEnv: a home with spaces and Korean letters is used as it is', () => 
   assert.equal(env.AVATAR_OUTPUT_DIR, path.join(home, 'Documents', 'Avatar Studio', 'Exports'));
 });
 
+test('serverEnv: an app of one parts system has a name and folders of its own, and tells the server which', () => {
+  assert.deepEqual([lib.appName(''), lib.appName('v1'), lib.appName('v2')], ['Avatar Studio', 'Avatar Studio v1', 'Avatar Studio v2']);
+  const env = lib.serverEnv('/h', { AVATAR_PARTS: 'v1' }, 'v', [], 'v2');
+  assert.equal(env.AVATAR_PARTS, 'v2');
+  assert.equal(env.AVATAR_DATA_DIR, '/h/Library/Application Support/Avatar Studio v2');
+  assert.equal(env.AVATAR_OUTPUT_DIR, '/h/Documents/Avatar Studio v2/Exports');
+  assert.equal('AVATAR_PARTS' in lib.serverEnv('/h', {}, 'v', [], ''), false);
+});
+
 test('serverEnv: its own values win over the same names in the base', () => {
   const env = lib.serverEnv('/h', {
     AVATAR_APP: '0', AVATAR_DATA_DIR: '/elsewhere', AVATAR_OUTPUT_DIR: '/elsewhere/out',

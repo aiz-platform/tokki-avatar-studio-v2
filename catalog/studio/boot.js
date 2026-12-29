@@ -11,6 +11,7 @@
     "studio/plan.js", "studio/brief.js", "studio/history.js", "studio/package.js", "studio/items.js",
     "studio/itemedit.js", "studio/drafts.js", "studio/work.js", "studio/main.js"];
 
+  if (window.AVATAR_PARTS) document.title = document.querySelector("header h1").textContent = `Avatar Studio ${window.AVATAR_PARTS}`;  // (one parts system alone)
   (() => {
     const put = (src, onload) => {
       const script = document.createElement("script");

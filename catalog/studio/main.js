@@ -8,10 +8,12 @@
   // and in 점검 its 액팅 (릴리즈 stays, without its 엔진 빌드: package.js): their buttons and a group left with none are not drawn, and setMode sends
   // a left-out mode to 편집 (the server answers their requests 404: tools/studio_server.py's app_blocked). (The 아바타 tab has
   // no 점검 of its own any more; its 릴리즈 표시 stays in the app.)
-  const APP_LEFT_OUT_MODES = ["acting", "chat"];
-  if (window.AVATAR_APP) {
-    document.querySelector('.check-group[value="acting"]').closest("label").remove();
-    APP_LEFT_OUT_MODES.forEach((m) => document.querySelector(`#modes button[data-mode="${m}"]`)?.remove());
+  // A studio of 파츠 v2 alone (PARTS_ONLY) leaves out what plays or gives out v1 alone: 연기, and 출시 unless it has the 엔진 빌드
+  const LEFT_OUT_MODES = [...(window.AVATAR_APP || PARTS_ONLY === "v2" ? ["acting", "chat"] : []),
+                          ...(PARTS_ONLY === "v2" && !window.AVATAR_ENGINE_BUILD ? ["package"] : [])];
+  if (window.AVATAR_APP) document.querySelector('.check-group[value="acting"]').closest("label").remove();
+  if (LEFT_OUT_MODES.length) {
+    LEFT_OUT_MODES.forEach((m) => document.querySelector(`#modes button[data-mode="${m}"]`)?.remove());
     document.querySelectorAll("#modes .mode-group").forEach((g) => {
       if (g.querySelector("button")) return;
       document.querySelector(`#menus button[data-menu="${g.dataset.menu}"]`).remove();
@@ -28,7 +30,7 @@
     edit: "아이템을 골라 아바타에 입혀 보고, 헤어 · 악세사리 · 바디템의 움직임을 만듭니다. 여기서 만든 아바타를 다른 탭에서도 씁니다.",
     saved: "지금 아바타의 조합을 저장하고 다시 불러옵니다.",
     motion: "모션을 보고, 말로 부탁해 새로 만들고, 내보냅니다.",
-    motionv2: "모션을 보고 새로 만듭니다. 파츠 v2의 모션은 v1과 따로 저장하고, 「출시」에는 아직 나오지 않습니다.",
+    motionv2: PARTS_ONLY ? "모션을 보고, 말로 부탁해 새로 만들고, 내보냅니다." : "모션을 보고 새로 만듭니다. 파츠 v2의 모션은 v1과 따로 저장하고, 「출시」에는 아직 나오지 않습니다.",
     acting: "대본이나 대화에 맞춰 아바타가 표정과 몸짓으로 연기합니다.",
     lab: "여러 옷을 고른 포즈로 한 번에 봅니다.",
     check: "모든 옷과 모션에서 이상한 곳을 찾습니다.",
@@ -71,6 +73,7 @@
   };
   window.addEventListener("storage", (e) => { if (e.key === RIG_ZOOM_KEY) showRigZoom(); });
   function setParts(next) {
+    if (PARTS_ONLY) return;
     partsSystem = next === "v2" ? "v2" : "v1";
     try { localStorage.setItem(PARTS_KEY, partsSystem); } catch { /* (a private window: for this page only) */ }
     renderPartsMenu();
@@ -82,7 +85,7 @@
     if (mode === "check") renderCheckParts();
   }
   function setMode(next) {
-    if (window.AVATAR_APP && APP_LEFT_OUT_MODES.includes(next)) next = "edit";
+    if (LEFT_OUT_MODES.includes(next)) next = "edit";
     if (next === "motion" && partsSystem === "v2") next = "motionv2";
     const was = mode;
     mode = next;
@@ -183,7 +186,7 @@
   }; });
   document.addEventListener("click", (e) => { if (!$("parts-pick").contains(e.target)) partsMenuShow(false); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") partsMenuShow(false); });
-  $("parts-pick").hidden = false;
+  $("parts-pick").hidden = !!PARTS_ONLY;
   renderPartsMenu();
 
   // ---------------------------------------------------------------- 모아보기

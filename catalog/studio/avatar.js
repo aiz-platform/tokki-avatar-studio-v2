@@ -7,8 +7,11 @@
   // The parts system the studio makes and keeps motions with, picked in the header (main.js setParts) and kept in this
   // browser. With v2 picked the 리깅 and 모션 tabs show the v2 outfits' 리깅 테스트 and its motions, kept apart from v1's;
   // an item's own moves (헤어 · 악세사리 · 바디템) are one setting both draw with; 연기 plays v1 alone.
+  // A studio started for one of them (window.AVATAR_PARTS, app-mode.js: ./studio.sh --parts=, the app built with it) shows that
+  // one alone, with no pick: v1 without what is v2's (포즈 보기, 메모, SVG 올리기), v2 without 연기 and 출시 (main.js)
+  const PARTS_ONLY = ["v1", "v2"].includes(window.AVATAR_PARTS) ? window.AVATAR_PARTS : null;
   const PARTS_KEY = "avatar-studio.parts";
-  let partsSystem = (() => { try { return localStorage.getItem(PARTS_KEY) === "v2" ? "v2" : "v1"; } catch { return "v1"; } })();
+  let partsSystem = PARTS_ONLY || (() => { try { return localStorage.getItem(PARTS_KEY) === "v2" ? "v2" : "v1"; } catch { return "v1"; } })();
 
   const $ = (id) => document.getElementById(id);
   if (!RAW) {  // (not met through boot.js: with no catalog it loads catalogs.js alone, whose 「카탈로그 없음」 says what to do)
@@ -369,7 +372,7 @@
   }
 
   // the outfits converted to parts v2 (tools/pose_rig_lab/build.py writes rig_test/v2_items.json): 상의 · 하의 say v1 / v2
-  const V2_SLOTS = ["top", "bottom"];
+  const V2_SLOTS = PARTS_ONLY === "v1" ? [] : ["top", "bottom"];
   let v2Items = new Set();
   fetch("rig_test/v2_items.json").then((r) => (r.ok ? r.json() : [])).then((ids) => {
     v2Items = new Set(Array.isArray(ids) ? ids.filter((x) => typeof x === "string") : []);
@@ -434,7 +437,7 @@
       const own = V2_SLOTS.includes(slot.key) ? adjusted[key] : null;
       if (own?.fit.length) facts.push(["조정", "의상 조정 · " + own.fit.join(" · ")]);
       if (own?.pieces) facts.push(["조각 수정", `조각 ${own.pieces}개를 고친 옷 (포즈 보기 → 움직여 보기 · 고치기)`]);
-      const opens = SERVER && POSE_SLOTS[slot.key] && v2Items.has(key), memos = opens && itemMemos[key];
+      const opens = SERVER && PARTS_ONLY !== "v1" && POSE_SLOTS[slot.key] && v2Items.has(key), memos = opens && itemMemos[key];
       if (memos) facts.push([`메모 ${+memos}`, "개발자에게 남긴 메모", "memo"]);
       const todo = moves ? itemsTodo(slot.key, item.id) : "";
       const todoDot = todo ? `<span class="cell-todo" role="img" aria-label="할 일" title="${esc(todo)}"></span>` : "";
