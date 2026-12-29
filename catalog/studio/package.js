@@ -175,11 +175,72 @@
       : "기준 파일(<code>engine/fixtures/out/sources.json</code>)이 이 맥에 없습니다."}
       개발자가 터미널에서 <code>engine/scripts/fixtures.sh</code> → <code>cd engine &amp;&amp; cargo test</code>로 다시 만들어 엔진과 어긋나지 않았는지 봅니다(기준 파일은 git에서 빠져 있어 맥마다 만듭니다).`;
   }
+  // 아이템별 Lottie of parts v2: the motions picked, of every top, bottom and pair of shoes (a job: POST api/item-lottie)
+  const itemLottiePicked = new Set();
+  let itemLottieGoing = false;
+  function updateItemLottie() {
+    const n = itemLottiePicked.size;
+    $("item-lottie-count").textContent = n ? `모션 ${n}개 선택` : "내보낼 모션을 고르세요";
+    $("btn-item-lottie").disabled = !n || itemLottieGoing;
+    if (!itemLottieGoing) $("btn-item-lottie").textContent = "내보내기";
+  }
+  async function renderItemLottie() {
+    const box = $("item-lottie-motions");
+    if (!box.firstChild) box.textContent = "모션 목록을 읽는 중…";
+    let motions;
+    try { motions = (await fetchJson("api/item-lottie")).filter((m) => m.group !== "시험 샘플"); } catch (e) { box.textContent = e.message; return; }
+    for (const name of itemLottiePicked) if (!motions.some((m) => m.name === name)) itemLottiePicked.delete(name);
+    box.innerHTML = ["내가 만든 모션", "동작", "감정", "운동 · 춤"].map((group) => {
+      const list = motions.filter((m) => m.group === group);
+      return list.length ? `<div class="check-line"><span class="check-label">${group}</span><div class="chips">${list.map((m) =>
+        `<button type="button" data-motion="${esc(m.name)}" aria-pressed="${itemLottiePicked.has(m.name)}">${esc(m.label)}</button>`).join("")}</div></div>` : "";
+    }).join("");
+    box.querySelectorAll("button").forEach((b) => b.onclick = () => {
+      const name = b.dataset.motion, on = !itemLottiePicked.has(name);
+      on ? itemLottiePicked.add(name) : itemLottiePicked.delete(name);
+      b.setAttribute("aria-pressed", String(on));
+      updateItemLottie();
+    });
+    updateItemLottie();
+  }
+  async function followItemLottie(job) {
+    itemLottieGoing = true;
+    updateItemLottie();
+    try {
+      while (job.state !== "done") {
+        if (job.state === "failed") throw new Error((job.message || "").replace(/^실패: /, ""));
+        $("btn-item-lottie").textContent = `내보내는 중 · ${job.message || "대기 중"}`;
+        await new Promise((r) => setTimeout(r, 1000));
+        job = await fetchJson(`api/jobs/${job.id}`);
+      }
+      noteSaved(`아이템 ${job.result.items}개의 Lottie를 모션 ${job.result.motions}개로 내보냈습니다`, job.result.folder);
+    } catch (e) {
+      noteBox("item-lottie-note", `아이템별 Lottie를 내보내지 못했습니다: ${e.message}`);
+    } finally {
+      itemLottieGoing = false;
+      updateItemLottie();
+    }
+  }
+  $("btn-item-lottie").onclick = async () => {
+    const names = [...itemLottiePicked];
+    if (!confirm(`모션 ${names.length}개를 아이템별 Lottie로 내보낼까요?\n모션 하나에 몇 분 걸립니다. 그동안 다른 생성과 점검은 기다립니다.`)) return;
+    noteBox("item-lottie-note", "");
+    try {
+      followItemLottie(await fetchJson("api/item-lottie", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ motions: names }) }));
+    } catch (e) { noteBox("item-lottie-note", `아이템별 Lottie를 내보내지 못했습니다: ${e.message}`); }
+  };
+  async function followGoingItemLottie() {  // (one going when the page is opened again)
+    if (itemLottieGoing) return;
+    const going = (await fetchJson("api/jobs").catch(() => [])).find((j) => j.action === "itemlottie" && (j.state === "queued" || j.state === "running"));
+    if (going && !itemLottieGoing) followItemLottie(going);
+  }
   async function renderPackageTab() {
     $("package-offline").hidden = SERVER;
     $("release-engine").hidden = !ENGINE_BUILD;
     if (!SERVER) return;
-    $("release-motions").hidden = PARTS_ONLY === "v2";  // (v1's motions: a studio of v2 alone has the 엔진 빌드 only)
+    $("release-items").hidden = PARTS_ONLY === "v1";
+    if (PARTS_ONLY !== "v1") { renderItemLottie(); followGoingItemLottie(); }
+    $("release-motions").hidden = PARTS_ONLY === "v2";  // (v1's motions)
     if (PARTS_ONLY !== "v2") renderReleaseCards().catch((e) => console.error("release: the cards were not drawn", e));
     if (!ENGINE_BUILD) return;
     renderEngineReferences();

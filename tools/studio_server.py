@@ -322,6 +322,12 @@ API (JSON)
                               release.json is in is never written again). 400 (in Korean, a line for each motion, no job
                               made) when a motion is not "ok" in the check, 409 while a release is queued or running. The
                               environment variable AVATAR_RELEASE_ITEMS ("slot/item,slot/item", tests only) limits the items
+  GET  /api/item-lottie       the v2 motions an 아이템별 Lottie can be made of: [{"name", "label", "group", "frames"}]
+                              (the page's own, and the designer's put into the release)
+  POST /api/item-lottie       {"motions": [name, ...]} -> a job (action "itemlottie", the general queue): the motions of
+                              every v2 top, bottom and pair of shoes as Lotties of their own (tools/pose_rig_lab/
+                              item_lottie.py) in a new output/<YYYY-MM-DD_NN>/item-lottie; its "result" {"path", "folder",
+                              "items", "motions"}. 409 while one is going
   POST /api/export/data       {"items": [[slot, item], ...] | "all": true, "motions": [name, ...]} -> a job (action "data", the general
                               queue): the motions as the engine reads them, for those items alone (engine_bundle.py
                               --items, the designer motions whatever their mark), into a new output/<YYYY-MM-DD_NN>/data;
@@ -404,6 +410,7 @@ and the pages and files. Without AVATAR_APP nothing here is refused: the studio 
 import argparse
 import base64
 import binascii
+import contextlib
 import copy
 import dataclasses
 import datetime
@@ -418,6 +425,7 @@ import re
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import traceback
@@ -1897,7 +1905,7 @@ MOTION_POSTS = ("/api/motion-ai/settings", "/api/motion-create", "/api/motion-cr
                 "/api/motion-create/import", "/api/motion-create/base-marks", "/api/motion-create/export-gif",
                 "/api/item-motion/item", "/api/item-motion/preview", "/api/item-motion/save", "/api/item-motion/plan",
                 "/api/export/reveal", "/api/export/work", "/api/catalogs/load", "/api/catalogs/refetch",
-                "/api/catalogs/switch", "/api/catalogs/delete", "/api/lottie-release/check", "/api/lottie-release", "/api/export/data", "/api/import/work/check",
+                "/api/catalogs/switch", "/api/catalogs/delete", "/api/lottie-release/check", "/api/lottie-release", "/api/item-lottie", "/api/export/data", "/api/import/work/check",
                 "/api/import/work", "/api/models/acting",
                 "/api/joint-rules", "/api/rig-test/parts/check", "/api/rig-test/build", "/api/rig-test/export", "/api/rig-test/export-data", "/api/rig-test/avatar",
                 "/api/motion-v2/create", "/api/motion-v2/plan", "/api/motion-v2/save", "/api/motion-v2/trash", "/api/motion-v2/link",
@@ -5229,7 +5237,7 @@ def worker(source=None):
             continue
         action = {"delete": "삭제", "create": "모션 만들기", "plan": "모션 연출안",
                   "itemplan": "아이템 연출안", "partcheck": "조각 검사", "motionv2": "v2 모션 만들기", "motionv2plan": "v2 모션 연출안", "catalog": "카탈로그 불러오기",
-                  "release": "Lottie 내보내기", "outfitdraft": "시안 점검"}.get(job["action"], "생성")
+                  "release": "Lottie 내보내기", "itemlottie": "아이템별 Lottie 내보내기", "outfitdraft": "시안 점검"}.get(job["action"], "생성")
         print(f"[job {job_id}] {action} 시작: {job['label']} ({len(job['items'])}개 아이템)", flush=True)
 
         def progress(done, total, message):
@@ -5296,6 +5304,11 @@ def worker(source=None):
                 left = len(job["result"]["leftOut"]) + len(job["result"]["notRigged"])
                 job.update(state="done", finished=time.time(), message="완료" if not left else f"완료 (빠진 것 {left}개)")
                 print(f"[job {job_id}] 데이터 내보내기 완료: 빠진 것 {left}개 ({time.time() - job['started']:.1f}s)", flush=True)
+                continue
+            if job["action"] == "itemlottie":
+                job["result"] = run_item_lottie(job, progress)
+                job.update(state="done", finished=time.time(), message="완료")
+                print(f"[job {job_id}] 아이템별 Lottie 내보내기 완료 ({time.time() - job['started']:.1f}s)", flush=True)
                 continue
             if job["action"] == "release":
                 job["result"] = run_release(job, progress)
@@ -5814,6 +5827,58 @@ def run_data_export(job, progress, popen=subprocess.Popen):
             "folderName": folder, "leftOut": left, "notRigged": not_rigged}
 
 
+# ---------------------------------------------------------------- 아이템별 Lottie of parts v2 (the 출시 tab)
+ITEM_LOTTIE_DIR = "item-lottie"
+
+
+@contextlib.contextmanager
+def item_lottie_process(*args):
+    """tools/pose_rig_lab/item_lottie.py going, with the designer's motions put into the release. RuntimeError with its last line when it fails."""
+    env = {**os.environ, "AVATAR_RIG_PAGE": str(own_rig_page())} if app_paths.in_app_data() else None
+    with tempfile.TemporaryDirectory() as folder, open(Path(folder) / "errors", "w+") as errors:
+        made = Path(folder) / "made.json"
+        made.write_text(json.dumps(motion_v2.released(), ensure_ascii=False))
+        proc = subprocess.Popen([sys.executable, str(ROOT / "tools" / "pose_rig_lab" / "item_lottie.py"), "--made", str(made), *args],
+                                cwd=str(ROOT), env=env, stdout=subprocess.PIPE, stderr=errors, text=True)
+        yield proc
+        if proc.wait():
+            errors.seek(0)
+            said = errors.read().strip().splitlines()
+            raise RuntimeError(said[-1] if said else f"exit {proc.returncode}")
+
+
+def item_lottie_motions():
+    with item_lottie_process("--list") as proc:
+        said = proc.stdout.read()
+    return json.loads(said)
+
+
+def start_item_lottie(body):
+    """POST /api/item-lottie -> (the job's summary, 202). 409 while one is queued or running."""
+    names = clean_release(body)
+    with release_lock:
+        with lock:
+            going = any(j["action"] == "itemlottie" and j["state"] in ("queued", "running") for j in jobs.values())
+        if going:
+            return {"error": "이미 아이템별 Lottie를 내보내고 있습니다. 끝난 뒤에 다시 해 주세요."}, HTTPStatus.CONFLICT
+        job = new_job([], names, False, f"아이템별 Lottie 내보내기: {len(names)}개 모션", "itemlottie")
+    return summary(job), HTTPStatus.ACCEPTED
+
+
+def run_item_lottie(job, progress):
+    """-> {"path", "folder", "items", "motions"}. One that stops leaves its folder without a release.json: not a whole one."""
+    folder, made = export_folder(), {}
+    out = OUTPUT_DIR / folder / ITEM_LOTTIE_DIR
+    only = os.environ.get("AVATAR_RELEASE_ITEMS")  # (the tests' only, as release_scope's)
+    with item_lottie_process("--motions", *job["motions"], "--out", str(out), *(["--items", *only.split(",")] if only else [])) as proc:
+        for line in proc.stdout:
+            if found := DATA_PROGRESS.match(line):
+                progress(int(found[1]), int(found[2]), line.strip().partition(" ")[2] + f" {found[1]}/{found[2]}")
+            elif line.startswith("{"):
+                made = json.loads(line)
+    return {"path": f"{OUTPUT_DIR.name}/{folder}/{ITEM_LOTTIE_DIR}", "folder": f"{OUTPUT_DIR.name}/{folder}", **made}
+
+
 def served_inside(base, rel):
     """The file a request's path (rel, still %-quoted) names under base, when it stays there: a .., an absolute path
     (%2F..., a leading //) or a link out of base names base/__invalid__ instead (not found)."""
@@ -6070,6 +6135,11 @@ class Handler(SimpleHTTPRequestHandler):
             except ValueError as e:
                 return self.send_json({"error": str(e)}, HTTPStatus.NOT_FOUND)
             return self.send_json({k: v for k, v in got.items() if k not in ("items", "parts")} | {"converted": bool(got["items"] or got.get("catalog")), "fixed": sum(map(len, got["parts"].values()))})
+        if path == "/api/item-lottie":
+            try:
+                return self.send_json(item_lottie_motions())
+            except RuntimeError as e:
+                return self.send_json({"error": f"v2 모션 목록을 읽지 못했습니다: {e}"}, HTTPStatus.INTERNAL_SERVER_ERROR)
         if path == "/api/motion-v2":
             return self.send_json(motion_v2.saved())
         if path == "/api/motion-v2/trash":
@@ -6168,6 +6238,9 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json(release_check(body))
             if self.path == "/api/lottie-release":
                 answer, status = start_release(body)
+                return self.send_json(answer, status)
+            if self.path == "/api/item-lottie":
+                answer, status = start_item_lottie(body)
                 return self.send_json(answer, status)
             if self.path == "/api/export/data":
                 answer, status = start_data_export(body)

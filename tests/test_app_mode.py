@@ -34,7 +34,7 @@ ALSO_BLOCKED = [("GET", "/api/models"), ("GET", "/api/acting/write"),
 # (a refusal of 400 is an answer of the studio, 404 is the app's)
 KEPT_GETS = ["/app-mode.js", "/viewer.html", "/api/catalogs", "/api/manifest", "/api/sets", "/api/motion-types",
              "/api/rig/options", "/api/jobs", "/api/motion-ai/settings", "/api/motion-drafts", "/api/item-drafts",
-             "/api/rig-test/hips", "/api/check-runs", "/lab/joints/?embed", "/api/outfit-drafts", "/api/outfit-drafts/items", "/api/outfit-drafts/top001", "/rig_test/index.html?draft=top001"]
+             "/api/rig-test/hips", "/api/check-runs", "/lab/joints/?embed", "/api/item-lottie", "/api/outfit-drafts", "/api/outfit-drafts/items", "/api/outfit-drafts/top001", "/rig_test/index.html?draft=top001"]
 KEPT_POSTS = ["/api/rig", "/api/lab/joints/package", "/api/outfit-drafts", "/api/outfit-drafts/again", "/api/outfit-drafts/parts", "/api/outfit-drafts/confirm",
               "/api/outfit-drafts/trash", "/api/rig-test/parts/check", "/api/outfit-drafts/note", "/api/rig/package", "/api/timing", "/api/export/lottie", "/api/motion-create/preview",
               "/api/motion-create/face", "/api/motion-create/base-marks", "/api/motion-create/import",
@@ -235,11 +235,11 @@ def test_the_checks_read_a_page_with_the_apps_own_outfit_values(tmp_path, monkey
 
 @pytest.mark.parametrize("parts, app, menus, top, memos", [
     ("v1", "", ["아이템", "모션", "리깅", "연기", "검수", "출시"], [None, False], False),
-    ("v2", "", ["아이템", "모션", "리깅", "검수"], ["포즈 보기", True], True),
-    ("v2", "1", ["아이템", "모션", "리깅", "검수"], ["포즈 보기", True], True)])
+    ("v2", "", ["아이템", "모션", "리깅", "검수", "출시"], ["포즈 보기", True], True),
+    ("v2", "1", ["아이템", "모션", "리깅", "검수", "출시"], ["포즈 보기", True], True)])
 def test_a_studio_of_one_parts_system_shows_that_one_alone(tmp_path, parts, app, menus, top, memos):
     """AVATAR_PARTS (./studio.sh --parts=, the app built with it): its name in the title, no pick, none of the other's
-    screens (v1: no 포즈 보기, SVG 올리기, 메모; v2: no 연기, no 출시), whatever this browser had picked before."""
+    screens (v1: no 포즈 보기, SVG 올리기, 메모; v2: no 연기), whatever this browser had picked before."""
     env = {"AVATAR_PARTS": parts, "AVATAR_APP": app, "AVATAR_DATA_DIR": str(tmp_path / "data"), "AVATAR_ENGINE_BUILD": ""}
     for url in run_server(tmp_path / "rigged", env):
         done = subprocess.run(["node", str(ROOT / "tests" / "viewer_parts.js"), url, "v1" if parts == "v2" else "v2"], capture_output=True, text=True, cwd=ROOT)

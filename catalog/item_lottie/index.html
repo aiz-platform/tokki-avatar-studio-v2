@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ko">
+<meta charset="utf-8">
+<title>아이템별 Lottie 보기</title>
+<style>
+  body { font: 14px system-ui, sans-serif; margin: 24px; color: #111; background: #fff; }
+  h1 { font-size: 20px; margin: 0 0 6px; }
+  p { color: #555; margin: 0 0 14px; }
+  label { margin-right: 14px; }
+  #stage { position: relative; width: 436px; height: 610px; border: 1px solid #ddd; margin: 14px 0; }
+  #stage > div { position: absolute; inset: 0; }
+  main { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; }
+  table { border-collapse: collapse; margin-top: 14px; }
+  td, th { text-align: left; padding: 4px 12px 4px 0; border-bottom: 1px solid #eee; font-weight: 400; }
+  th { color: #555; }
+  #at { width: 300px; vertical-align: middle; }
+</style>
+<h1>아이템별 Lottie 보기</h1>
+<p>아이템마다 따로 만든 파일을 겹쳐서 재생합니다. 머리는 보기용 샘플입니다.</p>
+<div id="pick"></div>
+<main>
+  <div>
+    <div id="stage"></div>
+    <button type="button" id="play">멈춤</button> <input type="range" id="at" min="0" value="0" aria-label="프레임"> <span id="frame"></span>
+  </div>
+  <table><thead><tr><th>겹치는 순서(위에서부터 앞)</th><th>크기</th></tr></thead><tbody id="files"></tbody></table>
+</main>
+<script>const PARTS = {};</script>
+<script src="lottie.min.js"></script>
+<script src="release.js"></script>
+<script>
+// The page of an item Lottie folder (tools/pose_rig_lab/item_lottie.py): an outfit picked, put together as an app does it.
+// Opened as a file it cannot fetch, so each part is a script too: data/<motion>/<item>.<n>.js.
+const $ = (id) => document.getElementById(id), picks = {};
+const LABELS = { motion: "모션", top: "상의", bottom: "하의", shoes: "신발" };
+const of = (slot, item) => RELEASE.items.find((i) => i.slot === slot && i.item === item);
+for (const [slot, label] of Object.entries(LABELS)) {
+  const line = document.createElement("label"), select = picks[slot] = document.createElement("select");
+  const list = slot === "motion" ? RELEASE.motions.map((m) => [m.name, m.label]) : RELEASE.items.filter((i) => i.slot === slot).map((i) => [i.item, i.item]);
+  for (const [value, text] of list) select.add(new Option(text, value));
+  select.onchange = show;
+  line.append(label + " ", select);
+  $("pick").append(line);
+}
+// the kind of an item's drawing that goes with what else is worn: "with" lists the partners (null: any), "shoes" the shoes too, where a hem lies otherwise on some
+function partsOf(slot, item, partner) {
+  const kinds = of(slot, item).motions[picks.motion.value];
+  return kinds.find((k) => (!k.with || k.with.includes(partner)) && (!k.shoes || k.shoes.includes(`shoes/${picks.shoes.value}`))).parts.map((p) => ({ ...p, slot }));
+}
+const load = (key) => PARTS[key] ? Promise.resolve() : new Promise((ok, no) => {
+  const s = document.createElement("script");
+  s.src = `data/${key}.js`; s.onload = ok; s.onerror = () => no(new Error(`${s.src}를 읽지 못했습니다`));
+  document.head.append(s);
+});
+let players = [], playing = true, at = 0, began = performance.now(), asked = 0;
+async function show() {
+  const mine = ++asked, top = picks.top.value, bottom = picks.bottom.value;
+  const parts = [...partsOf("head", "sample"), ...partsOf("top", top, `bottom/${bottom}`), ...partsOf("bottom", bottom, `top/${top}`), ...partsOf("shoes", picks.shoes.value, `bottom/${bottom}`)]
+    .sort((a, b) => a.band - b.band);
+  const keyOf = (p) => p.file.replace(/^lottie\//, "").replace(/\.-?\d+\.lottie$/, "");
+  try { await Promise.all([...new Set(parts.map(keyOf))].map(load)); } catch (e) { $("frame").textContent = e.message; return; }
+  if (mine !== asked) return;
+  players.forEach((p) => p.destroy());
+  $("stage").replaceChildren();
+  players = parts.map((p) => {
+    const div = $("stage").appendChild(document.createElement("div"));
+    return lottie.loadAnimation({ container: div, renderer: "svg", loop: false, autoplay: false, animationData: structuredClone(PARTS[keyOf(p)].find(([band]) => band === p.band)[1]) });
+  });
+  $("files").replaceChildren(...[...parts].reverse().map((p) => {
+    const row = document.createElement("tr");
+    for (const text of [p.file, `${(p.bytes / 1000).toFixed(1)} KB`]) row.appendChild(document.createElement("td")).textContent = text;
+    return row;
+  }));
+  began = performance.now(); at = 0;
+  draw(0);
+}
+const frames = () => RELEASE.motions.find((m) => m.name === picks.motion.value).frames;
+function draw(f) {
+  at = f;
+  players.forEach((p) => p.goToAndStop(f, true));
+  $("at").max = frames() - 1; $("at").value = f;
+  $("frame").textContent = `${Math.floor(f)} / ${frames()}`;
+}
+(function tick() {
+  if (playing && players.length) draw((performance.now() - began) / 1000 * RELEASE.fps % frames());
+  requestAnimationFrame(tick);
+})();
+$("play").onclick = () => { playing = !playing; $("play").textContent = playing ? "멈춤" : "재생"; began = performance.now() - at / RELEASE.fps * 1000; };
+$("at").oninput = () => { playing = false; $("play").textContent = "재생"; draw(Number($("at").value)); };
+show();
+</script>
+</html>

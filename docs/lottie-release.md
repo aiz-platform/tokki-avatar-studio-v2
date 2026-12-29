@@ -1,5 +1,7 @@
 # Lottie 릴리즈: 모션을 모든 아이템의 파츠 Lottie로 만들기
 
+파츠 v1의 것이다. 파츠 v2는 `docs/item-lottie-v2.md`.
+
 화면에서는 「출시」 메뉴의 「내보내기」다(2026-12-28에 이름을 바꿈). 이 문서와 코드는 지금 아바타만 내보내는 「Lottie 내보내기」와 구분하려고 「Lottie 릴리즈」로 적는다.
 
 작성일: 2026-12-02. 설계(이유와 정한 것): `docs/superpowers/specs/2026-12-02-lottie-release-design.md`. 계획: `docs/superpowers/plans/2026-12-02-lottie-release.md`.

@@ -1006,6 +1006,10 @@ function avatarAt(st) {
 // 데이터 내보내기 (motionData): the body alone is drawn, what goes on it too (BODY_SLOTS); the face, the hair and the hats are
 // the engine's own, drawn at the two marks: the back hair at "back", the rest at "head" (parts_v2_body.py)
 let bodyOnly = false;
+// 아이템별 Lottie (item_lottie.py): whose a drawn piece is where its own marks do not say: the skin legs go with the
+// bottom, a top's part tucked in a skirt with the skirt, the head with neither. Marked only while it reads the frames
+let ownMarks = false;
+const ownedBy = (whose, svg) => (ownMarks && svg ? `<g id="own-${whose}">${svg}</g>` : svg);
 const BODY_SLOTS = ["bditem", "bddeco"];
 const liveMark = (where) => `<path data-v2="live:${where}" d="M0 0H1V1Z"/>`;
 const BODY_BAND = 135;  // the catalog's layerBands: what is under it lies behind the body
@@ -1507,7 +1511,8 @@ function rigSvg(st) {
   // the skin leg, and a sock reaching the knee on it in its colours, each from its own height down. The leg as posed
   // drawn between its two sides moved as the skin's are (cut out of the skin's own drawing, its stripes broke in the
   // knee's fold, 004 동작04), turning to the shin's own line down to the sock's foot; a lifted one: the skin's halves again
-  const skinLeg = (b, bare) => { const sd = b[b.length - 1], skin = legs.skin, up = bare < LONG_HEM && socks && socks.up;
+  const skinLeg = (b, bare) => ownedBy("legs", bareLeg(b, bare));
+  const bareLeg = (b, bare) => { const sd = b[b.length - 1], skin = legs.skin, up = bare < LONG_HEM && socks && socks.up;
     if (!up) return legLayer(skin, b, false, bare);
     const paint = (c) => sockPaint(c, ` stroke="${c}" stroke-width="${SOCK_OVER}"`).trim();
     if (liftOf(skin, sd) > KNEE_LIFT) return legLayer(skin, b, false, bare) + up.map(([y, c]) =>
@@ -1664,7 +1669,7 @@ function rigSvg(st) {
     if (sf && STUDIO_FACE_PARTS.includes(id)) continue;
     if (bodyOnly && BONE_OF[id] === "head") { if (id === firstOf.head) s += liveMark("head") + worn("head", true); continue; }
     if (sp && BONE_OF[id] && BONE_OF[id] !== "head") { if (!sp.over && !done.has("special")) { done.add("special"); s += body; } continue; }
-    if (id === "front_hair") s += faceLayer("under");
+    if (id === "front_hair") s += ownedBy("head", faceLayer("under"));
     // a v2 top: the body's skin torso and shoulders first, under all of the body (BODY_SKIN, data-skin: not the outfit's)
     if (v2 && BODY_SKIN && !done.has("bodySkin") && BONE_OF[id] && BONE_OF[id] !== "head") {
       done.add("bodySkin");
@@ -1672,11 +1677,11 @@ function rigSvg(st) {
       s += skin;
     }
     const bodyOn = done.has("torso");
-    s += dressed(id);
-    if (id === "-") s += faceLayer("back") + worn("torso", false) + (bodyOnly ? liveMark("back") : "") + worn("head", false);  // (over the backdrop, under the body)
-    if (!bodyOn && done.has("torso") && done.has("skirt")) s += tucked();
+    s += BONE_OF[id] === "head" ? ownedBy("head", dressed(id)) : dressed(id);
+    if (id === "-") s += ownedBy("head", faceLayer("back")) + worn("torso", false) + (bodyOnly ? liveMark("back") : "") + worn("head", false);  // (over the backdrop, under the body)
+    if (!bodyOn && done.has("torso") && done.has("skirt")) s += ownedBy("tuck", tucked());
     if (v2) s += creased();  // (over the later of the body and that arm)
-    if (id === "front_hair") s += faceLayer("over");
+    if (id === "front_hair") s += ownedBy("head", faceLayer("over"));
   }
   if (sp?.over) s += body;
   // a front copy: those bones' parts again on top, faded in (a hand coming in front of the body)
@@ -1694,7 +1699,7 @@ function rigSvg(st) {
     const body = [torsoRing(v2 ? $("outfitV2").value : "base/body").map(v2 && v2Torso.move || ((q) => apply(W.torso, q)))].filter((r) => r.length);
     s += `<g opacity="${f3(Math.min(1, raised.a))}">${["upper", "fore"].flatMap((h) => st.order.filter((id) => (BONE_OF[id] || "").startsWith(h) && raised.bones.includes(BONE_OF[id])).map((id) => h === "upper" ? without(body, without(wingRing(BONE_OF[id].slice(-1)), dressed(id))) : dressed(id))).join("")}</g>`;
   }
-  if (st.face && !bodyOnly) s += `<g transform="matrix(${W.head.map(f6).join(" ")})">${faceMarks(st.face)}</g>`;
+  if (st.face && !bodyOnly) s += ownedBy("head", `<g transform="matrix(${W.head.map(f6).join(" ")})">${faceMarks(st.face)}</g>`);
   if ($("ghost").checked && shownPose && RIG.originals[shownPose]) s += `<g opacity="0.45">${inner(RIG.originals[shownPose])}</g>`;
   if ($("showBones").checked) s += bonesSvg(W);
   // (the body's own skin: no outfit is that colour. Named body, as the catalog has it: Lottie 내보내기 keeps the names)
