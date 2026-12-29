@@ -7,9 +7,6 @@ import re
 import shutil
 import sys
 import threading
-import time
-import urllib.error
-import urllib.request
 from pathlib import Path
 
 import pytest
@@ -28,78 +25,7 @@ import motion_plan  # noqa: E402
 import motions  # noqa: E402
 import studio_server  # noqa: E402
 import user_motions  # noqa: E402
-
-_worker = []
-
-
-class Client:
-    def __init__(self, port):
-        self.base = f"http://127.0.0.1:{port}"
-
-    def _call(self, method, path, body=None):
-        data = None if body is None else json.dumps(body).encode()
-        req = urllib.request.Request(self.base + path, data=data, method=method,
-                                     headers={"Content-Type": "application/json"})
-        try:
-            with urllib.request.urlopen(req, timeout=300) as r:
-                return r.status, json.loads(r.read() or b"null")
-        except urllib.error.HTTPError as e:
-            return e.code, json.loads(e.read() or b"null")
-
-    def post(self, path, body, expect=None):
-        status, out = self._call("POST", path, body)
-        if expect is None:
-            assert status in (200, 202), (status, out)
-        else:
-            assert status == expect, (status, out)
-        return out
-
-    def get(self, path, expect=200):
-        status, out = self._call("GET", path)
-        assert status == expect, (status, out)
-        return out
-
-    def wait(self, job_id, timeout=300):
-        deadline = time.time() + timeout
-        while time.time() < deadline:
-            job = self.get(f"/api/jobs/{job_id}")
-            if job["state"] not in ("queued", "running"):
-                return job
-            time.sleep(0.1)
-        raise AssertionError(f"job {job_id} still going after {timeout}s")
-
-
-@pytest.fixture
-def server(tmp_path, monkeypatch):
-    saved_env = dict(os.environ)  # (the settings write os.environ: put back whatever they changed)
-    made = tmp_path / "user_motions"
-    os.environ["AVATAR_USER_MOTIONS_DIR"] = str(made)  # (the manifest's subprocess reads it)
-    os.environ["MOTION_AI"] = "fake"
-    os.environ["AVATAR_MOTION_AI_USAGE"] = str(tmp_path / "usage.jsonl")
-    for key in ("ANTHROPIC_API_KEY", "MOTION_AI_MODEL", "MOTION_AI_EFFORT", "MOTION_AI_MAX_TOKENS"):
-        os.environ.pop(key, None)
-    monkeypatch.setattr(user_motions, "USER_MOTIONS_DIR", made)
-    monkeypatch.setattr(local_settings, "ENV_FILE", tmp_path / ".env.local")
-    monkeypatch.setattr(studio_server, "DRAFTS_DIR", tmp_path / "drafts")
-    monkeypatch.setattr(studio_server, "IMPORTS_DIR", tmp_path / "imports")
-    monkeypatch.setattr(studio_server, "TIMING_LOG", tmp_path / "timing.jsonl")
-    studio_server._store_info_cache.update(mtime=None, data=None)
-    if not _worker:  # (the module's workers, once, as main() starts them)
-        _worker.extend(threading.Thread(target=t, daemon=True) for t in (studio_server.worker,
-                                                                           studio_server.create_worker))
-        for t in _worker:
-            t.start()
-    httpd = studio_server.StudioHTTPServer(("127.0.0.1", 0), studio_server.Handler)
-    threading.Thread(target=httpd.serve_forever, daemon=True).start()
-    try:
-        yield Client(httpd.server_address[1])
-    finally:
-        httpd.shutdown()
-        httpd.server_close()
-        studio_server._store_info_cache.update(mtime=None, data=None)
-        os.environ.clear()
-        os.environ.update(saved_env)
-
+from studio_fixtures import _raw, server  # noqa: E402,F401
 
 def test_a_motion_is_made_saved_and_listed(server, tmp_path):
     job = server.post("/api/motion-create", {"request": "배고파하는 모션"}, expect=202)
@@ -476,16 +402,6 @@ def test_the_preview_of_a_base_plays_the_mark_picked_that_the_base_does_not(serv
     # the base plays it: its own, no graphic added
     server.post("/api/motion-create/preview", {"base": "angry", "mark": "anger", "selection": SELECTION}, expect=200)
     assert played[-1].graphics is None
-
-
-def _raw(server, method, path, data=None, headers=None):
-    """(status, answer) of a request with these headers only (no JSON content type unless given)."""
-    req = urllib.request.Request(server.base + path, data=data, method=method, headers=headers or {})
-    try:
-        with urllib.request.urlopen(req, timeout=60) as r:
-            return r.status, json.loads(r.read() or b"null")
-    except urllib.error.HTTPError as e:
-        return e.code, json.loads(e.read() or b"null")
 
 
 def test_another_site_cannot_spend_delete_or_set(server, tmp_path):

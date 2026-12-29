@@ -357,7 +357,7 @@ def test_a_package_build_that_fails_fails_the_job_with_its_last_words():
 def test_the_package_tab_shows_the_build_going_and_what_was_made(built, tmp_path):
     """A package made beforehand is listed when the tab is opened; a build started there is followed step by step
     (the job's answers are the test's, nothing is built) and the package shown again when it ends."""
-    from test_viewer import run_server
+    from studio_fixtures import run_server
     import motion_edit
     import user_motions
     from motion_graphics_samples import from_rest

@@ -13,8 +13,8 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "pipeline")]
 import studio_server  # noqa: E402
-from test_motion_create_server import server  # noqa: E402,F401  (the studio in this process)
-from test_motion_create_server import _raw  # noqa: E402
+from studio_fixtures import server  # noqa: E402,F401  (the studio in this process)
+from studio_fixtures import _raw  # noqa: E402
 
 GOOD = {"item": "top/top001", "index": 2, "override": {"from": "0123abcd", "paths": [
     {"d": "M10 10L20 10L20 20Z", "fill": "#3B6FD8", "data-color": "top"}]}}

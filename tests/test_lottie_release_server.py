@@ -20,8 +20,8 @@ import lottie_release as release  # noqa: E402
 import studio_server  # noqa: E402
 import user_motions  # noqa: E402
 from rig_model import Motion  # noqa: E402
-from test_equivalence import SELECTIONS, store  # noqa: E402,F401 - the generated store fixture
-from test_viewer import run_server  # noqa: E402
+from studio_fixtures import SELECTIONS, store  # noqa: E402,F401 - the generated store fixture
+from studio_fixtures import run_server  # noqa: E402
 
 CHECK, START = "/api/lottie-release/check", "/api/lottie-release"
 RELEASE_PATH = re.compile(r"output/\d{4}-\d{2}-\d{2}_\d{2}/lottie-release")

@@ -13,7 +13,7 @@ sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "pipeline")]
 import lottie_compat  # noqa: E402
 import parts_v2_lottie as v2  # noqa: E402
 import studio_server  # noqa: E402
-from test_motion_create_server import _raw, server  # noqa: E402,F401  (the studio in this process)
+from studio_fixtures import _raw, server  # noqa: E402,F401  (the studio in this process)
 
 BACK = '<path d="M0 20C0 9 9 0 20 0L180 0Z" fill="#616161"/>'
 

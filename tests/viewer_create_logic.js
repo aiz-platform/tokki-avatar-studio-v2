@@ -518,7 +518,7 @@ sandbox.fetchJson = async (url, opts) => {
 Object.assign(sandbox, { FACE, PLAN, PLAN_RESULT, OLD_BRIEF, FLAME, ITEM_AI, ITEM_SAVED });  // (the fixtures, for the scenarios' code run in it)
 vm.createContext(sandbox);
 // (the studio's own top level: what create.js reads of the other scripts)
-vm.runInContext('var mode = "motion", selection = {}, SERVER = true, manifest = {motions: {}}, rigPaused = false, aiSettings = null, rigJob = null, tabKey = null, leafKey = null;', sandbox);
+vm.runInContext('var mode = "motion", selection = {}, SERVER = true, PARTS_ONLY = null, manifest = {motions: {}}, rigPaused = false, aiSettings = null, rigJob = null, tabKey = null, leafKey = null;', sandbox);
 for (const name of ["ask.js", "create.js", "plan.js", "brief.js", "history.js", "items.js", "itemedit.js"]) {  // (in the page's order: each uses what those before declare)
   vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "catalog", "studio", name), "utf8"), sandbox, { filename: name });
 }
@@ -2231,6 +2231,10 @@ const idle = async () => { while (vm.runInContext("createJob", sandbox)) await n
     out.failed = element("motion-works-list").innerHTML;
     out.opened = seen.opened || [];
     const lists = seen.lists;
+    // 파츠 v2 alone: v1's motion works not asked, no failure said
+    vm.runInContext('PARTS_ONLY = "v2"', sandbox);
+    await vm.runInContext("loadWorks()", sandbox);
+    out.v2 = [seen.lists - lists, vm.runInContext("worksFailed.motion", sandbox)];
     vm.runInContext("SERVER = false", sandbox);
     await vm.runInContext("loadWorks()", sandbox);
     out.offline = seen.lists - lists;

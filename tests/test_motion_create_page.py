@@ -108,7 +108,7 @@ def test_the_motion_works_list_the_works_whose_newest_draft_is_not_saved():
     assert out["old"] == ('<p class="works-empty">작업 내역을 불러오지 못했습니다. 스튜디오 서버가 이 기능보다 먼저 켜졌습니다. '
                           "스튜디오를 다시 켜 주세요(./studio.sh --open)</p>"), out["old"]
     assert out["failed"] == '<p class="works-empty">작업 내역을 불러오지 못했습니다: &lt;b&gt;디스크&lt;/b&gt; 오류</p>', out["failed"]
-    assert out["offline"] == 0, out
+    assert out["offline"] == 0 and out["v2"] == [0, ""], out
 
 
 def test_opening_a_motion_work_puts_its_drafts_in_the_history_and_plays_the_newest():

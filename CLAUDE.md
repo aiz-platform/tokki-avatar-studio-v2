@@ -47,7 +47,7 @@
   - **메모**(`pipeline/memos.py`): 디자이너가 옷의 포즈와 v2 모션의 프레임에 남긴 말. 상단 「메모 ▾ → 메모 보기」에 모이고(하나씩 · 전체 복사), 「메모 내보내기 · 불러오기」의 메모만 담은 파일(`memo-….zip`)로 오간다. 메모대로 고쳤으면 「처리함」을 누른다.
   - 걸린 시간: 스튜디오 서버가 요청·작업·화면 단계마다 걸린 시간을 `build/studio_timing.jsonl`에 남긴다.
     `.venv/bin/python tools/timing_report.py`로 어디서 시간이 드는지 본다(`--since HH:MM`, `--last N`).
-  - 테스트: `.venv/bin/python -m pytest tests/`
+  - 테스트: `.venv/bin/python -m pytest tests/`. 여러 시험이 쓰는 도우미(스튜디오 서버 · 조각 저장소)는 `tests/studio_fixtures.py`에 두고 다른 시험 파일에서 가져오지 않는다.
   - **출력 해시**(`tools/output_hashes.py`, 약 1분): v1의 모든 아이템 조각과 모션, v2의 얼굴·헤어·모자·든 것을 `tests/fixtures/output_hashes.json`과 비교해 바뀐 아이템과 모션의 이름을 보여 준다(`tests/test_output_hashes.py`).
     실패하면 나온 이름을 스튜디오에서 보고 사용자에게 알린다. 의도한 변경이고 사용자가 괜찮다고 할 때만 `--accept`로 다시 쓴다. 통과시키려고 다시 쓰지 않는다.
   - 맥 앱(`app/`): 빌드 `./app/build.sh`(커밋하지 않은 변경이 있으면 멈춤, `--dirty`로 허용), 확인 `./app/verify.sh`, 셸 시험 `cd app && npm test`. 앱의 Python 패키지 버전은 `app/python-constraints.txt`로 고정한다(`requirements.txt`를 바꾸면 함께 고친다, `app/README.md`). 설치·사용·빌드 설명은 `docs/studio-app.md`.
@@ -219,7 +219,7 @@ M/L/C/Z 경로)로만 받고 `part_check.clean_report`를 거친다. 화면은 A
 - 기호의 모양·색·자리나 리깅의 기준점(`geometry["marks"]`)을 바꾸면 `.venv/bin/python tools/motion_graphics_reference.py`로
   `catalog/motion_graphics_reference.json`을 다시 쓴다(안 하면 `tests/test_motion_graphics.py`가 실패). AI의 팔레트는 `generated.py`의 색 상수에서 읽으므로 색을 바꾸면 팔레트도 바뀐다.
 - 코드 모션을 고치거나 더하거나 감정 모션 가이드의 모션 표를 고치면 `.venv/bin/python tools/motion_layers.py`로 `catalog/motion_layers.json`(연출안이 빌려 올
-  코드 모션마다의 이름표·길이·설명·움직이는 부위)을 다시 쓴다(안 하면 `tests/test_motion_layers.py`가 실패). 빌려 올 수 있는 것은 코드 모션(`motions.ALL`)뿐이다.
+  코드 모션마다의 이름표·길이·설명, v2 만들기도 읽는다)을 다시 쓴다(안 하면 `tests/test_motion_layers.py`가 실패). 빌려 올 수 있는 것은 코드 모션(`motions.ALL`)뿐이다.
 - 「기호」 칸에서 가져온 기존 기호(`mark`, `motion_brief.IMPORTABLE`)는 `imported_graphic`으로 새 그림이 되고, 베이스의 같은 기호는 `drop`에 들어가 빠져 두 번 보이지 않는다
   (`studio_server.drop_base_mark` · `without_played_mark`). 화면이 보낸 `mark`가 목록에 없으면 400이다. 만든 모션에는 기호 칸에서 고른 기호만 나온다:
   목록의 다른 기호는 베이스 것도 AI가 재생한 것도 뺀다(`unpicked_marks` · `drop_unpicked_marks` · `without_unpicked_clips`, 베이스 프리뷰도). 목록에 없는 기호(관자놀이 땀 등)는 둔다.

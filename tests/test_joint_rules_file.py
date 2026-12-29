@@ -66,7 +66,7 @@ def _get(base, path):
 def test_the_endpoint_checks_saves_and_the_server_reads_them_again(tmp_path):
     import time
     import studio_server
-    from test_viewer import run_server
+    from studio_fixtures import run_server
     assert "/api/joint-rules" in studio_server.MOTION_POSTS and "/api/joint-rules" in studio_server.APP_LEFT_OUT
     path = tmp_path / "joint_rules.json"
     shutil.copy(joint_rules.RULES_FILE, path)

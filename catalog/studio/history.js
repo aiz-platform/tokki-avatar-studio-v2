@@ -93,7 +93,7 @@
   async function loadWorks() {
     if (!SERVER) return;
     const token = ++worksToken;
-    const [motions, items] = await Promise.allSettled([fetchJson("api/motion-drafts"), fetchJson("api/item-drafts")]);
+    const [motions, items] = await Promise.allSettled([PARTS_ONLY === "v2" ? null : fetchJson("api/motion-drafts"), fetchJson("api/item-drafts")]);
     if (token !== worksToken) return;
     const was = itemWorksKey();
     motionWorks = motions.status === "fulfilled" ? motionWorksOf(motions.value) : [];

@@ -120,6 +120,11 @@ v1만 보는 시험(함께 삭제) [확인: import 기준]
 
 ## 2. 삭제를 막는 것: v2가 아직 v1에서 가져다 쓰는 것
 
+2026-12-29에 B-1 · B-2 · B-6 · B-7을 풀었다. 남은 B-3 · B-4 · B-5와 표식은 v1 화면이 도는 동안 v1도 쓰는 것이라(v1 모션 목록, v1 모션의 엔진 묶음, 리깅 탭의 그리기, v1 Lottie 가져오기)
+먼저 떼면 v1이 깨진다. 4절의 6단계에서 v1과 함께 푼다(B-5는 3단계, 표식은 4단계).
+- B-2는 표와 조금 다르게 풀었다: v1 만들기가 `parts`를 아직 쓰므로 `motion_ai._layers`가 읽을 때 잰다. AI에 보내는 글은 전과 같다.
+- B-6: `test_chat_interrupt.apart_by`는 그대로 둔다(연기 기능과 그 시험은 남는다). `conftest.py`의 `motion_types`는 7단계에서 뺀다.
+
 | | 어디 [모두 확인] | 가장 작은 해결 |
 |---|---|---|
 | B-1 | `pipeline/motion_v2.py:24,30,500`이 `user_motions.LABEL_MAX`와 `USER_MOTIONS_DIR / "v2"`를 쓴다 | 두 값을 `motion_v2.py`에 직접 둔다. **폴더 `user_motions/v2/`와 `AVATAR_USER_MOTIONS_DIR`은 그대로 둔다.** 바꾸면 디자이너가 저장한 v2 모션이 사라진 것처럼 보인다 |
@@ -189,10 +194,10 @@ v1만 보는 시험(함께 삭제) [확인: import 기준]
 | 단계 | 할 일 | 더 돌릴 것 |
 |---|---|---|
 | 0 | v2 아이템별 Lottie를 끝내고 커밋한다. 사용자 확인을 받고 태그를 남긴다 | `item_lottie.py --check` |
-| 1 | 막는 것을 먼저 푼다: B-6 → B-1 → B-2 → B-5 → B-7 → 표식(2절 끝). 아무것도 지우지 않는다 | `engine/scripts/fixtures.sh` → `cargo test`(B-5) |
+| 1 | (끝, 2026-12-29) 막는 것을 먼저 푼다: B-6 · B-1 · B-2 · B-7. 아무것도 지우지 않는다 | |
 | 2 | `--parts=v2`를 기본으로 한다(`studio.sh`, 서버). 앱의 이름과 id는 6절 5를 정한 뒤 | `test_app_mode.py` |
-| 3 | 화면: v1 스크립트 7개, `viewer.html`의 칸, 3절의 화면 줄, 화면 시험 | `test_app_mode.py`(없어진 이름을 쓰면 오류가 난다), 스튜디오를 열어 메뉴마다 한 번씩 |
-| 4 | 서버: 1-4의 엔드포인트, 작업 분기, zip의 v1 부분 | `test_work_import.py`, `test_item_motion_server.py`, `test_motion_v2.py` |
+| 3 | 화면: B-5(`rig_engine.js`를 `engine/fixtures/`로), v1 스크립트 7개, `viewer.html`의 칸, 3절의 화면 줄, 화면 시험 | `engine/scripts/fixtures.sh` → `cargo test`(B-5), `test_app_mode.py`(없어진 이름을 쓰면 오류가 난다), 스튜디오를 열어 메뉴마다 한 번씩 |
+| 4 | 서버: 표식(2절 끝), 1-4의 엔드포인트, 작업 분기, zip의 v1 부분 | `test_work_import.py`, `test_item_motion_server.py`, `test_motion_v2.py` |
 | 5 | 점검: `check_all`의 네 묶음, `checks.py`, 의상 점검 도구 4개, `joint_split/`, `render_server.js`, `app/build.sh` · `page_script.js`의 해당 줄 | 스튜디오 점검 탭의 빠른 점검, `app/build.sh` → `app/verify.sh` |
 | 6 | `lottie_release` · `catalog/release/`, 모션 만들기 모듈, `user_motions`, `motion_graphics`, B-3 · B-4, `tests/fixtures/user_motions/`와 만드는 도구, v1 데이터 | `fixtures.sh` → `cargo test`, 엔진 패키지 한 번 |
 | 7 | 모션 타입: `motion_types.py`, `acting` · `engine_bundle` · `rig_package` · `catalog_rig`, Rust | `fixtures.sh` → `cargo test --features gpu`, iOS · 웹 예제 |

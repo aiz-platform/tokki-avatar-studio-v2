@@ -31,6 +31,7 @@ import motion_graphics
 import motion_parts
 import motion_plan
 import motion_style
+import motions
 from motion_graphics_samples import flame, from_rest
 from rig_model import BoneMotion, Motion, Track
 from test_motion_plan import PLAN, angry
@@ -1013,7 +1014,10 @@ def _plan_example(example_id):
 def test_the_plan_question_lists_the_layers_and_asks_for_candidates():
     text = motion_ai.plan_system_text()
     assert "shy" in text and "candidates" in text and "plain Korean sentences" in text
-    layers = json.loads((ROOT / "catalog" / "motion_layers.json").read_text())["motions"]
+    layers = motion_ai._layers()
+    for make in motions.ALL:
+        m = make()
+        assert layers[m.name]["parts"] == sorted(motion_plan.base_parts(m)) != [], m.name
     listed = text.split("\n# The motions there are (", 1)[1].splitlines()[1:]
     assert len([line for line in listed if line.startswith("- ")]) == len(motion_plan.CODE_MOTIONS)
     for name in motion_plan.CODE_MOTIONS:
@@ -1443,3 +1447,29 @@ def test_claude_code_is_killed_when_stopped(monkeypatch):
     with ai_client.stopper(stop), pytest.raises(ai_client.Stopped):
         ai_client._ask_claude_code("system", [{"type": "text", "text": "hi"}], "claude-opus-5-5", "high", motion_edit.EDIT_SCHEMA)
     assert killed
+
+
+def test_a_borrowed_layer_lists_only_its_parts():
+    text = motion_ai.borrowed_summary("shy", ["eyes"])
+    assert "pupils" in text and "cheeks" not in text and len(text.encode()) < 4000
+
+
+def test_a_borrowed_layer_is_what_the_base_summary_lists_for_those_parts():
+    shy = motions.shy()
+    whole = motion_ai.base_summary(shy).splitlines()[1:]
+    eyes = motion_ai.borrowed_summary("shy", ["eyes"]).splitlines()
+    assert eyes[0].startswith("Borrowed from shy") and eyes[1:] and set(eyes[1:]) < set(whole)
+    both = motion_ai.borrowed_summary("shy", ["eyes", "cheeks"]).splitlines()[1:]
+    assert set(eyes[1:]) < set(both) and any("cheeks" in line for line in both)
+    # (every moving track goes to one of the motion's parts: the parts together list the whole)
+    parts = sorted(motion_plan.base_parts(shy))
+    assert set(motion_ai.borrowed_summary("shy", parts).splitlines()[1:]) == set(whole)
+
+
+def test_a_borrowed_layer_is_cut_past_its_limit_and_only_a_code_motion_is_borrowed():
+    text = motion_ai.borrowed_summary("celebrate", list(motion_parts.FIXED))
+    assert len(text.encode()) <= motion_ai.BORROW_LIMIT
+    assert "생략" not in motion_ai.borrowed_summary("shy", ["eyes"])
+    for name in ("not_a_motion", "import:abc", ""):
+        with pytest.raises(ValueError):
+            motion_ai.borrowed_summary(name, ["eyes"])

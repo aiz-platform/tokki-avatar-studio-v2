@@ -191,7 +191,7 @@ def test_the_full_check_never_makes_or_checks_a_motion_designers_made(tmp_path, 
 def test_the_check_tab_lists_dismisses_and_opens(runs, catalog, tmp_path):
     """A run made beforehand: its issues listed as cards, one dismissed (to the ignores) and shown again, one opened
     in the motion tab stopped at its frame."""
-    from test_viewer import run_server
+    from studio_fixtures import run_server
     old = catalog_rig.RIGGED
     catalog_rig.RIGGED = tmp_path / "rigged"
     try:
@@ -358,7 +358,7 @@ def test_the_outline_check_runs_on_the_v2_outfits(runs):
 def test_the_check_tab_shows_the_checks_of_each_parts_system_and_the_outlines_poses(runs, tmp_path):
     """The groups to check in a row for each parts system; an outline problem names its pose and the other poses
     with it, and has no 열기 (no combination to open)."""
-    from test_viewer import run_server
+    from studio_fixtures import run_server
     make_run("20260101-000000", [outline("bottom/bottom001", "베이직", [80.5, 195.9]),
                                  outline("bottom/bottom001", "팔짱", [81.2, 196.4]),
                                  kept_picture("top/top018", "대기")], groups=("outline", "same"))

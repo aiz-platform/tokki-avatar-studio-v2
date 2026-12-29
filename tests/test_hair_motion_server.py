@@ -10,7 +10,7 @@ import pytest
 import catalog_rig
 import hair_motion
 import hair_plan
-from test_motion_create_server import _raw, _worker, server  # noqa: F401 - the server fixture (and its workers)
+from studio_fixtures import _raw, _worker, server  # noqa: F401 - the server fixture (and its workers)
 
 import studio_server
 

@@ -18,16 +18,18 @@ import sys
 import tempfile
 import uuid
 from datetime import datetime, timezone
+from pathlib import Path
 
 import app_paths
 import ai_client
-import user_motions
 
 LAYERS = app_paths.ROOT / "catalog" / "motion_layers.json"
 FPS = 30
 FRAMES = (20, 240)
 KEYS_MAX = 80            # of a channel
-LABEL_MAX = user_motions.LABEL_MAX
+LABEL_MAX = 40
+# (user_motions/v2/ in the folder the v1 motions are in, whatever becomes of those: the designers' v2 motions are there)
+USER_MOTIONS_DIR = Path(os.environ.get("AVATAR_USER_MOTIONS_DIR") or app_paths.data_path("user_motions"))
 REQUEST_MAX = ai_client.REQUEST_MAX
 TEXT_MAX = 300
 REFS_MAX = 5             # what a request is given to look at: pictures, Lotties (drawn as a sheet of moments by the page), links
@@ -497,7 +499,7 @@ def ask(request, previous=None, base=None, plan=None, refs=None):
 
 # ---------------------------------------------------------------- kept
 def folder():
-    return user_motions.USER_MOTIONS_DIR / "v2"
+    return USER_MOTIONS_DIR / "v2"
 
 
 def _kept(name):

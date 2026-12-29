@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
 import catalog_rig
 import studio_server
-from test_motion_create_server import server  # noqa: E402,F401  (the studio in this process)
+from studio_fixtures import server  # noqa: E402,F401  (the studio in this process)
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -447,7 +447,7 @@ def test_the_rig_test_pages_hip_widths_are_kept_for_each_bottom(tmp_path, monkey
 
 def test_the_rig_test_page_saves_a_hip_width_over_http(server, tmp_path, monkeypatch):  # noqa: F811
     """The page's PUT and GET /api/rig-test/hips; a page of another site cannot write the file."""
-    from test_motion_create_server import _raw
+    from studio_fixtures import _raw
     monkeypatch.setattr(studio_server, "HIP_WIDTHS", tmp_path / "hip_widths.json")
     body = json.dumps({"item": "bottom/bottom024", "mode": "orig"}).encode()
     assert _raw(server, "PUT", "/api/rig-test/hips", body, {"Content-Type": "application/json",

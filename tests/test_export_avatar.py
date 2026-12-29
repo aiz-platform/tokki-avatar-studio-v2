@@ -9,8 +9,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 import accessories  # noqa: E402
 import catalog_rig  # noqa: E402
 import studio_server  # noqa: E402
-from test_equivalence import SELECTIONS  # noqa: E402
-from test_motion_create_server import server  # noqa: E402,F401
+from studio_fixtures import SELECTIONS  # noqa: E402
+from studio_fixtures import server  # noqa: E402,F401
 
 SEL = SELECTIONS["reference"]
 

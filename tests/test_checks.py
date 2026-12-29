@@ -97,7 +97,7 @@ def check_store(tmp_path_factory, catalog):
 @pytest.mark.skipif(not CHROME.exists() or not shutil.which("node"), reason="needs Chrome and node")
 def test_the_acting_tab_checks_its_script(check_store):
     """액팅 tab: 점검 acts the script and checks it (the 모션 tab has no 점검 of its own: the 점검 tab checks the motions)."""
-    from test_viewer import run_server
+    from studio_fixtures import run_server
     for url in run_server(check_store / "rigged"):
         out = subprocess.run(["node", str(ROOT / "tests" / "viewer_checks.js"), url, json.dumps(SEL), "안녕! 반가워."],
                              check=True, capture_output=True, text=True, cwd=ROOT, timeout=1200).stdout

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from test_viewer import CHROME, run_server
+from studio_fixtures import CHROME, run_server
 
 ROOT = Path(__file__).resolve().parent.parent
 pytestmark = pytest.mark.skipif(not CHROME.exists() or not shutil.which("node"), reason="needs Chrome and node")

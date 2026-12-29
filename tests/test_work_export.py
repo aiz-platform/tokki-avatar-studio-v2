@@ -19,8 +19,9 @@ import catalog_store  # noqa: E402
 import local_settings  # noqa: E402
 import motion_types  # noqa: E402
 import studio_server  # noqa: E402
+import motion_v2  # noqa: E402
 import user_motions  # noqa: E402
-from test_motion_create_server import _raw, server  # noqa: E402,F401  (the studio in this process, on a free port)
+from studio_fixtures import _raw, server  # noqa: E402,F401  (the studio in this process, on a free port)
 
 DAY = datetime.date(2026, 11, 24)
 APP = "20261124-abc1234"
@@ -59,6 +60,7 @@ def work(tmp_path, monkeypatch, work_folders):
     monkeypatch.setenv("APP_VERSION", APP)
     monkeypatch.setattr(motion_types, "MOTION_TYPES", types)
     monkeypatch.setattr(user_motions, "USER_MOTIONS_DIR", motions)
+    monkeypatch.setattr(motion_v2, "USER_MOTIONS_DIR", motions)
     monkeypatch.setattr(studio_server, "SETS_DIR", sets)
     monkeypatch.setattr(studio_server, "OUTPUT_DIR", tmp_path / "output")
     monkeypatch.setattr(local_settings, "ENV_FILE", tmp_path / ".env.local")

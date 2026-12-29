@@ -14,7 +14,7 @@ import pytest
 import catalog_art
 import catalog_store
 from test_catalog_store import fake_fetch, master_of_fixture
-from test_motion_create_server import _raw, _worker, server, studio_server  # noqa: F401  (the fixture and its workers)
+from studio_fixtures import _raw, _worker, server, studio_server  # noqa: F401  (the fixture and its workers)
 
 POSTS = ("/api/catalogs/load", "/api/catalogs/refetch", "/api/catalogs/switch", "/api/catalogs/delete")
 

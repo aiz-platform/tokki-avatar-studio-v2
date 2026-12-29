@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "pipeline")]
 import motion_v2  # noqa: E402
 import user_motions  # noqa: E402
-from test_motion_create_server import _raw, server  # noqa: E402,F401  (the studio in this process, MOTION_AI=fake)
+from studio_fixtures import _raw, server  # noqa: E402,F401  (the studio in this process, MOTION_AI=fake)
 
 
 def raw(tracks, **more):

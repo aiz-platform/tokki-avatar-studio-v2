@@ -5,45 +5,10 @@ import pytest
 from rlottie_python import LottieAnimation
 
 import catalog_rig
-from catalog_scene import REFERENCE_SELECTION
 from legacy_compose import legacy_compose
+from studio_fixtures import SELECTIONS, store  # noqa: F401
 
-SELECTIONS = {
-    # glasses (tinted), halo (own pivot bone), cap over hair, outfit set
-    "reference": REFERENCE_SELECTION,
-    # skinned top/bottom, props in both hands, eye-covering sunglasses, cheek blush item
-    "outfit": {"faceexpression": "faceexpression001-01", "hair": "hair001", "top": "top002",
-               "bottom": "bottom001", "shoes": "shoes001", "socks": "socks004", "bddeco": "item002",
-               "faceitem": "faceitem005", "facedeco": "facedeco001"},
-    # 인상 2: lids and brows drawn in the face, a curved mouth without teeth
-    "face2": {"faceexpression": "faceexpression002-01", "hair": "hair028", "setup": "setup001",
-              "facedeco": "facedeco001"},
-    # 인상 3: pupils only (no eye whites), a mouth drawn as a plain line
-    "face3": {"faceexpression": "faceexpression003-01", "hair": "hair001", "top": "top002",
-              "bottom": "bottom001", "faceitem": "faceitem002"},
-    # 인상 4: tall eyes under arched drawn lids, a bar mouth with buck teeth
-    "face4": {"faceexpression": "faceexpression004-01", "hair": "hair028", "setup": "setup001",
-              "headitem": "headitem003"},
-}
 MOTIONS = list(catalog_rig.all_motions())
-
-
-@pytest.fixture(scope="module")
-def store(tmp_path_factory, catalog):
-    import accessories
-    path = tmp_path_factory.mktemp("rigged")
-    old, old_acc, old_work = catalog_rig.RIGGED, accessories.ACCESSORY_PARTS, catalog_rig.WORK
-    catalog_rig.RIGGED = path
-    catalog_rig.WORK = tmp_path_factory.mktemp("work")  # its scenes differ from the other tests' (no accessories)
-    # the whole exports know nothing of accessory motion (the halo would spin): compare without it
-    accessories.ACCESSORY_PARTS = path / "no_accessory_parts.json"
-    items = []
-    for selection in SELECTIONS.values():
-        items += catalog.selected_items(selection)
-    _, failures = catalog_rig.generate(items, catalog=catalog)
-    assert not failures
-    yield path
-    catalog_rig.RIGGED, accessories.ACCESSORY_PARTS, catalog_rig.WORK = old, old_acc, old_work
 
 
 @pytest.fixture(scope="module")

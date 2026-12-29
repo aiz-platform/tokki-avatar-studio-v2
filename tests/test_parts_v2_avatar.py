@@ -13,7 +13,7 @@ import motions  # noqa: E402
 import parts_v2_avatar  # noqa: E402
 import studio_server  # noqa: E402
 from catalog_model import Catalog  # noqa: E402
-from test_motion_create_server import _raw, server  # noqa: E402,F401  (the studio in this process)
+from studio_fixtures import _raw, server  # noqa: E402,F401  (the studio in this process)
 
 
 @pytest.fixture(scope="module")

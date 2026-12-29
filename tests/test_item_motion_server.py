@@ -14,7 +14,7 @@ import catalog_store
 import hair_motion
 import item_brief
 import item_plan
-from test_motion_create_server import _worker, server  # noqa: F401 - the server fixture (and its workers)
+from studio_fixtures import _worker, server  # noqa: F401 - the server fixture (and its workers)
 
 import studio_server
 
@@ -373,7 +373,7 @@ def test_a_version_goes_on_only_from_the_same_items(server, parts, drafts):  # n
 
 def test_an_items_versions_are_deleted_by_their_ids(server, drafts):  # noqa: F811
     """작업 내역's red bin on an item: the versions named go, the others stay; ids that are not versions' are refused."""
-    from test_motion_create_server import _raw
+    from studio_fixtures import _raw
     drafts.mkdir(parents=True, exist_ok=True)
     plan = {"read": "", "items": [], "asks": []}
     for i, (vid, kind) in enumerate((("aaaaaaaaaaaa", "save"), ("bbbbbbbbbbbb", "plan"), ("cccccccccccc", "plan"))):
@@ -388,7 +388,7 @@ def test_an_items_versions_are_deleted_by_their_ids(server, drafts):  # noqa: F8
 
 
 def test_the_versions_are_read_from_this_server_only(server, drafts):  # noqa: F811
-    from test_motion_create_server import _raw
+    from studio_fixtures import _raw
     for path in ("/api/item-drafts", "/api/item-drafts/0123456789ab"):
         status, out = _raw(server, "GET", path, headers={"Origin": "http://evil.example"})
         assert status == 403, (path, status, out)

@@ -17,8 +17,8 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import studio_server  # noqa: E402
-from test_motion_create_server import server  # noqa: E402,F401  (the studio without the app mode, in this process)
-from test_viewer import run_server  # noqa: E402
+from studio_fixtures import server  # noqa: E402,F401  (the studio without the app mode, in this process)
+from studio_fixtures import run_server  # noqa: E402
 
 VERSION = "20261124-abc1234"
 REFUSAL = {"error": "앱에 없는 기능입니다"}

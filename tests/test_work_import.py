@@ -20,8 +20,9 @@ import check_all  # noqa: E402
 import motion_types  # noqa: E402
 import outfit_drafts  # noqa: E402
 import studio_server  # noqa: E402
+import motion_v2  # noqa: E402
 import user_motions  # noqa: E402
-from test_motion_create_server import _raw, server  # noqa: E402,F401  (the studio in this process, on a free port)
+from studio_fixtures import _raw, server  # noqa: E402,F401  (the studio in this process, on a free port)
 from test_user_motions import hungry  # noqa: E402
 
 FIXTURE = ROOT / "tests" / "fixtures" / "catalog"
@@ -45,6 +46,7 @@ def here(tmp_path, monkeypatch, work_folders):
     monkeypatch.setattr(hair_motion, "HAIR_MOTION", version / "hair_motion.json")
     monkeypatch.setattr(motion_types, "MOTION_TYPES", tmp_path / "motion_types.json")
     monkeypatch.setattr(user_motions, "USER_MOTIONS_DIR", tmp_path / "user_motions")
+    monkeypatch.setattr(motion_v2, "USER_MOTIONS_DIR", tmp_path / "user_motions")
     monkeypatch.setattr(studio_server, "SETS_DIR", tmp_path / "sets")
     monkeypatch.setattr(studio_server, "OUTPUT_DIR", tmp_path / "output")
     jobs = []
@@ -178,6 +180,7 @@ def test_a_studios_whole_work_goes_to_another(here, monkeypatch):
     monkeypatch.setenv("AVATAR_OUTFIT_DRAFTS_DIR", str(other / "outfit_drafts"))
     monkeypatch.setattr(check_all, "IGNORES", other / "ignores.json")
     monkeypatch.setattr(user_motions, "USER_MOTIONS_DIR", other / "user_motions")
+    monkeypatch.setattr(motion_v2, "USER_MOTIONS_DIR", other / "user_motions")
     for name in ("DRAFTS_DIR", "ITEM_DRAFTS_DIR", "TOP_FITS"):
         monkeypatch.setattr(studio_server, name, other / name)
     other.mkdir()
@@ -323,7 +326,6 @@ def test_a_file_of_mine_that_is_no_motion_stays_and_the_zips_comes_in_beside_it(
 
 
 def test_a_v2_motion_comes_in_new_in_place_of_mine_or_as_a_copy(here):
-    import motion_v2
     mine = motion_v2.save({"motion": motion_v2.fake_motion("", None), "label": "인사", "request": "손 흔들어 줘"})
     name, key = mine["name"], f"motion/{mine['name']}"
     theirs = {**mine, "label": "큰 인사"}
@@ -395,13 +397,13 @@ def test_the_work_menu_exports_lists_and_imports_in_the_page(tmp_path, monkeypat
     """The page (tests/viewer_work.js): 작업 ▾ with 작업 내보내기 · 작업 불러오기 · the newest exports; the export writes all of
     it, listed after; a zip picked opens what it brings in, and all of it comes in, mine saved to a zip first. The tests'
     catalog is no loaded version: the item settings are left out, with the warning."""
-    from test_viewer import run_server
+    from studio_fixtures import run_server
     sets, out, motions = tmp_path / "sets", tmp_path / "output", tmp_path / "user_motions"
     monkeypatch.setattr(user_motions, "USER_MOTIONS_DIR", motions)
+    monkeypatch.setattr(motion_v2, "USER_MOTIONS_DIR", motions)
     theirs, nod = motion_record(), motion_record("u_nod", "끄덕")
     (motions / "u_hungry.json").write_text(json.dumps({**theirs, "label": "내 배고픔"}, ensure_ascii=False))
     (motions / "u_nod.json").unlink()  # (new to this studio)
-    import motion_v2
     hello = {**motion_v2.clean_motion(motion_v2.fake_motion("", None))[0], "name": "m2_0000000a", "label": "인사", "request": "", "created": "2026-12-24"}
     sets.mkdir()
     (sets / "couple.json").write_text(json.dumps(SET, ensure_ascii=False))

@@ -11,14 +11,13 @@ V1 = {*(f"pipeline/{n}.py" for n in (
     "motion_types", "lottie_release", "checks",           # the v1 body's kinds of motion, its release, its checks
     "build", "compose_svg", "register")),
     *(f"tools/{n}.py" for n in (
-        "motion_layers", "motion_graphics_reference", "user_motion_fixtures",
+        "motion_graphics_reference", "user_motion_fixtures",
         "outfit_check", "outfit_frames", "outfit_regions", "arm_front_check",
         "joint_split/export", "joint_split/server"))}
 # where both meet until then: the server, the checks and the package of both
 MEET = {"tools/studio_server.py", "tools/check_all.py", "tools/engine_package.py"}
 # what the code that stays still takes from v1's, by name: only to shrink
 TIES = {
-    ("pipeline/motion_v2.py", "user_motions"): "LABEL_MAX USER_MOTIONS_DIR",
     ("pipeline/catalog_rig.py", "user_motions"): "code_tests is_user_name labels load_all release_marks",
     ("pipeline/catalog_rig.py", "motion_graphics"): "with_graphics",
     ("pipeline/catalog_rig.py", "motion_types"): "LEGFIX SUIT SUIT_SLOT suits turns_legs type_of_selection variant variants_of",
@@ -61,6 +60,13 @@ def test_nothing_that_stays_leans_on_v1_more_than_listed():
     gone = {k: sorted(v - found.get(k, set())) for k, v in listed.items() if k not in found or v - found[k]}
     assert not more, f"code that stays takes more from v1 (docs/v2-only.md: put it in a module of its own): {more}"
     assert not gone, f"ties gone: take them off TIES: {gone}"
+
+
+def test_a_test_takes_the_shared_fixtures_from_their_own_file():
+    """studio_fixtures.py: the modules they were in go with v1, or hold tests of v1 beside the others."""
+    took = [(p.name, m) for p in sorted((ROOT / "tests").glob("*.py"))
+            for m in uses(p.read_text(), {"test_viewer", "test_motion_create_server", "test_equivalence"})]
+    assert not took
 
 
 def test_a_use_inside_a_function_is_seen():

@@ -33,7 +33,7 @@ def test_the_motions_shipped_have_nothing_to_mend():
 
 @pytest.mark.parametrize("app", ["", "1"])
 def test_the_card_checks_and_a_memo_is_kept_listed_and_opened(tmp_path, app):
-    from test_viewer import run_server
+    from studio_fixtures import run_server
     for url in run_server(tmp_path / "rigged", {"AVATAR_OUTFIT_DRAFTS_DIR": str(tmp_path / "drafts"), "AVATAR_APP": app, "AVATAR_DATA_DIR": str(tmp_path / "data") if app else ""}):
         got = node("motion_check_page.js", url)
     assert got["errors"] == []

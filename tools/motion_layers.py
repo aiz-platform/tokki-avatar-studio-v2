@@ -1,12 +1,12 @@
-"""Write what each code motion does, by layer (모션 만들기's plan: the AI picks the motion a layer is borrowed from).
+"""Write what each code motion is and does (모션 만들기: the AI picks the face a v2 motion wears by it, and in v1's the
+motion a layer is borrowed from).
 
 usage: .venv/bin/python tools/motion_layers.py           -> catalog/motion_layers.json
        .venv/bin/python tools/motion_layers.py --check   exit 1 when the file is not what is written now
 
 For every motion of motions.ALL (never a designer's, from user_motions/): its label, its length in frames, `about` (its row
-of the motion table of docs/emotion-motion-guide.md, "지금 있는 모션"; a motion missing from that table gets a short line
-built from its parts, and the tool says which) and `parts`: the parts its moving tracks go to (motion_plan.base_parts, so
-a plan's base parts and this list agree). Run it again when a motion or the guide's table changes
+of the motion table of docs/emotion-motion-guide.md, "지금 있는 모션"; a motion missing from that table gets its label,
+and the tool says which). Run it again when a motion or the guide's table changes
 (tests/test_motion_layers.py fails until then).
 """
 import json
@@ -25,8 +25,6 @@ if __name__ == "__main__":
     os.environ["AVATAR_USER_MOTIONS_DIR"] = _NO_USER_MOTIONS.name
 
 import catalog_rig  # noqa: E402
-import motion_parts  # noqa: E402
-import motion_plan  # noqa: E402
 import motions  # noqa: E402
 
 LAYERS = ROOT / "catalog" / "motion_layers.json"
@@ -50,11 +48,6 @@ def guide_rows(text):
     return rows
 
 
-def parts_line(parts):
-    """A short line of what moves, for a motion the guide does not tell."""
-    return "움직이는 부위: " + ", ".join(motion_parts.label(p) for p in parts)
-
-
 def build(guide=None):
     """(the record, the names of the motions the guide's table lacks), measured now (nothing written)."""
     rows = guide_rows(GUIDE.read_text() if guide is None else guide)
@@ -62,13 +55,11 @@ def build(guide=None):
     out, missing = {}, []
     for make in motions.ALL:
         motion = make()
-        parts = sorted(motion_plan.base_parts(motion))
         row = rows.get(motion.name)
         if row is None:
             missing.append(motion.name)
         label = row[0] if row else labels.get(motion.name, ("", motion.name))[1]
-        out[motion.name] = {"label": label, "frames": motion.frames, "about": row[1] if row else parts_line(parts),
-                            "parts": parts}
+        out[motion.name] = {"label": label, "frames": motion.frames, "about": row[1] if row else label}
     return {"motions": out}, missing
 
 
@@ -87,7 +78,7 @@ def main(argv):
     LAYERS.write_text(text)
     print(f"wrote {LAYERS.relative_to(ROOT)}: {len(record['motions'])} motions")
     if missing:
-        print(f"not in the guide's motion table (a line built from the parts): {', '.join(missing)}")
+        print(f"not in the guide's motion table (its label instead): {', '.join(missing)}")
     return 0
 
 

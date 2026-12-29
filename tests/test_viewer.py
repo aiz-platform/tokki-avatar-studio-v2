@@ -9,48 +9,15 @@ import sys
 import time
 import urllib.error
 import urllib.request
-from pathlib import Path
 
 import numpy as np
 import pytest
 from PIL import Image
 
 import catalog_rig
-from test_equivalence import SELECTIONS, store  # noqa: F401 - the generated store fixture
+from studio_fixtures import CHROME, ROOT, SELECTIONS, lottie_web_frames, run_server, store  # noqa: F401
 
-ROOT = Path(__file__).resolve().parent.parent
-CHROME = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
 pytestmark = pytest.mark.skipif(not CHROME.exists() or not shutil.which("node"), reason="needs Chrome and node")
-
-
-def run_server(store, extra_env=None):
-    """Start tools/studio_server.py on the store; yields the viewer URL (a fixture body)."""
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        port = s.getsockname()[1]
-    # (AVATAR_REVEAL_LOG: a notice pressed writes the Finder's command there, no Finder window opens on the Mac running these)
-    env = {**os.environ, "AVATAR_RIGGED_DIR": str(store), "AVATAR_REVEAL_LOG": os.devnull, **(extra_env or {})}
-    proc = subprocess.Popen([sys.executable, str(ROOT / "tools" / "studio_server.py"), "--port", str(port)],
-                            cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    deadline = time.time() + 20
-    while True:
-        try:
-            urllib.request.urlopen(f"http://127.0.0.1:{port}/api/manifest", timeout=1)
-            break
-        except (urllib.error.URLError, ConnectionError, TimeoutError):  # (a busy machine: the first manifest takes over 1 s)
-            if time.time() > deadline or proc.poll() is not None:
-                proc.terminate()
-                raise RuntimeError("studio_server.py did not come up in time")
-            time.sleep(0.1)
-    try:
-        yield f"http://127.0.0.1:{port}/viewer.html"
-    finally:  # (also when the generator is let go before its end: `break`, a failure in the loop)
-        proc.terminate()
-        try:
-            proc.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            proc.kill()
-            proc.wait()
 
 
 @pytest.fixture(scope="module")
@@ -506,14 +473,6 @@ def test_a_server_let_go_before_its_end_is_stopped(store):  # noqa: F811
     except OSError:
         alive = False
     assert not alive, f"the server on {port} still answers"
-
-
-def lottie_web_frames(lottie, frames, out_dir):
-    path = out_dir / "anim.json"
-    path.write_text(json.dumps(lottie))
-    subprocess.run(["node", str(ROOT / "tools" / "render_frames.js"), "lottie", str(path), str(out_dir),
-                    ",".join(map(str, frames)), str(lottie["fr"])], check=True, capture_output=True)
-    return [np.asarray(Image.open(out_dir / f"lottie_{f:03d}.png").convert("RGBA"), dtype=np.int16) for f in frames]
 
 
 @pytest.mark.parametrize("motion_name", ["smile", "wave", "angry", "sulky"])

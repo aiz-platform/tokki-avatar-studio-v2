@@ -13,7 +13,7 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import model_loader as ml  # noqa: E402
-from test_motion_create_server import _raw, _worker, server, studio_server  # noqa: E402,F401  (the fixture)
+from studio_fixtures import _raw, _worker, server, studio_server  # noqa: E402,F401  (the fixture)
 
 FAKE = """#!{python}
 import json, sys
@@ -182,7 +182,7 @@ def test_the_acting_tab_loads_an_engine_and_it_stops_with_the_studio(loader, tmp
     names it, 「다른 엔진 불러오기」 offered for it. The studio stopped (SIGTERM), the server it started stops too."""
     import subprocess
     import urllib.request
-    from test_viewer import run_server
+    from studio_fixtures import run_server
     mp = tmp_path / "tokki-models"
     gguf(mp / "output" / "base-model.gguf")
     gguf(mp / "output" / "lora" / "acting-gemma-c3e2-f16.gguf")

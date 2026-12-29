@@ -25,8 +25,8 @@ import motion_types
 import motions
 import user_motions
 from rig_model import Motion, Track
-from test_equivalence import SELECTIONS, store  # noqa: F401 - the generated store fixture
-from test_viewer import CHROME
+from studio_fixtures import SELECTIONS, store  # noqa: F401 - the generated store fixture
+from studio_fixtures import CHROME
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.append(str(ROOT / "tools"))  # (last, as pipeline/catalog_store.py puts it: a module of tools/ never shadows the pipeline's)

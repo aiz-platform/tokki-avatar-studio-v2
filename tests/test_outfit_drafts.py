@@ -14,7 +14,7 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "pipeline"), str(ROOT / "tools"), str(ROOT / "tools" / "pose_rig_lab"), str(ROOT / "tests")]
 import outfit_drafts as od  # noqa: E402
-from test_viewer import run_server, store  # noqa: E402, F401
+from studio_fixtures import run_server, store  # noqa: E402, F401
 
 ASSETS = ROOT / "tests" / "fixtures" / "catalog" / "assets"
 DRAWN = next((ASSETS / "top").glob("top001.*.svg")).read_text()

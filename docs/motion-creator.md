@@ -805,9 +805,9 @@ AI의 답은 `motion_plan.PLAN_SCHEMA` 모양이다. 새 그림의 모양과 같
 
 ### 기존 모션의 층 (`catalog/motion_layers.json`, `tools/motion_layers.py`)
 
-연출안을 고르려면 AI가 모든 기존 모션의 층을 알아야 한다. `catalog/motion_layers.json`은 코드 모션(`motions.ALL`, 지금 37개)마다 `{label, frames, about, parts}`를 담는다.
-`about`은 감정 모션 가이드(`docs/emotion-motion-guide.md`)의 모션 표 「모션 | 이름 | 길이 | 핵심 표현」의 그 모션 줄 그대로이고, `parts`는 그 모션이 실제로 움직이는 부위
-(`motion_plan.base_parts`, 연출안의 `base` 판정과 같은 규칙)다. 표에 없는 모션은 이름표와 「움직이는 부위: …」 줄로 채우고 도구가 그 이름을 알린다. 디자이너가 만든 모션(`user_motions/`)과
+연출안을 고르려면 AI가 모든 기존 모션의 층을 알아야 한다. `catalog/motion_layers.json`은 코드 모션(`motions.ALL`, 지금 37개)마다 `{label, frames, about}`를 담는다.
+`about`은 감정 모션 가이드(`docs/emotion-motion-guide.md`)의 모션 표 「모션 | 이름 | 길이 | 핵심 표현」의 그 모션 줄 그대로이고, 그 모션이 실제로 움직이는 부위는
+`motion_ai._layers`가 읽을 때 잰다(`motion_plan.base_parts`, 연출안의 `base` 판정과 같은 규칙). 표에 없는 모션은 이름표로 채우고 도구가 그 이름을 알린다. 디자이너가 만든 모션(`user_motions/`)과
 가져온 Lottie는 넣지 않는다(각자 맥에만 있고 지워질 수 있으며, 시험과 도구가 그 폴더를 보지 않는다).
 
 **코드 모션을 고치거나 더했을 때, 감정 모션 가이드의 모션 표를 고쳤을 때 도구를 다시 돌린다.** 안 돌리면 `tests/test_motion_layers.py`가 파일이 낡았다며 실패한다.
@@ -1356,7 +1356,7 @@ Claude를 부르는 일(API · `claude -p` · 중지 · 사용 기록 · 이미�
   `motion_brief.apply_brief`). 움직임 · 개수는 맞추지 않고 경고만 한다(`graphic_warnings`). 시간은 흐름의 구간 한 곳에서 정한다. AI의 연출안도 맞출 수 있는 것은 맞추고
   고친 곳에 적는다. 거절은 모르는 이름과 형식이 틀린 값에만 쓰고, 그때 이유를 작업의 메시지에 싣지 않는다(연출안의 값이 로그에 남지 않게).
 - **빌려 올 수 있는 것은 코드 모션(`motions.ALL`)뿐이다.** 디자이너가 만든 모션과 가져온 Lottie(`import:<id>`)는 본보기로 쓰지 않는다. 스키마의 `source.motion`도 코드 모션 이름만 받는다.
-- **기존 모션의 층은 `catalog/motion_layers.json` 한 곳이다**(`tools/motion_layers.py`가 감정 모션 가이드의 모션 표와 `base_parts`에서 쓴다). 코드 모션이나 가이드의 표를 고치면 도구를 다시 돌린다
+- **기존 모션의 층은 `catalog/motion_layers.json` 한 곳이다**(`tools/motion_layers.py`가 감정 모션 가이드의 모션 표에서 쓴다). 코드 모션이나 가이드의 표를 고치면 도구를 다시 돌린다
   (`tests/test_motion_layers.py`가 낡은 파일을 알려 준다).
 - **고른 모양은 고정이다.** 만드는 AI는 키만 더하고, 서버가 고른 후보의 조각 · pivot · 도형을 덮어쓴다(`lock_shapes`). 코멘트는 모양과 흐름의 구간 시간을 바꾸지 않는다. 바꾸려면 「다시 다듬기」.
 - **기호 칸이 기준이다.** 연출안의 기호 항목은 베이스의 기호를 빼거나 「기호 칸에서 고르기」로 제안할 뿐이고, 만든 모션에는 기호 칸에서 고른 기호만 나온다(`drop_unpicked_marks` 등은 그대로).
@@ -1480,8 +1480,8 @@ Claude를 부르는 일(API · `claude -p` · 중지 · 사용 기록 · 이미�
     - `test_motion_plan.py`: 연출안의 정리(AI의 모양과 정리된 모양을 둘 다 받고 다시 정리해도 같음, 거절은 모르는 이름과 형식뿐, 흐름 항목 하나 · 그림마다 항목 하나 · 항목 상한,
       고칠 범위로 항목과 부위를 줄임, `skip`이 늘 끝에 하나, 후보 · 방법 · 흐름의 상한), `base_parts`, `graphic_span`, 만들기가 가져가는 것(`plan_frame` · `plan_drop` · `lock_shapes` ·
       `plan_text` · `keep_uncommented` · `plan_checks` · `plan_block`).
-    - `test_motion_layers.py`: `catalog/motion_layers.json`이 도구가 지금 쓰는 것과 같은지(낡으면 실패), 부위 · 길이가 `base_parts` · 모션과 같고 이름표 · 설명이 가이드의 줄과 같은지,
-      표에 없는 모션의 줄, `borrowed_summary`가 베이스 설명의 줄만 담고 한도에서 자르며 코드 모션이 아닌 이름을 거절하는지.
+    - `test_motion_layers.py`: `catalog/motion_layers.json`이 도구가 지금 쓰는 것과 같은지(낡으면 실패), 길이가 모션과 같고 이름표 · 설명이 가이드의 줄과 같은지, 표에 없는 모션의 줄.
+    - `test_motion_ai.py`: 부위가 `base_parts`와 같은지, `borrowed_summary`가 베이스 설명의 줄만 담고 한도에서 자르며 코드 모션이 아닌 이름을 거절하는지.
     - `test_motion_ai.py`: 연출안의 지시문이 코드 모션마다 한 줄(200자 안)을 담는지, 스키마가 API가 받는 모양인지, 연출안 호출이 effort `medium` · 24000 토큰 · 자기 지시문으로 가고 사용 기록에
       남는지, 다듬기가 코멘트 · 뺀 항목 · 고른 것을 보내는지, 만들기가 연출안 · 빌려 온 트랙 · 고정 문구를 받는지(뺀 층과 기호는 빌리지 않고, 흐름은 리듬만, 같은 트랙은 한 번), 예시의 연출안이 고친 곳 없이 정리되는지.
     - `test_motion_create_server.py`: 연출안 작업이 정리된 연출안 · 미리 알림 · 모양 후보 그림을 주는지, 다듬기가 코멘트 없는 항목을 지키고 요청이 바뀌면 통째로 받는지, 방법을 고르지 않은 연출안 ·

@@ -31,6 +31,7 @@ import motion_graphics
 import motion_parts
 import motion_plan
 import motion_style
+import motions
 import motions as motion_defs
 import rig_pose
 from ai_client import REQUEST_MAX, MotionAIError, _about, _ask_api, _ask_claude_code, _usage, image_blocks
@@ -447,7 +448,10 @@ The request's "Parts to change" line may also hold the groups "mark" (every mark
 
 @functools.cache
 def _layers():
-    return json.loads(LAYERS.read_text(encoding="utf-8"))["motions"]
+    """catalog/motion_layers.json's motions, each with the parts it moves (motion_plan.base_parts: the plan's own)."""
+    parts = {m.name: sorted(motion_plan.base_parts(m)) for m in (make() for make in motions.ALL)}
+    return {name: {**m, "parts": parts[name]}
+            for name, m in json.loads(LAYERS.read_text(encoding="utf-8"))["motions"].items()}
 
 
 def _layer_lines():

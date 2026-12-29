@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 import catalog_rig
-from test_viewer import CHROME, lottie_web_frames, run_server
+from studio_fixtures import CHROME, lottie_web_frames, run_server
 
 ROOT = Path(__file__).resolve().parent.parent
 pytestmark = pytest.mark.skipif(not CHROME.exists() or not shutil.which("node"), reason="needs Chrome and node")

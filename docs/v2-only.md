@@ -5,7 +5,7 @@ v1 코드는 아래 순서가 끝날 때까지 오류만 고친다. 지우기 �
 
 ## 1. 남는 코드와 없어지는 코드
 
-이름이 v1에서 왔어도 v2가 실행하는 코드는 남는다. v1과 함께 없어지는 파일의 목록은 `tests/test_v1_border.py`의 `V1`이다(24개, 9,655줄).
+이름이 v1에서 왔어도 v2가 실행하는 코드는 남는다. v1과 함께 없어지는 파일의 목록은 `tests/test_v1_border.py`의 `V1`이다(23개, 9,099줄).
 
 | 구분 | 무엇 |
 |---|---|
@@ -14,7 +14,7 @@ v1 코드는 아래 순서가 끝날 때까지 오류만 고친다. 지우기 �
 | 없어짐 | v1 모션 만들기(`motion_ai` · `motion_edit` · `motion_plan` · `motion_brief` · `motion_graphics` · `motion_parts` · `motion_style` · `motion_data` · `user_motions`), v1 몸의 모션 타입(`motion_types`), Lottie 릴리즈(`lottie_release`), v1 의상 점검 도구, 모아보기 v1(`tools/joint_split/`), 화면 `rig_engine.js` · `motion.js` · `rig.js` · `create.js` · `plan.js` · `brief.js`, 연기 화면 `acting.js` · `chat.js` |
 | 함께 쓰는 곳(v1 부분만 지움) | `tools/studio_server.py`, `tools/check_all.py`, `tools/engine_package.py`, `package.js` · `history.js` · `checks.js` |
 
-남는 파이썬 코드가 없어질 코드에서 아직 가져다 쓰는 이름은 같은 시험의 `TIES`에 있다(8곳). 새로 더 쓰면 시험이 실패하고, 끊었으면 목록에서 지우라고 실패한다. 목록은 줄이기만 한다.
+남는 파이썬 코드가 없어질 코드에서 아직 가져다 쓰는 이름은 같은 시험의 `TIES`에 있다(7곳). 새로 더 쓰면 시험이 실패하고, 끊었으면 목록에서 지우라고 실패한다. 목록은 줄이기만 한다.
 화면은 `boot.js`의 `V1_SCRIPTS`가 목록이다. v2만 쓰는 스튜디오(`--parts=v2`)는 이 파일들을 불러오지 않으므로, 남는 화면이 v1 화면의 것을 쓰면 `tests/test_app_mode.py`가 오류로 잡는다.
 
 ## 2. 기능마다 어떻게 됐나
@@ -36,6 +36,6 @@ v2가 없는 옷은 없다. `spitem004`는 원본 Lottie를 그대로 재생하�
 1. (끝) 출력 해시, v2 옷 · 모션을 git 데이터로(`tools/pose_rig_lab/made/`), 이 목록과 경계 시험.
 2. (끝) 빌려 쓰는 것 옮기기: AI 호출은 `ai_client.py`, 화면의 공용 부분은 `store.js` · `ask.js`.
 3. (끝) 디자이너의 v2 모션을 엔진 패키지에, v2만 쓰는 스튜디오의 패키지에서 v1 옷 빼기.
-4. (하는 중) 아이템별 Lottie를 v2 옷과 모션으로 내보내기. 몸에 입는 것은 끝났고, 다음은 머리에 쓰는 것과 든 것이다.
+4. (끝) 아이템별 Lottie를 v2 옷과 모션으로 내보내기. v1을 두고도 끊을 수 있는 연결 끊기(`docs/v1-removal.md` 2절의 B-1 · B-2 · B-6 · B-7).
 5. **v1 지우기.** 앱은 v1 옷을 쓰지 않는다(2026-12-29 사용자 확인). 지우기 직전에 사용자에게 확인받는다. `--parts=v2`를 기본으로 하고, 태그를 남긴 뒤 화면 → 서버의 v1 부분 → `V1`의 파일 → 문서 순으로 지운다.
    남은 `TIES`(모션 타입, 디자이너 v1 모션, 새 그림)는 v1 옷을 그릴 때만 쓰는 것이라 이때 함께 없앤다.

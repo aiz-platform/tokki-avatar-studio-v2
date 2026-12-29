@@ -4,7 +4,7 @@ import http.client
 from urllib.parse import quote
 
 import catalog_store
-from test_motion_create_server import server, studio_server  # noqa: F401  (the fixture: a real server, in this process)
+from studio_fixtures import server, studio_server  # noqa: F401  (the fixture: a real server, in this process)
 
 
 def _status(server, path):  # noqa: F811  (the fixture's name)

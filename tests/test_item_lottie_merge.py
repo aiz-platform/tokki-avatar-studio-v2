@@ -5,7 +5,7 @@ import sys
 
 import pytest
 
-from test_viewer import ROOT
+from studio_fixtures import ROOT
 
 sys.path.insert(0, str(ROOT / "tools" / "pose_rig_lab"))
 import item_lottie  # noqa: E402

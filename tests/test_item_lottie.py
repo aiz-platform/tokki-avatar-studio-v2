@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from test_viewer import CHROME, ROOT, run_server
+from studio_fixtures import CHROME, ROOT, run_server
 
 sys.path.insert(0, str(ROOT / "tools" / "pose_rig_lab"))
 import item_lottie  # noqa: E402

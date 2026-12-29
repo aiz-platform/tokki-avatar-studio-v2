@@ -18,8 +18,8 @@ import catalog_rig
 import lottie_release as release
 import user_motions
 from rig_model import Motion
-from test_equivalence import SELECTIONS, store  # noqa: F401 - the generated store fixture
-from test_viewer import CHROME, ROOT, run_server
+from studio_fixtures import SELECTIONS, store  # noqa: F401 - the generated store fixture
+from studio_fixtures import CHROME, ROOT, run_server
 
 pytestmark = pytest.mark.skipif(not CHROME.exists() or not shutil.which("node"), reason="needs Chrome and node")
 
