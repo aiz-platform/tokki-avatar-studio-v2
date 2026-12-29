@@ -31,6 +31,29 @@ def test_the_motions_shipped_have_nothing_to_mend():
     assert [(o, f["motion"], f["message"]) for o, fs in found.items() for f in fs if f["level"] == "fix"] == []
 
 
+def test_an_outfit_as_it_was_is_not_checked_again(tmp_path, monkeypatch):
+    sys.path.insert(0, str(ROOT / "tools" / "pose_rig_lab"))
+    import app_paths
+    import motion_check
+    monkeypatch.delenv("AVATAR_CHECK_CACHE")
+    monkeypatch.setattr(app_paths, "data_path", lambda *a: tmp_path.joinpath(*a))
+    items, page = ["top/top001", "bottom/bottom001"], tmp_path / "page.html"
+    text = motion_check.PAGE.read_text()
+    page.write_text(text)
+    first = dict(motion_check.check(items, page))
+    files = [tmp_path / "build" / "motion_cache" / f"{i.replace('/', '-')}.json" for i in items]
+    told = [json.loads(f.read_text()) for f in files]
+    for f, r in zip(files, told):  # (marked: seen again only when told from here)
+        f.write_text(json.dumps({**r, "found": ["kept"]}))
+    assert dict(motion_check.check(items, page)) == {i: ["kept"] for i in items}
+    # another outfit's own data changed: these two still as they were; the page's rules changed: both checked again
+    at = text.index('"id": "top/top002"')
+    page.write_text(text[:at] + '"id": "top/top002x"' + text[at + len('"id": "top/top002"'):])
+    assert dict(motion_check.check(items, page)) == {i: ["kept"] for i in items}
+    page.write_text(text + "<!-- -->")
+    assert dict(motion_check.check(items, page)) == first
+
+
 @pytest.mark.parametrize("app", ["", "1"])
 def test_the_card_checks_and_a_memo_is_kept_listed_and_opened(tmp_path, app):
     from studio_fixtures import run_server

@@ -217,13 +217,15 @@ def svg_png(svg):
 
 
 
+@functools.lru_cache(maxsize=4)  # (a pose's masks are read twice: check, inner_kinks)
 def render(svg_inner, box, scale, view="0 0 200 280"):
-    """svg_inner drawn over the box (x, y, w, h, lab) as a grey image, black behind."""
+    """svg_inner drawn over the box (x, y, w, h, lab) as a grey image, black behind. Kept: not to be written in."""
     x, y, w, h = box
     svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{round(w * scale)}" height="{round(h * scale)}" '
            f'viewBox="{x} {y} {w} {h}"><rect x="{x}" y="{y}" width="{w}" height="{h}" fill="#000"/>{svg_inner}</svg>')
-    png = bytes(svg_png(svg))
-    return cv2.imdecode(np.frombuffer(png, np.uint8), cv2.IMREAD_GRAYSCALE)
+    im = cv2.imdecode(np.frombuffer(svg_png(svg), np.uint8), cv2.IMREAD_GRAYSCALE)
+    im.flags.writeable = False
+    return im
 
 
 def render_color(svg_inner, box, scale):
@@ -749,6 +751,7 @@ def arm_breaks(drawn, arms):
     return out
 
 
+@functools.lru_cache(maxsize=2)  # (the rest's torso is read in every pose of an outfit)
 def render_rgba(svg_inner, box, scale):
     x, y, w, h = box
     svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{round(w * scale)}" height="{round(h * scale)}" '

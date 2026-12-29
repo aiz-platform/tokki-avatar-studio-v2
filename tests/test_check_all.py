@@ -287,6 +287,23 @@ def test_an_outfits_outline_problem_at_one_place_in_many_poses_is_listed_once(ru
     assert check_all.case_of(second["issues"][0]) == "outline|bottom/bottom001|베이직|kink"
 
 
+def test_what_a_pose_showed_is_kept_until_it_is_drawn_otherwise(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(check_all.ROOT / "tools" / "pose_rig_lab"))
+    monkeypatch.setattr(check_all, "data_path", lambda *a: tmp_path.joinpath(*a))
+    figs = {"drawn": '<g clip-path="url(#v2-stripes-11)"/><g clip-path="url(#v2-stripes-12)"/>'}
+    kept = lambda told, pose="대기": check_all._kept("outline", "top/top001", pose, told)  # noqa: E731
+    kept(figs)[1]([1])
+    assert kept(figs)[0] is None and not any(tmp_path.iterdir())  # (off: nothing kept)
+    monkeypatch.delenv("AVATAR_CHECK_CACHE")
+    kept(figs)[1]([])
+    assert kept(figs)[0] == [] and kept(figs, "팔짱")[0] is None  # (nothing found is kept too; another pose is another)
+    counted = {"drawn": figs["drawn"].replace("11", "31").replace("12", "32")}
+    assert kept(counted)[0] == []  # (the same clips, counted later in the page's life)
+    assert kept({"drawn": figs["drawn"].replace("12", "11")})[0] is None and kept({"drawn": figs["drawn"] + " "})[0] is None
+    monkeypatch.setattr(check_all, "version", lambda name: "0")
+    assert kept(figs)[0] is None  # (another version of what draws and reads the picture)
+
+
 @pytest.mark.skipif(not CHROME.exists() or not shutil.which("node"), reason="needs Chrome and node")
 def test_the_outline_check_runs_on_the_v2_outfits(runs):
     """The quick outline check: a v2 top and bottom in every 리깅 테스트 pose, each finding with its pose, place,
@@ -300,6 +317,10 @@ def test_the_outline_check_runs_on_the_v2_outfits(runs):
         assert i["target"] in check_all.QUICK_OUTLINE and i["kind"] in check_all.OUTLINE_KINDS.values()
         assert i["pose"] and len(i["at"]) == 2 and i["message"]
         assert (run.dir / i["image"]).read_bytes()[:4] == b"\x89PNG"
+    # (the poses of an outfit apart: the same findings, in the same order)
+    whole = check_all._outline_job("bottom/bottom001")
+    apart = sorted(check_all._outline_job("bottom/bottom001", 0, 2) + check_all._outline_job("bottom/bottom001", 1, 2), key=lambda x: x["n"])
+    assert whole == apart
 
 
 @pytest.mark.skipif(not CHROME.exists() or not shutil.which("node"), reason="needs Chrome and node")

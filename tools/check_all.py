@@ -18,17 +18,20 @@ groups (of the outfits converted to parts v2, as the 리깅 테스트 page draws
            (tools/pose_rig_lab/combo_check.py: the backdrop through the waist or over a shoe, slivers of a garment past the other)
   same     (확인된 그림) the same outfits (and the one-piece ones) and poses against the pictures of them looked at and kept (check_base/, git
            ignores it; approve): whatever changed since, in any way. One with none kept is listed too, never passed by itself
---quick: a few outfits of each group (QUICK_*).
+--quick: a few outfits of the outlines and combinations (QUICK_*); every outfit's motions but 모양이 튐.
 """
 import argparse
 import base64
+import hashlib
 import json
 import math
 import os
+import re
 import shutil
 import sys
 import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
+from importlib.metadata import version
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -56,7 +59,6 @@ OUTLINE_SAME = 2.0  # lab units (the asset's 200 x 280): an outfit's finding thi
 OUTLINE_CELL = 2.0  # lab: where an outline finding is, in cells this big (a fix may move it a little)
 OUTLINE_SHOT = 10.0  # lab each way of a finding: its picture
 QUICK_OUTLINE = ["top/top001", "bottom/bottom001"]
-QUICK_MOVE = ["top/top001", "setup/setup016", "setup/setup027"]  # a top, a robe (hands behind it), bare arms
 QUICK_COMBO = ["top/top009", "top/top028", "shoes/shoes003"]  # a wide top, a short one, a boot: what the rules were made on
 COMBO_SAME = 5.0  # lab: a combination's finding this near another's in the same pose is the same one
 SAME_SCALE = 8  # px per lab unit the kept pictures are drawn at
@@ -342,15 +344,43 @@ def outline_message(f):
                                   f"(원본 {f['share'][0]:.1%} → v2 {f['share'][1]:.1%})")}[f["kind"]]()
 
 
-def _outline_job(item):
-    """An outfit in every pose of the 리깅 테스트 page: its findings, each with a picture round it (PNG, base64)."""
+def _kept(group, item, pose, told):
+    """(what a group found on a pose of an outfit when it was drawn the very same, or None; how to keep what it finds now).
+    AVATAR_CHECK_CACHE=off keeps nothing."""
+    if os.environ.get("AVATAR_CHECK_CACHE") == "off":
+        return None, lambda found: None
+    import outline_check as oc
+    # (the clips' names are counted over the page's life)
+    names, told = {}, json.dumps(told, sort_keys=True)
+    told = re.sub(r"\bv2-[a-z-]+-\d+", lambda m: names.setdefault(m[0], f"v2-{len(names)}"), told)
+    code = b"".join(Path(p).read_bytes() for p in (__file__, oc.__file__)) + "".join(version(p) for p in ("resvg_py", "opencv-python-headless", "numpy", "scipy")).encode()
+    key, path = hashlib.sha1(code + told.encode()).hexdigest(), data_path("build", f"{group}_cache", _picture_name(item, pose)).with_suffix(".json")
+    try:
+        kept = json.loads(path.read_text())
+    except (OSError, ValueError):
+        kept = {}
+
+    def keep(found):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(f".{os.getpid()}.tmp")
+        tmp.write_text(json.dumps({"key": key, "found": found}, ensure_ascii=False))
+        tmp.replace(path)
+    return kept.get("found") if kept.get("key") == key else None, keep
+
+
+def _outline_job(item, part=0, of=1):
+    """An outfit in the poses of the 리깅 테스트 page (every `of`th of them, from `part`): its findings, each with a picture round it (PNG, base64)."""
     sys.path.insert(0, str(ROOT / "tools" / "pose_rig_lab"))
     import cv2
     import outline_check as oc
-    found = []
+    every = []
     poses = oc.poses_of(oc.DEFAULT_PAGE, item)
-    for pose, figs in poses.items():
-        checked = oc.check_pose(figs, poses.get(oc.REST_POSE), item.startswith("bottom/"))
+    for n, (pose, figs) in list(enumerate(poses.items()))[part::of]:
+        kept, keep = _kept("outline", item, pose, [figs, poses.get(oc.REST_POSE), oc.original_mask(item) if pose == oc.REST_POSE else None])
+        if kept is not None:
+            every += [{**f, "n": n} for f in kept]
+            continue
+        checked, found = oc.check_pose(figs, poses.get(oc.REST_POSE), item.startswith("bottom/")), []
         if checked is None:
             continue
         res, box = checked
@@ -364,7 +394,9 @@ def _outline_job(item):
             png = cv2.imencode(".png", oc.render_color(svg + here, (x - r, y - r, 2 * r, 2 * r), 12))[1]
             found.append({"pose": pose, "finding": f,
                           "image": base64.b64encode(png.tobytes()).decode()})
-    return found
+        keep(found)
+        every += [{**f, "n": n} for f in found]
+    return every
 
 
 def standing(items, shapes=False):
@@ -378,20 +410,23 @@ def standing(items, shapes=False):
 def run_outline(run, quick, workers, progress):
     todo = run.summary.get("items") or (QUICK_OUTLINE if quick else v2_outfits())
     todo = standing(todo) if run.summary.get("types") else todo
-    done = 0
+    done, of = 0, -(-workers // len(todo))  # (a few outfits: their poses apart, so that all the workers have some)
     progress(0, len(todo), f"외곽선: v2 옷 {len(todo)}벌 × 리깅 테스트 포즈")
-    with ProcessPoolExecutor(min(workers, len(todo))) as pool:
-        jobs = {pool.submit(_outline_job, item): item for item in todo}
+    parts = {item: [] for item in todo}
+    with ProcessPoolExecutor(workers) as pool:
+        jobs = {pool.submit(_outline_job, item, part, of): item for item in todo for part in range(of)}
         for job in as_completed(jobs):
             item = jobs[job]
             done += 1
-            progress(done, len(todo), f"외곽선 {item}")
+            progress(done // of, len(todo), f"외곽선 {item}")
             try:
-                found = job.result()
+                parts[item].append(job.result())
             except Exception as e:  # noqa: BLE001
                 run.summary["failed"].append({"group": "outline", "target": item, "error": str(e)[:300]})
                 continue
-            for x in found:
+            if len(parts[item]) < of:
+                continue
+            for x in sorted(sum(parts[item], []), key=lambda x: x["n"]):  # (in the poses' order: the first is the one shown)
                 f = x["finding"]
                 run.add({"group": "outline", "target": item, "kind": OUTLINE_KINDS[f["kind"]], "mode": "pose",
                          "pose": x["pose"], "at": f["at"], "message": outline_message(f)}, x["image"])
@@ -406,10 +441,11 @@ def _move_job(items, shapes):
 
 def run_move(run, quick, workers, progress):
     """모션 v2: every v2 motion in each outfit (motion_check.js). What moves whatever is worn is one problem, not one an outfit."""
-    todo = run.summary.get("items") or (QUICK_MOVE if quick else v2_outfits() + v2_setups())
+    todo = run.summary.get("items") or v2_outfits() + v2_setups()
     todo = standing(todo) if run.summary.get("types") else todo
-    size = 6 if quick else 2  # (모양이 튐, the full check's, takes half a minute an outfit and up to three)
-    parts, done = [p for i in range(0, len(todo), size) if (p := todo[i:i + size])], 0
+    # (모양이 튐, the full check's, takes half a minute an outfit and up to three: one a job, the ones that do first, or one is left alone at the end)
+    size, todo = (4, todo) if quick else (1, sorted(todo, key=lambda i: not i.startswith("setup/")))
+    parts, done = [todo[i:i + size] for i in range(0, len(todo), size)], 0
     progress(0, len(todo), f"모션 v2: 옷 {len(todo)}벌 × 모든 v2 모션")
     with ProcessPoolExecutor(min(workers, len(parts))) as pool:
         jobs = {pool.submit(_move_job, p, not quick): p for p in parts}
@@ -513,13 +549,16 @@ def _same_job(item, base):
     import outline_check as oc
     out = []
     for pose, figs in oc.poses_of(oc.DEFAULT_PAGE, item).items():
+        path = Path(base) / _picture_name(item, pose)
+        was, keep = _kept("same", item, pose, [figs, hashlib.sha1(path.read_bytes()).hexdigest() if path.exists() else None])
+        if was is not None:  # (kept only when nothing differed)
+            continue
         box = oc.bbox(figs["alone"])
         if box is None:
             continue
         rgb = oc.render_color(figs["drawn"], (0, 0, 200, 280), SAME_SCALE)
         x, y, w, h = box
         x0, y0, x1, y1 = (max(0, round(v * SAME_SCALE)) for v in (x, y, x + w, y + h))
-        path = Path(base) / _picture_name(item, pose)
         kept = cv2.imdecode(np.frombuffer(path.read_bytes(), np.uint8), cv2.IMREAD_COLOR) if path.exists() else None
         at, area = [round(x + w / 2, 2), round(y + h / 2, 2)], None
         # (the figure whole, so an outfit larger than it was is compared where it was not too)
@@ -527,6 +566,7 @@ def _same_job(item, base):
             diff = (np.abs(kept.astype(int) - rgb).max(axis=2) > SAME_DIFF).astype(np.uint8)
             diff = cv2.erode(diff, np.ones((SAME_THIN, SAME_THIN), np.uint8))
             if not diff.any():
+                keep([])
                 continue
             n, _, stats, cen = cv2.connectedComponentsWithStats(cv2.dilate(diff, np.ones((9, 9), np.uint8)))
             k = 1 + int(stats[1:, cv2.CC_STAT_AREA].argmax())  # (the largest change: circled)
@@ -602,7 +642,7 @@ def main():
     ap.add_argument("--groups", nargs="+", choices=list(GROUPS), default=list(GROUPS))
     ap.add_argument("--quick", action="store_true")
     ap.add_argument("--types", action="store_true", help="of the v2 outfits only those standing for the rest: one a shape, plain and patterned, and the ones often mended (tools/pose_rig_lab/item_types.py)")
-    ap.add_argument("--workers", type=int, default=max(1, min(6, (os.cpu_count() or 2) - 2)))
+    ap.add_argument("--workers", type=int, default=max(1, min(10, (os.cpu_count() or 2) - 4)))
     ap.add_argument("--items", nargs="+", help="only these v2 outfits (move, outline, combo, same), e.g. bottom/bottom001")
     ap.add_argument("--progress-json", action="store_true")
     ap.add_argument("--checklist", action="store_true", help="only write docs/check-checklist.md")

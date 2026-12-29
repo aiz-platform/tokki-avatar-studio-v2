@@ -21,6 +21,7 @@ function asked(argv) {
 
 function browser(end) {
   return {
+    version: async () => `Chrome/${process.versions.chrome}`,
     async newPage() {
       const win = new BrowserWindow({
         show: false,
