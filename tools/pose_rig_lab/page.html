@@ -650,7 +650,7 @@ function cleanItemRules(r) {
   }
   return out;
 }
-const savedReads = [];  // (the outfits' saved values being asked of the server: 포즈별 보기 is drawn again with them)
+const savedReads = [];  // (the outfits' saved values being asked of the server: 포즈 보기 is drawn again with them)
 let itemRulesSaved = cleanItemRules(ITEM_RULES), itemRules = structuredClone(itemRulesSaved), itemRulesCanSave = false;
 const isSkirt = (id) => !!id && !!(PARTS_V2 || []).find((it) => it.id === id && it.skirt);
 // a one-piece outfit's skirt (a dress, a robe, a long coat: 셋업, in two at the waist): the drawing's own line from the

@@ -480,7 +480,7 @@
       const d = await api(`/api/outfit-drafts/${DRAFT.key}?v=${DRAFT.v}`);
       if (d.state !== "ready") throw new Error(d.error || "점검이 멈췄습니다");
       const left = d.places.filter((p) => !d.notes.some((n) => n.ok && n.pose === p.pose && n.with === p.with));
-      flow = { id, before, text: (left.length ? `볼 곳이 ${left.length}개 남았습니다. ` : "볼 곳이 없습니다. ") + "「포즈별 보기」에서 그림으로 확인하세요." };
+      flow = { id, before, text: (left.length ? `볼 곳이 ${left.length}개 남았습니다. ` : "볼 곳이 없습니다. ") + "「포즈 보기」에서 그림으로 확인하세요." };
     } catch (err) { flow = { id, before, text: "저장은 했지만 점검을 끝내지 못했습니다: " + err.message }; }
     if (!before) { $("peSaved").textContent = "저장 전으로 되돌림"; flow = { ...flow, done: true }; }
     drawFlow(); drawTools();
@@ -488,7 +488,7 @@
   async function reflect(id, before) {
     if (OWN) return reflectDraft(id, before);
     if (!canCheck) {
-      flow = before && { id, before, text: "저장했습니다. 앱에서는 자동으로 점검하지 않으니 「포즈별 보기」에서 확인하세요." };
+      flow = before && { id, before, text: "저장했습니다. 앱에서는 자동으로 점검하지 않으니 「포즈 보기」에서 확인하세요." };
       if (!before) $("peSaved").textContent = "저장 전으로 되돌림";
       drawFlow(); drawTools(); return;
     }

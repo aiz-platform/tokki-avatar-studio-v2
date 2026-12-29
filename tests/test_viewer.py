@@ -243,23 +243,25 @@ def test_an_items_plan_card_is_used_in_chrome(store, tmp_path):  # noqa: F811
     assert out["asked"] == {"shown": True, "title": "연출안을 다시 생성할까요?"} and out["cancelled"] is True, out
     assert out["stayed"] is True and out["left"] == {"list": True, "stage": False, "slot": "백아이템"}, out
     assert out["dialogs"] == ["backitem004의 저장하지 않은 연출안을 버릴까요?"] * 2, out["dialogs"]
-    # the catalog version (manifest.catalog): with no previous version nothing shows; an item it added is badged 신규 and
+    # the catalog version (manifest.catalog): with no previous version nothing shows; an item it added is
     # filtered by the 신규 button (shown only when something is new, 전체 when nothing is left), an item to realign
-    # 다시 맞춰야 함 (the reason in the badge's title, and in its editor)
+    # 다시 맞춰야 함 (a dot, the reason as it is pointed at, and in its editor), filtered by 할 일
     reason = "그림이 바뀌었습니다. 움직임을 확인해 주세요"
+    assert out["working"] == ["backitem004:작업 중: 저장하지 않은 움직임 작업이 있습니다(작업 내역)"], out["working"]
     assert out["catalogNone"] == {"cells": 0, "filter": ["전체*", "움직임 있음", "움직임 없음"]}, out["catalogNone"]
     listed = out["catalogList"]
-    assert listed["news"] == [f"{listed['first']}:신규"], listed
-    assert listed["realigns"] == [f"backitem004:다시 맞춰야 함:{reason}"], listed
-    assert listed["filter"] == ["전체*", "움직임 있음", "움직임 없음", "신규"], listed
-    assert out["catalogFilter"] == {"cells": [listed["first"]], "filter": ["전체", "움직임 있음", "움직임 없음", "신규*"]}, out["catalogFilter"]
+    assert listed["news"] == 0 and out["catalogTodo"] == ["backitem004"], listed  # (신규: by the filter only)
+    assert listed["realigns"] == [f"backitem004:다시 맞춰야 함: {reason}"], listed
+    assert listed["filter"] == ["전체*", "움직임 있음", "움직임 없음", "신규", "할 일 1"], listed
+    assert out["catalogFilter"] == {"cells": [listed["first"]], "filter": ["전체", "움직임 있음", "움직임 없음", "신규*", "할 일 1"]}, out["catalogFilter"]
     assert out["catalogGone"] == {"cells": listed["all"], "filter": ["전체*", "움직임 있음", "움직임 없음"]}, out["catalogGone"]
     assert out["catalogBack"] == out["catalogNone"], out["catalogBack"]
     # while the editor's preview is made: the item's still alone (its layers, the canvas scaled up to its area), the ring
     assert out["making"] == {"ring": True, "layers": 1, "bigger": True}, out["making"]  # (its one layer, not the avatar's)
     # a hair that bends has the 「모션」 badge an accessory that moves has, in 편집 and in 헤어; one too short to bend none
     assert out["editBadges"] == {"hair017": "움직임", "hair005": None}, out["editBadges"]
-    assert out["versions"] == {"top001": "v2", "top002": "v2", "bottom002": "v2", "bottom012": "v2"}, out["versions"]  # (every top and bottom)
+    said = out["versions"]  # (the price; 「v1」 only on one with no conversion)
+    assert said["top_inner"].startswith("v1") and all(said[k] and "v" not in said[k] for k in ("top001", "bottom002", "bottom012")), said
     assert out["hairPrice"]["hair017"] not in ("v1", "v2", None), out["hairPrice"]
     # 헤어: its editor on the avatar with a motion to preview it in, what it does and why it is to realign
     assert out["hair"] == {"item": "헤어 · hair017저장된 움직임: 뒷머리 따라 출렁 보통"

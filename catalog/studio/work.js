@@ -127,7 +127,7 @@
     showMemoCount(list);
     $("memos-copy").hidden = !list.length;
     $("memos-copy").onclick = () => memoCopy(list);
-    $("memos-meta").textContent = list.length ? (memosBrought === null ? "" : `불러온 메모 ${memosBrought}개 · `) + `할 것 ${open}개 · 처리함 ${list.length - open}개` : "아직 메모가 없습니다. 아이템의 「포즈별 보기 · 메모」나 모션(파츠 v2)의 「메모」에서 남깁니다.";
+    $("memos-meta").textContent = list.length ? (memosBrought === null ? "" : `불러온 메모 ${memosBrought}개 · `) + `할 것 ${open}개 · 처리함 ${list.length - open}개` : "아직 메모가 없습니다. 아이템의 「포즈 보기」나 모션(파츠 v2)의 「메모」에서 남깁니다.";
     const typed = new Map([...$("memos-body").querySelectorAll("input")].filter((i) => i.value !== i.defaultValue).map((i) => [i.dataset.id, i.value]));  // (answers not saved yet)
     const rows = list.map((m) => {
       const row = workEl("div", "memo-row" + (m.done ? " done" : ""), null, { "data-id": m.id }), acts = workEl("form", "memo-acts");

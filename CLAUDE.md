@@ -82,7 +82,7 @@ git 파일을 고치면 시험과 앞으로의 첫 불러오기가 바뀌고, �
   움직임 계산을 바꾸면 `hair_motion.VERSION`을 올린다.
 - 아이템 전용 움직임(`u_<아이템>_<번호>`, `accessories.MOVES`)은 숫자 데이터다. 새 움직임 종류를 코드로 만들지 않고 `MOVES`에 더한다.
 - 프리뷰는 `accessories.overridden`으로 저장 전 설정을 쓴다. `load()`를 거치지 않고 설정 파일을 직접 읽는 곳을 만들지 않는다.
-- 아이템 탭의 목록(`avatar.js`의 `renderGrid`, 「움직임 있음 / 없음 / 신규」로 거름) → 고른 칸의 「움직임」 → 아이템 편집 화면(`itemedit.js`, 아바타 모션 편집 화면과 같은 3단:
+- 아이템 탭의 목록(`avatar.js`의 `renderGrid`, 「움직임 있음 / 없음 / 신규 / 할 일」로 거름) → 고른 칸의 「움직임」 → 아이템 편집 화면(`itemedit.js`, 아바타 모션 편집 화면과 같은 3단:
   아이템만 / 입혀 보기 프리뷰, 이력, 내보내기, 모션이 있으면 빨간 「삭제」: 묻고 나서 설정을 비워 저장)이다. 편집 화면에서 나갈 때 바꾼 카드가 있으면 묻는다(탭 단추도).
 - 화면은 요청 → 연출안 카드다(아바타 모션과 같은 방식: 부분마다 문장 · 선택지 · 코멘트 · ✕ · 「다시 다듬기」). AI는 연출안을 받을 때 한 번만
   부르고, 카드를 설정으로 바꾸는 것은 서버(`item_plan.brief_of_plan` → `item_brief.rules_of`)가 한다. 요소 id를 화면에 보이지 않는다(부분은 프리뷰 박스로 고른다).
@@ -138,7 +138,7 @@ git 파일을 고치면 시험과 앞으로의 첫 불러오기가 바뀌고, �
 
 ## 파츠 v2 조각 고치기
 
-옷 화면(아이템 탭에서 옷 고르기 → 「포즈별 보기 · 메모」 → 「움직여 보기 · 고치기」)의 「조각 수정」 카드에서 v2 옷의 조각을 점 편집하거나 디자이너 SVG로 바꾼다(`tools/pose_rig_lab/parts_edit.js`,
+옷 화면(아이템 탭에서 옷 고르기 → 「포즈 보기」 → 「움직여 보기 · 고치기」)의 「조각 수정」 카드에서 v2 옷의 조각을 점 편집하거나 디자이너 SVG로 바꾼다(`tools/pose_rig_lab/parts_edit.js`,
 저장은 `tools/pose_rig_lab/part_overrides.json`, `PUT /api/rig-test/parts`). 고치기 전에 `docs/parts-v2.md`의 「조각 고치기」를 읽는다.
 `page.html`이나 `parts_edit.js`를 고치면 `tools/pose_rig_lab/build.py --page-only`로 페이지를 다시 만든다.
 페이지의 그림에 새 태그나 필터를 쓰면 「Lottie 내보내기」(`pipeline/parts_v2_lottie.py`)도 읽게 한다. 모르는 것은 거절한다(`docs/parts-v2.md` 「Lottie 내보내기」).

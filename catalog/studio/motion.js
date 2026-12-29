@@ -262,7 +262,7 @@
                             assets: [], layers: [...parts.map((p) => p.layer), ...bones] } : null;
   }
   // ---------------------------------------------------------------- the editor's moving items
-  // An item that moves on its own (the 모션 badge) plays in the editor's preview: its rigged layers
+  // An item that moves on its own (the 움직임 mark) plays in the editor's preview: its rigged layers
   // in place of its drawings, the body at rest and only its own parts moving (the accessory tracks;
   // a tail that sways: its idle fragment, where the sway is baked). Not rigged yet: the server rigs it.
   const PREVIEW_MOTION = "idle";

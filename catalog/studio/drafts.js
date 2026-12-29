@@ -43,8 +43,7 @@
         // (the drawing cut to where a top or a bottom is, as the catalog's thumbnails are)
         const near = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${DRAFT_NEAR[slot]}">${d.svg.replace(/^[^]*?(?=<svg)/, "")}</svg>`;
         return cell("", `<img class="thumb" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(near)}" alt=""><div class="name">${esc(d.name)}</div>` +
-          `<span class="badge draft">시안</span>` + (state ? `<span class="badge draft">${state}</span>` : d.count ? `<span class="badge look">볼 곳 ${d.count}</span>` : "") +
-          (d.memos ? `<span class="badge draft">메모 ${d.memos}</span>` : ""),
+          cellFacts([["시안"], ...(state ? [[state]] : d.count ? [[`볼 곳 ${d.count}`, "", "look"]] : []), ...(d.memos ? [[`메모 ${d.memos}`, "", "memo"]] : [])]),
           `${d.name} · 버전 ${d.v}`, () => openDraft(d.key));
       })];
   }
@@ -110,7 +109,7 @@
     $("draft-state").hidden = !says;
     $("draft-state").querySelector(".need-text").textContent = says || "";
     $("btn-draft-again").hidden = d.state === "making";
-    $("draft-view").replaceChildren(...[["poses", "포즈별 보기"], ["moves", [...DRAFT_FEET, "spitem"].includes(d.slot) ? "움직여 보기" : "움직여 보기 · 고치기"]].map(([k, text]) =>
+    $("draft-view").replaceChildren(...[["poses", "포즈 보기"], ["moves", [...DRAFT_FEET, "spitem"].includes(d.slot) ? "움직여 보기" : "움직여 보기 · 고치기"]].map(([k, text]) =>
       button(text, k === open.view, () => { open.view = k; open.fix = null; showDraft(); })));
     $("draft-versions").hidden = d.versions.length < 2;
     $("draft-versions").replaceChildren(...d.versions.map((v) => button(`버전 ${v}`, v === d.v, () => { open.v = v; showDraft(); })));

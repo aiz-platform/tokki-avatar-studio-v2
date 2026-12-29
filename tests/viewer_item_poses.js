@@ -13,7 +13,7 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     const cell = (id, act) => page.evaluate((id, act) => {
       const c = [...document.querySelectorAll('#grid .cell')].find((x) => x.querySelector('.name')?.textContent === id);
       if (act === 'pick') c.click(); else if (act === 'open') c.querySelector('.cell-open').click();
-      return act ? null : { opens: !!c.querySelector('.cell-open'), memo: [...c.querySelectorAll('.badge')].map((b) => b.textContent).find((t) => t.startsWith('메모')) ?? null };
+      return act ? null : { opens: !!c.querySelector('.cell-open'), memo: [...c.querySelectorAll('.cell-facts span')].map((b) => b.textContent).find((t) => t.startsWith('메모')) ?? null };
     }, id, act);
     const posesOf = async () => {
       const f = await (await page.$('#draft-frame')).contentFrame();
@@ -80,7 +80,7 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
       await page.waitForFunction((id) => [...document.querySelectorAll('#grid .cell')].find((c) => c.querySelector('.name')?.textContent === id)?.textContent.includes('메모 1'), {}, id);
       got.after = await cell(id);
     }
-    // saved there, drawn so in 포즈별 보기 (the page itself was built before). The save is answered here: the server's writes the repository's file
+    // saved there, drawn so in 포즈 보기 (the page itself was built before). The save is answered here: the server's writes the repository's file
     let fits = null;
     await page.setRequestInterception(true);
     page.on('request', (r) => {

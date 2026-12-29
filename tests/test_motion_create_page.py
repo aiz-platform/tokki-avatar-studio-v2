@@ -1375,11 +1375,10 @@ def test_the_item_editors_delete_takes_the_items_motion_out_once_agreed():
 def test_the_item_grids_filter_and_badges():
     out = run("item-filter")
     assert out["kept"] == {"all": ["backitem004", "backitem009", "hair017", "hair005"], "moving": ["backitem004", "hair017"],
-                           "still": ["backitem009", "hair005"], "new": ["backitem009"]}, out["kept"]
-    assert out["badges"] == ['<span class="badge realign" title="&lt;b&gt;그림&lt;/b&gt;">다시 맞춰야 함</span>',
-                             '<span class="badge new">신규</span>'], out["badges"]
+                           "still": ["backitem009", "hair005"], "new": ["backitem009"], "todo": ["backitem004"]}, out["kept"]
+    assert out["todo"] == ["다시 맞춰야 함: <b>그림</b>", ""], out["todo"]
     three = [["전체", False], ["움직임 있음", False], ["움직임 없음", False]]
-    assert out["filters"] == [*three, ["신규", True]] and out["none"] == [["전체", True], *three[1:]], out
+    assert out["filters"] == [*three, ["신규", True], ["할 일 1", False]] and out["none"] == [["전체", True], *three[1:]], out
 
 
 def test_the_editor_shows_an_items_saved_motion_as_a_plan():

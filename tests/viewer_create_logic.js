@@ -956,11 +956,12 @@ const idle = async () => { while (vm.runInContext("createJob", sandbox)) await n
                   catalog: {added: ["bditem/backitem009"], realign: {"bditem/backitem004": "<b>그림</b>"}}}`, sandbox);
     const kept = (f) => vm.runInContext(`itemsFilter = "${f}"; [["bditem", "backitem004"], ["bditem", "backitem009"], ["hair", "hair017"], ["hair", "hair005"]]
       .filter(([s, i]) => itemsKept(s, i)).map((x) => x[1])`, sandbox);
-    out.kept = Object.fromEntries(["all", "moving", "still", "new"].map((f) => [f, kept(f)]));
-    out.badges = ["backitem004", "backitem009"].map((id) => vm.runInContext(`itemsBadges("bditem", "${id}")`, sandbox));
-    out.filters = vm.runInContext("itemsFilters(() => {}).map((b) => [b.text, b.pressed])", sandbox);
+    out.kept = Object.fromEntries(["all", "moving", "still", "new", "todo"].map((f) => [f, kept(f)]));
+    out.todo = ["backitem004", "backitem009"].map((id) => vm.runInContext(`itemsTodo("bditem", "${id}")`, sandbox));
+    vm.runInContext('itemsFilter = "new"; var bd = {key: "bditem", items: [{id: "backitem004"}, {id: "backitem009"}]}', sandbox);
+    out.filters = vm.runInContext("itemsFilters(bd, () => {}).map((b) => [b.text, b.pressed])", sandbox);
     vm.runInContext("manifest.catalog = {}", sandbox);  // (nothing new left: 전체)
-    out.none = vm.runInContext("itemsFilters(() => {}).map((b) => [b.text, b.pressed])", sandbox);
+    out.none = vm.runInContext("itemsFilters(bd, () => {}).map((b) => [b.text, b.pressed])", sandbox);
   } else if (scenario === "hair-editor") {
     // the editor on a hair: the avatar by default, a motion to preview it in, the whole part (no boxes to pick), the
     // strength picked sent; then an accessory: the item alone, no motion box

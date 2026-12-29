@@ -2,9 +2,9 @@
 // One of the studio's scripts (catalog/viewer.html loads them in order): they share one scope, so what one
 // declares at its top level the others use (it is loaded after plan.js: planChoice, planSame, planClone; itemedit.js,
 // after it, is the item editor's screen: its tab, its preview's switch, leaving it).
-// The items of ITEM_SLOTS are picked in the 아이템 tab's grid (avatar.js renderGrid): those with a motion badged (모션), those
-// the catalog version in use added badged 신규 and those to realign 다시 맞춰야 함 (manifest.catalog, api/manifest: its
-// settings may not fit the new drawing: why in the badge's title and in the editor), filtered by itemsKept; the one
+// The items of ITEM_SLOTS are picked in the 아이템 tab's grid (avatar.js renderGrid): those with a motion marked, those
+// to realign (manifest.catalog, api/manifest: its settings may not fit the new drawing: said in the editor too) or with a work not
+// saved under a dot (itemsTodo), filtered by itemsKept (the ones the catalog version in use added too: 신규); the one
 // picked has 「움직임」, which opens the item
 // editor (mode "itemedit", #panel-itemedit) on it: its saved settings as a plan (연출안, POST api/item-motion/item:
 // pipeline/item_plan.py's plan_of_rules), shown as a card like 모션 만들기's: a moving part an item, in sentences, with
@@ -65,7 +65,7 @@
   }
   // what moves of an item on its own, in words ("" for none): a hair's parts that bend and move (manifest "hairMotion",
   // catalog_rig.store_info: none for a hair too short to bend or turned off), an accessory's kinds (accessoryMotionText).
-  // The grid's 「모션」 badge
+  // The grid's 움직임 mark
   function itemMotionText(slot, item) {
     if (!isHair(slot)) return accessoryMotionText(item);
     return Object.entries(manifest?.hairMotion?.[item] || {}).map(([p, s]) => hairPartText(p, s)).join(" · ");
@@ -110,18 +110,19 @@
   }
 
   // ---- the 아이템 tab's grid (avatar.js renderGrid): the filter of a slot whose items may move, and which it keeps
-  function itemsFilters(redraw) {
-    const added = catalogAdded();
+  function itemsFilters(slot, redraw) {
+    const added = catalogAdded(), todos = slot.items.filter((i) => itemsTodo(slot.key, i.id)).length;
     if (itemsFilter === "new" && !added.size) itemsFilter = "all";  // (nothing new left to filter by)
-    return [["all", "전체"], ["moving", "움직임 있음"], ["still", "움직임 없음"], ...(added.size ? [["new", "신규"]] : [])]
+    if (itemsFilter === "todo" && !todos) itemsFilter = "all";
+    return [["all", "전체"], ["moving", "움직임 있음"], ["still", "움직임 없음"], ...(added.size ? [["new", "신규"]] : []), ...(todos ? [["todo", `할 일 ${todos}`]] : [])]
       .map(([f, text]) => button(text, f === itemsFilter, () => { itemsFilter = f; redraw(); }));
   }
   const itemsKept = (slot, id) => itemsFilter === "all" ||
-    (itemsFilter === "new" ? catalogAdded().has(`${slot}/${id}`) : (itemsFilter === "moving") === !!itemMotionText(slot, id));
-  function itemsBadges(slot, id) {
+    (itemsFilter === "todo" ? !!itemsTodo(slot, id) : itemsFilter === "new" ? catalogAdded().has(`${slot}/${id}`) : (itemsFilter === "moving") === !!itemMotionText(slot, id));
+  // what is left to do on an item ("" for nothing): its settings may not fit its new drawing, or a work of it is not saved (its cell's dot)
+  function itemsTodo(slot, id) {
     const why = catalogRealign()[`${slot}/${id}`];
-    return (catalogAdded().has(`${slot}/${id}`) ? `<span class="badge new">신규</span>` : "") +
-      (why ? `<span class="badge realign" title="${esc(why)}">다시 맞춰야 함</span>` : "");
+    return [why && `다시 맞춰야 함: ${why}`, itemWorking(slot, id) && "작업 중: 저장하지 않은 움직임 작업이 있습니다(작업 내역)"].filter(Boolean).join("\n");
   }
 
   // ---- the editor's 「삭제」 and 「자동 추천」

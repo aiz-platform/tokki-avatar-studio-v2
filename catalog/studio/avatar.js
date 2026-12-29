@@ -383,6 +383,11 @@
       adjusted = got; if (mode === "edit") renderEdit();  // (the tab open by now)
     }).catch(() => {});
   }
+  const ACQUISITIONS = { FREE: "무료", EVENT: "이벤트", GACHA_ONLY: "가차", MISSION: "미션" };
+  const MEMO_ICON = `<svg class="memo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h9zM14 20v-6h6M8 9h8M8 13h3"/></svg>`;
+  // a cell's small line of facts ([text, what it means?, its class?]), cut to one line: all of it said when pointed at
+  const cellFacts = (facts) => `<div class="cell-facts" title="${esc(facts.map(([text, why]) => (why ? `${text}: ${why}` : text)).join("\n"))}">` +
+    facts.map(([text, , cls]) => `<span${cls ? ` class="${cls}"` : ""}>${cls === "memo" ? `${MEMO_ICON}<i>메모 </i>${esc(text.slice(3))}` : esc(text)}</span>`).join("") + "</div>";
   function renderGrid(leaf) {
     if (V2_SLOTS.includes(leaf.slotKey)) readAdjusted();
     if (POSE_SLOTS[leaf.slotKey]) readDrafts();
@@ -393,7 +398,7 @@
                                            g.thumb ? `<img src="${esc(g.thumb)}" alt="">` : "")),
     ] : []));
     const moves = SERVER && ITEM_SLOTS.includes(slot.key);  // (its items may move on their own: items.js)
-    $("items-filter").replaceChildren(...(moves ? itemsFilters(() => renderGrid(leaf)) : []));
+    $("items-filter").replaceChildren(...(moves ? itemsFilters(slot, () => renderGrid(leaf)) : []));
     $("item-works").hidden = !moves;  // (작업 내역: the items that move on their own, history.js)
     const listed = moves ? slot.items.filter((i) => itemsKept(slot.key, i.id)) : slot.items;
     const on = $("subtabs").querySelector('[aria-pressed="true"]') || $("tabs").querySelector('[aria-pressed="true"]');
@@ -412,15 +417,10 @@
       return c;
     };
     const itemCell = (item) => {
-      const acq = item.monetization?.acquisition || "FREE";
-      const price = item.monetization?.prices?.[0];
-      let badge = acq === "PURCHASE" && price ? `${price.amount.toLocaleString()}P` : ({ FREE: "무료", EVENT: "이벤트" }[acq] || acq);
-      let badgeClass = acq;
-      // 상의 · 하의: whether the outfit has its parts v2 conversion (the 리깅 테스트 puts it on), in the price's place
-      if (V2_SLOTS.includes(slot.key)) {
-        const v2 = v2Items.has(`${slot.key}/${item.id}`);
-        badge = v2 ? "v2" : "v1"; badgeClass = v2 ? "v2" : "v1";
-      }
+      const acq = item.monetization?.acquisition || "FREE", price = item.monetization?.prices?.[0], key = `${slot.key}/${item.id}`;
+      // the small line under the name: [text, what it says pointed at]. 상의 · 하의: one with no parts v2 conversion says so (nearly all have it)
+      const facts = [[acq === "PURCHASE" && price ? `${price.amount.toLocaleString()}P` : ACQUISITIONS[acq] || acq]];
+      if (V2_SLOTS.includes(slot.key) && v2Items.size && !v2Items.has(key)) facts.unshift(["v1", "파츠 v1 옷: 리깅 테스트에서는 샘플 의상으로 봅니다"]);
       let visual;
       if (slot.kind === "palette") {
         const tones = Object.values(item.palette);
@@ -430,23 +430,25 @@
         visual = thumb ? `<img class="thumb" loading="lazy" src="${esc(thumb)}" alt="">` : `<div class="none">미리보기 없음</div>`;
       }
       const said = itemMotionText(slot.key, item.id);  // parts that move on their own (accessories.py, hair_motion.py)
-      const motionBadge = said ? `<span class="badge motion" title="${esc(isHair(slot.key) && manifest?.hairSettings?.[item.id] ? "고침 · " : "")}${esc(said)}">움직임</span>` : "";
-      const own = V2_SLOTS.includes(slot.key) && adjusted[`${slot.key}/${item.id}`];
-      const ownBadge = !own ? "" : (own.fit.length ? `<span class="badge own" title="${esc("의상 조정 · " + own.fit.join(" · "))}">조정</span>` : "") +
-        (own.pieces ? `<span class="badge own" title="조각 ${own.pieces}개를 고친 옷 (포즈별 보기 · 메모 → 움직여 보기 · 고치기)">조각 수정</span>` : "");
-      const id = `${slot.key}/${item.id}`, opens = SERVER && POSE_SLOTS[slot.key] && v2Items.has(id), memos = opens && itemMemos[id];
-      const memoBadge = memos ? `<span class="badge draft" title="개발자에게 남긴 메모">메모 ${+memos}</span>` : "";
+      const motionIcon = said ? `<span class="cell-moves" role="img" aria-label="움직임" title="움직임: ${esc(isHair(slot.key) && manifest?.hairSettings?.[item.id] ? "고침 · " : "")}${esc(said)}"></span>` : "";
+      const own = V2_SLOTS.includes(slot.key) ? adjusted[key] : null;
+      if (own?.fit.length) facts.push(["조정", "의상 조정 · " + own.fit.join(" · ")]);
+      if (own?.pieces) facts.push(["조각 수정", `조각 ${own.pieces}개를 고친 옷 (포즈 보기 → 움직여 보기 · 고치기)`]);
+      const opens = SERVER && POSE_SLOTS[slot.key] && v2Items.has(key), memos = opens && itemMemos[key];
+      if (memos) facts.push([`메모 ${+memos}`, "개발자에게 남긴 메모", "memo"]);
+      const todo = moves ? itemsTodo(slot.key, item.id) : "";
+      const todoDot = todo ? `<span class="cell-todo" role="img" aria-label="할 일" title="${esc(todo)}"></span>` : "";
       const locked = isDisabled(locks, slot.key, item.id);
-      const c = cell(item.id, `${visual}<div class="name">${esc(itemLabel(item.id))}</div><span class="badge ${esc(badgeClass)}" title="${badgeClass === "v2" ? "파츠 v2로 변환한 옷: 리깅 테스트에서 v2로 입습니다" : badgeClass === "v1" ? "파츠 v1 옷: 리깅 테스트에서는 샘플 의상으로 봅니다" : ""}">${esc(badge)}</span>${ownBadge}${motionBadge}${moves ? itemsBadges(slot.key, item.id) : ""}${moves && itemWorking(slot.key, item.id) ? `<span class="badge wip" title="저장하지 않은 움직임 작업이 있습니다(작업 내역)">작업 중</span>` : ""}${memoBadge}`,
-                  locked);
+      const c = cell(item.id, `<div class="pic">${visual}${motionIcon}</div><div class="name">${esc(itemLabel(item.id))}${todoDot}</div>${cellFacts(facts)}`, locked);
       if (moves && (current === item.id || locked)) {  // (one locked cannot be worn now but moves all the same: shown as it is pointed at)
         const open = button("움직임", null, (e) => { e.stopPropagation(); openItemEditor(item.id); });
         open.title = said ? `${said}: 고치거나 지웁니다` : "이 아이템이 스스로 움직이게 만듭니다";
-        open.classList.add("cell-open"); c.append(open);
+        open.classList.add("cell-open"); c.querySelector(".pic").append(open);
       }
       if (opens && current === item.id) {  // (the one picked: in every pose, its memos and its pieces: drafts.js)
-        const open = button("포즈별 보기 · 메모", null, (e) => { e.stopPropagation(); openDraft(item.id, null, "poses"); });
-        open.classList.add("cell-open"); c.append(open);
+        const open = button("포즈 보기", null, (e) => { e.stopPropagation(); openDraft(item.id, null, "poses"); });
+        open.title = "모든 포즈로 보고 메모를 남깁니다";
+        open.classList.add("cell-open"); c.querySelector(".pic").append(open);
       }
       return c;
     };

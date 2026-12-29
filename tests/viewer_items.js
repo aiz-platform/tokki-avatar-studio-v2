@@ -40,20 +40,20 @@ const openTab = require('./open_tab');
       const last = f.lastElementChild.getBoundingClientRect();
       return Math.abs(row.right - last.right) <= 2 && last.left > row.left + row.width / 2;
     });
-    // the 「모션」 badge of a cell in a grid, by the item's name (null: none)
+    // the 「움직임」 mark of a cell in a grid, by the item's name (null: none)
     const badges = (grid, ids) => page.evaluate((grid, ids) => Object.fromEntries(ids.map((id) => [id,
       [...document.querySelectorAll(`${grid} .cell`)].find((c) => c.querySelector('.name')?.textContent === id)
-        ?.querySelector('.badge.motion')?.textContent ?? null])), grid, ids);
+        ?.querySelector('.cell-moves')?.getAttribute('aria-label') ?? null])), grid, ids);
     // 편집's 헤어: a hair that bends has the badge as a moving accessory has, one too short to bend none
     await page.evaluate(() => [...document.querySelectorAll('#tabs button')].find((b) => b.textContent === '헤어').click());
     await page.waitForFunction(() => [...document.querySelectorAll('#grid .cell .name')].some((n) => n.textContent === 'hair017'));
     out.editBadges = await badges('#grid', ['hair017', 'hair005']);
-    // 편집's 상의 · 하의: v1 / v2 in the price's place (rig_test/v2_items.json), the other tabs' prices as they were
+    // the line under the name: the price, before it 「v1」 on a 상의 · 하의 with no parts v2 conversion (rig_test/v2_items.json)
     const priceOrV = (ids) => page.evaluate((ids) => Object.fromEntries(ids.map((id) => [id,
       [...document.querySelectorAll('#grid .cell')].find((c) => c.querySelector('.name')?.textContent === id)
-        ?.querySelector('.badge:not(.motion)')?.textContent ?? null])), ids);
+        ?.querySelector('.cell-facts')?.innerText ?? null])), ids);
     out.hairPrice = await priceOrV(['hair017']);
-    for (const [tab, ids] of [['상의', ['top001', 'top002']], ['하의', ['bottom002', 'bottom012']]]) {
+    for (const [tab, ids] of [['상의', ['top001', 'top_inner']], ['하의', ['bottom002', 'bottom012']]]) {
       await page.evaluate(() => [...document.querySelectorAll('#tabs button')].find((x) => x.textContent === '의상')?.click());
       const btn = await page.evaluate((tab) => { const b = [...document.querySelectorAll('#subtabs button')].find((x) => x.textContent === tab);
         if (b) b.click(); return !!b; }, tab);
@@ -179,16 +179,17 @@ const openTab = require('./open_tab');
     out.left = await page.evaluate(() => ({ list: !document.getElementById('panel-edit').hidden,
       stage: document.getElementById('frame').closest('#itemedit-stage') !== null, slot: document.querySelector('#subtabs [aria-pressed="true"]').textContent }));
     out.dialogs = dialogs;
-    // the catalog version: what it added is badged 신규 and filtered by 신규, an item to realign (its settings may not fit its
-    // new drawing) badged 다시 맞춰야 함 with the reason, said in its editor too. The version had no previous one
+    // the catalog version: what it added is filtered by 신규, an item to realign (its settings may not fit its
+    // new drawing) has the dot of what is left to do with the reason, filtered by 할 일, said in its editor too. The version had no previous one
     // (manifest.catalog empty): none of it shows. Put back as it was after each
     const REASON = '그림이 바뀌었습니다. 움직임을 확인해 주세요';
     const catalogCells = () => page.evaluate(() => [...document.querySelectorAll('#grid .cell')].filter((c) => c.querySelector('.name').textContent !== '없음').map((c) => ({
       name: c.querySelector('.name').textContent,
-      isNew: c.querySelector('.badge.new')?.textContent ?? null,
-      realign: c.querySelector('.badge.realign')?.textContent ?? null,
-      reason: c.querySelector('.badge.realign')?.title ?? null })));
-    out.catalogNone = { cells: (await catalogCells()).filter((c) => c.isNew || c.realign).length,
+      realign: c.querySelector('.cell-todo')?.title ?? null, facts: c.querySelector('.cell-facts').textContent })));
+    await page.evaluate(() => loadWorks());  // (the one asked last: no answer still to come draws the grid anew under the presses below)
+    out.working = (await catalogCells()).filter((c) => c.realign).map((c) => `${c.name}:${c.realign}`);  // (its plan asked above, not saved)
+    await page.evaluate(() => { itemWorks = []; renderEdit(); });
+    out.catalogNone = { cells: (await catalogCells()).filter((c) => c.realign).length,
                         filter: await filterState() };
     const firstNew = await page.evaluate((reason) => {
       window.__catalog = manifest.catalog;
@@ -200,16 +201,18 @@ const openTab = require('./open_tab');
     }, REASON);
     const cells = await catalogCells();
     out.catalogList = {
-      first: firstNew, news: cells.filter((c) => c.isNew).map((c) => `${c.name}:${c.isNew}`),
-      realigns: cells.filter((c) => c.realign).map((c) => `${c.name}:${c.realign}:${c.reason}`),
+      first: firstNew, news: cells.filter((c) => c.facts.includes('신규')).length,
+      realigns: cells.filter((c) => c.realign).map((c) => `${c.name}:${c.realign}`),
       filter: await filterState(), all: cells.length };
     // 신규 pressed: its item alone; 신규 pressed with nothing new left (the filter is 전체 then)
     await page.evaluate(() => [...document.querySelectorAll('#items-filter button')].find((b) => b.textContent === '신규').click());
     out.catalogFilter = { cells: (await catalogCells()).map((c) => c.name), filter: await filterState() };
-    await page.evaluate(() => { manifest.catalog = { ...manifest.catalog, added: [] }; renderEdit(); });
+    await page.evaluate(() => [...document.querySelectorAll('#items-filter button')].find((b) => b.textContent === '할 일 1').click());
+    out.catalogTodo = (await catalogCells()).map((c) => c.name);
+    await page.evaluate(() => { manifest.catalog = { ...manifest.catalog, added: [], realign: {} }; renderEdit(); });
     out.catalogGone = { cells: (await catalogCells()).length, filter: await filterState() };
     await page.evaluate(() => { manifest.catalog = window.__catalog; renderEdit(); });
-    out.catalogBack = { cells: (await catalogCells()).filter((c) => c.isNew || c.realign).length, filter: await filterState() };
+    out.catalogBack = { cells: (await catalogCells()).filter((c) => c.realign).length, filter: await filterState() };
     // 헤어: 「움직임」 on hair017 (to realign, said in the editor's item column): on the avatar, a motion box to preview it in
     await press('tabs', '헤어');
     await page.evaluate((reason) => { manifest.catalog = { name: '0.53.0', from: '0.52.5', added: [], changed: ['hair/hair017'],
