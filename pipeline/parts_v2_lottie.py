@@ -176,12 +176,13 @@ def area(p):
     return abs(simple(p).area) if list(p) else 0
 
 
-def combine(a, b, kind, must=True):
+def combine(a, b, kind, must=True, slack=0):
     """a and b (both simple) put together, checked: skia gives a wrong shape without an error now and then (a piece left
     out). What is in both and what is in a alone must make a, and with b the union; when they do not, again at another
     size, then with b moved a hair. None (must: ValueError) when no try is right."""
     if not list(a) or not list(b):
         return {PathOp.UNION: a if list(a) else b, PathOp.INTERSECTION: pathops.Path(), PathOp.DIFFERENCE: a}[kind]
+    given = a, b
     # (tidy, once every plain try has failed: a union can come back lying over itself, its area counted twice there)
     for tidy in (False, True) if must else (False,):
         if tidy:
@@ -199,12 +200,22 @@ def combine(a, b, kind, must=True):
                 continue
             rest = abs(other.area) / z / z
             expected = area_a + area_b - rest if kind == PathOp.UNION else area_a - rest
-            if abs(expected - abs(got.area) / z / z) <= 0.02 + 0.002 * min(area_a, area_b):
+            near = 0.02 + 0.002 * min(area_a, area_b)
+            right = abs(expected - abs(got.area) / z / z) <= near
+            if slack and not right:  # (a's own area is not quite to be trusted: the three together tell)
+                try:
+                    union, both, rest_a = (abs(pathops.op(x, y, k).area) / z / z for k in (PathOp.UNION, PathOp.INTERSECTION, PathOp.DIFFERENCE))
+                except pathops.PathOpsError:
+                    continue
+                right = abs(rest_a + area_b - union) <= near and abs(rest_a + both - area_a) <= near + slack * area_a
+            if right:
                 return got.transform(1 / z, 0, 0, 1 / z, 0, 0)
     if must:
-        for turn in (0.03, 0.3, 1.1, 1.6):  # (edges all but along each other, a fold beside a sleeve: right once turned, as stroked's)
+        # (edges all but along each other, a fold beside a sleeve: right once turned, as stroked's. Then as given and with slack:
+        # a hair folded over itself at the edge of a large shape counts twice in its area, more than a sliver put to it lets be)
+        for (a, b), slack, turn in ((p, k, t) for p, k in (((a, b), 0), (given, 1e-3)) for t in (0.03, 0.3, 1.1, 1.6)):
             c, s = math.cos(turn), math.sin(turn)
-            got = combine(a.transform(c, s, -s, c, 0, 0), b.transform(c, s, -s, c, 0, 0), kind, must=False)
+            got = combine(a.transform(c, s, -s, c, 0, 0), b.transform(c, s, -s, c, 0, 0), kind, must=False, slack=slack)
             if got is not None:
                 return got.transform(c, -s, s, c, 0, 0)
         raise ValueError(f"{NOT_READ}: 도형을 자르는 계산이 맞지 않습니다")

@@ -226,13 +226,15 @@ def test_a_union_lying_over_itself_is_put_right():
     assert abs(got.area) == pytest.approx(1200, abs=0.5)
 
 
+def path(d):  # (as it is: path_segments would tidy the points, and skia then has no trouble)
+    p = v2.pathops.Path()
+    for verb, args in re.findall(r"([MLCZ])([^MLCZ]*)", d):
+        {"M": p.moveTo, "L": p.lineTo, "C": p.cubicTo, "Z": p.close}[verb](*map(float, args.split()))
+    return p
+
+
 def test_a_fold_all_but_along_a_sleeves_edge_is_joined_turned():
     """궁금함's arm behind the back (top001): skia joins the two wrong at every size, and right once they are turned."""
-    def path(d):  # (as it is: path_segments would tidy the points, and skia then has no trouble)
-        p = v2.pathops.Path()
-        for verb, args in re.findall(r"([MLCZ])([^MLCZ]*)", d):
-            {"M": p.moveTo, "L": p.lineTo, "C": p.cubicTo, "Z": p.close}[verb](*map(float, args.split()))
-        return p
     arm = path(
         "M83.48635 147.14845C84.80965 142.45 89.55385 139.57674 94.50809 140.21504L93.01964 147.76064C93.30194 148.47545 93.4173 149.25948 "
         "93.32446 150.06221C93.31239 150.16664 93.29742 150.26868 93.2783 150.37016L93.29887 150.37486L93.19877 150.72929L88.10797 168.6497"
@@ -246,6 +248,23 @@ def test_a_fold_all_but_along_a_sleeves_edge_is_joined_turned():
         "M86.52544 174.04312L76.69217 171.41037L76.7439 171.21718L86.57716 173.84993Z")
     assert v2.combine(arm, fold, v2.PathOp.UNION, must=False) is None
     assert abs(v2.combine(arm, fold, v2.PathOp.UNION).area) == pytest.approx(343.334, abs=0.03)
+
+
+def test_a_sliver_joined_to_a_shape_with_a_hair_folded_over_itself():
+    """점프 스쿼트 in top021: tidied, the hem loses a piece; as it is, its area counts the hair twice, 0.028 of 491."""
+    hem = path(
+        "M67.40649 142.72401L69.81358 147.26534L69.66579 147.34082C69.36131 147.49634 69.04157 147.61995 68.71166 147.70967C68.38"
+        "176 147.79941 68.04346 147.85478 67.70216 147.87491C67.36086 147.89505 67.01839 147.87982 66.68023 147.8295C66.34206 147"
+        ".77916 66.01001 147.69398 65.68936 147.57535L65.68967 147.57442L46.9987 140.65808L50.54142 131.02106L67.06416 137.12685L"
+        "86.50254 127.18651C86.55016 127.16191 86.59779 127.13731 86.64602 127.11357L86.82784 127.02026L86.8319 127.02769C88.9029"
+        "9 126.12346 91.43392 126.82015 92.86465 128.82785C94.51141 131.1387 94.07728 134.31416 91.89432 135.91875C91.80962 135.9"
+        "81 91.72409 136.03867 91.63734 136.09462L91.6479 136.11288L91.31957 136.28004L69.81371 147.26527L67.40662 142.72394L65.6"
+        "8967 147.57442L67.39962 142.71074Z")
+    sliver = path(
+        "M67.06562 137.12608L65.18961 136.43286C65.48453 136.54184 65.78993 136.62003 66.10094 136.66617C66.41194 136.71231 66.72"
+        "689 136.72617 67.04074 136.7075C67.3546 136.68886 67.66569 136.63779 67.96904 136.55513C68.27238 136.47246 68.56638 136."
+        "35864 68.84631 136.2155Z")
+    assert abs(v2.combine(hem, sliver, v2.PathOp.UNION).area) == pytest.approx(491.993, abs=0.03)
 
 
 def test_a_motions_data_is_written_beside_the_lottie(server, tmp_path, monkeypatch):  # noqa: F811
