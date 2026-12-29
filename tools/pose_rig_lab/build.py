@@ -1,14 +1,18 @@
 """Build the pose rig lab (the studio's 테스트 > 리깅 테스트 tab): solve the skeleton of the designer's base pose and
-its poses (poses/), put the studio's motions on it (studio_motions.py: the face 인상 1 and the body per motion), convert
-some studio outfits to parts v2 (parts_v2.py, docs/parts-v2.md: 상의 선택), and write the page to catalog/rig_test/index.html (the studio serves it at /rig-test/; the Mac app has catalog/ in it).
+its poses (poses/), put the studio's motions on it (studio_motions.py: the face 인상 1 and the body per motion) and the
+studio outfits converted to parts v2 (parts_v2.py, docs/parts-v2.md: 상의 선택), and write the page to catalog/rig_test/index.html (the studio serves it at /rig-test/; the Mac app has catalog/ in it).
 
-    .venv/bin/python tools/pose_rig_lab/build.py              # everything (the studio's motions take a few minutes)
-    .venv/bin/python tools/pose_rig_lab/build.py --page-only  # page.html changed: the studio's motions as last built
+    .venv/bin/python tools/pose_rig_lab/build.py                         # the page, from made/ (--page-only: the same)
+    .venv/bin/python tools/pose_rig_lab/build.py --convert top/top038    # these outfits converted anew first
+    .venv/bin/python tools/pose_rig_lab/build.py --convert               # every outfit
+    .venv/bin/python tools/pose_rig_lab/build.py --motions               # the studio's motions anew (a few minutes)
 
-The studio's motions are read from the test catalog (tests/fixtures/catalog) without the designers' own motions, so
+made/ (in git) is what the outfits and the motions came out as: the pipeline's v1 code makes them, so only an asked-for
+conversion changes them, and git diff names the ones changed (one a line). The studio's motions are read from the test catalog (tests/fixtures/catalog) without the designers' own motions, so
 the page does not change with the catalog loaded on this Mac. The outfits are read from the catalog in use (or
 AVATAR_CATALOG_DIR), which has to have them all: top035-037 are new in 0.54. The page embeds the base's parts, the skeleton (bones,
 pivots), each pose's angles/offsets/draw order, and each pose file's own SVG for comparison."""
+import argparse
 import json
 import os
 import re
@@ -26,8 +30,8 @@ ROOT = HERE.parent.parent
 POSES = HERE / "poses"
 BASE = "베이직"
 OUT = ROOT / "catalog" / "rig_test" / "index.html"
-FACE = ROOT / "build" / "rig_test_studio_motions.json"  # the studio's motions as last exported (--page-only reads it)
-PARTS_V2 = ROOT / "build" / "rig_test_parts_v2.json"     # the outfits converted to parts v2 (parts_v2.py), as last made
+FACE = HERE / "made" / "studio_motions.json"  # the studio's motions as last exported (--motions), one a line
+PARTS_V2 = HERE / "made" / "parts_v2.json"     # the outfits converted to parts v2 (parts_v2.py --convert), one a line
 COLOUR_NAMES = HERE / "colour_names.json"  # the fill of each item an app recolours, where its pieces do not carry the name (page.html: named)
 HIP_WIDTHS = HERE / "hip_widths.json"  # each bottom's 엉덩이 폭 as chosen on the page (the studio's PUT /api/rig-test/hips)
 V2_LIST = ROOT / "catalog" / "rig_test" / "v2_items.json"  # the outfits converted, for the studio's 편집 (상의 · 하의: v1 / v2)
@@ -166,27 +170,32 @@ def studio_motions():
     with tempfile.TemporaryDirectory() as empty:
         env = {**os.environ, "AVATAR_CATALOG_DIR": str(ROOT / "tests" / "fixtures" / "catalog"),
                "AVATAR_USER_MOTIONS_DIR": empty}
-        FACE.parent.mkdir(parents=True, exist_ok=True)
         subprocess.run([sys.executable, str(HERE / "studio_motions.py"), str(FACE)], cwd=ROOT, env=env, check=True)
-    outfits_v2()
 
 
-def outfits_v2():
-    """The outfits converted, from the catalog in use."""
+def outfits_v2(only=()):
+    """The outfits converted, from the catalog in use. only: these alone (top/top038, bottom/setup001), the others as they are."""
+    keys = [*V2_ITEMS, *V2_SETUPS]
+    if unknown := [k for k in only if k not in keys]:
+        sys.exit(f"v2로 바꾸는 옷이 아닙니다: {', '.join(unknown)}. V2_ITEMS나 setups_v2/에 먼저 더하세요.")
+    keys = only or keys
     sys.path.insert(0, str(ROOT / "pipeline"))
     import catalog_store
     folder = catalog_store.active()
     slots = json.loads((folder / "catalog.json").read_text())["slots"] if folder else {}
     there = {f"{slot}/{it['id']}" for slot, s in slots.items() for it in s["items"]}
-    missing = [k for k in [*V2_ITEMS, *(f"setup/{f.stem}" for f in SETUPS_V2.glob("*.svg"))] if k not in there]
+    missing = [k for k in keys if (f"setup/{k.split('/')[1]}" if "/setup" in k else k) not in there]
     if missing:
         sys.exit(f"지금 카탈로그에 v2로 바꿀 옷이 없습니다: {', '.join(missing[:5])}. 0.54 이상의 카탈로그를 불러온 뒤 다시 실행하세요.")
-    subprocess.run([sys.executable, str(HERE / "parts_v2.py"), str(PARTS_V2), *V2_ITEMS, *V2_SETUPS], cwd=ROOT, check=True)
+    subprocess.run([sys.executable, str(HERE / "parts_v2.py"), str(PARTS_V2), *(["--into"] if only else []), *keys], cwd=ROOT, check=True)
 
 
-def main(page_only=False):
-    if not page_only or not FACE.exists() or not PARTS_V2.exists():
-        studio_motions()
+def one_line(made):
+    """A file of made/ (an entry a line) as the page has it."""
+    return made.read_text().replace("\n", "")
+
+
+def main():
     base = POSES / f"{BASE}.svg"
     poses = sorted(p for p in POSES.glob("*.svg") if p != base)
     rig = solve(str(base), [str(p) for p in poses])
@@ -194,8 +203,8 @@ def main(page_only=False):
     page = (HERE / "page.html").read_text()
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(page.replace("/*RIG*/null", json.dumps(rig, ensure_ascii=False))
-                   .replace("/*STUDIO_FACE*/null", FACE.read_text())
-                   .replace("/*PARTS_V2*/null", PARTS_V2.read_text())
+                   .replace("/*STUDIO_FACE*/null", one_line(FACE))
+                   .replace("/*PARTS_V2*/null", one_line(PARTS_V2))
                    .replace("/*COLOUR_NAMES*/null", COLOUR_NAMES.read_text().strip())
                    .replace("/*HIP_WIDTHS*/null", HIP_WIDTHS.read_text())
                    .replace("/*PART_OVERRIDES*/null", PART_OVERRIDES.read_text() if PART_OVERRIDES.exists() else "{}")
@@ -218,4 +227,15 @@ def main(page_only=False):
 
 
 if __name__ == "__main__":
-    main("--page-only" in sys.argv[1:])
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--page-only", action="store_true", help="the page alone (as with nothing given)")
+    ap.add_argument("--convert", nargs="*", metavar="top/top038", help="convert these outfits anew first; none named: every one")
+    ap.add_argument("--motions", action="store_true", help="export the studio's motions anew first")
+    args = ap.parse_args()
+    if args.page_only and (args.motions or args.convert is not None):
+        ap.error("--page-only는 --convert, --motions와 함께 쓰지 않습니다")
+    if args.motions:
+        studio_motions()
+    if args.convert is not None:
+        outfits_v2(args.convert)
+    main()

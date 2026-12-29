@@ -8,7 +8,7 @@ Read from the test catalog (tests/fixtures/catalog) with git's settings, whateve
   v1        every item's Lottie fragments as a generate writes them: at rest and in MOTIONS, its motion types' too
             (a face of each 인상 in every motion: its effects are its own)
   v2        the layers of every item a v2 avatar draws by the pipeline (face, hair, hats, what is held), in V2_MOTIONS
-A hash says that something changed, not whether it
+The v2 outfits are data (tools/pose_rig_lab/made/), in git themselves. A hash says that something changed, not whether it
 looks worse: look at the items named in the studio before --accept."""
 import argparse
 import hashlib

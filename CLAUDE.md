@@ -143,6 +143,7 @@ git 파일을 고치면 시험과 앞으로의 첫 불러오기가 바뀌고, �
 옷 화면(아이템 탭에서 옷 고르기 → 「포즈 보기」 → 「움직여 보기 · 고치기」)의 「조각 수정」 카드에서 v2 옷의 조각을 점 편집하거나 디자이너 SVG로 바꾼다(`tools/pose_rig_lab/parts_edit.js`,
 저장은 `tools/pose_rig_lab/part_overrides.json`, `PUT /api/rig-test/parts`). 고치기 전에 `docs/parts-v2.md`의 「조각 고치기」를 읽는다.
 `page.html`이나 `parts_edit.js`를 고치면 `tools/pose_rig_lab/build.py --page-only`로 페이지를 다시 만든다.
+v2로 변환한 옷과 모션은 git의 데이터다(`tools/pose_rig_lab/made/`). `build.py --convert <옷>` · `--motions`로 시킬 때만 다시 변환하고, `git diff`에 나온 옷을 확인한다. 손으로 고치지 않는다.
 페이지의 그림에 새 태그나 필터를 쓰면 「Lottie 내보내기」(`pipeline/parts_v2_lottie.py`)도 읽게 한다. 모르는 것은 거절한다(`docs/parts-v2.md` 「Lottie 내보내기」).
 페이지의 휘는 규칙(`rigSvg`와 그 아래 함수)을 고치면 `engine/core/src/v2`도 같이 고치고 `engine/scripts/fixtures.sh` → `cargo test`로 같은지 본다(`docs/parts-v2.md` 「엔진이 직접 그리기」). 조각이나 모션만 고쳤으면 `tools/pose_rig_lab/v2_kit.js`로 다시 내보낸다.
 바꾸거나 고친 조각은 「Claude 검사」(`pipeline/part_check.py`, AI 작업 큐 `partcheck`)가 리포트 카드와 수정 제안을 준다. AI의 수정 제안은 숫자 데이터(옮기기·크기·색·되돌리기·

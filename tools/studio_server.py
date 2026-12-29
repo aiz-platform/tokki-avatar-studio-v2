@@ -5055,7 +5055,7 @@ def outfit_entries(got):
 
 V2_FEET = ROOT / "tools" / "pose_rig_lab"  # shoes_v2/ and socks_v2/: the shoes and socks from the front
 V2_ADDED = ROOT / "tools" / "pose_rig_lab" / "v2_added.json"  # the items made parts v2 besides build.py's own list
-V2_MADE = app_paths.data_path("build", "rig_test_parts_v2.json")  # the outfits converted, as build.py last did
+V2_MADE = ROOT / "tools" / "pose_rig_lab" / "made" / "parts_v2.json"  # the outfits converted, one a line (build.py --convert)
 adopt_lock = threading.Lock()
 
 
@@ -5087,7 +5087,7 @@ def adopt_draft(body):
         try:
             made = json.loads(V2_MADE.read_text())
         except (OSError, ValueError):
-            raise ValueError("이 맥에 v2 조각을 만든 결과가 없습니다. 개발자가 tools/pose_rig_lab/build.py를 한 번 실행해야 합니다") from None
+            raise ValueError("v2 조각을 만든 결과(tools/pose_rig_lab/made/parts_v2.json)를 읽지 못했습니다. 개발자에게 알려 주세요") from None
         there, saved = {i["id"]: i for i in made}, part_overrides()
         new = item not in there
         for k, pieces in parts.items():
@@ -5101,7 +5101,7 @@ def adopt_draft(body):
             write_json(V2_ADDED, sorted([*added, item]))
         if new:
             tmp = V2_MADE.with_suffix(".tmp")
-            tmp.write_text(json.dumps(made + items, ensure_ascii=False))  # (on one line, as parts_v2.py's: it goes in the page)
+            tmp.write_text("[\n" + ", \n".join(json.dumps(i, ensure_ascii=False) for i in made + items) + "\n]\n")  # (as parts_v2.py writes it)
             tmp.replace(V2_MADE)
         for k, pieces in parts.items():
             save_part_override({"item": k, "pieces": pieces})

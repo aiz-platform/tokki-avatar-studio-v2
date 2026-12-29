@@ -391,5 +391,6 @@ for name in names:
                             "tints": {r: [t[0], [[k, v] for k, v in t[1].keys]] for r, t in m.tints.items()}}
     size = len(json.dumps(out["motions"][name])) // 1024
     print(f"{name:12s} {m.frames:3d}f {size:4d} KB  body {sorted(ch)}  front {front_bones}")
-out_path.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
+packed = lambda v: json.dumps(v, ensure_ascii=False, separators=(",", ":"))  # noqa: E731
+out_path.write_text(f'{{"xform":{packed(out["xform"])},"motions":{{\n' + ",\n".join(f"{packed(n)}:{packed(m)}" for n, m in out["motions"].items()) + "\n}}\n")  # (one a line)
 print("total", out_path.stat().st_size // 1024, "KB")

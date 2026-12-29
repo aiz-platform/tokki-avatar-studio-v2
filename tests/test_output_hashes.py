@@ -1,10 +1,13 @@
-"""What v1 and v2 draw stays as it was (tools/output_hashes.py)."""
+"""What v1 and v2 draw stays as it was (tools/output_hashes.py), and the v2 outfits and motions are data in git
+(tools/pose_rig_lab/made/) that only an asked-for conversion changes."""
+import importlib.util
 import json
 import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+LAB = ROOT / "tools" / "pose_rig_lab"
 sys.path.insert(0, str(ROOT / "tools"))
 import output_hashes  # noqa: E402
 
@@ -22,3 +25,29 @@ def test_a_change_is_named():
     assert output_hashes.compare(kept, kept) == []
     assert output_hashes.compare(kept, now) == ["바뀜: v1 top/top001 hop", "없어짐: v1 top/top001 idle", "새로 생김: v2 hair/hair002 idle"]
     assert json.loads(output_hashes.text(now)) == now
+
+
+def test_the_page_is_what_the_data_makes(tmp_path):
+    """catalog/rig_test/ is committed as build.py makes it from the data. Failed: run build.py and look at its git diff."""
+    spec = importlib.util.spec_from_file_location("pose_rig_lab_build", LAB / "build.py")  # (pipeline/ has a build.py too)
+    build = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(build)
+    page, items = build.OUT, build.V2_LIST
+    build.OUT, build.V2_LIST = tmp_path / "index.html", tmp_path / "v2_items.json"
+    build.main()
+    assert build.OUT.read_bytes() == page.read_bytes() and build.V2_LIST.read_bytes() == items.read_bytes()
+
+
+def test_one_outfit_converted_leaves_the_others(tmp_path):
+    out = tmp_path / "parts_v2.json"
+    others = [{"id": "base/body", "pieces": []}, {"id": "top/top002", "pieces": []}]
+    out.write_text(json.dumps([others[0], {"id": "top/top001", "pieces": []}, others[1]]))
+    subprocess.run([sys.executable, str(LAB / "parts_v2.py"), str(out), "--into", "top/top001"], cwd=ROOT, check=True, capture_output=True)
+    body, top, other = json.loads(out.read_text())
+    assert [body, other] == others and top["id"] == "top/top001" and top["pieces"]
+    assert len(out.read_text().splitlines()) == 5  # (one a line)
+
+
+def test_an_outfit_not_worn_as_v2_is_not_converted():
+    done = subprocess.run([sys.executable, str(LAB / "build.py"), "--convert", "top/top999"], cwd=ROOT, capture_output=True, text=True)
+    assert done.returncode and "top/top999" in done.stderr

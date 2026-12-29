@@ -1922,6 +1922,9 @@ class WithSetups(Catalog):
 
 
 def main(out, keys):
+    """The outfits converted, written to out one a line. "--into" first of the keys: only these replaced there or added,
+    the others and the base body as they are."""
+    into, keys = keys[:1] == ["--into"], [k for k in keys if k != "--into"]
     cat = WithSetups()
     head_box = catalog_rig.reference_head_box(cat)
     items = [convert(cat, head_box, *k.split("/", 1)) for k in keys if not k.startswith("bottom/")]
@@ -1934,7 +1937,11 @@ def main(out, keys):
         for mode in (None, *parts_v2_legs.SPREADS):  # each hip width the page compares (엉덩이 폭)
             items += [parts_v2_legs.convert(cat, head_box, "base", "-", lab, mode)]
             items += [parts_v2_legs.convert(cat, head_box, *k.split("/", 1), lab, mode) for k in bottoms]
-    Path(out).write_text(json.dumps(items, ensure_ascii=False))
+    kept = items
+    if into:
+        items = [it for it in items if not it["id"].startswith("base/")]
+        kept = list(({it["id"]: it for it in json.loads(Path(out).read_text())} | {it["id"]: it for it in items}).values())
+    Path(out).write_text("[\n" + ", \n".join(json.dumps(it, ensure_ascii=False) for it in kept) + "\n]\n")
     for it in items:
         print(it["id"], {b: sum(p["bone"] == b for p in it["pieces"]) for b in sorted({p["bone"] for p in it["pieces"]})})
 
