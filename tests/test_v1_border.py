@@ -5,8 +5,7 @@ from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-V1 = {f"pipeline/{n}.py" for n in ("motion_types",  # the v1 body's kinds of motion
-                                   "build", "compose_svg", "register")}
+V1 = {"pipeline/motion_types.py"}  # the v1 body's kinds of motion
 # where both meet until then: the server
 MEET = {"tools/studio_server.py"}
 # what the code that stays still takes from v1's, by name: only to shrink
@@ -37,8 +36,7 @@ def uses(source, modules):
 
 def test_nothing_that_stays_leans_on_v1_more_than_listed():
     assert not [f for f in V1 | MEET if not (ROOT / f).exists()], "V1 or MEET names a file that is gone"
-    # (build names another module too, and nothing that stays imports v1's)
-    modules = {Path(f).stem for f in V1} - {"build"}
+    modules = {Path(f).stem for f in V1}
     found = {}
     for folder in ("pipeline", "tools", "tools/pose_rig_lab", "engine/fixtures"):
         for path in sorted((ROOT / folder).glob("*.py")):

@@ -1,4 +1,4 @@
-"""A catalog selection as a rigging scene (the same shape compose_svg.py writes).
+"""A catalog selection as a rigging scene.
 
 usage: .venv/bin/python pipeline/catalog_scene.py [selection.json] [--out build/catalog_scene]
 
@@ -200,7 +200,7 @@ def write_scene(layers, out_dir, colors=None, extra=None):
             part["role"], part["bone"] = LAYER_ROLES[layer.layer_key]
         part.update(fields)
         parts.append(part)
-    scene = {"canvas": list(CANVAS), "parts": parts[::-1],  # front to back, like compose_svg.py
+    scene = {"canvas": list(CANVAS), "parts": parts[::-1],  # front to back
              "notes": notes, **(extra or {})}
     (out_dir / "scene.json").write_text(json.dumps(scene, indent=1, ensure_ascii=False))
     return out_dir / "scene.json"

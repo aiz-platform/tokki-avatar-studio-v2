@@ -187,7 +187,7 @@ xattr -dr com.apple.quarantine "/Applications/Avatar Studio v2.app"
   `MOTION_AI_MODEL`, `MOTION_AI_EFFORT`, `MOTION_AI_MAX_TOKENS`)과 `AVATAR_ASSET_BASE_URL`만 환경에 넣는다(`studio_server.load_app_settings`, `APP_ENV_NAMES`).
   환경에 이미 있는 값이 먼저다. `AVATAR_DATA_DIR`가 없으면(저장소) 읽지 않는다.
 - 스튜디오 서버가 쓰던 곳은 `pipeline/app_paths.py`의 `data_path()`를 거친다. `AVATAR_DATA_DIR`가 없으면 저장소 뿌리라서 `./studio.sh`는 예전과 똑같이 쓴다.
-  `run.sh` 같은 명령줄 도구는 지금도 저장소 아래에 쓴다.
+  `tools/`의 명령줄 도구는 지금도 저장소 아래에 쓴다.
   스튜디오가 저장하는 git의 설정(`catalog/motion_types.json`)은 `app_paths.writable_setting`이 데이터 폴더에 저장하고, 저장한 적이 없으면 소스의 파일을 읽는다.
   의상 조정과 조각 수정(`tools/pose_rig_lab/`의 `top_fits` · `hip_widths` · `item_rules` · `part_overrides`)은 앱에서 바꾼 옷의 값만 데이터 폴더의 `outfit_values.json`에 두고
   앱 묶음의 값 위에 덮어 읽는다(`studio_server.outfit_values` · `write_outfit`). 그래서 앱에서 손대지 않은 옷은 새 버전 앱의 값을 따른다.

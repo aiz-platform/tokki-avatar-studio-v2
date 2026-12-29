@@ -109,7 +109,7 @@ def test_face1_keeps_its_drawn_teeth_and_has_no_brows(item_rigs):
 
 
 def test_a_flat_mouth_bar_reads_as_itself():
-    rest, (x0, y0, x1, y1) = subdivided_rest(load_svg_paths(catalog_rig.ROOT / "parts" / "mouth.svg"))
+    rest, (x0, y0, x1, y1) = subdivided_rest(load_svg_paths(catalog_rig.ROOT / "tests" / "fixtures" / "mouth.svg"))
     f = MouthFrame(rest)
     assert f.y0 == pytest.approx(y0, abs=0.3) and f.y0 + f.h == pytest.approx(y1, abs=0.3)
 
