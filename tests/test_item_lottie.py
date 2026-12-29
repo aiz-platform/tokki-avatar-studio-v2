@@ -20,7 +20,7 @@ import item_lottie  # noqa: E402
 def test_each_piece_goes_to_its_item_and_band():
     box = '<path fill="#123456" d="M{0} 50H{1}V60H{0}Z"/>'
     markup = "".join([
-        '<g id="own-head">' + box.format(1, 2) + "</g>",
+        '<g id="own-back">' + box.format(1, 2) + "</g>",
         '<g data-v2="upperL">' + box.format(5, 9) + "</g>",
         '<g id="own-legs">' + box.format(10, 19) + "</g>",
         '<g data-shoe="L">' + box.format(20, 29) + "</g>",
@@ -33,8 +33,37 @@ def test_each_piece_goes_to_its_item_and_band():
         '<g data-v2="foreL">' + box.format(90, 99) + "</g>"])
     got = item_lottie.split(markup, ("head", *item_lottie.SLOTS), ())
     assert {band: round(leaves[0]["p"].bounds[0]) for band, leaves in got.items()} == \
-        {-1: 1, 30: 80, 0: 5, 10: 50, 20: 70, 40: 90, 1: 10, 3: 30, 15: 60, 2: 20, 4: 40}
-    assert set(item_lottie.split(markup, ("shoes",), ())) == {2, 4}
+        {-1: 1, 300: 80, 0: 5, 100: 50, 200: 70, 4000: 90, 1: 10, 9: 30, 199: 60, 6: 20, 12: 40}
+    assert set(item_lottie.split(markup, ("shoes",), ())) == {6, 12}
+
+
+def test_a_one_piece_outfit_lies_under_the_head_or_over_it():
+    box = '<path fill="#123456" d="M{0} 50H{1}V60H{0}Z"/>'
+    draw = lambda *order: "".join(f"<g {of}>{box.format(10 * i + 10, 10 * i + 19)}</g>" for i, of in enumerate(order))
+    bands = lambda markup, slot: {band: [round(leaf["p"].bounds[0]) for leaf in leaves] for band, leaves in item_lottie.split(markup, (slot,), ()).items()}
+    robe = draw('id="own-back"', 'data-v2="torso"', 'id="own-head"', 'data-v2="foreL"')
+    assert bands(robe, "setup") == {100: [20], 4000: [40]} and bands(robe, "head") == {-1: [10], 300: [30]}
+    bowl = draw('id="own-back"', 'id="own-head"', 'data-v2="special"', 'id="own-head"')
+    assert bands(bowl, "spitem") == {4000: [30]} and bands(bowl, "head") == {-1: [10], 300: [20], 5000: [40]}
+
+
+def test_a_sock_goes_between_the_skin_the_trousers_and_the_shoe():
+    """The bands of the others are the same with the sock and without it."""
+    box = '<path fill="#123456" d="M{0} 50H{1}V60H{0}Z"/>'
+    leg = lambda sd, *of: "".join([f'<g id="own-legs">{box.format(1, 9)}</g>', *of[:1], f'<g data-v2="thigh{sd}">{box.format(1, 9)}</g>'])
+    shoe = lambda sd, sock="": f'{sock}<g data-shoe="{sd}"><g id="own-foot">{sock or box.format(1, 9)}</g>{box.format(1, 9)}</g>'
+    long, sock = f'<g id="own-legs"><g id="own-sock">{box.format(1, 9)}</g></g>', f'<g id="own-sock">{box.format(1, 9)}</g>'
+    slots = (*item_lottie.SLOTS, "socks")
+    bare = item_lottie.split(leg("L") + leg("R") + shoe("L") + shoe("R"), slots, ())
+    worn = item_lottie.split(leg("L", long) + leg("R", long) + shoe("L", sock) + shoe("R", sock), slots, ())
+    assert list(bare) == [1, 3, 7, 9, 11, 12, 17, 18]
+    assert list(worn) == [1, 2, 3, 7, 8, 9, 10, 11, 12, 16, 17, 18]
+    assert {band for band in worn if item_lottie.slot_at(band) == "socks"} == {2, 8, 10, 16}
+    # (a wide hem is drawn over the sock and under the shoe, bottom006)
+    calf = lambda sd: f'<g data-v2="calf{sd}">{box.format(1, 9)}</g>'
+    bare = item_lottie.split(leg("L") + leg("R") + calf("L") + shoe("L") + calf("R") + shoe("R"), slots, ())
+    worn = item_lottie.split(leg("L") + leg("R") + sock + calf("L") + shoe("L") + sock + calf("R") + shoe("R"), slots, ())
+    assert list(bare) == [1, 3, 7, 9, 11, 12, 15, 17, 18] and set(worn) - set(bare) == {8, 14}
 
 
 def test_a_leg_lifted_in_front_of_the_body_lies_between_it_and_the_arms():
@@ -43,7 +72,17 @@ def test_a_leg_lifted_in_front_of_the_body_lies_between_it_and_the_arms():
     order = ['id="own-legs"', 'data-shoe="R"', 'data-v2="torso"', 'data-v2="hem"', 'data-v2="calfL"', 'data-shoe="L"', 'data-v2="calfL"', 'data-v2="foreL"']
     markup = "".join(f"<g {of}>{box.format(10 * i + 10, 10 * i + 19)}</g>" for i, of in enumerate(order))
     got = item_lottie.split(markup, item_lottie.SLOTS, ())
-    assert {band: [round(leaf["p"].bounds[0]) for leaf in leaves] for band, leaves in got.items()} == {1: [10], 2: [20], 10: [30, 40], 12: [50], 14: [60], 16: [70], 20: [80]}
+    assert {band: [round(leaf["p"].bounds[0]) for leaf in leaves] for band, leaves in got.items()} == {1: [10], 6: [20], 100: [30, 40], 109: [50], 112: [60], 115: [70], 200: [80]}
+
+
+def test_what_is_on_the_head_keeps_the_catalog_s_order():
+    """A hat's file holds the hat alone, between the hair and the raised arm; confetti lies on the body, behind it or over."""
+    box = '<path fill="#123456" d="M{0} 50H{1}V60H{0}Z"/>'
+    order = ["own-worn-faceexpression--1", "own-worn-hair-0", "body", "own-worn-faceexpression-torso", "own-worn-hair-540", "own-worn-headwear-675", "own-worn-faceexpression-720"]
+    markup = "".join(f'<g {"data-v2" if of == "body" else "id"}="{"torso" if of == "body" else of}">{box.format(10 * i + 10, 10 * i + 19)}</g>' for i, of in enumerate(order))
+    bands = lambda slot: {band: round(leaves[0]["p"].bounds[0]) for band, leaves in item_lottie.split(markup, (slot,), ()).items()}
+    assert bands("headwear") == {1675: 60} and bands("hair") == {-1000: 20, 1540: 50}
+    assert bands("faceexpression") == {-1001: 10, 101: 40, 1720: 70}
 
 
 def test_only_a_place_as_wide_as_it_is_seen_counts():
@@ -56,7 +95,7 @@ def test_only_a_place_as_wide_as_it_is_seen_counts():
 def test_a_page_that_stops_on_the_way_is_asked_for_the_rest(monkeypatch):
     asked = []
 
-    def lines(made, jobs):
+    def lines(made, jobs, avatars):
         asked.append(jobs)
         yield jobs[0]
         if len(jobs) > 1:
@@ -67,7 +106,7 @@ def test_a_page_that_stops_on_the_way_is_asked_for_the_rest(monkeypatch):
         assert item_lottie.each(pool, [], [(j, ()) for j in "abc"], str.upper, lambda: None) == ["A", "B", "C"]
         assert asked == [["a", "b", "c"], ["b", "c"], ["c"]]
 
-        def none(made, jobs):
+        def none(made, jobs, avatars):
             raise item_lottie.PageStopped("stopped")
             yield
         monkeypatch.setattr(item_lottie, "page_lines", none)
@@ -79,16 +118,21 @@ def test_a_page_that_stops_on_the_way_is_asked_for_the_rest(monkeypatch):
 def test_a_release_put_together_draws_what_the_page_draws(tmp_path):
     """A skirt and trousers, a boot and a slipper: the two tucks of a top, the two shapes of the boot, the hem that lies otherwise on the slipper; and the folder's page plays it."""
     out = tmp_path / "item-lottie"
-    items = ["top/top001", "bottom/bottom006", "bottom/bottom032", "shoes/shoes003", "shoes/shoes014"]
-    ran = subprocess.run([sys.executable, "tools/pose_rig_lab/item_lottie.py", "--motions", "st_wave", "--out", str(out), "--items", *items, "--check", "4"],
+    items = ["top/top001", "bottom/bottom006", "bottom/bottom032", "shoes/shoes003", "shoes/shoes014", "setup/setup001", "setup/setup034", "spitem/spitem001",
+             "socks/socks007", "base/face001", "faceexpression/faceexpression001-01", "hair/hair001", "headwear/headwear001", "headwear/headwear002"]
+    ran = subprocess.run([sys.executable, "tools/pose_rig_lab/item_lottie.py", "--motions", "auto_celebrate", "--out", str(out), "--items", *items, "--check", "4"],
                          cwd=ROOT, env={**os.environ, "AVATAR_CATALOG_DIR": str(ROOT / "tests" / "fixtures" / "catalog")}, capture_output=True, text=True)
     assert ran.returncode == 0, ran.stderr
     assert "off " not in ran.stdout
     release = json.loads((out / "release.json").read_text())
-    kinds = {f"{i['slot']}/{i['item']}": [k["with"] for k in i["motions"]["st_wave"]] for i in release["items"]}
-    assert kinds["head/sample"] == [None] and kinds["shoes/shoes003"] == [["bottom/bottom006"], ["bottom/bottom032"]]
-    assert [k.get("shoes") for i in release["items"] if i["item"] == "bottom006" for k in i["motions"]["st_wave"]] == [["shoes/shoes003"], ["shoes/shoes014"]]
-    files = [p for i in release["items"] for k in i["motions"]["st_wave"] for p in k["parts"]]
+    kinds = {f"{i['slot']}/{i['item']}": [k["with"] for k in i["motions"]["auto_celebrate"]] for i in release["items"]}
+    assert kinds["setup/setup034"] == kinds["spitem/spitem001"] == [None]
+    assert [k for k in kinds["head/sample"] if "setup/setup034" in k][0] != [k for k in kinds["head/sample"] if "bottom/bottom006" in k][0]  # (a robe leans less)
+    assert kinds["shoes/shoes003"] == [["bottom/bottom006"], ["bottom/bottom032"]]
+    assert [k.get("shoes") for i in release["items"] if i["item"] == "bottom006" for k in i["motions"]["auto_celebrate"]] == [["shoes/shoes003", "none"], ["shoes/shoes014"]]  # (none: socks alone)
+    assert {i["item"]: i["covers"] for i in release["items"] if i["slot"] == "headwear"} == {"headwear001": ["front_hair"], "headwear002": ["front_hair", "back_hair"]}
+    assert all({p["band"] for k in i["motions"]["auto_celebrate"] for p in k["parts"]} == {1675 if i["item"] == "headwear001" else 1630} for i in release["items"] if i["slot"] == "headwear")
+    files = [p for i in release["items"] for k in i["motions"]["auto_celebrate"] for p in k["parts"]]
     assert all((out / p["file"]).stat().st_size == p["bytes"] for p in files)
     seen = subprocess.run(["node", str(Path(__file__).with_name("item_lottie_page.js")), str(out / "index.html")], capture_output=True, text=True)
     assert seen.returncode == 0, seen.stderr

@@ -999,7 +999,7 @@ function askAvatar(motion) {
   return p;
 }
 function avatarAt(st) {
-  if (!editSelection || sampleOn || location.protocol === "file:") return null;
+  if (!editSelection || sampleOn || (location.protocol === "file:" && !ownMarks)) return null;
   const name = st.studio?.name, own = name && askAvatar(name).got, d = own || askAvatar("idle").got;
   return d ? { ...d, f: own ? Math.max(0, Math.min(d.frames, Math.round(st.studio.t * 30))) : 0 } : null;
 }
@@ -1007,7 +1007,7 @@ function avatarAt(st) {
 // the engine's own, drawn at the two marks: the back hair at "back", the rest at "head" (parts_v2_body.py)
 let bodyOnly = false;
 // 아이템별 Lottie (item_lottie.py): whose a drawn piece is where its own marks do not say: the skin legs go with the
-// bottom, a top's part tucked in a skirt with the skirt, the head with neither. Marked only while it reads the frames
+// bottom (a sock's part of them with the sock, the bare foot in a shoe apart from it), a top's part tucked in a skirt with the skirt, the head with neither (back: what of it lies behind the body). Marked only while it reads the frames
 let ownMarks = false;
 const ownedBy = (whose, svg) => (ownMarks && svg ? `<g id="own-${whose}">${svg}</g>` : svg);
 const BODY_SLOTS = ["bditem", "bddeco"];
@@ -1055,7 +1055,7 @@ function avatarLayers(av, W, st, bone, over) {
     if (!shown) return "";
     const m = both ? mul(bothPlace(W, l.item), STUDIO_FACE.xform) :
       mul(W[bone], mul(bone === "head" ? (l.turn ? turn : whole) : bone === "torso" ? [1, 0, 0, 1, 0, 0] : heldPlace(bone[4]), STUDIO_FACE.xform));
-    return `<g data-worn="${l.slot}"${shown < 1 ? ` opacity="${f6(shown)}"` : ""} transform="matrix(${m.map(f6).join(" ")})" fill="none">${l.template.replace(/\{\{(\d+)\}\}/g, (_, i) => l.values[i].u[l.values[i].k[av.f]])}</g>`;
+    return ownedBy(`worn-${l.slot}-${bone === "torso" && over ? "torso" : l.band}`, `<g data-worn="${l.slot}"${shown < 1 ? ` opacity="${f6(shown)}"` : ""} transform="matrix(${m.map(f6).join(" ")})" fill="none">${l.template.replace(/\{\{(\d+)\}\}/g, (_, i) => l.values[i].u[l.values[i].k[av.f]])}</g>`);
   }).join("");
 }
 function rigSvg(st) {
@@ -1438,9 +1438,10 @@ function rigSvg(st) {
       `${legLayer({ ...legs.bottom, pelvis: skirtOver(W, { ...legs.bottom, over: sides }, legs.skin) }, "pelvis", false)}</g>`;
   };
   // socks alone stand in the shoes' place, drawn as a boot; under shoes they show on the calf over them (sock)
-  const foot = (all, id) => all && all[id] && named(id, all[id]), socks = foot(SOCKS_V2, $("outfitSocks").value), own = foot(SHOES_V2, $("outfitShoes").value);
+  const foot = (all, id) => all && all[id] && named(id, all[id]), marked = (it, whose, find) => (ownMarks && it ? { ...it, ...Object.fromEntries(["L", "R"].map((sd) => [sd, it[sd].replace(find, (m) => ownedBy(whose, m))])) } : it),
+    socks = marked(foot(SOCKS_V2, $("outfitSocks").value), "sock", /<path[^>]*>/g), own = marked(foot(SHOES_V2, $("outfitShoes").value), "foot", FOOT_SKIN);
   const sockPaint = (c, line = "") => named($("outfitSocks").value, ` fill="${c}"`) + line;  // (the sock's colour on a drawing that is not its own)
-  const shoe = $("outfitShoes").value === "none" ? socks : own && socks ? { ...own, ...Object.fromEntries(["L", "R"].map((sd) => [sd, own[sd].replace(FOOT_SKIN, (m) => m.replace(' fill="#F39F8D"', sockPaint(socks.fill)))])) } : own;
+  const shoe = $("outfitShoes").value === "none" ? socks : own && socks ? { ...own, ...Object.fromEntries(["L", "R"].map((sd) => [sd, own[sd].replace(FOOT_SKIN, (m) => ownedBy("sock", m.replace(' fill="#F39F8D"', sockPaint(socks.fill))))])) } : own;
   const sock = shoe === socks ? null : socks;
   // (a boot up under a long skirt: only below its hem, it stood out beside the skirt's side)
   const underHem = (markup) => { if (!legs.bottom.skirt) return markup;
@@ -1507,7 +1508,7 @@ function rigSvg(st) {
   // stood out beside a leg bent deep (010 동작02); bent as a long one, its dots and bands were squashed (동작04)
   const sockBends = (sd) => !!socks.bend && !legs.bottom.noSkin && bootOver(sd, socks) && liftOf(legs.skin, sd) <= KNEE_LIFT;
   const sockAt = (sd) => { const { lay } = sockRing(W, legs.skin, sd);
-    return `<g data-sock="${sd}">${cutRings(socks.bend[sd], -1e9, PELVIS_STEP).map(({ attrs, rings }) => `<path${attrs} d="${rings.map((r) => ringD(r.map(lay))).join("")}"/>`).join("")}</g>`; };
+    return `<g data-sock="${sd}">${ownedBy("sock", cutRings(socks.bend[sd], -1e9, PELVIS_STEP).map(({ attrs, rings }) => `<path${attrs} d="${rings.map((r) => ringD(r.map(lay))).join("")}"/>`).join(""))}</g>`; };
   // the skin leg, and a sock reaching the knee on it in its colours, each from its own height down. The leg as posed
   // drawn between its two sides moved as the skin's are (cut out of the skin's own drawing, its stripes broke in the
   // knee's fold, 004 동작04), turning to the shin's own line down to the sock's foot; a lifted one: the skin's halves again
@@ -1516,11 +1517,11 @@ function rigSvg(st) {
     if (!up) return legLayer(skin, b, false, bare);
     const paint = (c) => sockPaint(c, ` stroke="${c}" stroke-width="${SOCK_OVER}"`).trim();
     if (liftOf(skin, sd) > KNEE_LIFT) return legLayer(skin, b, false, bare) + up.map(([y, c]) =>
-      b.startsWith("thigh") && y > skin["kneeY" + sd] ? "" : legLayer({ ...skin, ["seam:" + b]: "" }, b, false, Math.max(bare, y), y > bare).replace(SKIN_FILL, paint(c))).join("");
+      b.startsWith("thigh") && y > skin["kneeY" + sd] ? "" : ownedBy("sock", legLayer({ ...skin, ["seam:" + b]: "" }, b, false, Math.max(bare, y), y > bare).replace(SKIN_FILL, paint(c)))).join("");
     if (b.startsWith("calf")) return "";
     const { ring } = sockRing(W, skin, sd), top = up[0][0], id = `v2-bare-${sd}-${++clipCount}`, from = Math.max(top, bare - SOCK_UNDER);
     return (top > bare ? `<defs><clipPath id="${id}"><path d="${ring(0, top + SOCK_SKIN, 3)}"/></clipPath></defs><g clip-path="url(#${id})">${legLayer(skin, b, false, bare)}</g>` : "") +
-      up.filter(([y], i) => !up[i + 1] || up[i + 1][0] > from).map(([y, c]) => `<path d="${ring(Math.max(y, from), socks.boot + 1, 0)}" ${paint(c)}/>`).join(""); };
+      up.filter(([y], i) => !up[i + 1] || up[i + 1][0] > from).map(([y, c]) => ownedBy("sock", `<path d="${ring(Math.max(y, from), socks.boot + 1, 0)}" ${paint(c)}/>`)).join(""); };
   // a bare forearm or hand (or a glove alone, which has no line of its own: setup058) over the other's, drawn before it: the
   // same line as a sleeve's in front (all one colour, two hands together looked one block, two bare arms one hose)
   const handLine = (b) => { const o = b === "foreL" ? "foreR" : "foreL";
@@ -1678,7 +1679,7 @@ function rigSvg(st) {
     }
     const bodyOn = done.has("torso");
     s += BONE_OF[id] === "head" ? ownedBy("head", dressed(id)) : dressed(id);
-    if (id === "-") s += ownedBy("head", faceLayer("back")) + worn("torso", false) + (bodyOnly ? liveMark("back") : "") + worn("head", false);  // (over the backdrop, under the body)
+    if (id === "-") s += ownedBy("back", faceLayer("back")) + worn("torso", false) + (bodyOnly ? liveMark("back") : "") + worn("head", false);  // (over the backdrop, under the body)
     if (!bodyOn && done.has("torso") && done.has("skirt")) s += ownedBy("tuck", tucked());
     if (v2) s += creased();  // (over the later of the body and that arm)
     if (id === "front_hair") s += ownedBy("head", faceLayer("over"));

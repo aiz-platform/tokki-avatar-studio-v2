@@ -16,7 +16,7 @@
   #at { width: 300px; vertical-align: middle; }
 </style>
 <h1>아이템별 Lottie 보기</h1>
-<p>아이템마다 따로 만든 파일을 겹쳐서 재생합니다. 머리는 보기용 샘플입니다.</p>
+<p>아이템마다 따로 만든 파일을 겹쳐서 재생합니다. 표정을 고르지 않으면 보기용 샘플 머리가 나옵니다.</p>
 <div id="pick"></div>
 <main>
   <div>
@@ -32,20 +32,39 @@
 // The page of an item Lottie folder (tools/pose_rig_lab/item_lottie.py): an outfit picked, put together as an app does it.
 // Opened as a file it cannot fetch, so each part is a script too: data/<motion>/<item>.<n>.js.
 const $ = (id) => document.getElementById(id), picks = {};
-const LABELS = { motion: "모션", top: "상의", bottom: "하의", shoes: "신발" };
+const LABELS = { motion: "모션", top: "상의", bottom: "하의", shoes: "신발", socks: "양말", setup: "셋업", faceexpression: "표정", hair: "헤어", headwear: "모자" };
+const HEADS = ["faceexpression", "hair", "headwear"], items = (slot) => RELEASE.items.filter((i) => i.slot === slot);  // (none picked for the face: the sample head)
+const SOCKS = RELEASE.items.some((i) => i.slot === "socks");  // (then shoes can be off)
 const of = (slot, item) => RELEASE.items.find((i) => i.slot === slot && i.item === item);
 for (const [slot, label] of Object.entries(LABELS)) {
+  if (HEADS.includes(slot) && !items(slot).length) continue;
   const line = document.createElement("label"), select = picks[slot] = document.createElement("select");
-  const list = slot === "motion" ? RELEASE.motions.map((m) => [m.name, m.label]) : RELEASE.items.filter((i) => i.slot === slot).map((i) => [i.item, i.item]);
+  const list = slot === "motion" ? RELEASE.motions.map((m) => [m.name, m.label]) : slot === "setup" ? [["", "없음"], ...RELEASE.items.filter((i) => ["setup", "spitem"].includes(i.slot)).map((i) => [`${i.slot}/${i.item}`, i.item])]
+    : [...(slot === "socks" || slot === "headwear" ? [["", "없음"]] : slot === "faceexpression" ? [["", "샘플 머리"]] : []), ...RELEASE.items.filter((i) => i.slot === slot).map((i) => [i.item, i.item]), ...(slot === "shoes" && SOCKS ? [["none", "없음 (양말만)"]] : [])];
   for (const [value, text] of list) select.add(new Option(text, value));
   select.onchange = show;
   line.append(label + " ", select);
   $("pick").append(line);
 }
-// the kind of an item's drawing that goes with what else is worn: "with" lists the partners (null: any), "shoes" the shoes too, where a hem lies otherwise on some
+// the kind of an item's drawing that goes with what else is worn: "with" lists the partners (null: any), "shoes" the shoes too, where a hem lies otherwise on some;
+// "alone": a sock's, without shoes
 function partsOf(slot, item, partner) {
   const kinds = of(slot, item).motions[picks.motion.value];
-  return kinds.find((k) => (!k.with || k.with.includes(partner)) && (!k.shoes || k.shoes.includes(`shoes/${picks.shoes.value}`))).parts.map((p) => ({ ...p, slot }));
+  return kinds.find((k) => (!k.with || k.with.includes(partner)) && (!k.shoes || k.shoes.includes(picks.shoes.value === "none" ? "none" : `shoes/${picks.shoes.value}`)) && (k.alone ?? picks.shoes.value === "none") === (picks.shoes.value === "none")).parts.map((p) => ({ ...p, slot }));
+}
+// a bare foot in a shoe ("foot") is in the colour of the sock on it
+function dyed(data, colour) {
+  const c = [1, 3, 5].map((i) => parseInt(colour.slice(i, i + 2), 16) / 255);
+  (function paint(x) { if (x && typeof x === "object") { if (x.ty === "fl") x.c = { a: 0, k: [...c, 1] }; Object.values(x).forEach(paint); } })(data);
+  return data;
+}
+// the head: the sample's, or a face, hair as the hat leaves it ("covered": what the hat "covers") and a hat
+function headOf(outfit) {
+  if (!picks.faceexpression?.value) return partsOf("head", "sample", outfit);
+  const hat = picks.headwear?.value, covers = (hat && of("headwear", hat).covers) || [], goes = (k) => !k.with || k.with.includes(outfit);
+  const same = (k) => !k.covered || (k.covered.length === covers.length && k.covered.every((c) => covers.includes(c)));
+  return [["head", "marks"], ...items("base").map((i) => ["base", i.item]), ["faceexpression", picks.faceexpression.value], ...(picks.hair ? [["hair", picks.hair.value]] : []), ...(hat ? [["headwear", hat]] : [])]
+    .flatMap(([slot, item]) => of(slot, item).motions[picks.motion.value].find((k) => goes(k) && same(k)).parts);
 }
 const load = (key) => PARTS[key] ? Promise.resolve() : new Promise((ok, no) => {
   const s = document.createElement("script");
@@ -55,16 +74,20 @@ const load = (key) => PARTS[key] ? Promise.resolve() : new Promise((ok, no) => {
 let players = [], playing = true, at = 0, began = performance.now(), asked = 0;
 async function show() {
   const mine = ++asked, top = picks.top.value, bottom = picks.bottom.value;
-  const parts = [...partsOf("head", "sample"), ...partsOf("top", top, `bottom/${bottom}`), ...partsOf("bottom", bottom, `top/${top}`), ...partsOf("shoes", picks.shoes.value, `bottom/${bottom}`)]
+  const whole = picks.setup.value;  // (worn with nothing else)
+  for (const slot of ["top", "bottom", "shoes", "socks"]) picks[slot].disabled = !!whole;
+  for (const slot of ["hair", "headwear"]) if (picks[slot]) picks[slot].disabled = !picks.faceexpression.value;
+  const parts = [...headOf(whole || `bottom/${bottom}`), ...(whole ? partsOf(...whole.split("/")) : [...partsOf("top", top, `bottom/${bottom}`), ...partsOf("bottom", bottom, `top/${top}`), ...(picks.shoes.value === "none" ? [] : partsOf("shoes", picks.shoes.value, `bottom/${bottom}`)), ...(picks.socks.value ? partsOf("socks", picks.socks.value, `bottom/${bottom}`) : [])])]
     .sort((a, b) => a.band - b.band);
   const keyOf = (p) => p.file.replace(/^lottie\//, "").replace(/\.-?\d+\.lottie$/, "");
   try { await Promise.all([...new Set(parts.map(keyOf))].map(load)); } catch (e) { $("frame").textContent = e.message; return; }
   if (mine !== asked) return;
   players.forEach((p) => p.destroy());
   $("stage").replaceChildren();
+  const sock = !whole && picks.socks.value && of("socks", picks.socks.value).colour;
   players = parts.map((p) => {
     const div = $("stage").appendChild(document.createElement("div"));
-    return lottie.loadAnimation({ container: div, renderer: "svg", loop: false, autoplay: false, animationData: structuredClone(PARTS[keyOf(p)].find(([band]) => band === p.band)[1]) });
+    return lottie.loadAnimation({ container: div, renderer: "svg", loop: false, autoplay: false, animationData: ((data) => (p.foot && sock ? dyed(data, sock) : data))(structuredClone(PARTS[keyOf(p)].find(([band]) => band === p.band)[1])) });
   });
   $("files").replaceChildren(...[...parts].reverse().map((p) => {
     const row = document.createElement("tr");
