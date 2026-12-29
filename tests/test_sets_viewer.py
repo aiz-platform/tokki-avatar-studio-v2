@@ -34,7 +34,7 @@ def test_viewer_loads_the_sets_dir_and_moves_browser_sets_into_it(sets_server):
     shown = json.loads(out)
     assert shown["count"] == "(2)"
     assert set(shown["names"]) == {"서버 세트", "브라우저 세트"}
-    assert "sets/" in shown["note"]
+    assert "이 맥의 스튜디오" in shown["note"]
     # a set wearing items this catalog lacks (an item and a slot it has none of) says how many on its card
     cards = {c["name"]: c for c in shown["cards"]}
     assert cards["브라우저 세트"]["missing"] == "없는 아이템 2개"
