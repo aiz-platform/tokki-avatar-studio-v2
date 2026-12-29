@@ -32,15 +32,15 @@
 // The page of an item Lottie folder (tools/pose_rig_lab/item_lottie.py): an outfit picked, put together as an app does it.
 // Opened as a file it cannot fetch, so each part is a script too: data/<motion>/<item>.<n>.js.
 const $ = (id) => document.getElementById(id), picks = {};
-const LABELS = { motion: "모션", top: "상의", bottom: "하의", shoes: "신발", socks: "양말", setup: "셋업", faceexpression: "표정", hair: "헤어", headwear: "모자", faceitem: "안경" };
-const HEADS = ["faceexpression", "hair", "headwear", "faceitem"], items = (slot) => RELEASE.items.filter((i) => i.slot === slot);  // (none picked for the face: the sample head)
+const LABELS = { motion: "모션", top: "상의", bottom: "하의", shoes: "신발", socks: "양말", setup: "셋업", faceexpression: "표정", hair: "헤어", headwear: "모자", headitem: "머리 장식", faceitem: "안경", beard: "수염", facedeco: "얼굴 장식" };
+const EXTRAS = ["headwear", "headitem", "faceitem", "beard", "facedeco"], HEADS = ["faceexpression", "hair", ...EXTRAS], items = (slot) => RELEASE.items.filter((i) => i.slot === slot);  // (none picked for the face: the sample head)
 const SOCKS = RELEASE.items.some((i) => i.slot === "socks");  // (then shoes can be off)
 const of = (slot, item) => RELEASE.items.find((i) => i.slot === slot && i.item === item);
 for (const [slot, label] of Object.entries(LABELS)) {
   if (HEADS.includes(slot) && !items(slot).length) continue;
   const line = document.createElement("label"), select = picks[slot] = document.createElement("select");
   const list = slot === "motion" ? RELEASE.motions.map((m) => [m.name, m.label]) : slot === "setup" ? [["", "없음"], ...RELEASE.items.filter((i) => ["setup", "spitem"].includes(i.slot)).map((i) => [`${i.slot}/${i.item}`, i.item])]
-    : [...(slot === "socks" || ["headwear", "faceitem"].includes(slot) ? [["", "없음"]] : slot === "faceexpression" ? [["", "샘플 머리"]] : []), ...RELEASE.items.filter((i) => i.slot === slot).map((i) => [i.item, i.item]), ...(slot === "shoes" && SOCKS ? [["none", "없음 (양말만)"]] : [])];
+    : [...(slot === "socks" || EXTRAS.includes(slot) ? [["", "없음"]] : slot === "faceexpression" ? [["", "샘플 머리"]] : []), ...RELEASE.items.filter((i) => i.slot === slot).map((i) => [i.item, i.item]), ...(slot === "shoes" && SOCKS ? [["none", "없음 (양말만)"]] : [])];
   for (const [value, text] of list) select.add(new Option(text, value));
   select.onchange = show;
   line.append(label + " ", select);
@@ -58,12 +58,12 @@ function dyed(data, colour) {
   (function paint(x) { if (x && typeof x === "object") { if (x.ty === "fl") x.c = { a: 0, k: [...c, 1] }; Object.values(x).forEach(paint); } })(data);
   return data;
 }
-// the head: the sample's, or a face, hair as the hat leaves it ("covered": what the hat "covers") and a hat
+// the head: the sample's, or a face, hair as the hat leaves it ("covered": what the hat "covers") and what else is on it
 function headOf(outfit) {
   if (!picks.faceexpression?.value) return partsOf("head", "sample", outfit);
   const hat = picks.headwear?.value, covers = (hat && of("headwear", hat).covers) || [], goes = (k) => !k.with || k.with.includes(outfit);
   const same = (k) => !k.covered || (k.covered.length === covers.length && k.covered.every((c) => covers.includes(c)));
-  return [["head", "marks"], ...items("base").map((i) => ["base", i.item]), ["faceexpression", picks.faceexpression.value], ...(picks.hair ? [["hair", picks.hair.value]] : []), ...(hat ? [["headwear", hat]] : []), ...(picks.faceitem?.value ? [["faceitem", picks.faceitem.value]] : [])]
+  return [["head", "marks"], ...items("base").map((i) => ["base", i.item]), ["faceexpression", picks.faceexpression.value], ...(picks.hair ? [["hair", picks.hair.value]] : []), ...EXTRAS.filter((s) => picks[s]?.value).map((s) => [s, picks[s].value])]
     .flatMap(([slot, item]) => of(slot, item).motions[picks.motion.value].find((k) => goes(k) && same(k)).parts);
 }
 const load = (key) => PARTS[key] ? Promise.resolve() : new Promise((ok, no) => {
@@ -76,7 +76,7 @@ async function show() {
   const mine = ++asked, top = picks.top.value, bottom = picks.bottom.value;
   const whole = picks.setup.value;  // (worn with nothing else)
   for (const slot of ["top", "bottom", "shoes", "socks"]) picks[slot].disabled = !!whole;
-  for (const slot of ["hair", "headwear", "faceitem"]) if (picks[slot]) picks[slot].disabled = !picks.faceexpression.value;
+  for (const slot of ["hair", ...EXTRAS]) if (picks[slot]) picks[slot].disabled = !picks.faceexpression.value;
   const parts = [...headOf(whole || `bottom/${bottom}`), ...(whole ? partsOf(...whole.split("/")) : [...partsOf("top", top, `bottom/${bottom}`), ...partsOf("bottom", bottom, `top/${top}`), ...(picks.shoes.value === "none" ? [] : partsOf("shoes", picks.shoes.value, `bottom/${bottom}`)), ...(picks.socks.value ? partsOf("socks", picks.socks.value, `bottom/${bottom}`) : [])])]
     .sort((a, b) => a.band - b.band);
   const keyOf = (p) => p.file.replace(/^lottie\//, "").replace(/\.-?\d+\.lottie$/, "");

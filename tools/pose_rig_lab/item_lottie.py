@@ -34,7 +34,6 @@ SLOTS = ("top", "bottom", "shoes")
 SOCKS = "socks"
 WHOLE = ("setup", "spitem")  # one-piece outfits: their own top, bottom, shoes and socks in one
 WORN = ("base", "faceexpression", "hair", "headwear", "headitem", "faceitem", "beard", "facedeco")  # on the head, each layer of them at the catalog's own band
-ONHEAD = ("faceexpression", "hair", "headwear", "faceitem")  # of these, all: the rest only when --items names it (시험 중)
 FACE = "face001"     # the base's, one for all
 MARKS = "head/marks"  # a motion's own marks over a head (stars, a vein)
 HEAD = "head/sample"  # the page's own head, so that the folder's page shows a person
@@ -357,7 +356,7 @@ def items_of(page=PAGE):
     ids = json.loads((page.parent / "v2_items.json").read_text())
     raw = Catalog().raw
     return {**{slot: sorted(i for i in ids if re.fullmatch(rf"{slot}/{slot}\d+", i)) for slot in (*SLOTS, *WHOLE, SOCKS)},
-            "worn": [f"base/{FACE}", *(f"{slot}/{i['id']}" for slot in ONHEAD for i in raw["slots"][slot]["items"])]}
+            "worn": [f"base/{FACE}", *(f"{slot}/{i['id']}" for slot in WORN[1:] for i in raw["slots"][slot]["items"])]}
 
 
 def parts_for(items, motion, top, bottom="", shoes="", socks="", head=None, covered=()):
