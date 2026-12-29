@@ -215,7 +215,7 @@ impl Wearing {
 
     /// A motion at a frame (at rest: a name the kit has not).
     fn drawn(&self, motion: &str, frame: f64) -> (draw::Drawn, [M; 8]) {
-        let st = self.kit.rig.motions.get(motion).map_or_else(|| self.kit.rig.rest.clone(), |m| self.kit.rig.state(m, frame));
+        let st = self.kit.rig.motions.get(motion).map_or_else(|| self.kit.rig.rest.clone(), |m| self.kit.rig.state(m.fitted(&self.outfit.hold), frame));
         let (d, w) = draw::draw(&self.kit, &self.outfit, &st);
         let ([a, b, c], x) = (self.kit.rig.places(&st, &w), self.kit.rig.xform);
         let hand = |s: usize| mul(&w[fore(s)], &mul(&self.kit.held(s), &x));
@@ -224,7 +224,7 @@ impl Wearing {
     pub(crate) fn frame(&self, motion: &str, frame: f64) -> Frame {
         let (d, at) = self.drawn(motion, frame);
         let mut f = flat::Flat::new(&d.names);
-        Frame { runs: [0, 1, 2].map(|i| f.shapes(&d.runs[i])), at, held: self.kit.rig.motions.get(motion).map_or([1.0; 3], |m| m.held(frame)) }
+        Frame { runs: [0, 1, 2].map(|i| f.shapes(&d.runs[i])), at, held: self.kit.rig.motions.get(motion).map_or([1.0; 3], |m| m.fitted(&self.outfit.hold).held(frame)) }
     }
 }
 

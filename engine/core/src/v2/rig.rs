@@ -71,16 +71,23 @@ struct MotionJson {
     #[serde(default)] orders: Vec<(f64, Vec<String>)>,
     #[serde(default)] front: Option<Vec<String>>,
     #[serde(default)] raised: Option<Vec<String>>,
+    /// its own movement for an outfit that holds the legs: "skirt", "long" (motion_v2.py FITS)
+    #[serde(default)] fits: HashMap<String, MotionJson>,
 }
 #[derive(Deserialize)]
 pub(super) struct RigFile { rig: RigJson, rest: StateJson, #[serde(default)] rules: Option<HashMap<String, [f64; 2]>>, xform: M, eyes: P, motions: BTreeMap<String, MotionJson> }
 
 enum Track { Rx, Ry, Ra, Turn, Pitch, Face, Front, Raised, Offset(usize, usize), Angle(usize) }
-pub struct Motion { pub frames: usize, pub face: Option<(String, f64)>, tracks: Vec<(Track, Keys)>, orders: Vec<(f64, Vec<usize>)>, front: Vec<usize>, raised: Vec<usize>, /** the frames an arm is off its hanging, first and last: left, right, either */ off: [Option<P>; 3] }
+pub struct Motion { pub frames: usize, pub face: Option<(String, f64)>, tracks: Vec<(Track, Keys)>, orders: Vec<(f64, Vec<usize>)>, front: Vec<usize>, raised: Vec<usize>, /** the frames an arm is off its hanging, first and last: left, right, either */ off: [Option<P>; 3], fits: HashMap<String, Motion> }
 /// An arm turned past this from its hanging lets go of what it holds; frames it takes to be gone.
 const ARM_OFF: f64 = 5.0;
 const HELD_FADE: f64 = 4.0;
 impl Motion {
+    /// fitted (page.html): the movement played in an outfit held so
+    pub fn fitted(&self, hold: &Hold) -> &Motion {
+        let kind = if hold.long || hold.special { "long" } else if hold.skirt || hold.rules.is_some() { "skirt" } else { return self };
+        self.fits.get(kind).or_else(|| self.fits.get("skirt")).unwrap_or(self)
+    }
     /// heldAt: how much of what the left hand, the right and both hold shows at a frame
     pub fn held(&self, f: f64) -> [f64; 3] { self.off.map(|o| o.map_or(1.0, |[a, b]| ((a - f).max(f - b) / HELD_FADE).clamp(0.0, 1.0))) }
 }
@@ -170,8 +177,7 @@ impl Rig {
         for (n, v) in &f.rest.angles { angles[bone(n).ok_or_else(|| bad("rest"))?] = *v }
         for (n, v) in &f.rest.offsets { offsets[bone(n).ok_or_else(|| bad("rest"))?] = Some(*v) }
         let rest = State { angles, offsets, root_angle: f.rest.root.angle, root_move: f.rest.root.go, order: order(&f.rest.order)?, front: None, raised: None, turn: 0.0, pitch: 0.0, studio: None, moving: false };
-        let mut motions = BTreeMap::new();
-        for (name, m) in f.motions {
+        let one = |name: &str, m: MotionJson| -> Result<Motion, String> {
             let wrong = || format!("the motion {name:?}");
             if !(1..=300).contains(&m.frames) || m.face.as_ref().is_some_and(|(_, r)| !(r.is_finite() && *r > 0.0 && *r < 100.0)) { return Err(wrong()) }
             let mut tracks = Vec::new();
@@ -191,7 +197,13 @@ impl Rig {
             let orders = m.orders.iter().map(|(f, o)| Ok((*f, order(o)?))).collect::<Result<_, String>>()?;
             let bones = |v: &Option<Vec<String>>| v.iter().flatten().map(|b| bone(b).ok_or_else(wrong)).collect::<Result<Vec<_>, _>>();
             let (front, raised) = (bones(&m.front)?, bones(&m.raised)?);
-            motions.insert(name.clone(), Motion { frames: m.frames, face: m.face, tracks, orders, front, raised, off: [None; 3] });
+            Ok(Motion { frames: m.frames, face: m.face, tracks, orders, front, raised, off: [None; 3], fits: HashMap::new() })
+        };
+        let mut motions = BTreeMap::new();
+        for (name, mut m) in f.motions {
+            let fits = std::mem::take(&mut m.fits).into_iter().map(|(kind, own)| Ok((kind, one(&name, own)?))).collect::<Result<_, String>>()?;
+            let main = one(&name, m)?;
+            motions.insert(name, Motion { fits, ..main });
         }
         if motions.is_empty() { return Err(bad("motions")) }
         let rules = f.rules.iter().flatten().map(|(b, r)| Ok((bone(b).ok_or_else(|| bad("rules"))?, *r))).collect::<Result<_, String>>()?;
@@ -199,14 +211,17 @@ impl Rig {
             sample_shoe: [vec![id("Intersect_5")?, id("Rectangle 43457_2")?], vec![id("Intersect_4")?, id("Rectangle 43457")?]], skin_fore: [id("body")?, id("body_2")?],
             rest, rules, xform: f.xform, eyes: f.eyes, motions, rest_w: [ID; 11] };
         rig.rest_w = rig.worlds(&rig.rest);
-        let mut off = Vec::new();
-        for m in rig.motions.values() {
+        let off_of = |m: &Motion| {
             let turned = |f: usize, s: usize| { let st = rig.state(m, f as f64); [upper(s), fore(s)].iter().any(|b| norm_ang(st.angles[*b] - rig.rest.angles[*b]).abs() > ARM_OFF) };
             let all: Vec<[bool; 2]> = (0..=m.frames).map(|f| [turned(f, 0), turned(f, 1)]).collect();
             let span = |on: &dyn Fn(&[bool; 2]) -> bool| Some([(all.iter().position(on)? as f64).max(HELD_FADE), (all.iter().rposition(on)? as f64).min(m.frames as f64 - HELD_FADE)]);
-            off.push([span(&|a| a[0]), span(&|a| a[1]), span(&|a| a[0] || a[1])]);
+            [span(&|a| a[0]), span(&|a| a[1]), span(&|a| a[0] || a[1])]
+        };
+        let off: Vec<_> = rig.motions.values().map(|m| (off_of(m), m.fits.iter().map(|(k, own)| (k.clone(), off_of(own))).collect::<Vec<_>>())).collect();
+        for (m, (o, fits)) in rig.motions.values_mut().zip(off) {
+            m.off = o;
+            for (k, o) in fits { if let Some(own) = m.fits.get_mut(&k) { own.off = o } }
         }
-        for (m, o) in rig.motions.values_mut().zip(off) { m.off = o }
         Ok(rig)
     }
 

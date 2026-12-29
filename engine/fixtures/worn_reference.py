@@ -12,6 +12,7 @@ sys.path[:0] = [str(ROOT / "pipeline"), str(ROOT / "tools" / "pose_rig_lab")]
 import body_pack  # noqa: E402
 import catalog_rig  # noqa: E402
 import engine_bundle  # noqa: E402
+import motion_v2  # noqa: E402
 import parts_v2_avatar  # noqa: E402
 from catalog_scene import Catalog  # noqa: E402
 from motions import ALL  # noqa: E402
@@ -27,6 +28,11 @@ CARRIED = {"back": {"bditem": "backitem019", "bddeco": "item024"}, "barbell": {"
 # (no motion whose face runs slower than it for the tail: the page sways it with the face, the engine by the app's clock)
 CASES |= {c: ("wind", {"top": "top/top002", "bottom": "bottom/bottom001", "shoes": "shoes/shoes001", "socks": ""}, {"st_wave": "wave", "auto_smile": "smile"} | more)
           for c, more in (("back", {}), ("barbell", {"lunge": "nervous"}))}
+# a designer's motion (pipeline/motion_v2.py) with a movement of its own for a skirt and for a robe
+MADE = [{"name": "m2_00000001", "label": "걷기", "frames": 60, "face": "smile", "over": "", "tracks": {
+    "legR": [[0, 0], [12, 30], [30, 0], [60, 0]], "kneeR": [[0, 0], [12, -4], [30, 0], [60, 0]], "armR": [[0, 0], [12, 30], [30, 0], [60, 0]]}, "fits": {
+        "skirt": {"over": "R", "tracks": {"shiftX": [[0, 0], [12, 6], [30, 0], [60, 0]], "hop": [[0, 0], [12, 4], [30, 0], [60, 0]], "elbowR": [[0, 0], [12, -110], [30, -110], [60, 0]]}},
+        "long": {"over": "", "tracks": {"lean": [[0, 0], [12, 5], [30, -5], [60, 0]], "elbowL": [[0, 0], [12, 90], [30, 90], [60, 0]]}}}}]
 FRAMES = (0, 3, 11, 23, 34, 47)  # (3: an arm on its way up, what it holds half gone)
 OUTFITS = {"shirt": ("긴팔 티셔츠와 바지", '{"top": "top/top001", "bottom": "bottom/bottom001", "shoes": "", "socks": ""}'),
            "sport": ("운동복 (setup045)", "setup045"), "animal": ("동물 옷 (setup036)", "setup036")}
@@ -42,7 +48,8 @@ def main(out):
         told[case] = {"outfit": outfit, "selection": selection, "motions": list(motions), "frames": FRAMES,
                       "avatars": {m: parts_v2_avatar.avatar(catalog, selection, studio[m], box, rigs) for m in {"idle", *motions.values()}}}
     (folder / "told.json").write_text(json.dumps(told))
-    subprocess.run(["node", str(ROOT / "tools" / "pose_rig_lab" / "v2_kit.js"), str(folder / "v2")], check=True)
+    (folder / "made.json").write_text(json.dumps([motion_v2.record_of(m, m["name"]) for m in MADE]))
+    subprocess.run(["node", str(ROOT / "tools" / "pose_rig_lab" / "v2_kit.js"), str(folder / "v2"), str(folder / "made.json")], check=True)
     subprocess.run(["node", str(Path(__file__).with_suffix(".js")), str(folder)], check=True)
     for case in CASES:
         body = json.loads((folder / f"{case}.told.json").read_text())

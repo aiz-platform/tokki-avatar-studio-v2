@@ -227,6 +227,10 @@
   .ver-card .says { white-space: pre-line; }
   .ver-card .fix { font-size: 12px; color: var(--muted); white-space: pre-line; }
   .ver-card .make-acts button.del { margin-left: auto; }
+  .fits { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line); padding-top: 8px; }
+  .fits-head, .fit-row { display: flex; gap: 6px 8px; align-items: center; flex-wrap: wrap; }
+  .fits .note { font-size: 12px; flex: 1 1 160px; }
+  .fits .tools { display: flex; gap: 6px; margin-left: auto; }
   .thin { height: 3px; border-radius: 2px; background: var(--accent-soft); overflow: hidden; }
   .thin::before { content: ""; display: block; width: 35%; height: 100%; background: var(--accent); animation: make-going 1.4s ease-in-out infinite alternate; }
   .spin { display: inline-block; width: 10px; height: 10px; border: 2px solid var(--accent-soft); border-top-color: var(--accent); border-radius: 50%; animation: make-spin .9s linear infinite; vertical-align: -1px; box-sizing: border-box; }
@@ -747,6 +751,10 @@ function ruled(st) {
 // a long one's legs do not bend, so a body going down (a squat, a lunge) took the feet through the floor (12-21 px): it
 // goes down LONG_DIP at most, the skirt over the feet, which stay where the motion's own lowest foot stands
 const LONG_DIP = 3;  // px
+// what the outfit worn is to a motion: "long" (the legs all but stand), "skirt" (they move a little: a coat over trousers too), or ""
+const FIT_NAMES = { skirt: "치마 · 코트", long: "긴 셋업 · 로브" };  // (motion_v2.FITS)
+const fitWorn = () => (special() || isLong($("outfitV2Bottom").value) ? "long" : wornItemRules() ? "skirt" : "");
+const fitted = (m) => { const kind = m.fits && fitWorn(); return (kind && (m.fits[kind] || m.fits.skirt)) || m; };
 const lowSole = (st) => { const W = worlds(st, true); return Math.max(...["calfL", "calfR"].map((b) => apply(W[b], [RIG.pivots[b][0], SOLE_Y])[1])); };
 function onFloor(st, posed) {
   const under = lowSole(st) - Math.max(lowSole(posed), lowSole(down));
@@ -4563,7 +4571,8 @@ function madeMotion(made) {
     studioFace = made.face && STUDIO_FACE?.motions[made.face] ? made.face : undefined;
     for (const ch of Object.keys(tracks)) if (ch.startsWith("face.") && !["face.turn", "face.pitch"].includes(ch)) delete tracks[ch];
   }
-  return { group: "made", label: made.label, frames: n, tracks, front, raised, orders: b?.orders?.map(([f, o]) => [f * k, o]), loop: b?.loop, desc: made.about, studioFace };
+  const fits = made.fits && Object.fromEntries(Object.entries(made.fits).map(([kind, own]) => [kind, madeMotion({ ...made, ...own, fits: undefined })]));
+  return { group: "made", label: made.label, frames: n, tracks, front, raised, orders: b?.orders?.map(([f, o]) => [f * k, o]), loop: b?.loop, desc: made.about, studioFace, ...(fits && { fits }) };
 }
 // a motion as its channels, for the AI to read: a key where the value turns off the straight line, not one a frame
 function channelsOf(m) {
@@ -4614,7 +4623,8 @@ function planted(m) {
 }
 planted(MOTIONS.sway);  // (not auto_sway, 살랑살랑: livelier with its feet swinging along, the user's choice 2026-12-27)
 const motionEnd = (m) => m.tracks ? m.frames : m.keys[m.keys.length - 1][0];
-const motionAt = (m, frame) => ({ ...motionState(m, frame), held: { L: heldAt(m, frame, "L"), R: heldAt(m, frame, "R"), LR: heldAt(m, frame, "LR") } });
+// (a motion's own movement for an outfit that holds the legs, `fits`: played in its place while one is worn)
+const motionAt = (made, frame, m = fitted(made)) => ({ ...motionState(m, frame), held: { L: heldAt(m, frame, "L"), R: heldAt(m, frame, "R"), LR: heldAt(m, frame, "LR") } });
 function motionState(m, frame) {
   if (m.tracks) return trackState(m, frame);
   const k = m.keys; let i = 0;
@@ -4963,9 +4973,9 @@ function turnHtml(d) {
     `<div class="ver-card gone"><div class="h"><b>시안 ${d.n}</b><span class="plan-badge">삭제함</span><span class="note">이어서 만든 시안이 있어 요청 글만 남깁니다</span></div></div>`;
   const parentGone = d.from && made.versions.find((v) => v.n === d.from)?.gone;
   return askHtml(d.request, d.from, d.refs?.map((x) => x.name)) + (d.plan ? planHtml(d.plan, { past: d.n }) : "") +
-    `<div class="ver-card${on ? " on" : ""}" data-at="${i}"><div class="h"><span aria-hidden="true">${on ? "▶" : "▷"}</span><b>시안 ${d.n}</b><span class="note">${(m.frames / 30).toFixed(1)}초${partsOf(m) ? ` · ${partsOf(m)}` : ""}</span></div>
+    `<div class="ver-card${on ? " on" : ""}" data-at="${i}"><div class="h"><span aria-hidden="true">${on ? "▶" : "▷"}</span><b>시안 ${d.n}</b>${d.fit ? `<span class="plan-badge">${FIT_NAMES[d.fit]}용</span>` : ""}<span class="note">${(m.frames / 30).toFixed(1)}초${partsOf(m) ? ` · ${partsOf(m)}` : ""}</span></div>
       ${m.about ? `<div class="says">${escText(m.about)}</div>` : ""}${m.cannot ? `<div class="fix">못 한 것: ${escText(m.cannot)}</div>` : ""}${d.fixes?.length ? `<div class="fix">맞춘 것: ${escText(d.fixes.join(" · "))}</div>` : ""}
-      ${on ? `<div class="make-acts"><button type="button" data-do="go">이어서 고치기</button>${d.plan ? `<button type="button" data-do="replan"${mine || parentGone ? " disabled" : ""}${
+      ${on ? fitsHtml(m) : ""}${on ? `<div class="make-acts"><button type="button" data-do="go">이어서 고치기</button>${d.plan ? `<button type="button" data-do="replan"${mine || parentGone ? " disabled" : ""}${
         parentGone ? ' title="이어 온 시안을 삭제해 이 연출안으로 다시 만들 수 없습니다"' : ' title="이 시안을 만든 연출안을 고쳐 다시 만듭니다"'}>연출안 고치기</button>` : ""}<button type="button" class="del" data-do="del">삭제</button></div>` : ""}</div>`;
 }
 // a 연출안: `live` the one being worked on (each item's ▸, 💬, ✕ and choices); `past` a version's own, read only, folded till opened
@@ -4973,7 +4983,7 @@ function planHtml(p, { live, past }) {
   const head = `${(p.frames / 30).toFixed(1)}초 · ${p.items.length}개 항목`;
   if (past && !shownPlans.has(past)) return `<div class="plan past folded"><div class="plan-head"><b>연출안</b><span class="note">${head} · ${escText(p.items[0]?.summary || "")}</span><button type="button" data-fold="${past}">펼치기</button></div></div>`;
   const off = going ? " disabled" : "", left = p.items.filter((x) => !x.removed && x.kind !== "flow").length;
-  return `<div class="plan${live ? " live" : " past"}"${live ? ' id="planCard"' : ""}><div class="plan-head"><b>연출안</b><span class="note">${head}</span>${
+  return `<div class="plan${live ? " live" : " past"}"${live ? ' id="planCard"' : ""}><div class="plan-head"><b>연출안${live && made.card.fit ? ` · ${FIT_NAMES[made.card.fit]}용` : ""}</b><span class="note">${head}</span>${
     live ? `<button type="button" data-do="close"${off}>닫기</button>` : `<button type="button" data-fold="${past}">접기</button>`}</div>${
     p.cannot ? `<div class="plan-warn">⚠ 못 하는 것: ${escText(p.cannot)}</div>` : ""}${
     p.items.map((x, i) => `<div class="plan-row${x.removed ? " removed" : ""}" data-i="${i}"><span class="t">${x.key ? '<span class="star" title="AI가 고른 이 요청의 핵심입니다. 먼저 확인해 보세요">★</span>' : ""}${PLAN_TITLES[x.kind]}</span>
@@ -4987,6 +4997,66 @@ function planHtml(p, { live, past }) {
     live ? `<div class="make-acts"><button type="button" data-do="refine" title="코멘트를 적은 항목만 고쳐 씁니다. 「이대로 만들기」에도 코멘트가 함께 반영됩니다"${canRefine(made.card) ? off : " disabled"}>다시 다듬기</button>
       <button type="button" class="primary" data-do="make"${left ? off : ' disabled title="만들 항목이 없습니다. 뺀 항목을 되돌려 주세요"'}>이대로 만들기</button></div>` : ""}</div>`;
 }
+// 다리가 제한된 옷: how much of the legs' movement such an outfit leaves, and a movement of its own for it (motion_v2.FITS): asked as a
+// 연출안 first, then made. The motion itself stays as it is
+const FIT_LOOKS = { skirt: () => setupWornAs("", "bottom/bottom014"), long: () => setupWornAs("setup016", "") };  // (what one is looked at in)
+const FIT_RANGES = { skirt: SKIRT_RULES, long: LONG_RULES };
+let fitBack = null;  // (what was worn before 입혀 보기)
+function setupWornAs(setup, bottom) {
+  $("outfitSetup").value = setup;
+  wear(setup ? setupWorn(setup) : { top: "", bottom, shoes: "", socks: "" });
+  wornChanged();
+}
+function wornChanged() { v2Cache = null; wornText(); drawSkirtRules(); if (!playing) cur ? renderFrame() : draw(); }
+function lookIn(kind) {
+  if (!kind) { if (fitBack) { $("outfitSetup").value = fitBack.setup; wear(fitBack); fitBack = null; wornChanged(); } return; }
+  if (kind === fitWorn()) return;
+  fitBack ||= { setup: $("outfitSetup").value, top: $("outfitV2").value, bottom: $("outfitV2Bottom").value, shoes: $("outfitShoes").value, socks: $("outfitSocks").value };
+  FIT_LOOKS[kind]();
+}
+// (0 to 1; null: the legs hardly move)
+function legsLeft(m, kind) {
+  let all = 0, left = 0;
+  for (let f = 0; f <= m.frames; f += 2) {
+    const { angles } = trackState(m, f);
+    for (const [b, [lo, hi]] of Object.entries(FIT_RANGES[kind])) { const v = fromRest(b, angles[b]); all += Math.abs(v); left += Math.abs(clampV(v, lo, hi)); }
+    for (const sd of ["L", "R"]) { const up = 40 * clampV(liftAt(m, sd, f), 0, 1); all += up; left += kind === "long" ? 0 : up / 2; }
+  }
+  return all / (m.frames / 2) < 6 ? null : left / all;
+}
+function fitsHtml(motion) {
+  const m = motion ? madeMotion({ ...motion, fits: undefined }) : MOTIONS[made.base], now = fitWorn();
+  const rows = Object.entries(FIT_NAMES).map(([kind, name]) => {
+    const own = motion?.fits?.[kind], left = legsLeft(m, kind), off = going ? " disabled" : "";
+    const says = own ? `전용 움직임이 있습니다${own.about ? `: ${escText(own.about)}` : ""}` : left === null ? "다리를 거의 쓰지 않아 그대로 써도 됩니다" : left > 0.8 ? "다리 움직임이 거의 그대로 보입니다" : `다리 움직임이 ${Math.round(left * 100)}%만 보입니다`;
+    return `<div class="fit-row" data-fit="${kind}"><b>${name}</b><span class="note">${says}${own?.cannot ? ` (못 한 것: ${escText(own.cannot)})` : ""}</span><span class="tools"><button type="button" data-do="look" aria-pressed="${now === kind}">${now === kind ? "입어 보는 중" : "입혀 보기"}</button>
+      <button type="button" data-do="fit"${off} title="다리 대신 다른 관절로 같은 느낌을 내는 움직임을 연출안으로 추천받습니다. 이 모션은 그대로 둡니다">${own ? "다시 추천받기" : "추천받기"}</button>${own ? `<button type="button" class="del" data-do="unfit"${off} title="이 옷에서도 원래 움직임을 씁니다">빼기</button>` : ""}</span></div>`;
+  }).join("");
+  return `<div class="fits"><div class="fits-head"><b>다리가 제한된 옷</b><span class="note">바탕 모션은 그대로 두고, 이런 옷을 입었을 때만 쓸 움직임을 더합니다</span>${fitBack ? '<button type="button" data-do="unlook">입던 옷으로</button>' : ""}</div>${rows}</div>`;
+}
+function wireFits(box) {
+  const el = box.querySelector(".fits");
+  if (!el) return;
+  el.querySelector('[data-do="unlook"]')?.addEventListener("click", () => { lookIn(""); drawThread(); });
+  el.querySelectorAll(".fit-row").forEach((row) => {
+    const kind = row.dataset.fit;
+    row.querySelector('[data-do="look"]').addEventListener("click", () => { lookIn(kind); drawThread(); });
+    row.querySelector('[data-do="fit"]').addEventListener("click", () => { if (!made.card || confirm("지금 연출안을 버리고 새로 받을까요?")) askPlan(null, kind); });
+    row.querySelector('[data-do="unfit"]')?.addEventListener("click", () => {
+      const was = madeNow(), { [kind]: _, ...fits } = was.fits, n = nextN(), from = fromNow();
+      const { fits: __, ...motion } = was;
+      addVersion(made, { motion: { ...motion, ...(Object.keys(fits).length && { fits }) }, fixes: [], n, from, request: `${FIT_NAMES[kind]}용 움직임 빼기`, refs: [] }); showMade();
+    });
+  });
+}
+// a version put in a work and picked, the oldest gone past DRAFTS_MAX
+function addVersion(w, v) {
+  w.versions.push(v); w.lastN = Math.max(w.lastN || 0, v.n);
+  w.at = w.versions.length - 1;
+  while (liveOf(w).length > DRAFTS_MAX) dropVersion(w, liveOf(w)[0]);
+  w.at = w.versions.findIndex((x) => x.n === v.n);
+  keepWork(w);
+}
 function pendingHtml(job) {
   return askHtml(job.request, job.from, job.refs.map((x) => x.name)) + `<div class="ver-card pending"><div class="h"><span class="spin" aria-hidden="true"></span><b>${job.plan ? "연출안 쓰는 중" : `시안 ${job.n} 만드는 중`}</b>
     <span class="note going-secs">${secsOf(job)}</span><button type="button" data-do="stop"${job.stopped ? " disabled" : ""}>중지</button></div><div class="thin" aria-hidden="true"></div>
@@ -4996,6 +5066,7 @@ function drawThread(toEnd = false) {
   const box = $("makeThread"), top = box.scrollTop;
   if (!made) { box.innerHTML = ""; return; }
   const v = made.versions[made.at], parts = (v ? pathTo(v.n) : []).map(turnHtml);
+  if (!v && isEdit()) parts.push(`<div class="ver-card on"><div class="h"><b>원본</b></div>${fitsHtml(madeNow())}</div>`);
   if (made.card) parts.push(askHtml(made.card.request, made.card.from, made.card.refs ? made.card.refs.split(",") : []) + planHtml(made.card.plan, { live: true }));
   if (going?.work === made) parts.push(pendingHtml(going));
   const note = notes.get(made.id);
@@ -5007,7 +5078,7 @@ function drawThread(toEnd = false) {
   box.querySelector('[data-do="del"]')?.addEventListener("click", () => deleteVersion(made.at));
   box.querySelector('[data-do="replan"]')?.addEventListener("click", () => replan(made.versions[made.at]));
   box.querySelector('[data-do="stop"]')?.addEventListener("click", stopGoing);
-  wireCard(box);
+  wireCard(box); wireFits(box);
   box.scrollTop = toEnd ? box.scrollHeight : top;
 }
 // the 연출안 being worked on: each item's choice, details, comment and ✕; 다시 다듬기 asks again with the comments, 이대로 만들기 makes it
@@ -5112,6 +5183,7 @@ function closeMaker() {
   if (!makerOpen()) return;
   document.body.classList.remove("making"); $("maker").hidden = true;
   if (made) { made.request = $("makeRequest").value; keepWork(made); }
+  if (fitWorn()) lookIn(""); else fitBack = null;  // (another outfit put on meanwhile stays)
   if (picked === "draft") play(MOTIONS[made?.name] ? made.name : MOTIONS[made?.base] ? made.base : "st_idle");
   if (made && !hasAny(made)) made = null;
   drawMade();
@@ -5182,15 +5254,19 @@ function requestOk(request) {
 // what the AI goes on from: a motion of the page's own told as its channels, with what is changed over it
 const toldOf = (was, w = made) => (w.base ? { base: w.base, previous: channelsOf(was ? madeMotion(was) : MOTIONS[w.base]) } : was ? { previous: was } : {});
 // 연출안 받기, of the words over the motion on show; `card`: 다시 다듬기, that 연출안 over the motion it was for (the box's words, if any, the request now)
-async function askPlan(card) {
-  const request = requestOk(card ? typedNow() || card.request : typedNow()), to = made;
+// (`fit`: a movement of its own for such an outfit, of the motion on show; the box's words, if any, what is wished of it)
+const fitWords = (fit) => `${FIT_NAMES[fit]}를 입어도 같은 느낌이 나게, 다리 대신 다른 관절로 움직여 주세요`;
+const mainOf = (was, w = made) => was || { label: w.label, about: "", cannot: "", frames: MOTIONS[w.base].frames, face: MOTIONS[w.base].studioFace || "", over: overOf(MOTIONS[w.base]), tracks: {}, base: w.base };
+const toldFor = (was, w, fit) => { const m = fit && mainOf(was, w); return toldOf(m ? { ...m, ...m.fits?.[fit], fits: undefined } : was, w); };
+async function askPlan(card, fit = card?.fit) {
+  const request = requestOk(card ? typedNow() || card.request : typedNow() || (fit ? fitWords(fit) : "")), to = made;
   if (!request) return;
   const was = card ? card.was : madeNow(), from = card ? card.from : fromNow(), refs = to.refs.map((x) => x.name).join();
   const job = { work: to, plan: true, request, from, refs: to.refs.map(({ name, title }) => ({ name, title })), before: { request: $("makeRequest").value, card: to.card } };
-  const body = { request, refs: to.refs, ...toldOf(was, to), ...(card && { plan: card.plan, planRequest: card.request, refsChanged: refsChanged(card) }) };
+  const body = { request, refs: to.refs, ...toldFor(was, to, fit), ...(fit && { fit }), ...(card && { plan: card.plan, planRequest: card.request, refsChanged: refsChanged(card) }) };
   to.card = null; to.request = ""; $("makeRequest").value = "";
   await askAI("/api/motion-v2/plan", body, job, ({ plan }) => {
-    to.card = { plan, request, was, from, refs };
+    to.card = { plan, request, was, from, refs, ...(fit && { fit }) };
     if (to === made) makeSay(makerOpen() ? "연출안을 확인하고 「이대로 만들기」를 누릅니다." : "연출안이 완성됐습니다.");
     else makeSay(`「${workRow(to).title}」의 연출안이 완성됐습니다.`);
   });
@@ -5198,26 +5274,31 @@ async function askPlan(card) {
 $("btnPlan").onclick = () => { if (!made.card || confirm("지금 연출안을 버리고 새로 받을까요?")) askPlan(); };
 // 바로 만들기: the box's words over the version picked (none: from nothing; 원본 in 편집); `card`: as that 연출안 tells, over the motion it was for
 async function make(card) {
-  const to = made, request = card ? card.request : requestOk(typedNow());
+  const to = made, fit = card?.fit, request = card ? card.request : requestOk(typedNow());
   if (!request) return;
   const base = to.base, was = card ? card.was : madeNow(), from = card ? card.from ?? null : fromNow(), sent = [...to.refs];
   const job = { work: to, n: nextN(to), from, request, refs: sent.map(({ name, title }) => ({ name, title })), card, before: { request: $("makeRequest").value, card: to.card } };
-  const body = { request, refs: sent, ...toldOf(was, to), ...(card && { plan: card.plan }) };
+  const body = { request, refs: sent, ...toldFor(was, to, fit), ...(fit && { fit }), ...(card && { plan: card.plan }) };
   to.card = null;
   if (!card) { to.request = ""; $("makeRequest").value = ""; }
   await askAI("/api/motion-v2/create", body, job, ({ motion, fixes }) => {
-    if (base && was) {  // (the channels changed before, stretched with the rest, under the ones changed now)
+    if (fit) {  // (the motion as it was, with this in it)
+      const main = mainOf(was, to), { tracks, over, about, cannot } = motion;
+      motion = { ...main, fits: { ...main.fits, [fit]: { tracks: { ...(base && (main.fits?.[fit] || main).tracks), ...tracks }, over, about, cannot } } };
+    } else if (base && was) {  // (the channels changed before, stretched with the rest, under the ones changed now)
       const k = motion.frames / was.frames;
       motion.tracks = { ...Object.fromEntries(Object.entries(was.tracks).map(([ch, keys]) => [ch, keys.map(([f, v]) => [Math.round(f * k), v])])), ...motion.tracks };
     }
-    to.versions.push({ motion, fixes, n: job.n, from, request, refs: job.refs, ...(card && { plan: card.plan }) }); to.lastN = Math.max(to.lastN || 0, job.n);
-    to.at = to.versions.length - 1;
-    while (liveOf(to).length > DRAFTS_MAX) dropVersion(to, liveOf(to)[0]);
-    to.at = to.versions.findIndex((v) => v.n === job.n);
+    if (!fit && was?.fits) {  // (the ones for such outfits stay, in the motion's new time)
+      const k = motion.frames / was.frames;
+      motion.fits = Object.fromEntries(Object.entries(was.fits).map(([kind, own]) => [kind, { ...own, tracks: Object.fromEntries(Object.entries(own.tracks).map(([ch, keys]) => [ch, keys.map(([f, v]) => [Math.round(f * k), v])])) }]));
+      fixes = [...fixes, `${Object.keys(was.fits).map((x) => FIT_NAMES[x]).join(" · ")}용 움직임은 고치기 전 것 그대로입니다. 필요하면 다시 추천받으세요`];
+    }
+    addVersion(to, { motion, fixes, n: job.n, from, request, refs: job.refs, ...(card && { plan: card.plan }), ...(fit && { fit }) });
     to.refs = to.refs.filter((x) => !sent.includes(x));  // (sent with it: what was attached meanwhile stays)
     if (to === made) {
       if (!to.base && !to.name && !to.title) $("madeName").value = motion.label;
-      if (makerOpen()) showMade();
+      if (makerOpen()) { if (fit) lookIn(fit); showMade(); }
       makeSay(makerOpen() ? "시안을 재생합니다. 저장해야 목록에 남습니다." : "시안이 완성됐습니다.");
     } else makeSay(`「${workRow(to).title}」의 시안 ${job.n}이(가) 완성됐습니다.`);
   });
@@ -5227,7 +5308,7 @@ $("btnMake").onclick = () => make();
 function replan(v) {
   if (made.card && !confirm("지금 연출안을 버리고 이 시안의 연출안을 고칠까요?")) return;
   const parent = made.versions.find((x) => x.n === v.from);
-  made.card = { plan: structuredClone(v.plan), request: v.request, was: parent ? parent.motion : (v.from === 0 && made.name && kept2[made.name]) || null, from: v.from, refs: made.refs.map((x) => x.name).join() };  // (what it was sent with is in the box no more: that is no change)
+  made.card = { plan: structuredClone(v.plan), ...(v.fit && { fit: v.fit }), request: v.request, was: parent ? parent.motion : (v.from === 0 && made.name && kept2[made.name]) || null, from: v.from, refs: made.refs.map((x) => x.name).join() };  // (what it was sent with is in the box no more: that is no change)
   made.at = parent ? made.versions.indexOf(parent) : -1;
   keepWork(); showMade(); drawThread(true);
 }

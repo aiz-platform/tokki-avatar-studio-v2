@@ -35,7 +35,7 @@ const puppeteer = require('../../tools/node_modules/puppeteer-core');
       await one.close();
     }
     // pages.jsonl: every item, among others, in a motion or two: {items, motion, frame, svg, at}
-    const count = await page.evaluate(() => {
+    const count = await page.evaluate((made) => {
       sampleOn = true; editSelection = null; bodyOnly = true;
       const of = (o, k) => o.filter((id) => id.startsWith(k) && !id.includes('#')), ids = PARTS_V2.map((it) => it.id);
       const T = of(ids, 'top/top'), B = of(ids, 'bottom/bottom'), S = of(Object.keys(SHOES_V2), 'shoes/shoes'), K = of(Object.keys(SOCKS_V2), 'socks/socks');
@@ -68,8 +68,12 @@ const puppeteer = require('../../tools/node_modules/puppeteer-core');
       for (const [motion, frame] of [['jump_squat', 27], ['jump_squat', 40], ['lunge', 20], ['auto_celebrate', 30]]) pages.push(() => drawn(['spitem004'], 'spitem004', motion, frame));
       // (a long one's forearms folded over the body, one line by each armpit)
       for (const id of ['setup017', 'setup034', 'setup059']) for (const [motion, frame] of [['auto_sulky', 20], ['auto_ponder', 13]]) pages.push(() => drawn([id], setupWorn(id), motion, frame));
+      // (a designer's motion with a movement of its own for a skirt and for a robe: each in what is worn, trousers too)
+      for (const r of made) MOTIONS[r.name] = { ...madeMotion(r), group: 'released' };
+      for (const [items, w] of [[['bottom/bottom001'], { top: '', bottom: 'bottom/bottom001', shoes: '', socks: '' }], [['bottom/bottom014'], { top: '', bottom: 'bottom/bottom014', shoes: '', socks: '' }], [['setup016'], setupWorn('setup016')], [['spitem001'], 'spitem001']])
+        for (const frame of [12, 24]) pages.push(() => drawn(items, w, made[0].name, frame));
       return pages.length;
-    });
+    }, JSON.parse(fs.readFileSync(path.join(folder, 'made.json'), 'utf8')));
     const out = fs.openSync(path.join(folder, 'pages.jsonl'), 'w');
     for (let i = 0; i < count; i += 20) fs.writeSync(out, await page.evaluate((i) => pages.slice(i, i + 20).map((p) => JSON.stringify(p()) + '\n').join(''), i));
     fs.closeSync(out);

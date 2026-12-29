@@ -1988,7 +1988,7 @@ def run_motion_v2(job, progress):
         raise JobFailed("요청 내용을 찾지 못했습니다. 다시 해 주세요")
     progress(0, 2, "Claude가 모션을 만드는 중")
     try:
-        got = motion_v2.ask(inputs["request"], inputs["previous"], inputs["base"], inputs["plan"], inputs["refs"])
+        got = motion_v2.ask(inputs["request"], inputs["previous"], inputs["base"], inputs["plan"], inputs["refs"], inputs["fit"])
     except ai_client.Stopped:
         raise
     except ai_client.MotionAIError as e:
@@ -1996,7 +1996,8 @@ def run_motion_v2(job, progress):
     job["usage"] = got["usage"]
     progress(1, 2, "받은 모션을 맞추는 중")
     try:
-        motion, fixes = motion_v2.clean_motion({**got["motion"], "base": inputs["base"]}, inputs["previous"] if inputs["base"] else None)
+        as_was = {k: inputs["previous"][k] for k in ("label", "frames", "face")} if inputs["fit"] else {}  # (in the motion's own time, with its face)
+        motion, fixes = motion_v2.clean_motion({**got["motion"], **as_was, "base": inputs["base"]}, inputs["previous"] if inputs["base"] else None, inputs["fit"])
     except ValueError as e:
         raise JobFailed(f"AI가 준 모션을 쓸 수 없습니다({e}). 다시 해 주세요") from None
     progress(2, 2, "시안 완료")

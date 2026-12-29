@@ -37,7 +37,8 @@ function told(made = []) {
   for (const [name, m] of Object.entries(MOTIONS)) {
     if (!m.tracks || m.group === 'made') continue;
     const sf = m.studioFace && STUDIO_FACE.motions[m.studioFace];
-    motions[name] = { frames: m.frames, face: sf ? [m.studioFace, m.group === 'studio' ? 1 : sf.frames / m.frames] : null, tracks: short(m.tracks), ...some(m, ['orders', 'front', 'raised']) };
+    const one = (m) => ({ frames: m.frames, face: sf ? [m.studioFace, m.group === 'studio' ? 1 : sf.frames / m.frames] : null, tracks: short(m.tracks), ...some(m, ['orders', 'front', 'raised']) });
+    motions[name] = { ...one(m), ...(m.fits && { fits: Object.fromEntries(Object.entries(m.fits).map(([kind, own]) => [kind, one(own)])) }) };
   }
   const live = (e) => BONE_OF[e.id] === 'head' || e.id === '-';  // (the head is the engine's, the backdrop nobody's)
   const kit = { format: 'avatar-v2-kit', version: 1, fps: 30,

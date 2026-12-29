@@ -257,3 +257,52 @@ def test_a_v2_job_is_stopped_and_the_queue_goes_on(server, monkeypatch):  # noqa
     v1 = server.post("/api/jobs", {"items": [["hair", "hair001"]], "motions": ["idle"], "action": "delete"}, expect=202)
     for bad in ({"job": "0" * 12}, {"job": v1["id"]}, {"job": 3}, {}, []):
         server.post("/api/motion-v2/cancel", bad, expect=400)
+
+
+def test_a_movement_of_its_own_for_an_outfit_that_holds_the_legs():
+    main = motion_v2.clean_motion({"frames": 60, "face": "", "label": "걷기", "tracks": {"legL": [[0, 0], [20, 30], [60, 0]]},
+                                   "fits": {"skirt": {"tracks": {"legL": [[0, 0], [20, 30], [60, 0]], "shiftX": [[0, 0], [20, 5], [60, 0]]}, "about": "옆으로"},
+                                            "long": {"tracks": {"liftL": [[0, 0], [20, 1], [60, 0]], "head": [[0, 0], [20, 5], [60, 0]]}}}})[0]
+    assert main["tracks"]["legL"][1] == [20, 30] and main["fits"]["skirt"]["tracks"]["legL"][1] == [20, 5]  # (as far as a skirt lets it)
+    assert list(main["fits"]["long"]["tracks"]) == ["head"] and motion_v2.clean_motion(main)[0] == main  # (saved and read again: the same)
+    for bad in ({"hat": {"tracks": {}}}, [1], {"skirt": 3}, {"skirt": {"tracks": {"tail": [[0, 0]]}}}):
+        with pytest.raises(ValueError):
+            motion_v2.clean_motion({**main, "fits": bad})
+    asked = motion_v2.clean_request({"request": "치마용", "previous": main, "fit": "skirt"})
+    assert asked["fit"] == "skirt" and "fits" not in asked["previous"]
+    for bad in ({"fit": "hat", "previous": main}, {"fit": "skirt"}, {"fit": ["skirt"], "previous": main}):
+        with pytest.raises(ValueError):
+            motion_v2.clean_request({"request": "치마용", **bad})
+
+
+def test_the_ai_is_told_what_such_an_outfit_holds(monkeypatch):
+    told = []
+    monkeypatch.setattr("local_settings.mode", lambda: "api")
+    monkeypatch.setattr(motion_v2, "_call", lambda system, text, schema, refs=None: (told.append(text), (motion_v2.fake_plan("x", None) if "items" in schema["properties"] else motion_v2.fake_motion("x", None), {}))[1])
+    main = motion_v2.clean_motion(motion_v2.fake_motion("", None))[0]
+    motion_v2.ask_plan("치마용", main, fit="skirt")
+    motion_v2.ask("치마용", main, fit="long")
+    assert "legL -5 to 5" in told[0] and "legL -1.5 to 1.5" in told[1] and all("치마용" in t and '"tracks"' in t for t in told)
+
+
+def test_the_page_makes_one_for_a_skirt(server):  # noqa: F811
+    done = subprocess.run(["node", str(ROOT / "tests" / "viewer_motion_fits.js"), f"{server.base}/rig_test/index.html?view=motions"],
+                          capture_output=True, text=True, cwd=ROOT, timeout=120)
+    assert done.returncode == 0, done.stderr
+    got = json.loads(done.stdout)
+    assert got["errors"] == [], got
+    channel = {"thigh": "leg", "calf": "knee"}
+    for kind, (name, _, held, _) in motion_v2.FITS.items():
+        assert got["ranges"]["names"][kind] == name
+        assert {channel.get(b[:-1], b[:-1]) + b[-1] if b != "torso" else b: r for b, r in got["ranges"][kind].items()} == {c: list(r) for c, r in held.items() if not c.startswith("lift")}, "motion_v2.FITS and the page's ranges"
+    assert "%만 보입니다" in got["before"]["says"][0] and "%만 보입니다" in got["before"]["says"][1], got["before"]
+    assert got["card"] == {"title": "연출안 · 치마 · 코트용", "fit": "skirt", "versions": 0}, got["card"]
+    made = got["made"]
+    assert made["n"] == 1 and made["kinds"] == ["skirt"] and made["own"] == [] and made["over"] == ["elbowR", "head"], made  # (the motion itself as it was)
+    assert made["fit"] == "skirt" and made["wearing"][2] and made["row"] == "전용 움직임이 있습니다" and made["badge"] == "치마 · 코트용", made
+    assert got["skirtHand"] == 80 != got["before"]["hand"][0], got
+    assert got["back"]["wearing"] == ["", "top/top003", ""] and got["back"]["hand"] == got["before"]["hand"][0], got  # (in trousers: the motion's own)
+    assert got["long"]["fit"] == "long" and got["long"]["hand"] == got["skirtHand"], got["long"]
+    assert got["later"]["kinds"] == ["skirt"] and got["later"]["own"] == ["elbowR", "head"] and "고치기 전 것 그대로" in got["later"]["fixes"], got["later"]
+    assert got["saved"] == {"fits": ["skirt"], "plays": ["skirt"], "setup": ""}, got["saved"]
+    assert got["unfit"] == [1, True, True, True], got["unfit"]
