@@ -130,7 +130,7 @@ API (JSON)
   POST /api/checks            {"kind": "motions", "selection": {...}, "motions"?: [...]} or
                               {"kind": "acting", "selection": {...}, "script": {...}} -> a job (as /api/jobs) whose
                               "result" is pipeline/checks.py's: {"kind", "checked", "missing", "issues": [...]}
-  POST /api/check-runs        {"groups": ["parts", "arm", "motions", "acting", "move", "outline", "combo", "same"], "quick": bool, "items"?: [v2 outfit]} -> a job running
+  POST /api/check-runs        {"groups": ["parts", "arm", "motions", "acting", "move", "outline", "combo", "same"], "quick": bool, "types"?: bool (대표 점검), "items"?: [v2 outfit]} -> a job running
                               tools/check_all.py (the 점검 tab); its "result": {"run": id, ...}
   GET  /api/check-runs        [{"id", "started", "finished", "quick", "groups", "kept"}], newest first: the runs
                               (build/check_runs) and the ones kept (check_kept)
@@ -5402,6 +5402,8 @@ def run_check_all(job, progress):
     cmd = [sys.executable, str(ROOT / "tools" / "check_all.py"), "--progress-json", "--groups", *request["groups"]]
     if request.get("quick"):
         cmd.append("--quick")
+    if request.get("types"):
+        cmd.append("--types")
     if request.get("items"):
         cmd += ["--items", *request["items"]]
     env = {**os.environ, "AVATAR_RIG_PAGE": str(own_rig_page())} if app_paths.in_app_data() else None
@@ -5482,7 +5484,7 @@ def check_runs():
         if isinstance(data.get("issues"), list):  # (counted as the run is shown: the same problems once)
             data["issues"] = check_all.mark(check_all.fold(data["issues"]), run_id)
             check_all.tally(data)
-        row = {k: data.get(k) for k in ("id", "started", "finished", "quick", "groups")}
+        row = {k: data.get(k) for k in ("id", "started", "finished", "quick", "types", "groups")}
         row["running"] = not data.get("finished") and data.get("id") in going
         row["kept"] = check_all.kept_info(run_id)
         if data.get("finished") or row["running"] or data.get("groups"):
@@ -6388,11 +6390,11 @@ class Handler(SimpleHTTPRequestHandler):
                     raise ValueError('items: v2 옷의 목록, groups는 "move", "outline", "combo", "same"만')
             except (ValueError, TypeError, AttributeError) as e:
                 return self.send_refusal(e)
-            quick = bool(body.get("quick"))
-            label = ("빠른 " if quick else "") + "전체 점검: " + ", ".join(check_all.GROUPS[g] for g in groups)
+            quick, types = bool(body.get("quick")), bool(body.get("types")) and not items
+            label = ("빠른 점검: " if quick else "대표 점검: " if types else "전체 점검: ") + ", ".join(check_all.GROUPS[g] for g in groups)
             if items:
                 label = f"옷 점검: {', '.join(items)}"[:80]
-            job = new_job([], None, False, label, "checkall", {"groups": groups, "quick": quick, "items": items})
+            job = new_job([], None, False, label, "checkall", {"groups": groups, "quick": quick, "items": items, **({"types": True} if types else {})})
             return self.send_json(summary(job), HTTPStatus.ACCEPTED)
         if self.path == "/api/engine-package":
             if not ENGINE_BUILD:

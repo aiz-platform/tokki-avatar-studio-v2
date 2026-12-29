@@ -129,7 +129,7 @@
     pick.replaceChildren(...checkRuns.map((r) => {
       const shown = Object.keys(r.groups || {}).filter(checkOfParts), groups = shown.map((g) => r.groups[g]);
       const n = groups.reduce((a, g) => a + (g.issues || 0), 0), fresh = groups.reduce((a, g) => a + (g.new || 0), 0);
-      const text = [r.kept ? `★ ${r.kept.name || "보관"}` : "", when(r.started), r.quick ? "빠른 점검" : "전체 점검",
+      const text = [r.kept ? `★ ${r.kept.name || "보관"}` : "", when(r.started), r.quick ? "빠른 점검" : r.types ? "대표 점검" : "전체 점검",
         shown.sort((a, b) => CHECK_ORDER.indexOf(a) - CHECK_ORDER.indexOf(b)).map((g) => CHECK_GROUPS[g]).join("·") || `파츠 ${partsSystem} 점검 없음`, `문제 ${n}${fresh ? ` (새 ${fresh})` : ""}`,
         r.running ? "점검 중" : r.finished ? "" : "중단됨"].filter(Boolean).join(" · ");
       return new Option(text, r.id, false, r.id === checkRun?.id);
@@ -161,7 +161,7 @@
       const d = new Date(run.started * 1000), two = (n) => String(n).padStart(2, "0");
       const open = (run.issues || []).filter((i) => !i.ignored).length;
       const offered = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}_${two(d.getHours())}-${two(d.getMinutes())}-${two(d.getSeconds())}` +
-        `_${run.quick ? "빠른점검" : "전체점검"}_문제${open}`;
+        `_${run.quick ? "빠른점검" : run.types ? "대표점검" : "전체점검"}_문제${open}`;
       name = prompt("보관할 이름", offered);
       if (name === null) return;  // (cancelled)
     }
@@ -405,7 +405,7 @@
     if (!groups.length) { toast("점검할 것을 고르세요"); return; }
     try {
       const job = await fetchJson("api/check-runs", { method: "POST", headers: { "Content-Type": "application/json" },
-                                                     body: JSON.stringify({ groups, quick: $("check-quick").checked }) });
+                                                     body: JSON.stringify({ groups, quick: $("check-size").value === "quick", types: $("check-size").value === "types" }) });
       followCheck(job.id);
     } catch (e) { noteBox("check-fail", "점검하지 못했습니다: " + e.message); }
   };

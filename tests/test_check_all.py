@@ -381,3 +381,34 @@ def test_the_check_tab_shows_the_checks_of_each_parts_system_and_the_outlines_po
     assert shown["cards"] == 2 and "외곽선" in shown["summary"]
     assert "꺾임" in shown["tags"] and shown["where"] == "리깅 테스트 · 베이직 포즈"
     assert "팔짱 포즈" in shown["also"] and not shown["open"]
+
+
+def test_a_type_stands_for_its_items_plain_and_patterned_apart(monkeypatch):
+    """대표 점검: one outfit a shape, another when it has a pattern, the ones often mended, and any of no type."""
+    check_all.standing([])  # (its folder on the path)
+    import item_types
+    types = json.loads(item_types.TYPES.read_text())
+    assert all(set(t.get("plain", [])) <= set(t["items"]) for of in types.values() for t in of)
+    monkeypatch.setattr(item_types, "mended", lambda: {**dict.fromkeys(["top/top001", "top/top005", "top/top031", "top/top021", "top/top999"], 0), "top/top008": 2, "top/top020": 3})
+    items = ["top/top001", "top/top005", "top/top008", "top/top021", "top/top031", "top/top999"]
+    assert check_all.standing(items) == ["top/top001", "top/top008", "top/top999"]  # (plain, patterned: the one mended most, no type)
+    assert check_all.standing([*items[:3], "top/top020", *items[3:]]) == ["top/top001", "top/top020", "top/top999"]
+    assert check_all.standing(items, shapes=True) == ["top/top008", "top/top999"]
+
+
+def test_a_run_of_types_is_no_measure_of_a_full_one(runs):
+    """A problem on an outfit the 대표 점검 left out is not new in the next full check."""
+    full = check_all.Run(["outline"], quick=False)
+    full.add({"group": "outline", "target": "top/top031", "kind": "kink", "pose": "대기", "at": [1, 1], "message": "a"})
+    full.summary["groups"] = {"outline": {"checked": 1}}
+    full.finish()
+    for name, types in (("b", True), ("c", False)):
+        run = check_all.Run(["outline"], quick=False, types=types)
+        run.id = full.id + name
+        if not types:
+            run.add({"group": "outline", "target": "top/top031", "kind": "kink", "pose": "대기", "at": [1, 1], "message": "a"})
+        run.dir = check_all.RUNS / run.id
+        run.dir.mkdir(exist_ok=True)
+        run.summary["id"], run.summary["groups"] = run.id, {"outline": {"checked": 1}}
+        got = run.finish()
+    assert [i["new"] for i in got["issues"]] == [False]

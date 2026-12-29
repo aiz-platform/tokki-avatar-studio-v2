@@ -1,16 +1,16 @@
 {
  "top": [
-  {"name": "긴팔 · 기본 기장", "items": ["top001", "top005", "top008", "top020", "top021", "top031", "top032"]},
-  {"name": "긴팔 · 목까지 덮음", "items": ["top006", "top012"]},
+  {"name": "긴팔 · 기본 기장", "items": ["top001", "top005", "top008", "top020", "top021", "top031", "top032"], "plain": ["top001"]},
+  {"name": "긴팔 · 목까지 덮음", "items": ["top006", "top012"], "plain": ["top006"]},
   {"name": "긴팔 · 조금 긴 기장", "items": ["top035", "top036", "top037"]},
-  {"name": "반팔 · 기본 기장", "items": ["top022", "top023", "top024", "top025", "top030"]},
-  {"name": "반팔 · 짧은 기장", "items": ["top003", "top007"]}
+  {"name": "반팔 · 기본 기장", "items": ["top022", "top023", "top024", "top025", "top030"], "plain": ["top025", "top030"]},
+  {"name": "반팔 · 짧은 기장", "items": ["top003", "top007"], "plain": ["top003"]}
  ],
  "bottom": [
-  {"name": "반바지", "items": ["bottom001", "bottom022", "bottom031", "bottom034"]},
-  {"name": "긴바지 · 일자", "items": ["bottom002", "bottom009", "bottom024", "bottom025", "bottom026", "bottom033"]},
+  {"name": "반바지", "items": ["bottom001", "bottom022", "bottom031", "bottom034"], "plain": ["bottom001"]},
+  {"name": "긴바지 · 일자", "items": ["bottom002", "bottom009", "bottom024", "bottom025", "bottom026", "bottom033"], "plain": ["bottom002"]},
   {"name": "짧은 치마", "skirt": true, "items": ["bottom004", "bottom028", "bottom032"]},
-  {"name": "치마", "skirt": true, "items": ["bottom014", "bottom021", "bottom027"]},
+  {"name": "치마", "skirt": true, "items": ["bottom014", "bottom021", "bottom027"], "plain": ["bottom014"]},
   {"name": "반바지 · 치마와 같은 외곽", "items": ["bottom018"]}
  ],
  "setup": [
@@ -25,14 +25,14 @@
   {"name": "반팔 · 장갑 · 부츠", "apart": 1.7, "why": "047의 반바지가 원본에서 1px 짧다", "items": ["setup045", "setup047"]}
  ],
  "shoes": [
-  {"name": "운동화", "apart": 2.6, "why": "신발 혀가 있는 것과 없는 것", "items": ["shoes001", "shoes004", "shoes008", "shoes010", "shoes015", "shoes018", "shoes019", "shoes023", "shoes024", "shoes025", "shoes026"]},
-  {"name": "낮은 단화", "items": ["shoes009", "shoes012"]},
-  {"name": "슬리퍼", "items": ["shoes006", "shoes020"]}
+  {"name": "운동화", "apart": 2.6, "why": "신발 혀가 있는 것과 없는 것", "items": ["shoes001", "shoes004", "shoes008", "shoes010", "shoes015", "shoes018", "shoes019", "shoes023", "shoes024", "shoes025", "shoes026"], "plain": ["shoes001"]},
+  {"name": "낮은 단화", "items": ["shoes009", "shoes012"], "plain": ["shoes009"]},
+  {"name": "슬리퍼", "items": ["shoes006", "shoes020"], "plain": ["shoes020"]}
  ],
  "socks": [
-  {"name": "짧은 양말", "items": ["socks001", "socks009", "socks012", "socks014", "socks021", "socks023"]},
-  {"name": "중간 양말", "items": ["socks002", "socks003", "socks005", "socks011", "socks013", "socks016", "socks017", "socks018", "socks019", "socks022", "socks025", "socks026", "socks027"]},
-  {"name": "긴 양말", "items": ["socks004", "socks006"]},
+  {"name": "짧은 양말", "items": ["socks001", "socks009", "socks012", "socks014", "socks021", "socks023"], "plain": ["socks001", "socks009"]},
+  {"name": "중간 양말", "items": ["socks002", "socks003", "socks005", "socks011", "socks013", "socks016", "socks017", "socks018", "socks019", "socks022", "socks025", "socks026", "socks027"], "plain": ["socks002", "socks022"]},
+  {"name": "긴 양말", "items": ["socks004", "socks006"], "plain": ["socks006"]},
   {"name": "조금 긴 양말", "items": ["socks010", "socks020", "socks024"]}
  ]
 }

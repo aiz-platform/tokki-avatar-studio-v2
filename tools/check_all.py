@@ -309,11 +309,11 @@ def base_selection(slot, item):
 class Run:
     """A run being made: its folder, its issues, and its pictures written as files."""
 
-    def __init__(self, groups, quick, items=None):  # items: only these v2 outfits
+    def __init__(self, groups, quick, items=None, types=False):  # items: only these v2 outfits; types: the ones standing for the rest
         self.id = time.strftime("%Y%m%d-%H%M%S")
         self.dir = RUNS / self.id
         (self.dir / "images").mkdir(parents=True, exist_ok=True)
-        self.summary = {"id": self.id, "started": time.time(), "quick": quick, **({"items": items} if items else {}), "groups": {}, "issues": [], "failed": []}
+        self.summary = {"id": self.id, "started": time.time(), "quick": quick, **({"items": items} if items else {}), **({"types": True} if types else {}), "groups": {}, "issues": [], "failed": []}
         self.groups = groups
 
     def add(self, issue, image=None):
@@ -333,8 +333,8 @@ class Run:
             if path.parent.name == self.id:
                 continue
             old = json.loads(path.read_text())
-            if not old.get("finished") or old.get("items"):
-                continue  # (a run still going, or stopped; or of a few outfits only: --items)
+            if not old.get("finished") or old.get("items") or (old.get("types") and not self.summary.get("types")):
+                continue  # (a run still going, or stopped; or of a few outfits only: --items, --types)
             for g in old.get("groups", {}):
                 last.setdefault(g, {m["id"] for i in old["issues"] if i["group"] == g for m in members(i)})
         self.summary["issues"] = fold(self.summary["issues"])
@@ -570,8 +570,17 @@ def _outline_job(item):
     return found
 
 
+def standing(items, shapes=False):
+    """The outfits that stand for all of them (대표 점검: tools/pose_rig_lab/item_types.py)."""
+    if str(ROOT / "tools" / "pose_rig_lab") not in sys.path:
+        sys.path.append(str(ROOT / "tools" / "pose_rig_lab"))
+    import item_types
+    return item_types.representatives(items, shapes)
+
+
 def run_outline(run, quick, workers, progress):
     todo = run.summary.get("items") or (QUICK_OUTLINE if quick else v2_outfits())
+    todo = standing(todo) if run.summary.get("types") else todo
     done = 0
     progress(0, len(todo), f"외곽선: v2 옷 {len(todo)}벌 × 리깅 테스트 포즈")
     with ProcessPoolExecutor(min(workers, len(todo))) as pool:
@@ -601,6 +610,7 @@ def _move_job(items, shapes):
 def run_move(run, quick, workers, progress):
     """모션 v2: every v2 motion in each outfit (motion_check.js). What moves whatever is worn is one problem, not one an outfit."""
     todo = run.summary.get("items") or (QUICK_MOVE if quick else v2_outfits() + v2_setups())
+    todo = standing(todo) if run.summary.get("types") else todo
     size = 6 if quick else 2  # (모양이 튐, the full check's, takes half a minute an outfit and up to three)
     parts, done = [p for i in range(0, len(todo), size) if (p := todo[i:i + size])], 0
     progress(0, len(todo), f"모션 v2: 옷 {len(todo)}벌 × 모든 v2 모션")
@@ -652,6 +662,7 @@ def run_combo(run, quick, workers, progress):
     top and pair of shoes). A picture for each problem once, not for each combination it shows on."""
     sys.path.insert(0, str(ROOT / "tools" / "pose_rig_lab"))
     import combo_check
+    import item_types
     tops, bottoms, shoes = combo_check.items()
     picked = run.summary.get("items")
     if picked:
@@ -659,7 +670,11 @@ def run_combo(run, quick, workers, progress):
         todo = {i: bottoms if i in picked else mine for i in tops + shoes if i in picked or mine}
     else:
         todo = {i: bottoms for i in (QUICK_COMBO if quick else tops + shoes)}
-    todo.update({i: [i.replace("setup/", "bottom/")] for i in v2_setups() if (i in picked if picked else not quick)})
+    setups = v2_setups()
+    if run.summary.get("types"):  # (worn with a bottom of each shape, and the ones often mended)
+        wear = set(standing(bottoms, shapes=True)) | (set(standing(bottoms)) & item_types.often())
+        todo, setups = {i: [b for b in bottoms if b in wear] for i in standing(list(todo))}, standing(setups)
+    todo.update({i: [i.replace("setup/", "bottom/")] for i in setups if (i in picked if picked else not quick)})
     if not todo:
         return 0
     progress(0, len(todo), f"조합: 상의·신발·셋업 {len(todo)}개 × 하의")
@@ -802,6 +817,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--groups", nargs="+", choices=list(GROUPS), default=list(GROUPS))
     ap.add_argument("--quick", action="store_true")
+    ap.add_argument("--types", action="store_true", help="of the v2 outfits only those standing for the rest: one a shape, plain and patterned, and the ones often mended (tools/pose_rig_lab/item_types.py)")
     ap.add_argument("--workers", type=int, default=max(1, min(6, (os.cpu_count() or 2) - 2)))
     ap.add_argument("--items", nargs="+", help="only these v2 outfits (move, outline, combo, same), e.g. bottom/bottom001")
     ap.add_argument("--progress-json", action="store_true")
@@ -812,7 +828,7 @@ def main():
         print(CHECKLIST)
         return 0
     isolate_stores()  # (before catalog_rig is imported)
-    run = Run(args.groups, args.quick, args.items)
+    run = Run(args.groups, args.quick, args.items, args.types)
     run.save()  # (listed as going from the start)
     order = [g for g in GROUPS if g in args.groups]
 
