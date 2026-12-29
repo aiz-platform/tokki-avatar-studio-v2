@@ -179,7 +179,8 @@
     $("package-offline").hidden = SERVER;
     $("release-engine").hidden = !ENGINE_BUILD;
     if (!SERVER) return;
-    renderReleaseCards().catch((e) => console.error("release: the cards were not drawn", e));
+    $("release-motions").hidden = PARTS_ONLY === "v2";  // (v1's motions: a studio of v2 alone has the 엔진 빌드 only)
+    if (PARTS_ONLY !== "v2") renderReleaseCards().catch((e) => console.error("release: the cards were not drawn", e));
     if (!ENGINE_BUILD) return;
     renderEngineReferences();
     followGoingPackage();

@@ -450,6 +450,7 @@ import memos  # noqa: E402
 import local_settings  # noqa: E402
 import lottie_compat  # noqa: E402
 import lottie_release  # noqa: E402
+import ai_client  # noqa: E402
 import motion_ai  # noqa: E402
 import motion_brief  # noqa: E402
 import motion_data  # noqa: E402
@@ -2190,8 +2191,8 @@ def _clean_ask(body):
             raise ValueError(f"{gone}: {base_name[:64]}")
     images = body.get("images") or None
     try:
-        motion_ai.image_blocks(images)  # (the checks the AI's request makes of them, before a job is queued)
-    except motion_ai.MotionAIError as e:
+        ai_client.image_blocks(images)  # (the checks the AI's request makes of them, before a job is queued)
+    except ai_client.MotionAIError as e:
         raise ValueError(str(e)) from None
     area = motion_brief.clean_area(body.get("area"))  # (ValueError, Korean: the screen's own value, never fitted)
     mark = motion_brief.clean_mark(body.get("mark"))  # (likewise: a mark that cannot be brought in is refused)
@@ -2835,7 +2836,7 @@ def run_create(job, progress):
         told["mark"] = mark
     try:
         got = motion_ai.generate(inputs["request"], base, inputs["images"], inputs["style"], inputs["previous"], **told)
-    except motion_ai.MotionAIError as e:
+    except ai_client.MotionAIError as e:
         raise JobFailed(f"Claude에게 모션을 받지 못했습니다: {e}") from None
     steps["ask"] = round(time.time() - started, 2)
     job["usage"] = got["usage"]  # (paid for, even when the answer cannot be used)
@@ -3372,7 +3373,7 @@ def run_plan(job, progress):
     try:
         got = motion_ai.ask_plan(inputs["request"], base, inputs["images"], inputs["style"], scope=scope,
                                  previous_plan=previous, **told)
-    except motion_ai.MotionAIError as e:
+    except ai_client.MotionAIError as e:
         raise JobFailed(f"Claude에게 연출안을 받지 못했습니다: {e}") from None
     steps["ask"] = round(time.time() - started, 2)
     job["usage"] = got["usage"]  # (paid for, even when the answer cannot be used)
@@ -3711,7 +3712,7 @@ def run_part_check(job, progress):
     progress(0, 2, "Claude가 조각을 보는 중")
     try:
         got = part_check.ask(inputs["facts"], inputs["images"])
-    except motion_ai.MotionAIError as e:
+    except ai_client.MotionAIError as e:
         raise JobFailed(f"Claude에게 검사를 받지 못했습니다: {e}") from None
     job["usage"] = got["usage"]
     progress(1, 2, "받은 검사를 정리하는 중")
@@ -3733,9 +3734,9 @@ def run_motion_v2(job, progress):
     progress(0, 2, "Claude가 모션을 만드는 중")
     try:
         got = motion_v2.ask(inputs["request"], inputs["previous"], inputs["base"], inputs["plan"], inputs["refs"])
-    except motion_ai.Stopped:
+    except ai_client.Stopped:
         raise
-    except motion_ai.MotionAIError as e:
+    except ai_client.MotionAIError as e:
         raise JobFailed(f"Claude에게 모션을 받지 못했습니다: {e}") from None
     job["usage"] = got["usage"]
     progress(1, 2, "받은 모션을 맞추는 중")
@@ -3755,9 +3756,9 @@ def run_motion_v2_plan(job, progress):
     progress(0, 1, "Claude가 연출안을 쓰는 중")
     try:
         got = motion_v2.ask_plan(**inputs)
-    except motion_ai.Stopped:
+    except ai_client.Stopped:
         raise
-    except motion_ai.MotionAIError as e:
+    except ai_client.MotionAIError as e:
         raise JobFailed(f"Claude에게 연출안을 받지 못했습니다: {e}") from None
     except ValueError as e:
         raise JobFailed(f"AI가 준 연출안을 쓸 수 없습니다({e}). 다시 해 주세요") from None
@@ -3783,7 +3784,7 @@ def trash_motion_v2(body):
 
 
 STOPPABLE = ("motionv2", "motionv2plan")  # the AI jobs the maker can stop (중지)
-job_stops = {}                            # job id -> threading.Event: set, its ask stops (motion_ai.stopper)
+job_stops = {}                            # job id -> threading.Event: set, its ask stops (ai_client.stopper)
 
 
 def cancel_motion_v2(body):
@@ -3808,7 +3809,7 @@ def cancel_motion_v2(body):
 
 def run_item_plan(job, progress):
     """An item plan job: the item drawn with its elements numbered (item_brief.item_picture), the AI asked once
-    (motion_ai.ask_item_plan, with the card to refine and its request), the answer cleaned (item_plan.clean_plan) and,
+    (ai_client.ask_item_plan, with the card to refine and its request), the answer cleaned (item_plan.clean_plan) and,
     to refine with the same request, what the designer did not comment on put back (item_plan.keep_uncommented) ->
     {"item", "plan", "fixes", "usage", "mode", "request", "draftId"} (the plan kept as a version: keep_item_draft, from
     the version the body named). JobFailed (Korean) when the AI could not be asked or its answer is no plan (the usage
@@ -3827,10 +3828,10 @@ def run_item_plan(job, progress):
     picture = item_brief.item_picture(catalog, slot, item, elements)
     try:
         if hair:
-            got = motion_ai.ask_hair_plan(inputs["request"], item, places, rules, picture, card, inputs["cardRequest"])
+            got = ai_client.ask_hair_plan(inputs["request"], item, places, rules, picture, card, inputs["cardRequest"])
         else:
-            got = motion_ai.ask_item_plan(inputs["request"], item, layers, rules, picture, card, inputs["cardRequest"])
-    except motion_ai.MotionAIError as e:
+            got = ai_client.ask_item_plan(inputs["request"], item, layers, rules, picture, card, inputs["cardRequest"])
+    except ai_client.MotionAIError as e:
         raise JobFailed(f"Claude에게 연출안을 받지 못했습니다: {e}") from None
     job["usage"] = got["usage"]
     progress(1, 2, "받은 연출안을 검사하는 중")
@@ -5253,13 +5254,13 @@ def worker(source=None):
                 print(f"[job {job_id}] 시안 점검 완료 ({time.time() - job['started']:.1f}s)", flush=True)
                 continue
             if job["action"] == "motionv2":
-                with motion_ai.stopper(job_stops.setdefault(job_id, threading.Event())):
+                with ai_client.stopper(job_stops.setdefault(job_id, threading.Event())):
                     job["result"] = run_motion_v2(job, progress)
                 job.update(state="done", finished=time.time(), message="시안 완료")
                 print(f"[job {job_id}] v2 모션 만들기 완료 ({time.time() - job['started']:.1f}s)", flush=True)
                 continue
             if job["action"] == "motionv2plan":
-                with motion_ai.stopper(job_stops.setdefault(job_id, threading.Event())):
+                with ai_client.stopper(job_stops.setdefault(job_id, threading.Event())):
                     job["result"] = run_motion_v2_plan(job, progress)
                 job.update(state="done", finished=time.time(), message="연출안 완료")
                 print(f"[job {job_id}] v2 모션 연출안 완료 ({time.time() - job['started']:.1f}s)", flush=True)
@@ -5322,7 +5323,7 @@ def worker(source=None):
                        message="완료" if not failures else f"완료 (실패 {len(failures)}개)")
             print(f"[job {job_id}] 완료: 실패 {len(failures)}개 "
                   f"({time.time() - job['started']:.1f}s)", flush=True)
-        except motion_ai.Stopped:  # (중지: cancel_motion_v2)
+        except ai_client.Stopped:  # (중지: cancel_motion_v2)
             job.update(state="stopped", finished=time.time(), message="멈춤")
             print(f"[job {job_id}] 멈춤", flush=True)
         except JobFailed as e:  # (a reason the page shows as it is: no traceback)

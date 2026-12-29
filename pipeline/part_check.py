@@ -12,7 +12,7 @@ import base64
 import binascii
 import json
 
-import motion_ai
+import ai_client
 
 VERDICTS = ("ok", "check", "bad")       # 문제 없음 · 확인 필요 · 고쳐야 함
 SEVERITIES = ("high", "mid", "low")
@@ -77,15 +77,15 @@ def clean_facts(facts):
 
 def clean_images(images):
     """{"piece", "poses"}: PNG pictures as base64 ({"mediaType": "image/png", "data"}), checked as the motion maker's
-    reference images are (motion_ai.image_block); ValueError (Korean) otherwise."""
+    reference images are (ai_client.image_block); ValueError (Korean) otherwise."""
     if not isinstance(images, dict) or set(images) != set(IMAGES):
         raise ValueError("images: piece와 poses 그림")
     out = {}
     for k in IMAGES:
         try:
-            motion_ai.image_block(images[k])
+            ai_client.image_block(images[k])
             base64.b64decode(images[k]["data"], validate=True)
-        except (motion_ai.MotionAIError, binascii.Error, KeyError, TypeError) as e:
+        except (ai_client.MotionAIError, binascii.Error, KeyError, TypeError) as e:
             raise ValueError(f"images.{k}: {e}") from None
         out[k] = images[k]
     return out
@@ -93,8 +93,8 @@ def clean_images(images):
 
 def build_messages(facts, images):
     """(system text, content blocks): the two pictures, then the facts."""
-    content = [motion_ai.image_block(images["piece"]), {"type": "text", "text": "Above: the piece before (left) and now (right)."},
-               motion_ai.image_block(images["poses"]), {"type": "text", "text": "Above: the outfit worn in poses, with the piece as now."},
+    content = [ai_client.image_block(images["piece"]), {"type": "text", "text": "Above: the piece before (left) and now (right)."},
+               ai_client.image_block(images["poses"]), {"type": "text", "text": "Above: the outfit worn in poses, with the piece as now."},
                {"type": "text", "text": "Measured: " + json.dumps(facts, ensure_ascii=False)}]
     return SYSTEM, content
 
@@ -170,14 +170,14 @@ def fake_report(facts):
 
 
 def ask(facts, images):
-    """{"report" (as answered: clean_report it), "usage", "mode"}; motion_ai.MotionAIError (Korean) when it cannot ask."""
+    """{"report" (as answered: clean_report it), "usage", "mode"}; ai_client.MotionAIError (Korean) when it cannot ask."""
     import local_settings
     mode, model = local_settings.mode(), local_settings.model()
     if mode == "fake":
-        return {"report": fake_report(facts), "usage": motion_ai._usage(0, 0, cost=0.0), "mode": mode}
+        return {"report": fake_report(facts), "usage": ai_client._usage(0, 0, cost=0.0), "mode": mode}
     system, content = build_messages(facts, images)
     if mode == "api":
-        report, usage = motion_ai._ask_api(system, content, model, EFFORT, SCHEMA, MAX_TOKENS)
+        report, usage = ai_client._ask_api(system, content, model, EFFORT, SCHEMA, MAX_TOKENS)
     else:
-        report, usage = motion_ai._ask_claude_code(system, content, model, EFFORT, SCHEMA)
+        report, usage = ai_client._ask_claude_code(system, content, model, EFFORT, SCHEMA)
     return {"report": report, "usage": usage, "mode": mode}

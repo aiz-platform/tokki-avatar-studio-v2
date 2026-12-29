@@ -1,48 +1,14 @@
-// Avatar Studio (모션: the rigged store, composing a motion, the player, the editor's moving items).
+// Avatar Studio (모션 of 파츠 v1: composing a motion from the rigged store, its cards, making them; what the other tabs use too: store.js).
 // One of the studio's scripts (catalog/viewer.html loads them in order): they share one scope, so what one
 // declares at its top level the others use.
 "use strict";
 
-  // ---------------------------------------------------------------- 모션: the rigged store (tools/studio_server.py)
-  // catalog/rigged holds per motion the bone tracks (_tracks/<motion>.json, pivot-free), per item
-  // a static fragment and, per motion, only the layers that motion changes (pipeline/catalog_rig.py).
-  // composeMotion mirrors fragments.compose_layers + catalog_rig.compose.
-  const FACE_PREFIXES = ["faceexpression001-", "faceexpression002-", "faceexpression003-", "faceexpression004-"];  // faces the rig's effects are fitted to (인상 1-4)
+  // ---------------------------------------------------------------- 모션: composing
   const STATUS_TEXT = { ok: "생성됨", partial: "일부 모션만", missing: "없음", error: "오류" };
-  let manifest = null, rigMotion = "idle", rigFilter = "all", rigEditing = false;  // rigEditing: 내보내기 or 릴리즈 표시 (cards picked with checkboxes)
+  let rigMotion = "idle", rigFilter = "all", rigEditing = false;  // rigEditing: 내보내기 or 릴리즈 표시 (cards picked with checkboxes)
   let rigManaging = false;  // 릴리즈 표시: the picked cards are marked 테스트 / 릴리즈
-  let rigJob = null, rigToken = 0, rigPaused = false;
-  const jsonCache = new Map();
+  let rigToken = 0;
 
-  // How long things take, told to the server (POST api/timing -> build/studio_timing.jsonl, next to the server's own
-  // times: tools/timing_report.py): each API request till its answer is read, a motion stacked from its fragments,
-  // an animation put up (lottie), a job from its start to the manifest read again.
-  function reportTiming(what, ms, info = {}) {
-    if (!SERVER) return;
-    fetch("api/timing", { method: "POST", headers: { "Content-Type": "application/json" },
-                          body: JSON.stringify({ what, ms: Math.round(ms), ...info }) })
-      .then((res) => res.text()).catch(() => {});  // (its answer read: a request left open keeps the page loading)
-  }
-  async function fetchJson(url, opts) {
-    const started = performance.now();
-    const res = await fetch(url, opts);
-    const answered = performance.now();
-    const data = await res.json().catch(() => ({}));
-    if (!url.startsWith("api/jobs/"))  // (a job's progress, asked over and over)
-      reportTiming(`fetch ${url}`, performance.now() - started, { wait: Math.round(answered - started),
-                                                                  read: Math.round(performance.now() - answered) });
-    if (!res.ok) throw Object.assign(new Error(data.error || res.statusText), { status: res.status });
-    return data;
-  }
-  if (window.lottie) {
-    const load = lottie.loadAnimation.bind(lottie);
-    lottie.loadAnimation = (opts) => {
-      const started = performance.now(), anim = load(opts), data = opts.animationData;
-      anim.addEventListener("DOMLoaded", () => reportTiming("lottie", performance.now() - started,
-        { layers: data?.layers?.length || 0, frames: data ? data.op - data.ip : 0, tab: mode }));
-      return anim;
-    };
-  }
   {
     const compose = composeMotion;
     composeMotion = async (sel, name) => {
@@ -50,38 +16,6 @@
       try { return await compose(sel, name); } finally { reportTiming(`compose ${name}`, performance.now() - started); }
     };
   }
-  async function refreshManifest() {
-    manifest = await fetchJson("api/manifest");
-    jsonCache.clear();
-  }
-  function selectedItems(sel) {  // catalog_model.Catalog.selected_items
-    const out = [["base", "-"]];
-    for (const [key, slot] of Object.entries(slots)) {
-      if (slot.kind !== "asset" || key === "emoji") continue;
-      const id = selectedItemId(key, sel);
-      if (id && findItem(key, id)) out.push([key, id]);
-    }
-    return out;
-  }
-  // accessories with a secondary motion (manifest "accessories": item -> kinds, from the studio server)
-  const ACCESSORY_KINDS = { flap: "날개 파닥임", ear: "귀 까딱임", spin: "회전", flash: "번쩍임", flicker: "일렁임", swing: "흔들기", sparkle: "반짝이",
-                           whirl: "돌리기", tap: "탁탁 치기", ripple: "물결",
-                           bubble: "비눗방울", slash: "휘두르기", glint: "반사광",
-                           power: "전투력 숫자", twinkle: "반짝임", rain: "빗줄기", drip: "빗방울",
-                           sway: "살랑", float: "둥실", jelly: "말랑", wiggle: "까딱", fan: "부채 살랑", buzz: "윙윙", steam: "김",
-                           tailsway: "꼬리 살랑", pulse: "파동", shake: "위아래 흔들기", billow: "펄럭임",
-                           slosh: "출렁임", flame: "불꽃 분사", antenna: "안테나 조정", signal_L: "전파 수신",
-                           signal_R: "전파 수신", screen: "화면 롤링 띠", sniff: "킁킁" };
-  function accessoryMotionText(item) {
-    const kinds = manifest?.accessories?.[item];
-    if (!kinds?.length) return "";
-    // (an item's own kind, made in the 악세사리 · 바디템 tabs: u_<item>_<n>)
-    return [...new Set(kinds.map((k) => (/^u_[A-Za-z]+\d+_\d+$/.test(k) ? "직접 만든 움직임" :
-                                         ACCESSORY_KINDS[k.replace(/_(L|R|\d+)$/, "")] || k)))].join(", ");
-  }
-  // the store key of an item: a face's colorings share one rig (manifest "sharedRigs", catalog_rig.shared_rigs)
-  const rigKey = (slot, item) => manifest?.sharedRigs?.[`${slot}/${item}`] || `${slot}/${item}`;
-  const itemReady = (slot, item) => new Set(manifest?.items?.[rigKey(slot, item)]?.ready || []);  // up-to-date motions
   function itemStatus(slot, item) {
     const e = manifest?.items?.[rigKey(slot, item)];
     if (!e) return "missing";
@@ -92,39 +26,12 @@
     if (!now.every((m) => have.has(m))) return "partial";
     return "ok";
   }
-  const itemName = (slot, item) => (slot === "base" ? "기본 몸·얼굴" : `${slotLabel(slot)} · ${itemLabel(item)}`);
   function statusChip(slot, item) {  // an item as the 모션 tab shows it: a capsule, its dot the item's state
     const st = manifest ? itemStatus(slot, item) : "missing";
     return `<span class="st-${st}" title="${esc(STATUS_TEXT[st])}">${esc(itemName(slot, item))}</span>`;
   }
   // a tab's items under its box, as the 모션 tab shows them
   const statusChips = (items) => items.map(([s, i]) => statusChip(s, i)).join("");
-  function loadJson(path, stamp) {  // a store file; stamp: when it was made (so a remade file is fetched again)
-    const key = `${path}?t=${encodeURIComponent(stamp || "")}`;
-    if (!jsonCache.has(key)) {
-      jsonCache.set(key, fetch(`rigged/${key}`).then((r) => (r.ok ? r.json() : null)).catch(() => null));
-    }
-    return jsonCache.get(key);
-  }
-  function recolorGroups(items, colorMap) {  // groups tagged "#c:<id>" by the pipeline
-    for (const it of items || []) {
-      if (it.ty !== "gr") continue;
-      const id = (it.nm || "").split("#c:")[1];
-      const hex = id && colorMap[id];
-      if (hex) {
-        const rgb = hexRgba(hex).slice(0, 3);
-        for (const f of it.it) {
-          if (f.ty !== "fl") continue;
-          if (!f.c.a) f.c.k = [...rgb, 1];
-          else {  // a tint: shift every key by the same difference
-            const base = f.c.k[0].s.slice(0, 3);
-            f.c.k.forEach((kf) => { kf.s = kf.s.slice(0, 3).map((v, i) => Math.min(1, Math.max(0, v + rgb[i] - base[i]))).concat(1); });
-          }
-        }
-      }
-      recolorGroups(it.it, colorMap);
-    }
-  }
   function eyeCoverOpacity(span, frames, fade) {  // fragments.eye_cover_opacity
     if (!span) return null;
     const [on, off] = span, low = fade.opacity, n = fade.frames;
@@ -137,19 +44,6 @@
     }
     return { a: 1, k: keys.map(([t, v], i) => (i < keys.length - 1
       ? { t, s: [v], o: { x: [0], y: [0] }, i: { x: [1], y: [1] } } : { t, s: [v] })) };
-  }
-  function withPivot(prop, px, py) {
-    if (!prop.a) return { a: 0, k: [px + prop.k[0], py + prop.k[1], 0] };
-    return { a: 1, k: prop.k.map((kf) => ({ ...kf, s: [px + kf.s[0], py + kf.s[1], 0] })) };
-  }
-  function boneLayer(name, def, ind, parentInd, tracks) {  // fragments.bone_layer
-    const [px, py] = def.pivot, t = tracks.bones[name];
-    const layer = { ddd: 0, ind, ty: 3, nm: `bone:${name}`, sr: 1,
-      ks: { o: { a: 0, k: 100 }, r: t ? t.r : { a: 0, k: 0 }, p: t ? withPivot(t.t, px, py) : { a: 0, k: [px, py, 0] },
-            a: { a: 0, k: [px, py, 0] }, s: t ? t.s : { a: 0, k: [100, 100, 100] } },
-      ao: 0, ip: 0, op: tracks.op, st: 0, bm: 0 };
-    if (parentInd != null) layer.parent = parentInd;
-    return layer;
   }
   // motion types (pipeline/motion_types.py): a special item moves by its type's version of the
   // motions, which differs from a person's only in bone tracks (_tracks/<motion>@<type>.json)
@@ -225,110 +119,6 @@
     });
     return { data: lottieOf(parts, bones, tracks, motionName), missing, background: r.background };
   }
-  // one item's bone layers and part layers from its fragments (fragments.compose_layers): the
-  // layers keep(meta) takes, in drawing order, numbered from ind
-  function itemLayers(frags, tracks, colorMap, ind, keep) {
-    const layers = new Map(), meta = new Map(), defs = {};
-    for (const frag of frags) {
-      if (!frag) continue;
-      Object.assign(defs, frag.bones);
-      frag.meta.layers.forEach((m) => meta.set(m.nm, m));
-      frag.layers.forEach((l) => layers.set(l.nm, l));
-    }
-    const boneInd = {};
-    for (const name of Object.keys(defs)) boneInd[name] = ind++;
-    const bones = Object.entries(defs).map(([name, def]) =>
-      boneLayer(name, def, boneInd[name], def.parent ? boneInd[def.parent] : null, tracks));
-    const parts = [];
-    for (const nm of [...layers.keys()].sort((a, b) => meta.get(a).order - meta.get(b).order)) {
-      const m = meta.get(nm);
-      if (!keep(m)) continue;
-      const layer = structuredClone(layers.get(nm));
-      layer.ind = ind++;
-      layer.parent = boneInd[layer.parentBone];
-      if (tracks.boneOpacity?.[layer.parentBone]) layer.ks.o = structuredClone(tracks.boneOpacity[layer.parentBone]);
-      delete layer.parentBone;
-      layer.ip = 0;
-      layer.op = tracks.op;
-      recolorGroups(layer.shapes, colorMap);
-      parts.push({ band: m.band, layer });
-    }
-    return { bones, parts, next: ind };
-  }
-  function lottieOf(parts, bones, tracks, name) {
-    parts.sort((a, b) => b.band - a.band || a.order - b.order);  // Lottie: first layer on top
-    const [w, h] = manifest.canvas || [545, 763];
-    return parts.length ? { v: "5.7.0", fr: tracks.fr, ip: 0, op: tracks.op, w, h, ddd: 0, nm: name,
-                            assets: [], layers: [...parts.map((p) => p.layer), ...bones] } : null;
-  }
-  // ---------------------------------------------------------------- the editor's moving items
-  // An item that moves on its own (the 움직임 mark) plays in the editor's preview: its rigged layers
-  // in place of its drawings, the body at rest and only its own parts moving (the accessory tracks;
-  // a tail that sways: its idle fragment, where the sway is baked). Not rigged yet: the server rigs it.
-  const PREVIEW_MOTION = "idle";
-  const partRigged = new Set();  // "slot/item" the preview asked the server to rig (once each)
-  let partToken = 0;
-  window.studioMovingParts = [];  // "slot/item/layerKey" playing (tests/viewer_part_motion.js)
-  // the item's layers of one layerKey as a Lottie; undefined: not rigged for it yet
-  async function partLottie(slot, item, layerKey, colorMap) {
-    const key = rigKey(slot, item), e = manifest.items?.[key];
-    if (!e || !(e.ready || []).includes(PREVIEW_MOTION) || !manifest.accessoryHash) return undefined;
-    const done = e.motions[PREVIEW_MOTION];
-    const baked = (manifest.accessories?.[item] || []).includes("tailsway") && done.own;
-    const [acc, st, mo] = await Promise.all([
-      loadJson("_tracks/_accessory.json", manifest.accessoryHash),
-      loadJson(`${key}/static.json`, e.static),
-      baked ? loadJson(`${key}/${PREVIEW_MOTION}.json`, done.at) : null]);
-    if (!acc || !st || (baked && !mo)) return undefined;
-    const tracks = { fr: acc.fr, op: manifest.motions?.[PREVIEW_MOTION]?.frames || acc.op,
-                     bones: acc.bones, boneOpacity: acc.boneOpacity || {} };
-    const { bones, parts } = itemLayers([st, mo], tracks, colorMap, 1, (m) => m.layerKey === layerKey);
-    parts.forEach((p, i) => { p.order = i; });
-    return lottieOf(parts, bones, tracks, `${item}:${layerKey}`);
-  }
-  // after drawAvatar: the moving items' layers (frame.children follow r.parts) become players
-  async function showPartMotions(r) {
-    const token = ++partToken;
-    window.studioMovingParts = [];
-    if (!SERVER || !manifest) return;
-    const frame = $("frame"), moving = [], need = new Set();
-    for (const [i, p] of r.parts.entries()) {
-      if (!(manifest.accessories?.[p.itemId] || []).length) continue;
-      const data = await partLottie(p.slotKey, p.itemId, p.layerKey, r.colorMap);
-      if (token !== partToken) return;  // the preview was drawn again meanwhile
-      if (data === undefined) { need.add(`${p.slotKey}/${p.itemId}`); continue; }
-      if (!data) continue;
-      const div = frame.children[i];
-      frame._anims = frame._anims.filter((a) => (a.wrapper === div ? (a.destroy(), false) : true));
-      div.replaceChildren();
-      const a = lottie.loadAnimation({ container: div, renderer: "svg", loop: true, autoplay: motion, animationData: data });
-      if (!motion) a.goToAndStop(0, true);
-      frame._anims.push(a);
-      moving.push(`${p.slotKey}/${p.itemId}/${p.layerKey}`);
-    }
-    window.studioMovingParts = moving;
-    rigForPreview([...need].filter((k) => !partRigged.has(k)));
-  }
-  async function rigForPreview(keys) {
-    if (!keys.length) return;
-    keys.forEach((k) => partRigged.add(k));  // asked once: a failed item stays still, not asked again
-    toast("움직이는 아이템을 준비하고 있습니다…");
-    try {
-      const job = await fetchJson("api/jobs", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ items: keys.map((k) => k.split("/")), motions: [PREVIEW_MOTION], label: "편집 미리보기" }),
-      });
-      let state = job.state;
-      while (state !== "done" && state !== "failed") {
-        await new Promise((res) => setTimeout(res, 700));
-        state = (await fetchJson(`api/jobs/${job.id}`)).state;
-      }
-      await refreshManifest();
-      noteBox("edit-fail", "");
-    } catch (e) { noteBox("edit-fail", "미리보기 모션을 준비하지 못했습니다: " + e.message); return; }
-    if (mode !== "motion") renderPreview();
-  }
-
   window.studioCompose = async (sel, name) => {  // tests/viewer_compose.js (the 모션 tab may not have loaded yet)
     if (!manifest) await refreshManifest();
     return composeMotion(sel, name);
@@ -336,7 +126,6 @@
 
   // the avatar the motions are for: the combination on the left (the editor's)
   const avatarLabel = () => { const set = sets.find((x) => x.id === loadedSetId); return set ? set.name : "현재 아바타"; };
-  const motionLabel = (name) => (manifest?.motions?.[name]?.label || [])[1] || name;
   const motionKind = (name) => (manifest?.motions?.[name]?.label || [])[0] || "";
 
   // the special item's motion type: buttons in the filter row, only while one is worn
@@ -620,41 +409,6 @@
     show();
     $("btn-play").textContent = rigPaused ? "▶" : "❚❚";
   }
-  const currentPlayer = () => ($("frame")._anims || [])[$("frame")._active || 0];
-  $("btn-play").onclick = () => {
-    const a = currentPlayer();
-    // (the 리깅 tab's held pose is the engine's canvas, nothing to play: ▶ plays the pose in and out, as 재생 does)
-    if (!a && mode === "rig") { rigSend("play"); return; }
-    if (!a) return;
-    rigPaused = !rigPaused;
-    if (rigPaused) a.pause();
-    else { if (a.currentFrame >= a.totalFrames - 1) a.goToAndPlay(0, true); else a.play(); }
-    $("btn-play").textContent = rigPaused ? "▶" : "❚❚";
-    if (mode === "acting" && rigPaused && actingRunning) { actingStop(); renderActingNeed(); }  // paused here: 중지 too
-  };
-  $("scrub").oninput = () => {
-    const a = currentPlayer();
-    if (!a) return;
-    rigPaused = true; a.goToAndStop(Number($("scrub").value), true);
-    $("btn-play").textContent = "▶";
-  };
-  // the player's end: how long the whole play is (where in it, the bar shows)
-  function playerLength(op, fr) { $("frame-label").textContent = `${fr ? (op / fr).toFixed(1) : "0.0"}초`; }
-  $("speed").onchange = () => {
-    ($("frame")._anims || []).forEach((a) => a.setSpeed(Number($("speed").value)));
-    $("speed-options").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.speed === $("speed").value)));
-  };
-  // the gear opens the settings under the player (the speed, the loop), and closes them again
-  $("btn-player-more").onclick = (e) => {
-    const open = $("player-more").hidden;
-    $("player-more").hidden = !open;
-    e.currentTarget.setAttribute("aria-expanded", String(open));
-  };
-  $("speed-options").querySelectorAll("button").forEach((b) => b.onclick = () => {
-    $("speed").value = b.dataset.speed;
-    $("speed").onchange();
-  });
-  $("loop").onchange = () => { const a = currentPlayer(); if (a) a.loop = $("loop").checked; };
   // The row's 내보내기 · 릴리즈 표시 · 휴지통 (setMotionTool): one open at a time, its button pressed (its words do not change),
   // a box under the row with its title, what it does and 닫기. 내보내기: the cards picked with checkboxes, the box doing it
   // to the picked ones (생성, Lottie · GIF · 데이터 내보내기, 초기화). 릴리즈 표시 picks them the same way, its box marking them
@@ -830,3 +584,128 @@
     } catch (e) { toast("영구 삭제하지 못했습니다: " + e.message); }
     await refreshTrash();
   }
+
+  // ---------------------------------------------------------------- making, resetting and giving out the motions picked
+  let rigCtx = { sel: {}, items: [], faceOk: false, busy: false };
+  const rigChecked = new Set();  // motions picked with the card checkboxes
+  let rigExporting = false;  // 내보내기 going (exportMotions)
+  let rigDataExporting = false;  // 데이터 내보내기 going (exportData)
+  const visibleMotionNames = () => Object.keys(manifest?.motions || {})
+    .filter((n) => rigFilter === "all" || motionKind(n) === rigFilter);
+  // how many of the set's items have the motion's fragment
+  const motionHave = (name) => rigCtx.items.filter((x) => itemReady(x.slot, x.item).has(name)).length;
+  function updatePickButtons() {
+    const picked = [...rigChecked];
+    const names = visibleMotionNames();
+    const all = $("pick-all");
+    all.disabled = !names.length;
+    all.checked = names.length > 0 && names.every((n) => rigChecked.has(n));
+    all.indeterminate = !all.checked && names.some((n) => rigChecked.has(n));
+    // (what the two marks of 릴리즈 표시 mean is the box's first line: motion.js TOOL_NOTES)
+    $("pick-count").textContent = picked.length ? `${picked.length}개 선택` : "카드를 눌러 고릅니다";
+    $("btn-gen-picked").textContent = picked.length ? `생성 (${picked.length})` : "생성";
+    $("btn-del-picked").textContent = picked.length ? `초기화 (${picked.length})` : "초기화";
+    $("btn-gen-picked").disabled = !picked.length || !rigCtx.faceOk || rigCtx.busy;
+    $("btn-del-picked").disabled = !picked.length || rigCtx.busy || !picked.some((n) => motionHave(n));
+    const exportable = picked.filter((n) => rigCtx.ready?.(n)).length;
+    if (!rigExporting) $("btn-export-picked").textContent = exportable ? `Lottie 내보내기 (${exportable})` : "Lottie 내보내기";
+    $("btn-export-picked").disabled = !exportable || rigExporting;
+    if (!rigExporting) $("btn-export-picked-gif").textContent = exportable ? `GIF로 내보내기 (${exportable})` : "GIF로 내보내기";
+    $("btn-export-picked-gif").disabled = !exportable || rigExporting;
+    // (데이터 내보내기: the engine's data of the picked motions for this avatar's items, made or not)
+    if (!rigDataExporting) $("btn-export-picked-data").textContent = picked.length ? `데이터 내보내기 (${picked.length})` : "데이터 내보내기";
+    $("btn-export-picked-data").disabled = !picked.length || rigDataExporting;
+    // (릴리즈 표시: any motion can be marked, made or not)
+    $("btn-mark-test").textContent = picked.length ? `테스트 (${picked.length})` : "테스트";
+    $("btn-mark-release").textContent = picked.length ? `릴리즈 (${picked.length})` : "릴리즈";
+    $("btn-mark-test").disabled = $("btn-mark-release").disabled = !picked.length;
+  }
+  $("pick-all").onchange = (e) => {
+    visibleMotionNames().forEach((n) => (e.target.checked ? rigChecked.add(n) : rigChecked.delete(n)));
+    $("motion-cards").querySelectorAll(".card").forEach((card) => {
+      const input = card.querySelector(".pick input");
+      if (input) { input.checked = e.target.checked; card.classList.toggle("checked", e.target.checked); }
+    });
+    updatePickButtons();
+  };
+  // the motions reset (their fragments deleted, the motions stay in the list) from a selection's items, or from a list of
+  // items (the 채팅: both avatars'), once confirmed
+  function deleteMotions(names, { sel = selection, items = null, who = "이 아바타" } = {}) {
+    if (!names.length) return;
+    const what = names.length === 1 ? `'${motionLabel(names[0])}' 모션을` : `모션 ${names.length}개를`;
+    if (!confirm(`${who}의 아이템 ${(items || selectedItems(sel)).length}개에서 ${what} 초기화할까요?\n` +
+                 "생성 결과는 아이템 단위로 공유되므로, 같은 아이템(기본 몸·얼굴 포함)을 쓰는 다른 아바타에서도 사라집니다.")) return;
+    startJob({ motions: names, action: "delete", sel, items });
+  }
+  $("btn-gen-picked").onclick = () => startJob({ motions: [...rigChecked], force: true });  // overwrite
+  $("btn-del-picked").onclick = () => deleteMotions([...rigChecked]);
+  // 내보내기: the picked motions composed as the preview plays them, each saved by the server as a Lottie JSON in
+  // output/<YYYY-MM-DD_NN>/<motion>.json (kind "lottie", POST api/export/lottie) or as a GIF in <motion>.gif (kind "gif",
+  // POST api/motion-create/export-gif: to share and look at, it cannot be taken in again), one new folder per 내보내기;
+  // the ones not generated for this avatar are left out
+  async function exportMotions(names, kind = "lottie") {
+    const gif = kind === "gif", button = $(gif ? "btn-export-picked-gif" : "btn-export-picked");
+    const sel = rigCtx.sel, todo = names.filter((n) => rigCtx.ready?.(n));
+    if (!todo.length) return;
+    rigExporting = true;
+    updatePickButtons();
+    const saved = [], skipped = [];  // (skipped: GIFs the server refused, { name, message })
+    try {
+      for (const name of todo) {
+        button.textContent = `${gif ? "GIF 만드는 중" : "내보내는 중"} ${saved.length + 1}/${todo.length}`;
+        const { data } = await composeMotion(sel, name);
+        if (!data) continue;
+        try {
+          saved.push(await fetchJson(gif ? "api/motion-create/export-gif" : "api/export/lottie", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            // (the first motion saved makes the folder, the rest go into it)
+            // (a Lottie carries the avatar it was composed for)
+            body: JSON.stringify({ motion: name, lottie: data, ...(gif ? {} : { selection: sel }),
+                                   ...(saved.length ? { folder: saved[0].folderName } : {}) }),
+          }));
+        } catch (e) {
+          // (the server refusing this motion's own Lottie as a GIF: a 400 saying "lottie: ..." (over 300 frames...): that
+          // motion is left out and the rest go on. Any other failure stops the 내보내기, as a Lottie export's does: a 400
+          // is also an export folder that cannot be written or a tool that is missing, which every motion would meet)
+          if (!gif || e.status !== 400 || !e.message.startsWith("lottie:")) throw e;
+          skipped.push({ name, message: e.message });
+        }
+      }
+      const left = names.length - saved.length - skipped.length;
+      // (the ones left out of a GIF 내보내기: the toast says why of the first, and is gone in 2 s; the notice below says how
+      // many, and stays till it is closed. When every one was left out there is only the toast)
+      if (skipped.length) toast(`GIF로 만들지 못해 건너뛴 모션 ${skipped.length}개: ${motionLabel(skipped[0].name)} — ${skipped[0].message}`);
+      const leftOut = [...(left ? [`생성되지 않은 ${left}개는 뺐습니다`] : []),
+                        ...(skipped.length ? [`GIF로 만들지 못한 ${skipped.length}개는 건너뛰었습니다`] : [])];
+      // (where they went in a notice: pressed, the folder in the Finder)
+      if (saved.length) noteSaved(`${gif ? "GIF" : "Lottie"} ${saved.length}개를 저장했습니다${leftOut.length ? ` (${leftOut.join(", ")})` : ""}`,
+                                  saved[0].folder);
+      else if (!skipped.length) toast("내보낼 수 있는 모션이 없습니다");
+    } catch (e) {
+      toast("내보내지 못했습니다: " + e.message + (saved.length ? ` (${saved.length}개는 저장됨)` : ""));
+    } finally {
+      rigExporting = false;
+      updatePickButtons();
+    }
+  }
+  $("btn-export-picked").onclick = () => exportMotions([...rigChecked]);
+  $("btn-export-picked-gif").onclick = () => exportMotions([...rigChecked], "gif");
+  // resolves once the job is over and the tab drawn again; with why, when it could not be started
+  async function startJob({ motions = null, force = false, action = "generate", sel = selection, items = null } = {}) {
+    try {
+      const body = { action, force, label: avatarLabel(),
+                     ...(items ? { items } : { selection: effectiveSelection(sel) }) };
+      if (motions) body.motions = motions;
+      const reset = action === "delete";  // (the only delete job this starts is a 초기화)
+      const job = jobOf(await fetchJson("api/jobs", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+      }), reset);
+      rigJob = job;
+      renderProgress(job);
+      if (mode === "acting") renderActingNeed(); else if (mode === "chat") renderChatNeed();
+      else if (mode === "rig") renderRigNeed(); else renderMotion();
+      return pollJob(job.id, reset);
+    } catch (e) { toast((action === "delete" ? "초기화를" : "생성을") + " 시작하지 못했습니다: " + e.message); return e.message; }
+  }
+  $("btn-gen-inline").onclick = () => startJob();
+  $("btn-reset-inline").onclick = () => deleteMotions(Object.keys(manifest.motions || {}));  // every motion of the set

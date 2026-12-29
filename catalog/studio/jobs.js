@@ -1,4 +1,4 @@
-// Avatar Studio (the jobs every tab starts: items made, deleted, motions exported).
+// Avatar Studio (a job of the server's followed to its end, its progress in the open tab).
 // One of the studio's scripts (catalog/viewer.html loads them in order): they share one scope, so what one
 // declares at its top level the others use.
 "use strict";
@@ -37,130 +37,7 @@
     else if (mode === "rig") renderRigNeed();
     else if (mode === "chat") renderChatNeed();
   }
-  let rigCtx = { sel: {}, items: [], faceOk: false, busy: false };
-  const rigChecked = new Set();  // motions picked with the card checkboxes
-  let rigExporting = false;  // 내보내기 going (exportMotions)
-  let rigDataExporting = false;  // 데이터 내보내기 going (exportData)
-  const visibleMotionNames = () => Object.keys(manifest?.motions || {})
-    .filter((n) => rigFilter === "all" || motionKind(n) === rigFilter);
-  // how many of the set's items have the motion's fragment
-  const motionHave = (name) => rigCtx.items.filter((x) => itemReady(x.slot, x.item).has(name)).length;
-  function updatePickButtons() {
-    const picked = [...rigChecked];
-    const names = visibleMotionNames();
-    const all = $("pick-all");
-    all.disabled = !names.length;
-    all.checked = names.length > 0 && names.every((n) => rigChecked.has(n));
-    all.indeterminate = !all.checked && names.some((n) => rigChecked.has(n));
-    // (what the two marks of 릴리즈 표시 mean is the box's first line: motion.js TOOL_NOTES)
-    $("pick-count").textContent = picked.length ? `${picked.length}개 선택` : "카드를 눌러 고릅니다";
-    $("btn-gen-picked").textContent = picked.length ? `생성 (${picked.length})` : "생성";
-    $("btn-del-picked").textContent = picked.length ? `초기화 (${picked.length})` : "초기화";
-    $("btn-gen-picked").disabled = !picked.length || !rigCtx.faceOk || rigCtx.busy;
-    $("btn-del-picked").disabled = !picked.length || rigCtx.busy || !picked.some((n) => motionHave(n));
-    const exportable = picked.filter((n) => rigCtx.ready?.(n)).length;
-    if (!rigExporting) $("btn-export-picked").textContent = exportable ? `Lottie 내보내기 (${exportable})` : "Lottie 내보내기";
-    $("btn-export-picked").disabled = !exportable || rigExporting;
-    if (!rigExporting) $("btn-export-picked-gif").textContent = exportable ? `GIF로 내보내기 (${exportable})` : "GIF로 내보내기";
-    $("btn-export-picked-gif").disabled = !exportable || rigExporting;
-    // (데이터 내보내기: the engine's data of the picked motions for this avatar's items, made or not)
-    if (!rigDataExporting) $("btn-export-picked-data").textContent = picked.length ? `데이터 내보내기 (${picked.length})` : "데이터 내보내기";
-    $("btn-export-picked-data").disabled = !picked.length || rigDataExporting;
-    // (릴리즈 표시: any motion can be marked, made or not)
-    $("btn-mark-test").textContent = picked.length ? `테스트 (${picked.length})` : "테스트";
-    $("btn-mark-release").textContent = picked.length ? `릴리즈 (${picked.length})` : "릴리즈";
-    $("btn-mark-test").disabled = $("btn-mark-release").disabled = !picked.length;
-  }
-  $("pick-all").onchange = (e) => {
-    visibleMotionNames().forEach((n) => (e.target.checked ? rigChecked.add(n) : rigChecked.delete(n)));
-    $("motion-cards").querySelectorAll(".card").forEach((card) => {
-      const input = card.querySelector(".pick input");
-      if (input) { input.checked = e.target.checked; card.classList.toggle("checked", e.target.checked); }
-    });
-    updatePickButtons();
-  };
-  // the motions reset (their fragments deleted, the motions stay in the list) from a selection's items, or from a list of
-  // items (the 채팅: both avatars'), once confirmed
-  function deleteMotions(names, { sel = selection, items = null, who = "이 아바타" } = {}) {
-    if (!names.length) return;
-    const what = names.length === 1 ? `'${motionLabel(names[0])}' 모션을` : `모션 ${names.length}개를`;
-    if (!confirm(`${who}의 아이템 ${(items || selectedItems(sel)).length}개에서 ${what} 초기화할까요?\n` +
-                 "생성 결과는 아이템 단위로 공유되므로, 같은 아이템(기본 몸·얼굴 포함)을 쓰는 다른 아바타에서도 사라집니다.")) return;
-    startJob({ motions: names, action: "delete", sel, items });
-  }
-  $("btn-gen-picked").onclick = () => startJob({ motions: [...rigChecked], force: true });  // overwrite
-  $("btn-del-picked").onclick = () => deleteMotions([...rigChecked]);
 
-  // 내보내기: the picked motions composed as the preview plays them, each saved by the server as a Lottie JSON in
-  // output/<YYYY-MM-DD_NN>/<motion>.json (kind "lottie", POST api/export/lottie) or as a GIF in <motion>.gif (kind "gif",
-  // POST api/motion-create/export-gif: to share and look at, it cannot be taken in again), one new folder per 내보내기;
-  // the ones not generated for this avatar are left out
-  async function exportMotions(names, kind = "lottie") {
-    const gif = kind === "gif", button = $(gif ? "btn-export-picked-gif" : "btn-export-picked");
-    const sel = rigCtx.sel, todo = names.filter((n) => rigCtx.ready?.(n));
-    if (!todo.length) return;
-    rigExporting = true;
-    updatePickButtons();
-    const saved = [], skipped = [];  // (skipped: GIFs the server refused, { name, message })
-    try {
-      for (const name of todo) {
-        button.textContent = `${gif ? "GIF 만드는 중" : "내보내는 중"} ${saved.length + 1}/${todo.length}`;
-        const { data } = await composeMotion(sel, name);
-        if (!data) continue;
-        try {
-          saved.push(await fetchJson(gif ? "api/motion-create/export-gif" : "api/export/lottie", {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            // (the first motion saved makes the folder, the rest go into it)
-            // (a Lottie carries the avatar it was composed for)
-            body: JSON.stringify({ motion: name, lottie: data, ...(gif ? {} : { selection: sel }),
-                                   ...(saved.length ? { folder: saved[0].folderName } : {}) }),
-          }));
-        } catch (e) {
-          // (the server refusing this motion's own Lottie as a GIF: a 400 saying "lottie: ..." (over 300 frames...): that
-          // motion is left out and the rest go on. Any other failure stops the 내보내기, as a Lottie export's does: a 400
-          // is also an export folder that cannot be written or a tool that is missing, which every motion would meet)
-          if (!gif || e.status !== 400 || !e.message.startsWith("lottie:")) throw e;
-          skipped.push({ name, message: e.message });
-        }
-      }
-      const left = names.length - saved.length - skipped.length;
-      // (the ones left out of a GIF 내보내기: the toast says why of the first, and is gone in 2 s; the notice below says how
-      // many, and stays till it is closed. When every one was left out there is only the toast)
-      if (skipped.length) toast(`GIF로 만들지 못해 건너뛴 모션 ${skipped.length}개: ${motionLabel(skipped[0].name)} — ${skipped[0].message}`);
-      const leftOut = [...(left ? [`생성되지 않은 ${left}개는 뺐습니다`] : []),
-                        ...(skipped.length ? [`GIF로 만들지 못한 ${skipped.length}개는 건너뛰었습니다`] : [])];
-      // (where they went in a notice: pressed, the folder in the Finder)
-      if (saved.length) noteSaved(`${gif ? "GIF" : "Lottie"} ${saved.length}개를 저장했습니다${leftOut.length ? ` (${leftOut.join(", ")})` : ""}`,
-                                  saved[0].folder);
-      else if (!skipped.length) toast("내보낼 수 있는 모션이 없습니다");
-    } catch (e) {
-      toast("내보내지 못했습니다: " + e.message + (saved.length ? ` (${saved.length}개는 저장됨)` : ""));
-    } finally {
-      rigExporting = false;
-      updatePickButtons();
-    }
-  }
-  $("btn-export-picked").onclick = () => exportMotions([...rigChecked]);
-  $("btn-export-picked-gif").onclick = () => exportMotions([...rigChecked], "gif");
-
-
-  // resolves once the job is over and the tab drawn again; with why, when it could not be started
-  async function startJob({ motions = null, force = false, action = "generate", sel = selection, items = null } = {}) {
-    try {
-      const body = { action, force, label: avatarLabel(),
-                     ...(items ? { items } : { selection: effectiveSelection(sel) }) };
-      if (motions) body.motions = motions;
-      const reset = action === "delete";  // (the only delete job this starts is a 초기화)
-      const job = jobOf(await fetchJson("api/jobs", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
-      }), reset);
-      rigJob = job;
-      renderProgress(job);
-      if (mode === "acting") renderActingNeed(); else if (mode === "chat") renderChatNeed();
-      else if (mode === "rig") renderRigNeed(); else renderMotion();
-      return pollJob(job.id, reset);
-    } catch (e) { toast((action === "delete" ? "초기화를" : "생성을") + " 시작하지 못했습니다: " + e.message); return e.message; }
-  }
   async function pollJob(id, reset = false) {  // reset: the job is a 초기화 (jobOf)
     const started = performance.now();
     for (;;) {
@@ -190,5 +67,3 @@
     if (mode === "chat") { chatStatus(""); chatNeedMsg = ""; renderChatNeed(); chatPrepared = ""; prepareChat(); }
     if (mode === "rig") { rigEngineSel = ""; renderRig(); }  // the rig made again of what the job made
   }
-  $("btn-gen-inline").onclick = () => startJob();
-  $("btn-reset-inline").onclick = () => deleteMotions(Object.keys(manifest.motions || {}));  // every motion of the set

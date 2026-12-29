@@ -18,10 +18,6 @@ V1 = {*(f"pipeline/{n}.py" for n in (
 MEET = {"tools/studio_server.py", "tools/check_all.py", "tools/engine_package.py"}
 # what the code that stays still takes from v1's, by name: only to shrink
 TIES = {
-    ("pipeline/motion_v2.py", "motion_ai"): "MotionAIError REQUEST_MAX _about _ask_api _ask_claude_code _usage image_block",
-    ("pipeline/part_check.py", "motion_ai"): "MotionAIError _ask_api _ask_claude_code _usage image_block",
-    ("pipeline/ref_link.py", "motion_ai"): "IMAGE_MAX",
-    ("pipeline/local_settings.py", "motion_ai"): "spent_today spent_total",
     ("pipeline/motion_v2.py", "user_motions"): "LABEL_MAX USER_MOTIONS_DIR",
     ("pipeline/catalog_rig.py", "user_motions"): "code_tests is_user_name labels load_all release_marks",
     ("pipeline/catalog_rig.py", "motion_graphics"): "with_graphics",

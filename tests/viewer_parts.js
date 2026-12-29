@@ -31,6 +31,12 @@ const openTab = require('./open_tab');
       await new Promise((r) => setTimeout(r, 300));
       out.tabs[m] = await page.evaluate(() => mode);
     }
+    out.v1 = await page.evaluate(() => ['composeMotion', 'openCreate', 'makeActing', 'renderRig', 'renderChat'].map((n) => typeof window[n]));
+    // the 움직임 of an item, its card and its preview
+    await page.evaluate(() => { setMode('edit'); return openItemEditor('headitem003'); });
+    await page.waitForFunction(() => itemsAnim, { timeout: 60000 });
+    out.item = await page.evaluate(() => [mode, !!document.querySelector('#items-card input')]);
+    await page.evaluate(() => setMode('edit'));
     // sent to the other one, or to a tab it leaves out: it stays its own
     out.sent = await page.evaluate(() => { setParts('v1'); setParts('v2'); setMode('acting'); return [partsSystem, mode]; });
     out.errors = errors;

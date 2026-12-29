@@ -2,6 +2,7 @@ import base64
 import copy
 import io
 import json
+import os
 import socket
 import struct
 import subprocess
@@ -22,6 +23,7 @@ except ImportError:
 
 import catalog_rig
 import local_settings
+import ai_client
 import motion_ai
 import motion_brief
 import motion_edit
@@ -106,12 +108,12 @@ class FakeStream:
 
 def fake_anthropic(monkeypatch, edit=None, raise_auth=False, error=None, stop_reason="end_turn",
                    tokens=(5200, 3100), broke=None):
-    """The API mode with a client of the test's own (motion_ai._client): it keeps what it was asked and answers the
+    """The API mode with a client of the test's own (ai_client._client): it keeps what it was asked and answers the
     edit as the SDK's streamed message does (a text block of JSON, the stop reason, the usage), or raises: error on
     entering the stream, broke while the answer comes in. Only beta.messages.stream exists on it: a call to create
     would fail."""
     monkeypatch.setenv("MOTION_AI", "api")
-    if not motion_ai.os.environ.get("ANTHROPIC_API_KEY"):
+    if not os.environ.get("ANTHROPIC_API_KEY"):
         monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test-0000")
     calls = Calls()
     if raise_auth:
@@ -128,7 +130,7 @@ def fake_anthropic(monkeypatch, edit=None, raise_auth=False, error=None, stop_re
             stop_reason=stop_reason, usage=SimpleNamespace(input_tokens=tokens[0], output_tokens=tokens[1]))
         return FakeStream(entered, message, broke)
     client = SimpleNamespace(beta=SimpleNamespace(messages=SimpleNamespace(stream=stream)))
-    monkeypatch.setattr(motion_ai, "_client", lambda: client)
+    monkeypatch.setattr(ai_client, "_client", lambda: client)
     return calls
 
 
@@ -161,7 +163,7 @@ def fake_claude(monkeypatch, edit=None, result=None, returncode=0, stderr=""):
         else:
             text = json.dumps(out)
         return subprocess.CompletedProcess(args, returncode, stdout=text if returncode == 0 else "", stderr=stderr)
-    monkeypatch.setattr(motion_ai.subprocess, "run", run)
+    monkeypatch.setattr(ai_client.subprocess, "run", run)
     return argv
 
 
@@ -205,8 +207,8 @@ def test_the_api_request_in_full(monkeypatch):
     assert isinstance(kw["system"], str) and "lid_heavy" in kw["system"]
     assert out == {"edit": example("hungry"), "mode": "api",
                    "usage": {"inputTokens": 5200, "outputTokens": 3100, "costUsd": pytest.approx(0.0828)}}
-    assert motion_ai.spent_today() == pytest.approx(0.0828)
-    row = json.loads(Path(motion_ai.usage_path()).read_text().splitlines()[-1])
+    assert ai_client.spent_today() == pytest.approx(0.0828)
+    row = json.loads(Path(ai_client.usage_path()).read_text().splitlines()[-1])
     assert row["mode"] == "api" and row["model"] == "claude-opus-5-5" and row["inputTokens"] == 5200
     assert row["date"] == date.today().isoformat() and "배고파" not in json.dumps(row, ensure_ascii=False)
 
@@ -221,7 +223,7 @@ def test_the_api_asks_for_the_most_tokens_set(monkeypatch):
 def test_an_auth_error_never_carries_the_key(monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-secret-abcd")
     fake_anthropic(monkeypatch, raise_auth=True)
-    with pytest.raises(motion_ai.MotionAIError) as e:
+    with pytest.raises(ai_client.MotionAIError) as e:
         motion_ai.generate("x", None, None)
     assert "sk-ant" not in str(e.value) and "abcd" not in str(e.value)
 
@@ -239,7 +241,7 @@ def test_an_auth_error_never_carries_the_key(monkeypatch):
 def test_the_api_errors_are_said_in_korean_with_their_status_only(monkeypatch, kind, status, said):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-secret-abcd")
     fake_anthropic(monkeypatch, error=_api_error(kind, status))
-    with pytest.raises(motion_ai.MotionAIError) as e:
+    with pytest.raises(ai_client.MotionAIError) as e:
         motion_ai.generate("x", None, None)
     text = str(e.value)
     assert said in text and "abcd" not in text and "invalid x-api-key" not in text
@@ -260,7 +262,7 @@ def test_an_answer_that_breaks_off_while_it_streams_is_said_in_korean(monkeypatc
     error itself."""
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-secret-abcd")
     fake_anthropic(monkeypatch, edit=example("hungry"), broke=broke)
-    with pytest.raises(motion_ai.MotionAIError) as e:
+    with pytest.raises(ai_client.MotionAIError) as e:
         motion_ai.generate("x", None, None)
     text = str(e.value)
     assert said in text and "abcd" not in text and "sk-ant" not in text and "Connection reset" not in text
@@ -292,10 +294,10 @@ def test_a_real_connection_lost_mid_stream_is_said_in_korean(monkeypatch, how):
     thread.start()
     monkeypatch.setenv("MOTION_AI", "api")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-secret-abcd")
-    monkeypatch.setattr(motion_ai, "_client", lambda: anthropic.Anthropic(
+    monkeypatch.setattr(ai_client, "_client", lambda: anthropic.Anthropic(
         base_url=f"http://127.0.0.1:{server.getsockname()[1]}", max_retries=0, timeout=5))
     try:
-        with pytest.raises(motion_ai.MotionAIError) as e:
+        with pytest.raises(ai_client.MotionAIError) as e:
             motion_ai.generate("x", None, None)
     finally:
         thread.join(10)
@@ -306,7 +308,7 @@ def test_a_real_connection_lost_mid_stream_is_said_in_korean(monkeypatch, how):
 def test_no_key_stops_before_calling(monkeypatch):
     calls = fake_anthropic(monkeypatch, edit=example("hungry"))
     monkeypatch.delenv("ANTHROPIC_API_KEY")
-    with pytest.raises(motion_ai.MotionAIError, match="API 키"):
+    with pytest.raises(ai_client.MotionAIError, match="API 키"):
         motion_ai.generate("x", None, None)
     assert calls == []
 
@@ -314,20 +316,20 @@ def test_no_key_stops_before_calling(monkeypatch):
 @pytest.mark.parametrize("stop, said", [("refusal", "거절"), ("max_tokens", "잘렸")])
 def test_a_refused_or_cut_answer_is_an_error_and_its_usage_is_kept(monkeypatch, stop, said):
     fake_anthropic(monkeypatch, edit=example("hungry"), stop_reason=stop)
-    with pytest.raises(motion_ai.MotionAIError, match=said):
+    with pytest.raises(ai_client.MotionAIError, match=said):
         motion_ai.generate("x", None, None)
-    assert motion_ai.spent_today() > 0
+    assert ai_client.spent_today() > 0
 
 
 def test_an_answer_that_is_not_json_is_an_error(monkeypatch):
     fake_anthropic(monkeypatch, edit=None)
-    with pytest.raises(motion_ai.MotionAIError, match="읽지 못했습니다"):
+    with pytest.raises(ai_client.MotionAIError, match="읽지 못했습니다"):
         motion_ai.generate("x", None, None)
 
 
 def test_the_api_is_asked_whatever_was_spent_today(fake_client, tmp_path, monkeypatch):
     usage_log(tmp_path, today_usd=1e6, monkeypatch=monkeypatch)
-    assert motion_ai.spent_today() >= 1e6
+    assert ai_client.spent_today() >= 1e6
     got = motion_ai.generate("웃기", None, None)
     assert fake_client.streamed == 1 and got["mode"] == "api"
 
@@ -340,7 +342,7 @@ def test_the_answer_is_streamed_with_32000_tokens_by_default(fake_client):
 
 def test_spent_today_counts_the_api_only(monkeypatch, tmp_path):
     usage_log(tmp_path, today_usd=1.2, monkeypatch=monkeypatch)
-    assert motion_ai.spent_today() == pytest.approx(1.2)
+    assert ai_client.spent_today() == pytest.approx(1.2)
     assert local_settings.ai_settings()["spentTodayUsd"] == pytest.approx(1.2)
 
 
@@ -399,7 +401,7 @@ def _run_node_claude(tmp_path, monkeypatch, exe, path):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-secret-abcd")
     monkeypatch.setenv("PATH", path)
     monkeypatch.setattr(local_settings, "claude_path", lambda: str(exe))
-    edit, _ = motion_ai._ask_claude_code("system", [{"type": "text", "text": "hi"}], "claude-opus-5-5", "high")
+    edit, _ = ai_client._ask_claude_code("system", [{"type": "text", "text": "hi"}], "claude-opus-5-5", "high", motion_edit.EDIT_SCHEMA)
     child_path, key = record.read_text().splitlines()
     return edit, child_path.split(":"), key
 
@@ -431,8 +433,8 @@ def test_a_claude_with_no_node_beside_it_still_fails_the_way_it_did(tmp_path, mo
     claude = _node_claude(tmp_path / "bin", with_node=False)
     monkeypatch.setenv("PATH", "/usr/bin:/bin")
     monkeypatch.setattr(local_settings, "claude_path", lambda: str(claude))
-    with pytest.raises(motion_ai.MotionAIError):
-        motion_ai._ask_claude_code("system", [{"type": "text", "text": "hi"}], "claude-opus-5-5", "high")
+    with pytest.raises(ai_client.MotionAIError):
+        ai_client._ask_claude_code("system", [{"type": "text", "text": "hi"}], "claude-opus-5-5", "high", motion_edit.EDIT_SCHEMA)
 
 
 def test_claude_code_loads_nothing_of_the_users_own(monkeypatch):
@@ -485,14 +487,14 @@ def test_up_to_three_images_go_first_in_order_and_the_request_says_how_many():
 ])
 def test_claude_code_failures(monkeypatch, result, returncode, stderr, said):
     fake_claude(monkeypatch, result=result, returncode=returncode, stderr=stderr)
-    with pytest.raises(motion_ai.MotionAIError, match=said):
+    with pytest.raises(ai_client.MotionAIError, match=said):
         motion_ai.generate("x", None, None)
 
 
 def test_claude_code_not_on_this_mac(monkeypatch):
     fake_claude(monkeypatch, edit=example("hungry"))
     monkeypatch.setattr(local_settings, "claude_path", lambda: None)
-    with pytest.raises(motion_ai.MotionAIError, match="claude"):
+    with pytest.raises(ai_client.MotionAIError, match="claude"):
         motion_ai.generate("x", None, None)
 
 
@@ -506,7 +508,7 @@ def test_fake_answers_the_examples_for_nothing(monkeypatch):
     assert out["usage"] == {"inputTokens": 0, "outputTokens": 0, "costUsd": 0.0}
     motion_edit.clean_edit(out["edit"], cry)
     assert motion_ai.generate("배고파", None, None)["edit"] == example("hungry")
-    assert not Path(motion_ai.usage_path()).exists()
+    assert not Path(ai_client.usage_path()).exists()
 
 
 # ---- what is sent
@@ -571,7 +573,7 @@ GOOD_IMAGE = {"mediaType": "image/png", "data": PNG_B64}
 ])
 def test_bad_images_are_refused_before_calling(monkeypatch, images, said):
     calls = fake_anthropic(monkeypatch, edit=example("hungry"))
-    with pytest.raises(motion_ai.MotionAIError, match=said):
+    with pytest.raises(ai_client.MotionAIError, match=said):
         motion_ai.generate("x", None, images)
     assert calls == []
 
@@ -586,10 +588,10 @@ def test_the_studio_starts_without_the_anthropic_package():
         "import sys; sys.modules['anthropic'] = None\n"  # (import anthropic raises ImportError)
         f"sys.path[:0] = [{str(ROOT / 'pipeline')!r}, {str(ROOT / 'tools')!r}]\n"
         "import os; os.environ.update(MOTION_AI='api', ANTHROPIC_API_KEY='sk-ant-test-0000')\n"
-        "import studio_server, motion_ai\n"
+        "import studio_server, ai_client, motion_ai\n"
         "try:\n"
         "    motion_ai.generate('x', None, None)\n"
-        "except motion_ai.MotionAIError as e:\n"
+        "except ai_client.MotionAIError as e:\n"
         "    print('SAID', e)\n")
     done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=ROOT, timeout=300)
     assert done.returncode == 0, done.stderr[-2000:]
@@ -683,12 +685,12 @@ def test_the_draft_to_change_is_sent_as_given():
 
 
 def test_an_unknown_style_is_refused():
-    with pytest.raises(motion_ai.MotionAIError):
+    with pytest.raises(ai_client.MotionAIError):
         motion_ai.build_messages("웃기", None, None, style="wild")
 
 
 def test_a_draft_that_is_not_an_edit_layer_is_refused():
-    with pytest.raises(motion_ai.MotionAIError):
+    with pytest.raises(ai_client.MotionAIError):
         motion_ai.build_messages("웃기", None, None, previous=["not", "a", "dict"])
 
 
@@ -714,7 +716,7 @@ def test_fake_answers_the_flame_example(monkeypatch):
 
 def test_an_empty_request_is_refused(monkeypatch):
     calls = fake_anthropic(monkeypatch, edit=example("hungry"))
-    with pytest.raises(motion_ai.MotionAIError, match="요청"):
+    with pytest.raises(ai_client.MotionAIError, match="요청"):
         motion_ai.generate("   ", None, None)
     assert calls == []
 
@@ -794,10 +796,10 @@ def test_a_scope_or_style_that_cannot_be_read_is_refused_before_calling(monkeypa
     calls = fake_anthropic(monkeypatch, edit=example("hungry"))
     for ask in (lambda: motion_ai.generate("불꽃", None, None, **kwargs),
                 lambda: motion_ai.ask_plan("불꽃", None, None, **kwargs)):
-        with pytest.raises(motion_ai.MotionAIError, match=said):
+        with pytest.raises(ai_client.MotionAIError, match=said):
             ask()
     for request in ("   ", None):
-        with pytest.raises(motion_ai.MotionAIError, match="요청"):
+        with pytest.raises(ai_client.MotionAIError, match="요청"):
             motion_ai.ask_plan(request, None, None)
     assert calls == []
 
@@ -883,7 +885,7 @@ def test_an_area_that_cannot_be_read_is_refused_before_calling_and_not_quoted(mo
     calls = fake_anthropic(monkeypatch, edit=PLAN)
     for ask in (lambda: motion_ai.ask_plan("불꽃", None, None, area=area),
                 lambda: motion_ai.generate("불꽃", None, None, area=area)):
-        with pytest.raises(motion_ai.MotionAIError) as e:
+        with pytest.raises(ai_client.MotionAIError) as e:
             ask()
         assert "영역" in str(e.value) and "SECRET" not in str(e.value) and "chin" not in str(e.value)
     assert calls == []
@@ -982,7 +984,7 @@ def test_a_mark_that_cannot_be_read_is_refused_before_calling_and_not_quoted(mon
     calls = fake_anthropic(monkeypatch, edit=PLAN)
     for ask in (lambda: motion_ai.ask_plan("불꽃", None, None, mark=mark),
                 lambda: motion_ai.generate("불꽃", None, None, mark=mark)):
-        with pytest.raises(motion_ai.MotionAIError) as e:
+        with pytest.raises(ai_client.MotionAIError) as e:
             ask()
         assert "기호" in str(e.value) and "SECRET" not in str(e.value) and "heartbeat" not in str(e.value)
     assert calls == []
@@ -1018,7 +1020,7 @@ def test_the_plan_question_lists_the_layers_and_asks_for_candidates():
         m = layers[name]
         line = next(x for x in listed if x.startswith(f"- {name} ("))
         head = f"- {name} ({m['label']}, {m['frames']} frames, {', '.join(m['parts'])}): "
-        assert line.startswith(head) and 0 < len(line) - len(head) <= motion_ai.ABOUT_MAX, line
+        assert line.startswith(head) and 0 < len(line) - len(head) <= ai_client.ABOUT_MAX, line
     for said in ("the flow item has no options", "Keep every item id", "Answer each comment", motion_plan.SKIP,
                  motion_plan.SKIP_LABEL, motion_plan.NEW_SOURCE, '"multi": true', "pieces that must move apart",
                  "base", "Flat, as the marks", '"key": true for the items that carry what the request asks for'):
@@ -1034,18 +1036,18 @@ def test_the_plan_question_lists_the_layers_and_asks_for_candidates():
 
 
 def test_a_code_motions_line_is_cut_at_a_sentence_end_within_200_characters():
-    about = motion_ai._about
+    about = ai_client._about
     assert about("짧은 줄") == "짧은 줄" and about("**눈치**: 시선") == "눈치: 시선"
     long = "가" * 120 + ". " + "나" * 60 + ". " + "다" * 80
     assert about(long) == "가" * 120 + ". " + "나" * 60 + "."
-    assert len(about(long)) <= motion_ai.ABOUT_MAX
+    assert len(about(long)) <= ai_client.ABOUT_MAX
     # (no sentence end past the first quarter: cut at a space, said with …)
     emoji = "😑. " + " ".join(["낱말"] * 120)
     cut = about(emoji)
-    assert cut.endswith("…") and len(cut) <= motion_ai.ABOUT_MAX and cut.startswith("😑.")
+    assert cut.endswith("…") and len(cut) <= ai_client.ABOUT_MAX and cut.startswith("😑.")
     layers = json.loads((ROOT / "catalog" / "motion_layers.json").read_text())["motions"]
     for m in layers.values():
-        assert 0 < len(about(m["about"])) <= motion_ai.ABOUT_MAX
+        assert 0 < len(about(m["about"])) <= ai_client.ABOUT_MAX
 
 
 def _schema_problems(schema, path="$"):
@@ -1141,16 +1143,16 @@ def test_the_plan_is_asked_with_its_own_text_schema_effort_and_tokens(monkeypatc
     assert "불꽃이 솟는 모션" in _text_sent(calls)
     assert out == {"plan": _plan_example("flame"), "mode": "api",
                    "usage": {"inputTokens": 5200, "outputTokens": 3100, "costUsd": pytest.approx(0.0828)}}
-    row = json.loads(Path(motion_ai.usage_path()).read_text().splitlines()[-1])
+    row = json.loads(Path(ai_client.usage_path()).read_text().splitlines()[-1])
     assert row["mode"] == "api" and row["inputTokens"] == 5200 and "불꽃" not in json.dumps(row, ensure_ascii=False)
 
 
 def test_a_plan_cut_short_does_not_point_at_the_setting(monkeypatch):
     fake_anthropic(monkeypatch, edit=_plan_example("flame"), stop_reason="max_tokens")
-    with pytest.raises(motion_ai.MotionAIError) as e:
+    with pytest.raises(ai_client.MotionAIError) as e:
         motion_ai.ask_plan("불꽃", None, None)
     assert "잘렸" in str(e.value) and "최대 토큰" not in str(e.value)
-    assert motion_ai.spent_today() > 0
+    assert ai_client.spent_today() > 0
 
 
 def test_the_plan_through_claude_code(monkeypatch):
@@ -1161,9 +1163,9 @@ def test_the_plan_through_claude_code(monkeypatch):
         assert json.loads(a[a.index("--json-schema") + 1]) == motion_plan.PLAN_SCHEMA
         assert a[a.index("--effort") + 1] == "medium"
         assert a[a.index("--system-prompt") + 1] == motion_ai.plan_system_text()
-        assert all(flag in a for flag in motion_ai.CLAUDE_ISOLATION if flag)
+        assert all(flag in a for flag in ai_client.CLAUDE_ISOLATION if flag)
         assert out["plan"] == _plan_example("hungry") and out["mode"] == "claude-code"
-    row = json.loads(Path(motion_ai.usage_path()).read_text().splitlines()[-1])
+    row = json.loads(Path(ai_client.usage_path()).read_text().splitlines()[-1])
     assert row["mode"] == "claude-code" and "배고파" not in json.dumps(row, ensure_ascii=False)
 
 
@@ -1174,7 +1176,7 @@ def test_the_fake_connection_answers_the_examples_plans(monkeypatch):
     assert motion_ai.ask_plan("아무 말", None, None)["plan"] == _plan_example("hungry")
     cry = catalog_rig.all_motions()["cry"]   # (an example with no plan: the first plan)
     assert motion_ai.ask_plan("슬픈데 웃는 모습", cry, None)["plan"] == _plan_example("hungry")
-    assert not Path(motion_ai.usage_path()).exists()
+    assert not Path(ai_client.usage_path()).exists()
 
 
 def test_the_examples_plans_clean_with_nothing_to_fix_and_are_the_edits_shapes():
@@ -1201,7 +1203,7 @@ def test_the_plan_request_has_the_request_the_style_the_scope_and_the_base_with_
     assert "Parts to change: mouth, graphic (the designer's choice" in text
     assert "Base motion: angry (화남" in text and "60 frames" in text and '"base" true' in text
     assert "It already moves: " + ", ".join(sorted(motion_plan.base_parts(angry_))) in text
-    assert "What it does: " + motion_ai._about(motion_ai._layers()["angry"]["about"]) in text
+    assert "What it does: " + ai_client._about(motion_ai._layers()["angry"]["about"]) in text
     assert "The plan to refine" not in text and "bone " not in text   # (no tracks: a plan needs none)
     text = motion_ai.build_plan_messages("불꽃", None, None)[1][-1]["text"]
     assert "Style: reuse — " in text and "Parts to change: none chosen" in text
@@ -1252,9 +1254,9 @@ def test_a_refine_of_a_changed_request_sends_the_old_request_and_asks_for_the_pl
     # (no plan to refine: an old request means nothing; one that is too long is refused)
     assert motion_ai.build_plan_messages("불꽃을 크게", None, [], previous_request="불꽃") == \
         motion_ai.build_plan_messages("불꽃을 크게", None, [])
-    with pytest.raises(motion_ai.MotionAIError):
+    with pytest.raises(ai_client.MotionAIError):
         motion_ai.build_plan_messages("불꽃을 크게", None, [], previous_plan=PLAN_WITH_COMMENT,
-                                      previous_request="x" * (motion_ai.REQUEST_MAX + 1))
+                                      previous_request="x" * (ai_client.REQUEST_MAX + 1))
 
 
 def test_a_new_plan_going_on_from_a_draft_keeps_what_the_new_request_does_not_touch():
@@ -1284,7 +1286,7 @@ def test_a_plan_to_refine_that_cannot_be_read_is_refused_before_calling_and_not_
     calls = fake_anthropic(monkeypatch, edit=_plan_example("flame"))
     for bad in (["not", "a", "plan"], {**PLAN_WITH_COMMENT, "read": 3, "frames": "SECRET"},
                 {**PLAN_WITH_COMMENT, "items": [{"id": "SECRET"}]}):
-        with pytest.raises(motion_ai.MotionAIError) as e:
+        with pytest.raises(ai_client.MotionAIError) as e:
             motion_ai.ask_plan("불꽃", None, None, previous_plan=bad)
         assert "연출안" in str(e.value) and "SECRET" not in str(e.value)
     assert calls == []
@@ -1394,7 +1396,7 @@ def test_a_make_with_a_plan_asks_for_the_edit_layer_as_a_make_does(monkeypatch):
 def test_a_plan_that_cannot_be_read_is_refused_before_the_make_and_not_quoted(monkeypatch):
     calls = fake_anthropic(monkeypatch, edit=example("hungry"))
     for bad in ("plan", {**PLAN, "items": [{**PLAN["items"][2], "source": {"motion": "SECRET", "text": ""}}]}):
-        with pytest.raises(motion_ai.MotionAIError) as e:
+        with pytest.raises(ai_client.MotionAIError) as e:
             motion_ai.generate("불꽃", angry(), None, plan=bad)
         assert "연출안" in str(e.value) and "SECRET" not in str(e.value)
     assert calls == []
@@ -1405,17 +1407,17 @@ def test_a_plan_that_cannot_be_read_is_refused_before_the_make_and_not_quoted(mo
     ({"style": "wild"}, "방식")])
 def test_a_bad_plan_request_is_refused_before_calling_and_not_quoted(monkeypatch, kwargs, said):
     calls = fake_anthropic(monkeypatch, edit=_plan_example("flame"))
-    with pytest.raises(motion_ai.MotionAIError, match=said) as e:
+    with pytest.raises(ai_client.MotionAIError, match=said) as e:
         motion_ai.ask_plan("불꽃", None, None, **kwargs)
     assert "SECRET" not in str(e.value)
     for request in ("   ", None):
-        with pytest.raises(motion_ai.MotionAIError, match="요청"):
+        with pytest.raises(ai_client.MotionAIError, match="요청"):
             motion_ai.ask_plan(request, None, None)
     assert calls == []
 
 
 def test_claude_code_is_killed_when_stopped(monkeypatch):
-    """A stop asked while claude -p answers (motion_ai.stopper): the process ended, Stopped raised."""
+    """A stop asked while claude -p answers (ai_client.stopper): the process ended, Stopped raised."""
     import time
     killed = []
 
@@ -1435,9 +1437,9 @@ def test_claude_code_is_killed_when_stopped(monkeypatch):
             killed.append(True)
             self.returncode = -9
     monkeypatch.setattr(local_settings, "claude_path", lambda: "/bin/echo")
-    monkeypatch.setattr(motion_ai.subprocess, "Popen", Slow)
+    monkeypatch.setattr(ai_client.subprocess, "Popen", Slow)
     stop = threading.Event()
     threading.Timer(0.5, stop.set).start()
-    with motion_ai.stopper(stop), pytest.raises(motion_ai.Stopped):
-        motion_ai._ask_claude_code("system", [{"type": "text", "text": "hi"}], "claude-opus-5-5", "high")
+    with ai_client.stopper(stop), pytest.raises(ai_client.Stopped):
+        ai_client._ask_claude_code("system", [{"type": "text", "text": "hi"}], "claude-opus-5-5", "high", motion_edit.EDIT_SCHEMA)
     assert killed

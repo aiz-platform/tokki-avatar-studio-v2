@@ -207,7 +207,7 @@ def test_what_is_attached_is_checked_and_shown_to_the_ai(monkeypatch):
             motion_v2.clean_refs(bad)
     sent = []
     monkeypatch.setenv("MOTION_AI", "claude-code")
-    monkeypatch.setattr(motion_v2.motion_ai, "_ask_claude_code", lambda system, content, *more: sent.append(content) or ({}, {}))
+    monkeypatch.setattr(motion_v2.ai_client, "_ask_claude_code", lambda system, content, *more: sent.append(content) or ({}, {}))
     motion_v2.ask("@이미지1처럼", refs=asked["refs"])
     assert sent[0][:-1] == blocks and "@이미지1처럼" in sent[0][-1]["text"]
 
@@ -223,14 +223,14 @@ def test_the_walk_the_ai_is_shown_is_within_the_rig():
 def test_a_v2_job_is_stopped_and_the_queue_goes_on(server, monkeypatch):  # noqa: F811
     import threading
     import time
-    import motion_ai
+    import ai_client
     asked = threading.Event()
 
     def slow(request, previous, base=None):  # (an answer that waits till it is stopped, as claude -p would)
         asked.set()
         for _ in range(600):
-            if motion_ai.stopping():
-                raise motion_ai.Stopped("멈췄습니다")
+            if ai_client.stopping():
+                raise ai_client.Stopped("멈췄습니다")
             time.sleep(0.05)
         return motion_v2.fake_motion(request, previous, base)
     monkeypatch.setattr(motion_v2, "fake_motion", slow)

@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 import catalog_rig  # noqa: E402
 import local_settings  # noqa: E402
 import lottie_compat  # noqa: E402
+import ai_client  # noqa: E402
 import motion_ai  # noqa: E402
 import motion_brief  # noqa: E402
 import motion_data  # noqa: E402
@@ -324,7 +325,7 @@ def test_settings_have_no_daily_limit(server, tmp_path):
 
 
 def test_a_bad_request_is_refused(server, monkeypatch):
-    monkeypatch.setattr(motion_ai, "IMAGE_MAX", 10)
+    monkeypatch.setattr(ai_client, "IMAGE_MAX", 10)
     png = base64.b64encode(b"x" * 8).decode()
     for body in ({"request": ""}, {"request": "   "}, {"request": "x" * 2001}, {"request": 3},
                  {"request": "x", "base": "nope"}, {"request": "x", "base": 3}, {"request": "x", "base": ["cry"]},
@@ -344,8 +345,8 @@ def test_a_bad_request_is_refused(server, monkeypatch):
 
 def test_a_body_with_three_images_of_5_mb_fits():
     """Three images of IMAGE_MAX each, as base64 in JSON with the longest request, is under the make's body cap."""
-    image = {"mediaType": "image/png", "data": "A" * (4 * -(-motion_ai.IMAGE_MAX // 3))}
-    body = {"request": "가" * 2000, "images": [image] * motion_ai.IMAGES_MAX, "style": "reuse", "base": "angry"}
+    image = {"mediaType": "image/png", "data": "A" * (4 * -(-ai_client.IMAGE_MAX // 3))}
+    body = {"request": "가" * 2000, "images": [image] * ai_client.IMAGES_MAX, "style": "reuse", "base": "angry"}
     assert len(json.dumps(body).encode()) < studio_server.CREATE_BODY_MAX
 
 
@@ -377,7 +378,7 @@ def test_an_unusable_answer_fails_the_job_once(server, monkeypatch):
     assert "AI가 준 모션 데이터를 쓸 수 없습니다" in done["message"] and "no_such_channel" in done["message"]
 
     def refused(request, base, image, style="reuse", previous=None):
-        raise motion_ai.MotionAIError("API 키가 맞지 않습니다 (401). 설정에서 키를 확인해 주세요")
+        raise ai_client.MotionAIError("API 키가 맞지 않습니다 (401). 설정에서 키를 확인해 주세요")
     monkeypatch.setattr(motion_ai, "generate", refused)
     done = server.wait(server.post("/api/motion-create", {"request": "아무거나"})["id"])
     assert done["state"] == "failed" and "API 키가 맞지 않습니다" in done["message"]

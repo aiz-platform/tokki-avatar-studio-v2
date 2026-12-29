@@ -38,7 +38,7 @@
 3. 로그인 셸(`/bin/zsh -lc 'command -v claude'`, 3초 안에 답이 없으면 포기). `~/.zshrc`는 읽지 않아서 거기에만 적은 `PATH`는 못 본다. 못 찾으면 60초 동안 다시 묻지 않는다
 
 Finder에서 연 맥 앱은 터미널의 `PATH`를 받지 않아서 2와 3이 필요하다(`docs/studio-app.md`). `claude`를 부를 때는 그 실행 파일이 있는 폴더를 하위 프로세스의 `PATH` 맨 앞에 붙인다
-(`motion_ai._claude_env`). npm · nvm으로 설치한 `claude`는 `#!/usr/bin/env node` 스크립트라서 옆 폴더의 `node`를 찾게 하려는 것이다.
+(`ai_client._claude_env`). npm · nvm으로 설치한 `claude`는 `#!/usr/bin/env node` 스크립트라서 옆 폴더의 `node`를 찾게 하려는 것이다.
 
 ### 만들기
 
@@ -1158,7 +1158,9 @@ AI가 요청을 읽고, 지금 재료로 그대로는 만들 수 없는 요구�
 새 그림의 경고가 잰다. 조각의 투명도도 급변 검사에서 뺀다: 지시문이 허용하는 2프레임 등장이 내부 이름(`g_pop_0`)으로 경고되던 것을, 튐은 정리 규칙이
 막고 깜빡임은 새 그림의 경고가 본다.
 
-## 8. AI 연결 (`pipeline/motion_ai.py`, `pipeline/local_settings.py`)
+## 8. AI 연결 (`pipeline/ai_client.py`, `pipeline/motion_ai.py`, `pipeline/local_settings.py`)
+
+Claude를 부르는 일(API · `claude -p` · 중지 · 사용 기록 · 이미지)은 `ai_client.py`가 하고 v2 모션 · 아이템 움직임 · 조각 검사도 함께 쓴다. `motion_ai.py`에는 v1 모션 만들기의 지시문과 요청만 있다.
 
 세 방식이 같은 지시문, 같은 편집 층 형식, 같은 검사 · 미리보기를 쓴다. 다른 것은 부르는 부분뿐이다. 방식은 `MOTION_AI`(`.env.local`)로 정한다.
 비어 있거나 모르는 값(오타 등)이면 알리지 않고 `api`다.
@@ -1194,7 +1196,7 @@ AI가 요청을 읽고, 지금 재료로 그대로는 만들 수 없는 요구�
 
 **Claude Code**: `claude -p --output-format json --json-schema <스키마> --tools "" --strict-mcp-config --safe-mode --setting-sources ""
 --disable-slash-commands --system-prompt <지시문> --model <모델> --effort <effort> --no-session-persistence`에 요청을 표준입력으로 준다
-(`motion_ai.claude_argv`).
+(`ai_client.claude_argv`).
 - 목록 인자 · `shell=False`다. `--tools`가 값을 여럿 받는 옵션이라 바로 뒤에 옵션이 오게 하고 요청은 입력으로 준다.
 - `--tools ""`는 기본 도구만 끈다. 그래서 사용자의 것을 하나도 올리지 않도록 옵션을 더한다(Claude Code 2.1의 `claude --help` 기준).
   - `--strict-mcp-config`(그리고 `--mcp-config` 없음): MCP 서버를 하나도 올리지 않는다. 사용자 설정이나 claude.ai 커넥터의 MCP 도구가 모델에 보이지 않는다.
@@ -1248,7 +1250,7 @@ AI가 요청을 읽고, 지금 재료로 그대로는 만들 수 없는 요구�
 
 **비용.** 호출마다 입력 · 출력 토큰과 비용을 시안 옆에 보이고 `build/motion_ai_usage.jsonl`에 한 줄 남긴다. 비용은 `local_settings.PRICES`(100만 토큰당 달러:
 `claude-opus-5-5`는 입력 4, 출력 20)로 센다. 표에 없는 모델도 같은 단가로 세므로 금액은 "약"이다. Claude Code 방식은 구독 사용 한도를 쓰므로 금액은 참고용이라고
-시안 옆에 적는다. 설정 화면은 **오늘 쓴 금액**(이 맥의 날짜 기준 `motion_ai.spent_today`)과 **이 스튜디오에서 쓴 누적 금액**(사용 기록 전체, `motion_ai.spent_total`)을
+시안 옆에 적는다. 설정 화면은 **오늘 쓴 금액**(이 맥의 날짜 기준 `ai_client.spent_today`)과 **이 스튜디오에서 쓴 누적 금액**(사용 기록 전체, `ai_client.spent_total`)을
 보인다. 둘 다 API 방식만 센다.
 
 **최대 토큰.** `MOTION_AI_MAX_TOKENS`(설정의 「한 번에 쓸 최대 토큰」, 기본 32,000)가 API 요청 하나의 `max_tokens`다(생각 포함). 1,000~128,000만 받고,
@@ -1264,7 +1266,7 @@ AI가 요청을 읽고, 지금 재료로 그대로는 만들 수 없는 요구�
 |---|---|
 | `GET /api/motion-ai/settings` | `{mode, keySet, keyTail, claudeFound, model, effort, maxTokens, spentTodayUsd, spentTotalUsd}`. 키는 없다 |
 | `POST /api/motion-ai/settings` | `{mode?, apiKey?, model?, effort?, maxTokens?}`를 `.env.local`과 서버 환경에 쓴다. 빈 `apiKey`는 그대로 둔다. 모르는 필드(예전의 `dailyUsd`도) · 틀린 값은 400 |
-| `POST /api/motion-create` | `{request, base?, images?: [{mediaType, data}], style?, fromDraft?, plan?, scope?, area?, mark?}` → 작업(`action: "create"`)을 만들어 202. 요청 2000자, 이미지 한 장에 5MB · 3장(`motion_ai.IMAGES_MAX`), 본문 24MB까지. 이미 만드는 중(만들기든 연출안이든)이면 409. `style`은 `reuse`(기본) 또는 `new`이고 그 밖은 400. `fromDraft`는 서버가 남긴 시안의 id다: 베이스는 그 시안의 것(본문의 `base`는 읽지 않는다)이고, AI에게 가는 이전 시안은 **서버에 저장된 그 시안의 정리된 편집 층뿐**이다(본문에 편집 층이 와도 읽지 않는다). 시안이 없거나 그 베이스 모션이 없으면 400. `plan`은 디자이너가 카드에서 정한 연출안(`clean_plan`이 베이스와 범위로 거절하면 「연출안을 읽지 못했습니다: …」로 400, `plan_block`의 문장이 있으면 그 문장으로 400. 모두 AI를 부르기 전이다). 옛 지시서(`brief`)가 든 본문은 「지시서 형식이 바뀌었습니다. 연출안을 다시 받아 주세요」로 400. `scope`는 `{mode: "all"}` 또는 `{mode: "parts", parts: […]}`(`clean_scope`가 거절하면 400). AI에게 전하고, 범위 밖 변경은 연출안 항목의 부위로(없으면 이 범위로) 센다. `area`는 「사용자 설정」에서 그린 박스 `{anchor, box}`(`clean_area`가 거절하면 400). 연출안이 없으면 AI에게 박스를 알리고 이번에 새로 생긴 그림을 박스 안에 들이며, 연출안이 있으면 AI에게 박스를 알리지 않고 시안에만 남긴다(가져온 기호가 연출안의 그림이 아니면 그 기호만 박스를 채운다). `mark`는 「기호」 칸에서 가져온 기존 기호(`motion_brief.IMPORTABLE`의 키 하나. `clean_mark`가 거절하면 AI를 부르기 전에 400과 한국어 이유)다. 그 기호의 모양을 새 그림으로 AI에게 알리고, 답에 그 그림이 없으면 서버가 더하며, 베이스의 같은 기호는 뺀다. 시안에 `mark`가 남는다 |
+| `POST /api/motion-create` | `{request, base?, images?: [{mediaType, data}], style?, fromDraft?, plan?, scope?, area?, mark?}` → 작업(`action: "create"`)을 만들어 202. 요청 2000자, 이미지 한 장에 5MB · 3장(`ai_client.IMAGES_MAX`), 본문 24MB까지. 이미 만드는 중(만들기든 연출안이든)이면 409. `style`은 `reuse`(기본) 또는 `new`이고 그 밖은 400. `fromDraft`는 서버가 남긴 시안의 id다: 베이스는 그 시안의 것(본문의 `base`는 읽지 않는다)이고, AI에게 가는 이전 시안은 **서버에 저장된 그 시안의 정리된 편집 층뿐**이다(본문에 편집 층이 와도 읽지 않는다). 시안이 없거나 그 베이스 모션이 없으면 400. `plan`은 디자이너가 카드에서 정한 연출안(`clean_plan`이 베이스와 범위로 거절하면 「연출안을 읽지 못했습니다: …」로 400, `plan_block`의 문장이 있으면 그 문장으로 400. 모두 AI를 부르기 전이다). 옛 지시서(`brief`)가 든 본문은 「지시서 형식이 바뀌었습니다. 연출안을 다시 받아 주세요」로 400. `scope`는 `{mode: "all"}` 또는 `{mode: "parts", parts: […]}`(`clean_scope`가 거절하면 400). AI에게 전하고, 범위 밖 변경은 연출안 항목의 부위로(없으면 이 범위로) 센다. `area`는 「사용자 설정」에서 그린 박스 `{anchor, box}`(`clean_area`가 거절하면 400). 연출안이 없으면 AI에게 박스를 알리고 이번에 새로 생긴 그림을 박스 안에 들이며, 연출안이 있으면 AI에게 박스를 알리지 않고 시안에만 남긴다(가져온 기호가 연출안의 그림이 아니면 그 기호만 박스를 채운다). `mark`는 「기호」 칸에서 가져온 기존 기호(`motion_brief.IMPORTABLE`의 키 하나. `clean_mark`가 거절하면 AI를 부르기 전에 400과 한국어 이유)다. 그 기호의 모양을 새 그림으로 AI에게 알리고, 답에 그 그림이 없으면 서버가 더하며, 베이스의 같은 기호는 뺀다. 시안에 `mark`가 남는다 |
 | `POST /api/motion-plan` | `{request, base?, images?, style?, scope?, area?, mark?, fromDraft?, plan?, planRequest?, selection}` → 작업(`action: "plan"`)을 만들어 202. 만들기와 같은 전용 큐, 한 번에 하나(만들기나 연출안이 도는 중이면 409, 「이미 연출안을 받고 있습니다」 또는 「이미 모션을 만들고 있습니다」로 시작하는 문구). `selection`은 미리보기와 같은 것이다(`{슬롯: 아이템 id 또는 null}`, 아니면 400). `plan`이 있으면 「다시 다듬기」다: 정리할 수 없으면 AI를 부르기 전에 400, `planRequest`가 글이 아니면 400. 끝나면 `result: {plan, fixes, usage, mode, face, fresh, checks, candidates}`: `plan`은 정리한 연출안(고칠 범위를 일부만 골랐으면 그 부위의 항목만, 나머지는 빼고 `fixes`에 적는다. 다듬기면 코멘트 없는 항목은 디자이너가 둔 그대로), `face`는 보고 있는 아바타의 `{canvas, r, anchors, sizes}`(기준점은 캔버스 px, 크기는 r. 리깅하지 못하면 null), `fresh`는 연출안의 그림 중 베이스와 이어서 고친 시안에 없던 이름, `checks`는 그림마다 미리 알림의 줄, `candidates`는 그림마다 모양 후보의 SVG 데이터 주소(그리지 못한 그림은 `[]`와 `fixes`의 한 줄). `area`가 있으면 AI에게 박스를 알리고 AI의 `fresh` 그림을 박스에 앉힌 뒤(`seat_in_area`) 바꾼 것을 `fixes`에 적는다. `mark`가 있으면 AI에게 그 기호를 알린다. 베이스나 이어서 고친 시안이 이미 그 그림을 갖고 있으면 알리지 않는다. AI의 연출안을 쓸 수 없으면 「AI가 준 연출안을 쓸 수 없습니다. 다시 물어 주세요」(이유 없음)로 실패하고 쓴 양은 남긴다. 작업 이름은 「모션 연출안: …」이다. 예전의 `POST /api/motion-brief`는 없어서 「unknown endpoint」 404다 |
 | `POST /api/motion-create/revert` | `{draftId, part}` → 그 시안이 비교한 이전 것(베이스 또는 이어서 고친 시안)대로 그 부위만 되돌린 **새 시안**을 AI 없이 만들어 돌려준다(작업이 아니다). 만들기의 `result`와 같은 모양에 `usage`는 0, `from`은 되돌린 시안, `revertOf`는 부위. 모르는 부위는 400, 비교할 이전 것이 없으면 400 「비교할 이전 시안이 없습니다」 |
 | `GET /api/jobs/<id>` | 작업 상태. 끝나면 `result: {draftId, edit, fixes, warnings, usage, note, mode, base, style, from, graphics, plan, candidates, checks, scope, outside, compare, area, mark}`: `area`는 시안에 남은 「사용자 설정」의 박스 `{anchor, box}`(없으면 null), `mark`는 시안에 남은 가져온 기호(`anger` 같은 기호 이름, 없으면 null), `from`은 이어서 고친 시안의 id 또는 null, `graphics`는 모션의 그림마다 `{name, anchor, svg}`(스튜디오가 정리한 숫자에서 다시 쓴 SVG. 없으면 `[]`), `plan`은 만든 연출안(디자이너가 고른 것 · 뺀 것 · 코멘트 포함. 이어서 고치기가 카드로 연다. 연출안 없이 만들었거나 연출안이 생기기 전의 시안이면 null), `candidates` · `checks`는 그 연출안의 모양 후보 그림과 미리 알림(연출안 작업의 결과와 같은 모양, 시안 파일에는 남기지 않고 다시 그린다. 없으면 `{}`), `scope`는 비교한 부위(연출안 항목의 부위, 없으면 고른 범위. `[]`은 모션 전체), `outside`는 범위 밖에서 바뀐 부위마다 `{part, label, why}`(없으면 `[]`), `compare`는 비교한 이전 것 `{draft: id}` 또는 `{base: 이름}`(없으면 null). 실패하면 한국어 이유와 (AI가 답했으면) `usage`. 받은 답으로 모션을 만들지 못하면 「받은 모션 데이터로 모션을 만들지 못했습니다」로 실패한다. 경고 검사나 그림 미리보기가 실패하면 돈이 든 시안을 버리지 않고 남기며, 경고에 「스타일 경고를 검사하지 못했습니다」 · 「새 그림 미리보기를 만들지 못했습니다」를 더한다(`graphics`는 `[]`) |
@@ -1316,7 +1318,7 @@ AI가 요청을 읽고, 지금 재료로 그대로는 만들 수 없는 요구�
   거절은 모르는 이름과 형식이 틀린 값에만 쓴다. 관절 범위도 `build`의 `conform`이 조용히 자르게 두지 않고 `clean_edit`이 베이스 · 몸짓과 더한 값으로 맞춘다.
 - **모션 만들기의 엔드포인트를 더하면 `MOTION_POSTS`에 넣는다**(다른 사이트의 `Origin`은 403, JSON이 아닌 POST는 415). 화면에서 보내는 POST에는
   `Content-Type: application/json`을 붙인다(`tests/test_motion_create_server.py`가 본다).
-- **`claude -p`의 격리 옵션(`motion_ai.CLAUDE_ISOLATION`)은 Claude Code가 바뀌면 `claude --help`로 다시 확인한다.** 옵션 이름이 바뀌면 `claude -p`가
+- **`claude -p`의 격리 옵션(`ai_client.CLAUDE_ISOLATION`)은 Claude Code가 바뀌면 `claude --help`로 다시 확인한다.** 옵션 이름이 바뀌면 `claude -p`가
   실패하거나, 사용자의 MCP · 훅 · CLAUDE.md가 다시 올라온다.
 - **미리보기를 재생하는 쪽은 Lottie의 사본을 lottie-web에 준다**(`playCreateLottie`, `lottieFrames`). lottie-web은 재생하는 데이터를 제자리에서 바꾼다(도형의 접선이 절대 좌표로 바뀌고
   `__complete`가 붙는다). 캐시(`createPreviews`)의 원본을 그대로 주면 그 뒤에 「Lottie 내보내기」가 보내는 Lottie의 곡선이 깨진다. `tests/viewer_lottie_frames.js`가 본다.
@@ -1652,12 +1654,12 @@ AI가 요청을 읽고, 지금 재료로 그대로는 만들 수 없는 요구�
 | 이마 기준점 | 두 눈 사이에서 위로 2.6r | `auto_rig.FOREHEAD_UP` |
 | 처음부터 만드는 최대 길이 | 120프레임(코드 모션의 가장 긴 길이) | `motion_edit.FRAMES` |
 | 상태 조회를 다시 묻는 횟수 | 3번 | `create.js`의 `CREATE_POLL_RETRIES` |
-| `claude -p` 시간 초과 | 900초 | `motion_ai.CLAUDE_TIMEOUT` |
+| `claude -p` 시간 초과 | 900초 | `ai_client.CLAUDE_TIMEOUT` |
 | 단가 | `claude-opus-5-5`만 알고 있고, 다른 모델도 같은 단가로 센다 | `local_settings.PRICES` |
 | 연출안 호출의 effort · 최대 토큰 | `medium` · 24000(만들기의 설정과 따로. 쓴 만큼만 돈이 든다) | `motion_ai.PLAN_EFFORT` `PLAN_MAX_TOKENS` |
 | 연출안의 상한 | 항목 12 · 다른 흐름 3 · 모양 후보 3 · 방법 4(「빼고 만들기」 포함) · 구간 8 · 선택지 6 · 설명 6줄 · 그대로 만들 수 없는 요청 6 | `motion_plan.MAX_ITEMS` `MAX_FLOWS` `MAX_CANDIDATES` `MAX_WAYS` `MAX_STAGES` `MAX_OPTIONS` `MAX_DETAILS` `MAX_ASKS` |
 | 연출안의 글 상한 | 읽은 대로 200자 · 제목 30 · 요약 · 설명 160 · 참고 120 · 구간 이름 20 · 구간 · 흐름 · 선택지 · 방법의 설명 120 · 그 이름 30 · 후보 이름 20 · 후보 설명 60 · 요청과 이유 80 · 코멘트 300 | `motion_plan.MAX_*` |
-| 코드 모션의 층 한 줄 · 빌려 온 트랙 블록 | 200자 · 4000바이트 | `motion_ai.ABOUT_MAX` `BORROW_LIMIT` |
+| 코드 모션의 층 한 줄 · 빌려 온 트랙 블록 | 200자 · 4000바이트 | `ai_client.ABOUT_MAX` `BORROW_LIMIT` |
 | 「베이스가 움직이는 부위」로 치는 값 | 트랙이 쉬는 값에서 0.001 넘게 벗어나는 점이 하나라도 있음 | `motion_plan.MOVED` |
 | 새 그림의 크기 | 기호의 ½ · 1 · 2배는 기존 기호 열 개 크기의 가운데 값 3.464r의 배수, 머리만큼은 머리 폭 13.252r | `catalog/motion_graphics_reference.json`의 `markMid` `head`, `motion_brief.SIZES` |
 | 기호의 크기 · 자리 허용 | 고른 크기의 ±25% · 자리에서 0.1r | `motion_brief.TOLERANCE` `PLACE_SLACK` |

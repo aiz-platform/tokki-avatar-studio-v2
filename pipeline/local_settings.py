@@ -239,9 +239,9 @@ def ai_settings():
     """The AI connection as the settings screen shows it. The key itself is never in it: only that one is set and its
     last four characters, and those only of a key longer than TAIL_FROM (of a short one they would give most of it
     away)."""
-    import motion_ai  # (it reads these settings: imported here, not at the top)
+    import ai_client  # (it reads these settings: imported here, not at the top)
     key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
     return {"mode": mode(), "keySet": bool(key), "keyTail": key[-4:] if len(key) > TAIL_FROM else None,
             "claudeFound": claude_path() is not None, "model": model(), "effort": effort(),
-            "maxTokens": max_tokens(), "spentTodayUsd": round(motion_ai.spent_today(), 4),
-            "spentTotalUsd": round(motion_ai.spent_total(), 4)}
+            "maxTokens": max_tokens(), "spentTodayUsd": round(ai_client.spent_today(), 4),
+            "spentTotalUsd": round(ai_client.spent_total(), 4)}

@@ -37,15 +37,15 @@ import inspect, json, sys
 from pathlib import Path
 root = Path(sys.argv[1])
 sys.path[:0] = [str(root / "pipeline"), str(root / "tools")]
-import catalog_rig, catalog_scene, catalog_store, fetch_catalog, generated, local_settings, motion_ai
+import catalog_rig, catalog_scene, catalog_store, fetch_catalog, generated, local_settings, ai_client
 import motion_graphics, motion_types, studio_server, user_motions
 found = {
     "catalogs": catalog_store.catalogs_dir(),
     "env_file": local_settings.ENV_FILE,
     "fetch_env_file": fetch_catalog.ENV_FILE,
     "user_motions": user_motions.USER_MOTIONS_DIR,
-    "usage_log": motion_ai.USAGE_LOG,
-    "usage_path": motion_ai.usage_path(),
+    "usage_log": ai_client.USAGE_LOG,
+    "usage_path": ai_client.usage_path(),
     "graphics": motion_graphics.GRAPHICS_DIR,
     "generated": generated.GEN_DIR,
     "catalog_items": catalog_rig.WORK,

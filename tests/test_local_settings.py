@@ -10,7 +10,7 @@ import local_settings
 
 @pytest.fixture(autouse=True)
 def no_usage_of_this_mac(tmp_path, monkeypatch):
-    """The settings read a usage record of the test's own (motion_ai.spent_today), never build/'s."""
+    """The settings read a usage record of the test's own (ai_client.spent_today), never build/'s."""
     monkeypatch.setenv("AVATAR_MOTION_AI_USAGE", str(tmp_path / "usage.jsonl"))
 
 

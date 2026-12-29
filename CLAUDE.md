@@ -3,7 +3,7 @@
 ## 공통
 
 - 응답은 항상 한글로 출력, 장황하게 설명하지 않고, 한국 사람이 이해하기 쉽게 핵심위주로 출력함. 
-- **파츠 v2만 쓰는 것이 목표다**(`docs/v2-only.md`: 남는 코드, v1과 함께 없어지는 코드, 순서). v1은 오류만 고친다. 남는 코드가 v1 전용 파일을 새로 쓰지 않는다(`tests/test_v1_border.py`).
+- **파츠 v2만 쓰는 것이 목표다**(`docs/v2-only.md`: 남는 코드, v1과 함께 없어지는 코드, 순서). v1은 오류만 고친다. 남는 코드가 v1 전용 파일을 새로 쓰지 않는다(파이썬은 `tests/test_v1_border.py`, 화면은 `boot.js`의 `V1_SCRIPTS`: 여러 탭이 쓰는 것은 `store.js` · `ask.js`에 둔다). 연기는 v2에 넣지 않는다.
 - 그림(Figma 에셋)은 바꿀 수 없다. 에셋에 없는 모양은 기존 파트의 위치·크기에서 계산해 그려 넣는다.
 - 모션·액팅을 만들 때는 **다른 모션과 자연스럽게 이어져야 하고, 눈·입·머리·효과가 하나의 동작으로 어우러져야
   한다.** 시작과 끝은 쉬는 얼굴로 이어지고, 바뀌는 순간은 한 프레임에 튀지 않는다. 동시에 여러 부위가 따로 놀지 않게
@@ -194,7 +194,7 @@ M/L/C/Z 경로)로만 받고 `part_check.clean_report`를 거친다. 화면은 A
 ## 모션 만들기
 
 스튜디오 모션 탭의 '+' 카드로 디자이너가 말로 부탁해 모션을 만든다(`pipeline/motion_edit.py`, `motion_graphics.py`, `motion_style.py`,
-`motion_plan.py`, `motion_brief.py`, `motion_parts.py`, `user_motions.py`, `motion_ai.py`, `local_settings.py`, `tools/motion_layers.py`,
+`motion_plan.py`, `motion_brief.py`, `motion_parts.py`, `user_motions.py`, `motion_ai.py`, `ai_client.py`(Claude를 부르는 공통 부분, v2도 쓴다), `local_settings.py`, `tools/motion_layers.py`,
 `catalog/studio/create.js`·`plan.js`·`brief.js`·`settings.js`·`history.js`). 고치기 전에 `docs/motion-creator.md`를 읽는다.
 자주 틀린 규칙:
 
@@ -236,7 +236,7 @@ M/L/C/Z 경로)로만 받고 `part_check.clean_report`를 거친다. 화면은 A
 - 얼굴은 처음과 끝에 기존 모션의 가장 짧은 들어감·돌아옴(4·6프레임)만큼 쉬는 얼굴로 둔다(`motion_edit._rest_ends`). `face_span`이 0프레임이나
   마지막 프레임에 닿으면 안경 같은 눈 가림 아이템이 모션 내내 흐려져 양 끝에서 튄다.
 - 모션 만들기의 엔드포인트는 다른 사이트의 요청을 받지 않는다(이 서버가 아닌 `Origin`은 403, JSON이 아닌 POST는 415, `MOTION_POSTS`).
-  `claude -p`는 사용자의 MCP·훅·CLAUDE.md·스킬·설정 파일을 올리지 않는 옵션(`motion_ai.CLAUDE_ISOLATION`)으로 부른다. Claude Code가 바뀌면 `claude --help`로 다시 본다.
+  `claude -p`는 사용자의 MCP·훅·CLAUDE.md·스킬·설정 파일을 올리지 않는 옵션(`ai_client.CLAUDE_ISOLATION`)으로 부른다. Claude Code가 바뀌면 `claude --help`로 다시 본다.
 - API 키는 `.env.local`의 `ANTHROPIC_API_KEY`에만 둔다. 응답·로그·오류 문구·타이밍 기록·사용 기록·커밋에 넣지 않는다. 설정 값에 줄바꿈이나
   줄 구분 문자가 있으면 거절한다.
 - 만들기와 연출안 받기(「다시 다듬기」도)는 같은 전용 작업 큐에서 한 번에 하나만 돈다(어느 쪽이든 돌고 있으면 409, `CREATE_ACTIONS`). 일반 작업 큐에 올리지 않는다:

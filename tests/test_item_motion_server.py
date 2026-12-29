@@ -190,7 +190,7 @@ def test_a_refine_keeps_what_has_no_comment(server, monkeypatch):  # noqa: F811
     """다시 다듬기 with the same request: an item with no comment comes back as the designer left it, a commented one
     is the AI's, marked 코멘트 반영; with another request the AI's plan as it is (the card and the request it was
     asked with go to the AI)."""
-    import motion_ai
+    import ai_client
     info = server.post("/api/item-motion/item", {"item": "backitem004"})
     card = info["plan"]
     card["items"][0]["removed"] = True
@@ -203,8 +203,8 @@ def test_a_refine_keeps_what_has_no_comment(server, monkeypatch):  # noqa: F811
             {**{k: v for k, v in i.items() if k not in ("removed", "comment", "revised", "base")},
              "title": f"새 {i['title']}", "options": [{k: v for k, v in o.items() if k != "said"} for o in i["options"]]}
             for i in info["plan"]["items"]], "asks": []}
-        return {"plan": answer, "usage": motion_ai._usage(0, 0, cost=0.0), "mode": "fake"}
-    monkeypatch.setattr(motion_ai, "ask_item_plan", ask)
+        return {"plan": answer, "usage": ai_client._usage(0, 0, cost=0.0), "mode": "fake"}
+    monkeypatch.setattr(ai_client, "ask_item_plan", ask)
     done = server.wait(server.post("/api/item-motion/plan", {"item": "backitem004", "request": "날개를 크게",
                                                              "plan": card, "planRequest": "날개를 크게"})["id"])
     left, right = done["result"]["plan"]["items"]

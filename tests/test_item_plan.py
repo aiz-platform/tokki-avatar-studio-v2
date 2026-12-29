@@ -198,8 +198,8 @@ def test_the_sentences_of_the_moves():
 
 
 def test_the_kinds_names_are_the_motion_tabs():
-    """The card's kind names are motion.js's ACCESSORY_KINDS (the 아바타 tab's tooltip): one list in two languages."""
-    page = (ROOT / "catalog" / "studio" / "motion.js").read_text()
+    """The card's kind names are store.js's ACCESSORY_KINDS (the 아바타 tab's tooltip): one list in two languages."""
+    page = (ROOT / "catalog" / "studio" / "store.js").read_text()
     body = re.search(r"const ACCESSORY_KINDS = \{(.*?)\};", page, re.S).group(1)
     shown = dict(re.findall(r'(\w+): "([^"]+)"', body))
     assert shown == item_plan.KIND_LABELS

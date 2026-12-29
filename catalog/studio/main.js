@@ -106,7 +106,7 @@
     $("panel-motion").hidden = mode !== "motion";
     $("panel-motionv2").hidden = mode !== "motionv2";
     $("panel-create").hidden = mode !== "create";
-    createPlaceStage(mode === "create");  // the preview and its player in the maker's left column, or back
+    if (mode === "create" || was === "create") createPlaceStage(mode === "create");  // the preview and its player in the maker's left column, or back
     $("panel-acting").hidden = mode !== "acting";
     $("panel-rig").hidden = mode !== "rig";
     $("panel-lab").hidden = mode !== "lab";
@@ -130,12 +130,12 @@
     showRigZoom();
     document.querySelector("main.layout").classList.toggle("wide", ["chat", "check", "lab", "package", "create",
                                                                      "itemedit", "rigtest", "motionv2", "draft"].includes(mode));
-    if (mode !== "chat") { stopChat(); ["me", "other"].forEach((w) => destroyAvatar($(`chat-frame-${w}`))); }
-    if (mode !== "rig") { rigStopEngine(); rigReflectFailed = ""; }
+    if (was === "chat" && mode !== "chat") { stopChat(); ["me", "other"].forEach((w) => destroyAvatar($(`chat-frame-${w}`))); }
+    if (was === "rig" && mode !== "rig") { rigStopEngine(); rigReflectFailed = ""; }
     $("save-form").classList.remove("open");
     // thumbnails hold lottie players: free them when their panel is hidden
     if (mode !== "saved") ["saved-cards", "random-cards"].forEach((id) => $(id).querySelectorAll(".frame").forEach(destroyAvatar));
-    if (mode !== "motion") { $("motion-cards").querySelectorAll(".frame").forEach(destroyAvatar); rigToken++; }
+    if (was === "motion" && mode !== "motion") { $("motion-cards").querySelectorAll(".frame").forEach(destroyAvatar); rigToken++; }
     if (mode === "edit") renderEdit();
     if (mode === "saved") renderSets();
     if (mode === "check") renderCheckTab();

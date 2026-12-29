@@ -20,7 +20,7 @@ import uuid
 from datetime import datetime, timezone
 
 import app_paths
-import motion_ai
+import ai_client
 import user_motions
 
 LAYERS = app_paths.ROOT / "catalog" / "motion_layers.json"
@@ -28,7 +28,7 @@ FPS = 30
 FRAMES = (20, 240)
 KEYS_MAX = 80            # of a channel
 LABEL_MAX = user_motions.LABEL_MAX
-REQUEST_MAX = motion_ai.REQUEST_MAX
+REQUEST_MAX = ai_client.REQUEST_MAX
 TEXT_MAX = 300
 REFS_MAX = 5             # what a request is given to look at: pictures, Lotties (drawn as a sheet of moments by the page), links
 REF_NAME = re.compile(r"(이미지|로티|링크)[1-9][0-9]{0,2}")  # (the request says @이미지1)
@@ -112,7 +112,7 @@ lean (0,0)(10,1)(19,2.5)(28,1)(38,1)(47,2.5)(56,1)(66,1)(75,1.5)(84,0); faceTurn
 
 def system_text():
     lines = "\n".join(f"- {k}: {lo:g} to {hi:g}. {about}" for k, (lo, hi, _, about) in CHANNELS.items())
-    about = {n: motion_ai._about(m["about"], 110) for n, m in json.loads(LAYERS.read_text())["motions"].items()}
+    about = {n: ai_client._about(m["about"], 110) for n, m in json.loads(LAYERS.read_text())["motions"].items()}
     wear = "\n".join(f"- {n} ({label}, {frames}): {about[n]}" for n, (label, frames) in faces().items())
     return f"""You make short motions for a 2D avatar, seen from the front, from a Korean designer's words. You answer data \
 only: keys of the channels below, at {FPS} frames a second. Between keys the value eases smoothly and holds still at a turning point.
@@ -378,7 +378,7 @@ def fake_plan(request, plan):
 
 def clean_refs(refs):
     """The references of a request [{"name", "title", "text"?, "mediaType"?, "data"?}] checked: a name each, a line of words, a picture
-    the AI can take (motion_ai.image_block). ValueError (Korean) otherwise."""
+    the AI can take (ai_client.image_block). ValueError (Korean) otherwise."""
     if refs is None:
         return []
     if not isinstance(refs, list) or len(refs) > REFS_MAX:
@@ -388,8 +388,8 @@ def clean_refs(refs):
         if not isinstance(ref, dict) or not isinstance(ref.get("name"), str) or not REF_NAME.fullmatch(ref["name"]) or ref["name"] in [x["name"] for x in out]:
             raise ValueError("첨부를 읽지 못했습니다")
         try:
-            image = motion_ai.image_block(ref) if ref.get("data") else None
-        except motion_ai.MotionAIError as e:
+            image = ai_client.image_block(ref) if ref.get("data") else None
+        except ai_client.MotionAIError as e:
             raise ValueError(str(e)) from None
         got = {"name": ref["name"], "title": words(ref.get("title"), 200), "text": words(ref.get("text"), 600), "image": image}
         if not (got["title"] or got["text"] or image):
@@ -446,16 +446,16 @@ def _call(system, text, schema, refs=None):
     """(the AI's answer, its usage) by the studio's connection (설정). refs: what the designer attached, before the text."""
     import local_settings
     mode = local_settings.mode()
-    ask_ai = motion_ai._ask_api if mode == "api" else motion_ai._ask_claude_code
+    ask_ai = ai_client._ask_api if mode == "api" else ai_client._ask_claude_code
     return ask_ai(system, [*ref_blocks(refs), {"type": "text", "text": text}], local_settings.model(), EFFORT, schema, *((MAX_TOKENS,) if mode == "api" else ()))
 
 
 def ask_plan(request, previous=None, base=None, plan=None, planRequest="", refs=None, refsChanged=False):
-    """{"plan" (cleaned; refined when `plan` is given), "usage", "mode"}; motion_ai.MotionAIError, ValueError as ask."""
+    """{"plan" (cleaned; refined when `plan` is given), "usage", "mode"}; ai_client.MotionAIError, ValueError as ask."""
     import local_settings
     mode, same = local_settings.mode(), plan and planRequest == request and not refsChanged
     if mode == "fake":
-        got, usage = fake_plan(request, plan), motion_ai._usage(0, 0, cost=0.0)
+        got, usage = fake_plan(request, plan), ai_client._usage(0, 0, cost=0.0)
     else:
         text = f"The designer asks (Korean):\n{request}"
         if previous:
@@ -471,14 +471,14 @@ def ask_plan(request, previous=None, base=None, plan=None, planRequest="", refs=
 
 
 def ask(request, previous=None, base=None, plan=None, refs=None):
-    """{"motion" (as answered: clean_motion it), "usage", "mode"}; motion_ai.MotionAIError (Korean) when it cannot ask."""
+    """{"motion" (as answered: clean_motion it), "usage", "mode"}; ai_client.MotionAIError (Korean) when it cannot ask."""
     import local_settings
     mode = local_settings.mode()
     if mode == "fake":
         motion = fake_motion(request, previous, base)
         if refs:
             motion["about"] += " 참고: " + ", ".join(f"@{x['name']}{'(그림)' if x['image'] else ''}" for x in refs)
-        return {"motion": motion, "usage": motion_ai._usage(0, 0, cost=0.0), "mode": mode}
+        return {"motion": motion, "usage": ai_client._usage(0, 0, cost=0.0), "mode": mode}
     text = f"The designer asks (Korean):\n{request}"
     if base:
         text = ("One of the studio's own motions, which the designer has on screen (its channels read off it):\n" +

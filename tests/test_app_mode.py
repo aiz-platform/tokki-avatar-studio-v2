@@ -249,6 +249,8 @@ def test_a_studio_of_one_parts_system_shows_that_one_alone(tmp_path, parts, app,
     assert out["pick"] is False and out["memos"] is memos and out["menus"] == menus and out["top"] == top, out
     assert out["tabs"]["motion"] == ("motionv2" if parts == "v2" else "motion"), out
     assert out["tabs"]["rig"] == ("rigtest" if parts == "v2" else "rig"), out
+    assert set(out["v1"]) == ({"undefined"} if parts == "v2" else {"function"}), out  # (v2 alone loads none of v1's screens)
+    assert out["item"] == ["itemedit", True], out
     assert out["sent"] == [parts, "edit" if parts == "v2" else "acting"], out
 
 

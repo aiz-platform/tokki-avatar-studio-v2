@@ -102,7 +102,7 @@ revised}`, 선택지 하나 = `{id, label, about, on, move, said}`. `move`는 �
 - `plan_block`: 방법을 고르지 않은 요청, 새 부분이 더해지는 방법(서버는 저장을 400으로 거절한다). 움직이는 곳이 없는 부분은 서버가 정리하며 빼므로
   화면(`itemPlanBlock`)이 먼저 막는다.
 - 저장된 58개 아이템 모두 「설정 → 연출안 → 설정」이 바이트까지 같고, 정리한 연출안을 다시 정리해도 같다(`tests/test_item_plan.py`).
-- 카드의 코드 종류 이름(`KIND_LABELS`)은 모션 탭의 `ACCESSORY_KINDS`(`motion.js`)와 같아야 한다(시험이 본다).
+- 카드의 코드 종류 이름(`KIND_LABELS`)은 모션 탭의 `ACCESSORY_KINDS`(`store.js`)와 같아야 한다(시험이 본다).
 
 ### 지시서 (`pipeline/item_brief.py`): 연출안을 설정으로 바꾸는 단계
 
@@ -156,7 +156,7 @@ revised}`, 선택지 하나 = `{id, label, about, on, move, said}`. `move`는 �
 | 서버 | `POST /api/item-motion/item` · `/plan`(작업) · `/preview` · `/save` (`studio_server.item_motion_info` · `run_item_plan` · `item_motion_preview` · `item_motion_save`). 미리보기와 저장은 `plan`(카드) 또는 `rules`(설정)를 받는다 |
 | 연출안 | `pipeline/item_plan.py`: `PLAN_SCHEMA`, `plan_of_rules`, `clean_plan`, `brief_of_plan`, `plan_block`, `keep_uncommented`, `describe`, `build_messages` |
 | 지시서 | `pipeline/item_brief.py`: `item_picture`, `brief_of_rules`, `clean_brief`, `rules_of`, `clash` (연출안을 설정으로 바꾸는 단계) |
-| AI | `motion_ai.ask_item_plan` (`ITEM_PLAN_EFFORT` low, 연결 `fake`는 지금 설정을 연출안으로 옮긴 것을 돌려준다) |
+| AI | `ai_client.ask_item_plan` (`ITEM_PLAN_EFFORT` low, 연결 `fake`는 지금 설정을 연출안으로 옮긴 것을 돌려준다) |
 | 화면 | `catalog/studio/items.js`(아이템 목록의 거르기 · 배지, 「삭제」 · 「자동 추천」, 연출안 카드, 프리뷰), `catalog/studio/avatar.js`(목록 `renderGrid`), `catalog/studio/itemedit.js`(편집 화면 `itemedit`: 탭 · 나가기 · 프리뷰 전환 · 이력(열 때 그 아이템의 버전 불러오기) · 내보내기), `viewer.html`의 `#items-filter` · `#panel-itemedit`, 프리뷰 위 `#item-overlay` (카드는 모션 만들기의 `.create-plan` 모양, 선택지는 `plan.js`의 `planChoice`) |
 | 버전 | `build/item_drafts/<id>.json` (`ITEM_DRAFTS_DIR`, 시험은 `AVATAR_ITEM_DRAFTS_DIR`), `GET /api/item-drafts` · `/api/item-drafts/<id>` (`list_item_drafts` · `read_item_draft`, 묶기는 아바타 시안과 같은 `works_of`) |
 | 아이템만 프리뷰 | `POST /api/item-motion/preview`의 `"alone": true` → `catalog_rig.item_preview(alone=True)`, `studio_server.item_box` · `crop_lottie`, 답의 `"box"` |
@@ -172,7 +172,7 @@ revised}`, 선택지 하나 = `{id, label, about, on, move, said}`. `move`는 �
 - 직접 만든 움직임의 새 `type`은 `MOVES`에 더하고, `custom_tracks`에 트랙을, `item_brief.MOVE_ABOUT`에 AI에게 줄 설명을, 카드의 문장
   (`item_plan`의 `MOVE_VERBS`, 방향이 있으면 `REVERSE_WORDS`, 기준점이 뜻 있으면 `PIVOTED`)을 더한다. 처음과 끝이 0인지,
   한 프레임의 움직임이 세기의 40% 이하인지 시험이 모든 종류에 대해 본다.
-- 코드 종류를 더하면 `item_plan.KIND_LABELS`와 `motion.js`의 `ACCESSORY_KINDS`에 같은 이름을 더한다.
+- 코드 종류를 더하면 `item_plan.KIND_LABELS`와 `store.js`의 `ACCESSORY_KINDS`에 같은 이름을 더한다.
 - AI의 글(읽은 대로 · 이름 · 문장 · 참고 · 선택지 · 요청 · 방법 · 고친 곳)과 디자이너의 코멘트는 `esc`로만 화면에 넣는다.
 - `MOVES`의 최대·최소 프레임은 가이드의 원칙에서 온 값이다. 늘리기 전에 사용자에게 확인받는다.
 - 시험: `tests/test_accessories.py`(움직임), `tests/test_item_plan.py`(연출안: 저장된 58개의 되돌림, 맞추기와 거절, 다듬기, AI에게 보내는 것),

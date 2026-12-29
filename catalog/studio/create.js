@@ -41,7 +41,7 @@
   const USER_LABEL_MAX = 40;  // (user_motions.LABEL_MAX: what a Lottie exported carries as the motion's label, the import takes)
   const isUserMotion = (name) => name.startsWith("u_");
   const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"], IMAGE_MAX = 5 * 1024 * 1024;  // (motion_ai)
-  const IMAGES_MAX = 3;  // (motion_ai.IMAGES_MAX)
+  const IMAGES_MAX = 3;  // (ai_client.IMAGES_MAX)
   // (Maps: a name the server sent is looked up, never read as a property)
   const CREATE_STYLES = new Map([  // (motion_ai.STYLES) -> the menu's words, and the short one on a draft's row
     ["reuse", { label: "기존 스타일 활용 우선", tag: "활용 우선" }],
@@ -619,15 +619,8 @@
       : "시험용 가짜 연결입니다. 요청 글과 이미지는 밖으로 보내지지 않습니다.";
     renderCreateForm();
   }
-  function createBlocked() {
-    const s = aiSettings;
-    if (!s) return "";  // (not known: the server says why, if it cannot)
-    if (s.mode === "api" && !s.keySet) return "API 키가 없습니다. 「연결 설정」에서 넣어 주세요";
-    if (s.mode === "claude-code" && !s.claudeFound) return "이 맥에서 claude(Claude Code)를 찾지 못했습니다. 「연결 설정」에서 API 키로 바꿔 주세요";
-    return "";
-  }
   // (a reference image goes to the AI in both connections: Claude Code takes it as a stream-json message,
-  // motion_ai._ask_claude_code; so ＋ 이미지 is never turned off by the connection)
+  // ai_client._ask_claude_code; so ＋ 이미지 is never turned off by the connection)
   // (nothing chosen in 고칠 범위 stops 연출안 받기 and 바로 만들기, the card's 연출안 없이 바로 만들기 too: they go with that
   // scope; the card's 다시 다듬기 and 이대로 만들기 go with the scope the plan was asked with, 이대로 만들기 stopped by what
   // planBlock says, written over it)
@@ -1003,13 +996,6 @@
   }
 
   // ---- 이력: the drafts made here, the newest first
-  function usageText(u, how) {
-    if (!u) return "";
-    const n = (v) => Number(v || 0).toLocaleString();
-    return `입력 ${n(u.inputTokens)} · 출력 ${n(u.outputTokens)} 토큰` +
-      (u.costUsd != null ? ` · 약 $${Number(u.costUsd).toFixed(3)}` : "") +
-      (how === "claude-code" ? " (Claude Code: 구독 사용량이라 금액은 참고용)" : "");
-  }
   function renderCreateHistory() {
     const list = $("create-history");
     if (!createDrafts.length) {

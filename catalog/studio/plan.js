@@ -46,8 +46,6 @@
   const PLAN_SIZE_NAMES = new Map([["half", "기호의 ½"], ["mark", "기호만큼"], ["double", "기호의 2배"], ["head", "머리만큼"],
                                    ["own", "원래 크기"]]);
 
-  const planClone = (x) => JSON.parse(JSON.stringify(x));
-  const planSame = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   // seconds as the card says them ("0.4", "2")
   const planSecs = (f) => String(Number((f / PLAN_FPS).toFixed(2)));
   const planSpan = (a, b) => `(${planSecs(a)}~${planSecs(b)}초)`;
@@ -293,14 +291,6 @@
       `<button type="button" class="primary" data-act="make"${off} title="이 연출안(고른 것, 뺀 항목, 코멘트)과 요청 글·이미지로 모션을 만듭니다">` +
       `이대로 만들기</button></div>`);
     return out.join("");
-  }
-  // a choice as a box or a dot to tick (name: the radios' group, "" a checkbox), its name and line; tag: markup after
-  // the name, extra: after the line (the card's own words, never the AI's)
-  function planChoice({ act, data, on, label, about = "", name = "", tag = "", extra = "" }) {
-    const type = name ? "radio" : "checkbox";
-    return `<label class="${name ? "plan-rd" : "plan-ck"}${on ? " on" : ""}"><input type="${type}"${name ? ` name="${esc(name)}"` : ""} ` +
-      `data-act="${act}" ${data}${on ? " checked" : ""}><span><b>${esc(label)}</b>${tag}` +
-      `${about ? `<br>${esc(about)}` : ""}${extra}</span></label>`;
   }
   // the ✕ / 되돌리기 of an item's head: none on the flow (the timing of every other item); a base item of the 기호 칸's
   // marks is taken out and brought back through the 기호 칸 (none while it is fixed to a draft's mark)

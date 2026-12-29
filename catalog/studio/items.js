@@ -1,6 +1,6 @@
 // Avatar Studio: 헤어 · 악세사리 · 바디템 (an item's own secondary motion, apart from any avatar; a hair's bending).
 // One of the studio's scripts (catalog/viewer.html loads them in order): they share one scope, so what one
-// declares at its top level the others use (it is loaded after plan.js: planChoice, planSame, planClone; itemedit.js,
+// declares at its top level the others use (planChoice, planSame, planClone are ask.js's; itemedit.js,
 // after it, is the item editor's screen: its tab, its preview's switch, leaving it).
 // The items of ITEM_SLOTS are picked in the 아이템 tab's grid (avatar.js renderGrid): those with a motion marked, those
 // to realign (manifest.catalog, api/manifest: its settings may not fit the new drawing: said in the editor too) or with a work not
@@ -197,9 +197,11 @@
 
   // ---- the request: the AI asked once for the plan (to refine, the card with its comments goes with it)
   const itemsAnew = () => !!itemsCard?.fromAi;
+  // (the v1 maker's ask goes through the same queue, one at a time; a studio of v2 alone has no such maker)
+  const makerBusy = () => typeof createJob !== "undefined" && !!createJob;
   function renderItemsAsk() {
-    const blocked = typeof createBlocked === "function" ? createBlocked() : "";
-    const busy = !!itemsJob || !!createJob, ask = $("btn-items-plan"), short = hairTooShort(itemsInfo), rec = $("btn-items-recommend");
+    const blocked = createBlocked();
+    const busy = !!itemsJob || makerBusy(), ask = $("btn-items-plan"), short = hairTooShort(itemsInfo), rec = $("btn-items-recommend");
     ask.disabled = !itemsInfo || busy || !!blocked || short;
     ask.textContent = itemsJob ? "연출안을 받는 중…" : itemsAnew() ? ITEM_ANEW : "연출안 받기";
     // (a hair bends by default: nothing to recommend)
@@ -228,7 +230,7 @@
   }
   // 연출안 받기 (refine: 「다시 다듬기」, the card's own request when the box is empty): whether the server took it
   async function askItemPlan({ refine = false } = {}) {
-    if (!itemsInfo || itemsJob || createJob) return false;
+    if (!itemsInfo || itemsJob || makerBusy()) return false;
     const c = itemsCard;
     // (다시 다듬기 with the box empty: the card's own request, or for the saved settings' card its comments alone)
     const request = $("items-request").value.trim() ||
@@ -237,7 +239,7 @@
     if (refine ? !itemRefineOk(c, request)
       : (itemsAnew() || itemsChangedSince()) && !(await askYes(itemsAnew() ? "연출안을 다시 생성할까요?" : "연출안을 받을까요?",
                                                           ITEM_ANEW_TEXT, { ok: "다시 하기", cancel: "취소" }))) return false;
-    if (itemsJob || createJob) return false;  // (begun while it was asked)
+    if (itemsJob || makerBusy()) return false;  // (begun while it was asked)
     const item = itemsInfo.item, started = performance.now();
     const from = itemVersionId();  // (the version the card came from: the new one goes on from it)
     const body = { item, request, ...(refine ? { plan: planClone(c.plan), ...(c.request ? { planRequest: c.request } : {}) } : {}),

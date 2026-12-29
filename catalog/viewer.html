@@ -19,8 +19,8 @@
   presentation/util/recolor-svg + ComposedAvatar.
 
   Data: viewer-data.js (tools/build_catalog_viewer.py) — open this file directly.
-  Scripts: studio/*.js, a file a tab (avatar.js: the catalog, 편집, 세트; motion.js, checks.js, acting.js, rig.js,
-  chat.js, package.js; jobs.js: the jobs the tabs start; settings.js: 설정, the AI connection; create.js: 모션 만들기,
+  Scripts: studio/*.js, a file a tab (avatar.js: the catalog, 편집, 세트; store.js: what the tabs share, the server asked, the player; ask.js: the AI's plan cards'; motion.js, checks.js, acting.js, rig.js,
+  chat.js, package.js; jobs.js: a job followed; settings.js: 설정, the AI connection; create.js: 모션 만들기,
   the 모션 tab's '+' card; plan.js: its 연출안 card; brief.js: the new graphics' areas, the mark and the boxes drawn on
   the preview; history.js: 작업 내역, the works of the maker and the item editor not saved yet, opened again; main.js: the tabs
   and the page put up). Loaded in order, they share one scope. studio/boot.js puts them in (STUDIO_SCRIPTS) when
@@ -1550,7 +1550,7 @@
     <div class="panel" id="panel-package" hidden>
       <div class="warn" id="package-offline" hidden>내보내기는 스튜디오 서버로 열어야 할 수 있습니다(<code>./studio.sh --open</code>).</div>
       <div class="warn need-note" id="package-fail" hidden><span class="need-text"></span></div>
-      <!-- 모션 릴리즈 (package.js renderReleaseCards, jobs.js releasePicked): the motions tagged 릴리즈 on the 아바타 tab, each
+      <!-- 모션 릴리즈 (package.js renderReleaseCards, releasePicked): the motions tagged 릴리즈 on the 아바타 tab, each
            of every face and every item, as Lottie or as the engine's data -->
       <section class="release-section" id="release-motions">
         <h3>모션 내보내기 · 파츠 v1</h3>
@@ -1567,7 +1567,7 @@
           </span>
           <button type="button" class="primary" id="btn-release-picked" title="고른 모션을 모든 인상과 모든 아이템으로 내보냅니다. 지금 편집 중인 조합과 상관없습니다">내보내기</button>
         </div>
-        <!-- why a release did not start or did not go (jobs.js releasePicked); stays till closed or the next press -->
+        <!-- why a release did not start or did not go (package.js releasePicked); stays till closed or the next press -->
         <div class="warn need-note" id="release-note" hidden>
           <span class="need-text"></span>
           <span class="need-acts"><button type="button" id="btn-release-note-close" aria-label="안내 닫기" title="이 안내를 닫습니다">✕</button></span>

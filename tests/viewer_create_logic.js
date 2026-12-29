@@ -519,7 +519,7 @@ Object.assign(sandbox, { FACE, PLAN, PLAN_RESULT, OLD_BRIEF, FLAME, ITEM_AI, ITE
 vm.createContext(sandbox);
 // (the studio's own top level: what create.js reads of the other scripts)
 vm.runInContext('var mode = "motion", selection = {}, SERVER = true, manifest = {motions: {}}, rigPaused = false, aiSettings = null, rigJob = null, tabKey = null, leafKey = null;', sandbox);
-for (const name of ["create.js", "plan.js", "brief.js", "history.js", "items.js", "itemedit.js"]) {  // (in the page's order: each uses what those before declare)
+for (const name of ["ask.js", "create.js", "plan.js", "brief.js", "history.js", "items.js", "itemedit.js"]) {  // (in the page's order: each uses what those before declare)
   vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "catalog", "studio", name), "utf8"), sandbox, { filename: name });
 }
 const settle = async () => { for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r)); };

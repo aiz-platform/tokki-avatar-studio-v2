@@ -15,7 +15,7 @@ import time
 from html.parser import HTMLParser
 from urllib.parse import quote, urljoin, urlsplit
 
-import motion_ai
+import ai_client
 
 URL_MAX = 2000
 BYTES_MAX = 10 << 20
@@ -144,7 +144,7 @@ def fetch(url):
             image = _image(_read(urljoin(at, picture), until)[1])
         except ValueError:
             image = None  # (the words all the same)
-        if image and len(image["data"]) * 3 // 4 <= motion_ai.IMAGE_MAX:
+        if image and len(image["data"]) * 3 // 4 <= ai_client.IMAGE_MAX:
             got["image"] = image
     if not (got["title"] or got["text"] or got.get("image")):
         raise ValueError("이 페이지에서 참고할 내용을 찾지 못했습니다. 화면을 캡처해 붙여 주세요")
