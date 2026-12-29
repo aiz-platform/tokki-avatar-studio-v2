@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "pipeline"))
 import numpy as np  # noqa: E402
 import parts_v2_lottie as lottie  # noqa: E402
-from app_paths import page_script  # noqa: E402
+from app_paths import leave_with_parent, page_script  # noqa: E402
 from catalog_scene import Catalog  # noqa: E402
 from dotlottie import write_dotlottie  # noqa: E402
 
@@ -571,6 +571,8 @@ def main():
         return print(json.dumps(motions_of(made), ensure_ascii=False))
     if not args.motions or not args.out or (args.out / "release.json").exists():
         ap.error("--motions, --out (a folder without a release)")
+    if args.made:  # (the studio's server's job)
+        leave_with_parent()
     items = items_of()
     if args.items:
         items = {slot: [i for i in items[slot] if i in args.items] for slot in (*SLOTS, *WHOLE, SOCKS)}

@@ -8,6 +8,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import app_paths
@@ -179,3 +180,32 @@ def test_no_legacy_move_with_a_data_root(monkeypatch, tmp_path):
     monkeypatch.delenv("AVATAR_DATA_DIR")
     assert catalog_store.migrate_legacy() == "0.52.5"
     assert (root / "catalogs" / "0.52.5" / "rigged" / "x").read_text() == "rigged"
+
+
+def test_a_job_and_its_workers_end_with_the_server_that_started_them(tmp_path):
+    job = tmp_path / "job.py"
+    job.write_text(f"""
+import multiprocessing, sys, time
+sys.path.insert(0, {str(ROOT / "pipeline")!r})
+import app_paths
+if __name__ == "__main__":
+    app_paths.leave_with_parent(0.1)
+    worker = multiprocessing.Process(target=time.sleep, args=(60,)); worker.start()
+    print(worker.pid, flush=True)
+    time.sleep(60)
+""")
+    server = subprocess.Popen([sys.executable, "-c", f"import subprocess, sys, time; p = subprocess.Popen([sys.executable, {str(job)!r}]); print(p.pid, flush=True); time.sleep(60)"],
+                              stdout=subprocess.PIPE, text=True)
+    pids = [int(server.stdout.readline()), int(server.stdout.readline())]
+    server.kill(); server.wait()
+
+    def alive(pid):
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return False
+        return True
+    end = time.time() + 10
+    while any(map(alive, pids)) and time.time() < end:
+        time.sleep(0.1)
+    assert not any(map(alive, pids))

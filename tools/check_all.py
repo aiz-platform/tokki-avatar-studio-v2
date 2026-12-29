@@ -36,7 +36,7 @@ for _p in (ROOT / "pipeline", ROOT / "tools"):  # (the workers import this file 
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 import catalog_store  # noqa: E402
-from app_paths import data_path, in_app_data  # noqa: E402
+from app_paths import data_path, in_app_data, leave_with_parent  # noqa: E402
 
 # env: a separate folder (tests); else the version in use keeps its own (a plain folder: where they were before)
 RUNS = Path(os.environ.get("AVATAR_CHECK_RUNS") or catalog_store.work_path("check_runs", data_path("build", "check_runs")))
@@ -611,6 +611,8 @@ def main():
         write_checklist()
         print(CHECKLIST)
         return 0
+    if args.progress_json:  # (the studio's server's job)
+        leave_with_parent()
     run = Run(args.groups, args.quick, args.items, args.types)
     run.save()  # (listed as going from the start)
     order = [g for g in GROUPS if g in args.groups]

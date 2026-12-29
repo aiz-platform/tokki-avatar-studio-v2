@@ -27,14 +27,14 @@
   $("check-list").onchange = showCheckRows;
   document.addEventListener("click", (e) => { if (!$("check-menu").contains(e.target)) checkMenuShow(false); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") checkMenuShow(false); });
-  async function renderCheckTab() {
+  async function renderCheckTab(pick = checkRun?.id) {  // (the one shown stays till the one picked is read)
     showCheckRows();
     $("check-offline").hidden = SERVER;
     if (!SERVER) return;
     followGoingCheck();
     try { checkRuns = await fetchJson("api/check-runs"); } catch (e) { noteBox("check-fail", "점검 기록을 받지 못했습니다: " + e.message); return; }
     // the latest run (the one going, while a check runs), or the one picked in 기록
-    const id = checkRun && checkRuns.some((r) => r.id === checkRun.id) ? checkRun.id : checkRuns[0]?.id;
+    const id = checkRuns.some((r) => r.id === pick) ? pick : checkRuns[0]?.id;
     checkRun = id ? await fetchJson(`api/check-runs/${encodeURIComponent(id)}`) : null;
     renderCheckRuns();
     renderCheckIssues();
@@ -66,7 +66,7 @@
       await renderCheckTab();
     } catch (e) { toast("지우지 못했습니다: " + e.message); }
   };
-  $("check-run").onchange = () => { checkRun = { id: $("check-run").value }; renderCheckTab(); };
+  $("check-run").onchange = () => renderCheckTab($("check-run").value);
   $("btn-check-keep").onclick = async () => {
     const run = checkRun;
     if (!run) return;
@@ -243,13 +243,12 @@
     box.hidden = false; box.classList.remove("failed");
     noteBox("check-fail", "");
     try {
-      let shownGroups = -1, logged = null;
+      let shownGroups = -1, logged = null, run = null;
       for (;;) {
         const now = await fetchJson(`api/jobs/${jobId}`);
         if (now.run && now.done !== shownGroups && mode === "check") {  // a group done: its issues shown already
           shownGroups = now.done;
-          checkRun = { id: now.run };
-          renderCheckTab();
+          renderCheckTab(now.run);
         }
         const share = now.fraction ?? (now.total ? now.done / now.total : 0);
         $("check-bar").style.width = (now.state === "done" ? 100 : Math.round(share * 100)) + "%";
@@ -262,12 +261,12 @@
           log.textContent = lines.slice(-40).join("\n");
           log.scrollTop = log.scrollHeight;
         }
-        if (now.state === "done") { checkRun = { id: now.result.run }; break; }
+        if (now.state === "done") { run = now.result.run; break; }
         if (now.state === "failed") { box.classList.add("failed"); throw new Error(now.message); }
         await new Promise((r) => setTimeout(r, 1500));
       }
       checkFilter = { group: null, show: "open", slots: new Set(), items: new Set() };
-      if (mode === "check") await renderCheckTab();
+      if (mode === "check") await renderCheckTab(run); else checkRun = null;
       toast("전체 점검이 끝났습니다");
       window.studioCheckAllDone = (window.studioCheckAllDone || 0) + 1;  // tests/viewer_check_all.js
     } catch (e) {
