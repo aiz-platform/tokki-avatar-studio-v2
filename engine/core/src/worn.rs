@@ -296,6 +296,8 @@ impl WornBody {
     }
 }
 
+fn piece(l: &crate::v2::Leaf) -> Piece { Piece { subs: crate::v2::subs(&l.shape), rgb: l.rgb(), alpha: l.alpha as f32, line: l.line.map(|w| w as f32), evenodd: l.evenodd() } }
+
 impl Rigged {
     fn bent(&self, motion: &str, frame: usize) -> Arc<Bent> {
         let mut last = self.last.lock().unwrap_or_else(|e| e.into_inner());
@@ -303,7 +305,6 @@ impl Rigged {
             return b.clone();
         }
         let f = self.on.frame(motion, frame as f64);
-        let piece = |l: &crate::v2::Leaf| Piece { subs: crate::v2::subs(&l.shape), rgb: l.rgb(), alpha: l.alpha as f32, line: l.line.map(|w| w as f32), evenodd: l.evenodd() };
         let bit = |l: &crate::v2::Leaf| match l.item() {
             Some((on, over)) => Some(Bit::Item([Place::Torso, Place::Left, Place::Right, Place::Both][on.min(3)], over, l.alpha as f32)),
             None => Some(piece(l)).filter(|p| !p.subs.is_empty()).map(Bit::Piece),
@@ -367,7 +368,7 @@ impl Live {
 }
 
 /// A body worn at a moment, to draw.
-pub(crate) struct Worn<'a> { pub(crate) body: &'a WornBody, pub(crate) live: &'a Live, pub(crate) shown: Option<(&'a str, f64)> }
+pub(crate) struct Worn<'a> { pub(crate) body: &'a WornBody, pub(crate) live: &'a Live, pub(crate) shown: Option<(&'a str, f64)>, /** the clock what goes round by itself goes by */ pub(crate) now: f64 }
 
 impl Worn<'_> {
     /// Of a layer the avatar carries: how much of it shows (none: as the layer says), and its bones' moves to be undone.
@@ -425,6 +426,13 @@ pub(crate) fn compose<'a>(worn: &Worn<'a>, live: Vec<(usize, Place, Shape<'a>)>,
                     None => front.push(s),
                 }
             }
+            // (what goes round by itself: the ends of its lines are round)
+            let round = r.on.round(worn.now * body.fps).unwrap_or_default().map(|l| l.iter().map(piece).filter(|p| !p.subs.is_empty()).map(|p| {
+                let mut s = put(&p, &crate::geom::IDENTITY);
+                if let Some(l) = &mut s.stroke { l.2.cap = "round".into() }
+                s
+            }).collect::<Vec<_>>());
+            let [under, over] = round;
             let bits = |run: &[Bit]| run.iter().flat_map(|x| match x {
                 Bit::Piece(p) => vec![put(p, &crate::geom::IDENTITY)],
                 Bit::Item(on, over, shows) => carried.iter().filter(|c| (c.0, c.1) == (*on, *over)).map(|(_, _, s)| {
@@ -437,8 +445,10 @@ pub(crate) fn compose<'a>(worn: &Worn<'a>, live: Vec<(usize, Place, Shape<'a>)>,
             out = bits(&b.runs[0]);
             out.extend(back);
             out.extend(bits(&b.runs[1]));
+            out.extend(under);
             out.extend(front);
             out.extend(bits(&b.runs[2]));
+            out.extend(over);
         }
     }
     out

@@ -48,6 +48,7 @@ const puppeteer = require('../../tools/node_modules/puppeteer-core');
       const drawn = (items, w, motion, frame) => {
         if (typeof w === 'string') { wear({ top: '', bottom: '', shoes: '', socks: '' }); $('outfitSetup').value = w; } else { $('outfitSetup').value = ''; wear(w); }
         const st = motionAt(MOTIONS[motion], frame), W = worlds(ruled(st), true), fc = st.face;
+        if (special()?.loop) W.head = inBowl(W.head);
         return { items, motion, frame, svg: rigSvg(st), at: [put(W.head, tr((fc?.turn || 0) * FACE_K.headPx, (fc?.pitch || 0) * FACE_K.headPx), X), put(W.head, studioTurn(fc), X), put(W.torso, X)] };
       };
       window.pages = list.flatMap(([items, w], i) => [0, 1].map((k) => () => {
@@ -63,6 +64,8 @@ const puppeteer = require('../../tools/node_modules/puppeteer-core');
       for (const n of ['019', '033']) pages.push(() => drawn(['top/top' + n, 'bottom/bottom' + n], { top: 'top/top' + n, bottom: 'bottom/bottom' + n, shoes: '', socks: '' }, 'hop', 13));
       // (a side line of the drawing's own, the upper arm's edge drawn on from where the arm covers it)
       for (const [n, motion, frame] of [['034', 'idle', 36], ['034', 'think', 50], ['034', 'sulk', 50], ['016', 'hop', 30], ['016', 'auto_celebrate', 6]]) pages.push(() => drawn(['top/top' + n], { top: 'top/top' + n, bottom: '', shoes: '', socks: '' }, motion, frame));
+      // (a head going up and down in a bowl that stays, which goes round by itself: past its end too)
+      for (const [motion, frame] of [['jump_squat', 27], ['jump_squat', 40], ['lunge', 20], ['auto_celebrate', 30]]) pages.push(() => drawn(['spitem004'], 'spitem004', motion, frame));
       // (a long one's forearms folded over the body, one line by each armpit)
       for (const id of ['setup017', 'setup034', 'setup059']) for (const [motion, frame] of [['auto_sulky', 20], ['auto_ponder', 13]]) pages.push(() => drawn([id], setupWorn(id), motion, frame));
       return pages.length;

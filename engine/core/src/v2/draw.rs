@@ -243,9 +243,19 @@ struct Draw<'a> {
     last_pants: Option<usize>,
 }
 
+/// inBowl: an item going round by itself stays where it is, and the head in it goes up and down less the further it goes
+const BOWL: [f64; 2] = [6.0, 9.0];
+fn in_bowl(k: &Kit, head: &M) -> M {
+    let at = |m: &M| ap(m, [100.0, k.rig.pivots[HEAD][1]])[1];
+    let dy = at(head) - at(&k.rig.rest_w[HEAD]);
+    let most = BOWL[usize::from(dy >= 0.0)];
+    mul(&tr(0.0, most * (dy / most).tanh() - dy), head)
+}
+
 pub fn draw(k: &Kit, o: &Outfit, posed: &State) -> (Drawn, Worlds) {
     let st = k.rig.ruled(posed, &o.hold);
-    let w = k.rig.worlds(&st);
+    let mut w = k.rig.worlds(&st);
+    if o.special.as_ref().is_some_and(|s| s.round.is_some()) { w[HEAD] = in_bowl(k, &w[HEAD]) }
     let mut d = Draw { k, o, w, st, top: o.top.as_ref().map(|t| (t, Sleeves::of(k, &t.placed, &w))), mv: None, bottom: OnceCell::new(), skin: OnceCell::new(), body: OnceCell::new(),
                        names: HashMap::new(), done: HashSet::new(), in_front: false, behind: false, last_pants: None };
     d.mv = d.torso_moved();

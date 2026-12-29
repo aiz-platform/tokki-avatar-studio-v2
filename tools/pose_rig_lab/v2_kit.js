@@ -30,7 +30,7 @@ function told(made = []) {
     const w = setupWorn(id);
     put(id, { top: top(w.top), ...(found(w.bottom) && { bottom: bottom(w.bottom) }), ...(SHOES_V2[w.shoes] && { shoes: SHOES_V2[w.shoes] }), ...(w.socks && { socks: SOCKS_V2[w.socks] }) });
   }
-  for (const [id, it] of Object.entries(SPITEMS_V2)) if (!it.loop) put(id, { special: it });  // (one that moves by itself, spitem004: the engine draws none yet)
+  for (const [id, it] of Object.entries(SPITEMS_V2)) put(id, { special: it });
 
   const motions = {};
   for (const [name, m] of Object.entries(MOTIONS)) {

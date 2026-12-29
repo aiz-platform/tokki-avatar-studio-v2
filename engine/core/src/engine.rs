@@ -317,7 +317,7 @@ impl AvatarEngine {
     /// The worn body at the moment shown, for the drawing.
     fn worn_now(&self) -> Option<Worn<'_>> {
         let (body, live) = self.worn.as_ref()?;
-        Some(Worn { body, live, shown: self.playing.as_ref().and_then(|p| body.at(&p.body, p.now)) })
+        Some(Worn { body, live, shown: self.playing.as_ref().and_then(|p| body.at(&p.body, p.now)), now: self.playing.as_ref().map_or(self.clock, |p| p.now) })
     }
 
     /// The bundle's shared data this engine reads (the Arc of the bundle it was made from; a copy while a body is worn).

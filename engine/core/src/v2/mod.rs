@@ -20,6 +20,8 @@ use svg::*;
 pub const V2_FORMAT: u32 = 1;
 /// A dress whose hem is this low is a long one: its legs barely move.
 const DRESS_LONG: f64 = 210.0;
+/// The most frames an item going round by itself may have.
+const LOOP_MOST: usize = 1800;
 
 #[derive(Deserialize)]
 struct KitFile { format: String, version: u32, fps: f64, #[serde(default, rename = "gripLeft")] grip_left: Vec<String>, #[serde(flatten)] rig: RigFile, body: TopJson, legs: HashMap<String, LegsJson> }
@@ -35,7 +37,15 @@ struct ShoeJson {
     up: Option<Vec<(f64, String)>>, bend: Option<HashMap<String, String>>,
 }
 #[derive(Deserialize)]
-struct SpecialJson { feet: String, tail: String, body: String, foot: f64, #[serde(default)] over: bool, pivot: Option<P> }
+struct SpecialJson { feet: String, tail: String, body: String, foot: f64, #[serde(default)] over: bool, pivot: Option<P>, #[serde(rename = "loop")] round: Option<LoopJson> }
+#[derive(Deserialize)]
+struct LoopJson { frames: usize, back: Vec<LoopPiece>, front: Vec<LoopPiece> }
+/// markup (one, or one a frame), where it is put and how much of it shows at each frame
+#[derive(Deserialize)]
+struct LoopPiece { svg: Markups, m: Option<Vec<M>>, o: Option<Vec<f64>> }
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Markups { One(String), Each(Vec<String>) }
 
 /// What every outfit of parts v2 is put on.
 pub struct Kit { rig: Rig, arms: [Arm; 2], joints: [Joints; 2], skin: Placed, legs: HashMap<String, LegsJson>, sample_calf: [Markup; 2], sample_span: [P; 2], sample_ring: Vec<P>, pub(crate) fps: f64, /** what both hands hold that is open where the left one is */ pub(crate) grip_left: Vec<String> }
@@ -43,7 +53,35 @@ pub struct Kit { rig: Rig, arms: [Arm; 2], joints: [Joints; 2], skin: Placed, le
 struct Legs { bottom: Leg, skin: Leg }
 #[derive(Clone)]
 struct Shoe { sides: [Nodes; 2], /** without what is the foot's own skin */ bare: [Nodes; 2], span: [P; 2], boot: Option<f64>, boot_r: Option<f64>, over: bool, fill: Option<Arc<str>>, up: Option<Vec<(f64, Arc<str>)>>, bend: Option<[Arc<Markup>; 2]> }
-struct Special { feet: Nodes, tail: Nodes, body: Nodes, foot: f64, over: bool, pivot: P }
+struct Special { feet: Nodes, tail: Nodes, body: Nodes, foot: f64, over: bool, pivot: P, round: Option<Loop> }
+/// An item its designer animated (tools/pose_rig_lab/spitem_loop.py): it goes round by itself, whatever the body does; what is
+/// under the head and what is over it.
+struct Loop { frames: usize, sides: [Vec<Turning>; 2] }
+struct Turning { nodes: Vec<Nodes>, m: Option<Vec<M>>, o: Option<Vec<f64>>, /** its shapes, of one that never moves (the bowl: most of them) */ still: Option<Vec<Leaf>> }
+fn flattened(n: &[Node]) -> Vec<Leaf> { flat::Flat::new(&HashMap::new()).shapes(n) }
+impl Loop {
+    fn of(j: &LoopJson) -> Result<Loop, String> {
+        let n = j.frames;
+        let turning = |p: &LoopPiece| -> Result<Turning, String> {
+            let nodes = match &p.svg { Markups::One(s) => vec![nodes_or_none(s)?], Markups::Each(v) if v.len() == n => v.iter().map(|s| nodes_or_none(s)).collect::<Result<_, _>>()?, _ => return Err("a loop's drawings".into()) };
+            if p.m.as_ref().is_some_and(|m| m.len() != n) || p.o.as_ref().is_some_and(|o| o.len() != n) { return Err("a loop's frames".into()) }
+            let still = (nodes.len() == 1 && p.m.is_none() && p.o.is_none()).then(|| flattened(&special(nodes[0].clone())));
+            Ok(Turning { nodes, m: p.m.clone(), o: p.o.clone(), still })
+        };
+        if !(1..=LOOP_MOST).contains(&n) { return Err("a loop's length".into()) }
+        let side = |v: &[LoopPiece]| v.iter().map(turning).collect::<Result<Vec<_>, _>>();
+        Ok(Loop { frames: n, sides: [side(&j.back)?, side(&j.front)?] })
+    }
+    fn shapes(&self, f: usize) -> [Vec<Leaf>; 2] {
+        [0, 1].map(|i| self.sides[i].iter().flat_map(|p| p.still.clone().unwrap_or_else(|| flattened(&p.at(f)))).collect())
+    }
+}
+impl Turning {
+    fn at(&self, f: usize) -> Nodes {
+        special(vec![group(Group { m: self.m.as_ref().map_or(ID, |m| m[f]), opacity: self.o.as_ref().map_or(1.0, |o| o[f]), kids: self.nodes[if self.nodes.len() > 1 { f } else { 0 }].clone(), ..Group::default() })])
+    }
+}
+fn special(kids: Nodes) -> Nodes { vec![group(Group { what: Some("special".into()), kids, ..Group::default() })] }
 /// The clothes put on.
 struct Outfit { top: Option<Top>, legs: Option<Legs>, shoe: Option<Shoe>, shoe_is_sock: bool, socks: Option<Shoe>, special: Option<Special>, hold: Hold, hem_rest: bend::Rest }
 impl Outfit { fn sock(&self) -> Option<&Shoe> { self.socks.as_ref().filter(|_| !self.shoe_is_sock) } }
@@ -190,6 +228,14 @@ impl Wearing {
     }
 }
 
+impl Wearing {
+    /// What goes round by itself at a frame of its own (at the kit's fps): under the rest the engine draws, and over it.
+    pub(crate) fn round(&self, f: f64) -> Option<[Vec<Leaf>; 2]> {
+        let l = self.outfit.special.as_ref()?.round.as_ref()?;
+        Some(l.shapes(f.round().rem_euclid(l.frames as f64) as usize))
+    }
+}
+
 impl Outfit {
     fn of(kit: &Kit, p: &Parts) -> Result<Outfit, String> {
         let (rig, cx) = (&kit.rig, kit.rig.cx());
@@ -209,7 +255,7 @@ impl Outfit {
                 Some(Legs { bottom, skin })
             }
         };
-        let special = match &p.special { None => None, Some(s) => Some(Special { feet: nodes_or_none(&s.feet)?, tail: nodes_or_none(&s.tail)?, body: nodes_or_none(&s.body)?, foot: s.foot, over: s.over, pivot: s.pivot.unwrap_or_default() }) };
+        let special = match &p.special { None => None, Some(s) => Some(Special { feet: nodes_or_none(&s.feet)?, tail: nodes_or_none(&s.tail)?, body: nodes_or_none(&s.body)?, foot: s.foot, over: s.over, pivot: s.pivot.unwrap_or_default(), round: s.round.as_ref().map(Loop::of).transpose()? }) };
         let skirt = legs.as_ref().map(|l| &l.bottom).filter(|l| l.skirt);
         let hold = Hold { skirt: skirt.is_some(), long: skirt.is_some_and(|l| l.dress && l.skirt_hem >= DRESS_LONG), special: special.is_some(), rules: legs.as_ref().and_then(|l| l.bottom.rules.clone()), skirt_low: skirt.map_or(0.0, |l| l.skirt_hem) };
         if let Some(l) = legs.as_mut() { let long = hold.long || hold.special; (l.bottom.long, l.skin.long) = (long, long) }
@@ -266,7 +312,8 @@ mod test {
             let live = |l: &flat::Leaf| l.what().is_some_and(|w| w.starts_with("live:"));
             let theirs: Vec<Vec<_>> = theirs.split(live).map(|r| r.to_vec()).collect();
             let mut f = flat::Flat::new(&d.names);
-            let mut ours = |i: usize| { let mut l = f.leaves(&d.runs[i]); l.retain(|l| l.item().is_none()); l };
+            let round = worn.1.as_ref().unwrap().outfit.special.as_ref().and_then(|s| s.round.as_ref()).map(|l| [0, 1].map(|i| l.sides[i].iter().flat_map(|t| t.at(p.frame as usize % l.frames)).collect::<Nodes>()));
+            let mut ours = |i: usize| { let mut l = f.leaves(&d.runs[i]); if let Some(r) = round.as_ref().filter(|_| i > 0) { l.extend(f.leaves(&r[i - 1])) } l.retain(|l| l.item().is_none()); l };
             let mut off: Option<String> = at.iter().flatten().zip(p.at.iter().flatten()).any(|(a, b)| (a - b).abs() > 1e-3).then(|| format!("places {at:?} {:?}", p.at));
             if theirs.len() != 3 { off = Some(format!("{} runs", theirs.len())) } else {
                 for i in 0..3 { match flat::test::apart_by(&ours(i), &theirs[i]) { Ok(w) => worst = worst.max(w), Err(e) => { off.get_or_insert(format!("run {i} {e}")); } } }
@@ -310,7 +357,7 @@ mod test {
         let mut pick = |n: usize| { seed ^= seed << 13; seed ^= seed >> 7; seed ^= seed << 17; (seed % n as u64) as usize };
         let (mut taken, mut refused, mut down) = (0, 0, std::collections::BTreeSet::new());
         std::panic::set_hook(Box::new(|i| if std::env::var("AVATAR_V2_BROKEN").is_ok() { eprintln!("{}", i.location().unwrap()) }));
-        for id in ["top/top001", "top/top018", "top/top034", "bottom/bottom001", "bottom/bottom003", "shoes/shoes001", "socks/socks001", "setup017", "setup036", "setup033", "setup045", "spitem001", "spitem003"] {
+        for id in ["top/top001", "top/top018", "top/top034", "bottom/bottom001", "bottom/bottom003", "shoes/shoes001", "socks/socks001", "setup017", "setup036", "setup033", "setup045", "spitem001", "spitem003", "spitem004"] {
             let file = std::fs::read(dir.join(format!("items/{id}.json"))).unwrap();
             let whole: serde_json::Value = serde_json::from_slice(&file).unwrap();
             let mut at = vec![];
@@ -335,7 +382,7 @@ mod test {
                 let (bytes, motions) = (v.to_string(), ["squat", "auto_think", "lunge"]);
                 let went = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                     let w = Wearing::of(&kit, &[bytes.as_bytes()]).ok()?;
-                    for m in motions { w.frame(m, 17.0); }
+                    for m in motions { w.frame(m, 17.0); w.round(17.0); }
                     Some(())
                 }));
                 match went { Ok(Some(())) => taken += 1, Ok(None) => refused += 1, Err(_) => { down.insert(format!("{id} {spot} {how}")); } }

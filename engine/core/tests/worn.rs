@@ -160,3 +160,30 @@ fn goes_on(body: Arc<WornBody>, names: &[&str]) {
     let bare = AvatarEngine::new(&bundle, &selection(&common::combo("wind"))).unwrap().render(273, 382).to_vec();
     assert!(engine.render(273, 382) == &bare[..]);
 }
+
+/// The bowl of noodles goes round by itself on the app's clock (100 frames at 30 a second), at rest and whatever motion plays.
+#[test]
+fn a_bowl_of_noodles_goes_round_by_itself() {
+    let bundle = Bundle::from_files(&files_of(out_dir().join("bundle"))).unwrap();
+    let mut engine = AvatarEngine::new(&bundle, &selection(&common::combo("wind"))).unwrap();
+    engine.wear(Some(rigged(&kit(), &["spitem004"])));
+    let draw = |e: &mut AvatarEngine, name: &str| {
+        let rgba = e.render(545, 763).to_vec();
+        tiny_skia::Pixmap::from_vec(rgba.clone(), tiny_skia::IntSize::from_wh(545, 763).unwrap()).unwrap()
+            .save_png(out_dir().join(format!("native/worn__noodles__{name}.png"))).unwrap();
+        rgba
+    };
+    std::fs::create_dir_all(out_dir().join("native")).unwrap();
+    // no motion: the time of `tick`
+    let still = draw(&mut engine, "0");
+    for _ in 0..50 { engine.tick(1.0 / 30.0) }
+    let half = draw(&mut engine, "50");
+    assert!(change(&still, &half) > 0.005, "{}", change(&still, &half));
+    for _ in 0..50 { engine.tick(1.0 / 30.0) }
+    assert!(change(&still, &draw(&mut engine, "100")) < 1e-4);
+    // a motion past its end is at rest: the clock given goes on, and a round later all is as it was
+    engine.play_motion("squat", 0.0, 0.0).unwrap();
+    let mut at = |t: f64| { engine.seek(t); draw(&mut engine, "played") };
+    let (a, b, c) = (at(20.0), at(20.0 + 50.0 / 30.0), at(20.0 + 100.0 / 30.0));
+    assert!(change(&a, &b) > 0.005 && change(&a, &c) < 1e-4, "{} {}", change(&a, &b), change(&a, &c));
+}
