@@ -55,7 +55,7 @@ def apart_by(a, b):
 def waiting_of(who, blend=acting.INTERRUPT_BLEND):
     """The motion of a chat with no lines, as long as the blend and the waiting shown after it."""
     quiet = acting.perform({**acting.chat_script({**CHAT, "lines": []}, who), "until": blend + chat_interrupt.IDLE})
-    return acting._motion(quiet, "waiting", FPS, "human")
+    return acting._motion(quiet, "waiting", FPS)
 
 
 def test_the_chat_has_what_the_moments_below_need(whole):

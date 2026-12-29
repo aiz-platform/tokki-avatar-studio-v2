@@ -1,6 +1,6 @@
 // engine/core/src/assemble.rs
 //! A selection assembled from the bundle (engine_bundle.assemble): its items' bones, the layers it shows front to
-//! back, the palette painted, the skin's roles found, the limits and the motion type of the whole.
+//! back, the palette painted, the skin's roles found, the limits of the whole.
 use crate::bundle::{Arms, Bone, Bundle, HairChain, HairSettings, LayerSpec};
 use crate::catalog::{hex_rgb, Catalog};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -38,7 +38,6 @@ pub struct Scene {
     pub roles: HashMap<String, [f32; 3]>,
     pub arms: Option<Arms>,
     pub leg_limits: HashMap<String, f32>,
-    pub motion_type: String,
     pub background: Option<[f32; 3]>,
     pub missing: Vec<String>,
 }
@@ -90,23 +89,6 @@ fn morph_delta(spec: &LayerSpec) -> Option<HashMap<String, Vec<Vec<Option<Vec<[f
         out.insert(target.clone(), paths);
     }
     Some(out)
-}
-
-fn motion_type(bundle: &Bundle, cat: &Catalog, selection: &BTreeMap<String, String>) -> String {
-    let s = &bundle.shared;
-    let own = |slot: &str| cat.selected(slot, selection).and_then(|id| bundle.item_motion_type(&format!("{slot}/{id}")).map(String::from));
-    if let Some(id) = cat.selected(&s.spitem_slot, selection) {
-        if cat.item(&s.spitem_slot, &id).is_some() {
-            return own(&s.spitem_slot).unwrap_or_else(|| "tub".into());
-        }
-    }
-    if own(&s.suit_slot).as_deref() == Some("suit") {
-        return "suit".into();
-    }
-    if s.heavy_slots.iter().any(|slot| own(slot).as_deref() == Some("legfix")) {
-        return "legfix".into();
-    }
-    "human".into()
 }
 
 pub fn assemble(bundle: &Bundle, selection: &BTreeMap<String, String>) -> Scene {
@@ -191,5 +173,5 @@ pub fn assemble(bundle: &Bundle, selection: &BTreeMap<String, String>) -> Scene 
         SceneLayer { item_index, spec, morph_delta }
     }).collect();
     Scene { hair, canvas: bundle.shared.canvas, items, layers, roles, arms, leg_limits,
-            motion_type: motion_type(bundle, &cat, selection), background: cat.background(selection).map(|h| hex_rgb(&h)), missing }
+            background: cat.background(selection).map(|h| hex_rgb(&h)), missing }
 }

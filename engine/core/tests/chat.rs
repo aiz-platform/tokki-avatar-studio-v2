@@ -89,22 +89,20 @@ impl Playing {
     }
 
     /// The controls at a moment of the app's clock.
-    fn at(&self, shared: &Shared, now: f64, motion_type: &str) -> Controls {
-        controls_at(shared, &self.plan, &self.breath, now - self.plan.origin(), motion_type, &BTreeMap::new()).unwrap()
+    fn at(&self, shared: &Shared, now: f64) -> Controls {
+        controls_at(shared, &self.plan, &self.breath, now - self.plan.origin(), &BTreeMap::new()).unwrap()
     }
 }
 
 /// The first frame (30 a second, of the app's clock) in `from..until` at which two plans differ, and how. `every`: one
 /// frame in so many is drawn (1: each).
-fn first_difference(shared: &Shared, a: &Playing, b: &Playing, from: f64, until: f64, every: usize, types: &[&str], frames: &mut usize) -> Option<(f64, String)> {
+fn first_difference(shared: &Shared, a: &Playing, b: &Playing, from: f64, until: f64, every: usize, frames: &mut usize) -> Option<(f64, String)> {
     let mut f = (from * FPS).ceil().max(0.0) as usize;
     while (f as f64) / FPS < until {
         let now = f as f64 / FPS;
-        for motion_type in types {
-            *frames += 1;
-            if let Some(what) = frame_differs(&a.at(shared, now, motion_type), &b.at(shared, now, motion_type)) {
-                return Some((now, format!("{motion_type}: {what}")));
-            }
+        *frames += 1;
+        if let Some(what) = frame_differs(&a.at(shared, now), &b.at(shared, now)) {
+            return Some((now, what));
         }
         f += every;
     }
@@ -379,12 +377,11 @@ fn joined_chats() -> Vec<(String, ChatIn)> {
 /// Which chats are joined message by message and which of their frames are drawn.
 #[derive(Clone, Copy, PartialEq)]
 enum Joined {
-    /// the 16 sample chats: every frame before each arrival, the human type
+    /// the 16 sample chats: every frame before each arrival
     Samples,
-    /// the other chats: every frame of the last 3 s before each arrival and one in ten of the earlier ones for the
-    /// human type, the last 1.5 s for two more types
+    /// the other chats: every frame of the last 3 s before each arrival and one in ten of the earlier ones
     Others,
-    /// every chat, every frame, three motion types
+    /// every chat, every frame
     Every,
 }
 
@@ -437,11 +434,10 @@ fn joined(rounds: u64, which: Joined) {
                 let told = format!("{id} (round {round}): the plan with line {k} (arrived at {at:.3}, the line before ended at {ended:.3})");
                 for (a, (who, (was, now))) in ["me", "other"].iter().zip(before.iter().zip(&after)).enumerate() {
                     let found = match which {
-                        Joined::Every => first_difference(shared, was, now, 0.0, at, 1, &["human", "tub", "suit"], &mut frames),
-                        Joined::Samples => first_difference(shared, was, now, 0.0, at, 1, &["human"], &mut frames),
-                        Joined::Others => first_difference(shared, was, now, at - 3.0, at, 1, &["human"], &mut frames)
-                            .or_else(|| first_difference(shared, was, now, 0.0, at - 3.0, 10, &["human"], &mut frames))
-                            .or_else(|| first_difference(shared, was, now, at - 1.5, at, 1, &["tub", "suit"], &mut frames)),
+                        Joined::Every => first_difference(shared, was, now, 0.0, at, 1, &mut frames),
+                        Joined::Samples => first_difference(shared, was, now, 0.0, at, 1, &mut frames),
+                        Joined::Others => first_difference(shared, was, now, at - 3.0, at, 1, &mut frames)
+                            .or_else(|| first_difference(shared, was, now, 0.0, at - 3.0, 10, &mut frames)),
                     };
                     if let Some((when, what)) = found {
                         panic!("{told}, {who}, differs at {when:.3} s: {what}");
@@ -506,7 +502,7 @@ fn a_face_that_has_settled_stays_settled_when_a_line_is_joined() {
                 let plans = chat.plans(at).unwrap();
                 let after = [Playing::new(shared, plans.0), Playing::new(shared, plans.1)];
                 for (who, (was, now)) in ["me", "other"].iter().zip(before.iter().zip(&after)) {
-                    if let Some((when, what)) = first_difference(shared, was, now, 0.0, at, 1, &["human"], &mut frames) {
+                    if let Some((when, what)) = first_difference(shared, was, now, 0.0, at, 1, &mut frames) {
                         panic!("a line of {n} syllables, the next by {next:?} arriving at {at:.2} ({who}): differs at {when:.3} s: {what}");
                     }
                     // ...and the new face takes its whole ease-in after the settling, there a little late if it must
@@ -558,7 +554,7 @@ fn joined_at_every_moment(step: f64, every: usize) {
                 let after = [Playing::new(shared, plans.0), Playing::new(shared, plans.1)];
                 for (who, (was, now)) in ["me", "other"].iter().zip(before.iter().zip(&after)) {
                     let told = format!("{text:?} said again by {next:?}, arriving at {at:.3} (the first is said {:.3} to {:.3}), {who}", line.start, line.end);
-                    if let Some((when, what)) = first_difference(shared, was, now, 0.0, at, every, &["human"], &mut frames) {
+                    if let Some((when, what)) = first_difference(shared, was, now, 0.0, at, every, &mut frames) {
                         panic!("{told}: differs at {when:.3} s: {what}");
                     }
                     if let Some(what) = crowded_face(shared.rules.ease_in, &face_keys(&was.plan), &face_keys(&now.plan), &mut eases).or_else(|| crowded_blinks(shared, &now.plan)) {
@@ -621,15 +617,15 @@ fn plans_asked_for_later_are_the_same_until_then() {
                 for (who, (a, b)) in ["me", "other"].iter().zip(first.iter().zip(&second)) {
                     // (every frame of the seconds after the first moment when the second is near, one in four else; one in
                     // seven of those before)
-                    let found = first_difference(shared, a, b, 0.0, now - 2.0, 7, &["human"], &mut frames)
-                        .or_else(|| first_difference(shared, a, b, now - 2.0, now + later, if later > 5.0 { 4 } else { 1 }, &["human"], &mut frames));
+                    let found = first_difference(shared, a, b, 0.0, now - 2.0, 7, &mut frames)
+                        .or_else(|| first_difference(shared, a, b, now - 2.0, now + later, if later > 5.0 { 4 } else { 1 }, &mut frames));
                     if let Some((when, what)) = found {
                         panic!("{id}, {who}: the plans of {now:.2} and of {later} s later differ at {when:.3} s: {what}");
                     }
                     // ...and beyond: where the earlier plan first differs from the later one, before its end
                     let ends = a.plan.duration() + a.plan.origin();
-                    let beyond = first_difference(shared, a, b, now + later, ends - 2.0 * chat::UNSETTLED, 5, &["human"], &mut frames)
-                        .or_else(|| first_difference(shared, a, b, (now + later).max(ends - 2.0 * chat::UNSETTLED), ends, 1, &["human"], &mut frames));
+                    let beyond = first_difference(shared, a, b, now + later, ends - 2.0 * chat::UNSETTLED, 5, &mut frames)
+                        .or_else(|| first_difference(shared, a, b, (now + later).max(ends - 2.0 * chat::UNSETTLED), ends, 1, &mut frames));
                     if let Some((when, _)) = beyond {
                         least = least.min(when - ends);
                         assert!(ends - when <= chat::UNSETTLED, "{id}, {who}: the plan of {now:.2} is not final {:.2} s before its end", ends - when);
@@ -670,7 +666,7 @@ fn waiting_is_alive() {
             let gaze = plan.value("saccade", "gaze_x", t);
             darts += ((gaze - last_gaze).abs() > 1e-4) as usize;
             last_gaze = gaze;
-            let root = playing.at(shared, t, "human").bones.get("root").copied().unwrap_or([0.0, 0.0, 0.0, 1.0, 1.0]);
+            let root = playing.at(shared, t).bones.get("root").copied().unwrap_or([0.0, 0.0, 0.0, 1.0, 1.0]);
             (small, large) = (small.min(root[4]), large.max(root[4]));
         }
         assert!(blinks >= 4 && darts >= 60 && large - small > 0.005, "{blinks} blinks, the eyes moving on {darts} frames, the body between {small} and {large} over 30 s");
@@ -789,7 +785,7 @@ fn a_sentence_acted_in_short_with_nothing_to_say_is_taken() {
             let playing = Playing::new(shared, plan);
             let mut f = (line.start * FPS) as usize;
             while (f as f64) / FPS < line.end + 1.0 {
-                let c = playing.at(shared, f as f64 / FPS, "human");
+                let c = playing.at(shared, f as f64 / FPS);
                 assert!(c.bones.values().all(|b| b.iter().all(|v| v.is_finite())) && c.opacity.values().all(|v| v.is_finite()));
                 f += 1;
             }
@@ -894,7 +890,7 @@ fn a_long_chat_folds() {
                 let (was, now) = (Playing::new(shared, Arc::clone(was)), Playing::new(shared, Arc::clone(now)));
                 for f in 0..3 {
                     let moment = at + f as f64 / FPS;
-                    let d = apart(&was.at(shared, moment, "human"), &now.at(shared, moment, "human"));
+                    let d = apart(&was.at(shared, moment), &now.at(shared, moment));
                     worst = (worst.0.max(d.0), worst.1.max(d.1), worst.2.max(d.2), worst.3.max(d.3));
                     assert!(d.0 <= 3.0 && d.1 <= 1.0 && d.2 <= 0.02 && d.3 <= 0.15, "the fold at {at} s (frame {f}): moved {} px, turned {}, sized {}, shaped {}", d.0, d.1, d.2, d.3);
                 }
@@ -950,7 +946,7 @@ fn a_long_chat_folds() {
                 let (was, new) = (Playing::new(shared, Arc::clone(was)), Playing::new(shared, Arc::clone(new)));
                 for f in 0..3 {
                     let moment = now + f as f64 / FPS;
-                    let d = apart(&was.at(shared, moment, "human"), &new.at(shared, moment, "human"));
+                    let d = apart(&was.at(shared, moment), &new.at(shared, moment));
                     worst = (worst.0.max(d.0), worst.1.max(d.1), worst.2.max(d.2), worst.3.max(d.3));
                     assert!(d.0 <= 3.0 && d.1 <= 1.0 && d.2 <= 0.02 && d.3 <= 0.15, "the fold at {now} s (frame {f}): moved {} px, turned {}, sized {}, shaped {}", d.0, d.1, d.2, d.3);
                 }
@@ -1104,7 +1100,7 @@ fn a_chat_that_never_rests_is_folded_with_what_waits() {
     let mut worst = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
     for (was, new) in [(&old.0, &new.0), (&old.1, &new.1)] {
         let (was, new) = (Playing::new(shared, Arc::clone(was)), Playing::new(shared, Arc::clone(new)));
-        let d = apart(&was.at(shared, now, "human"), &new.at(shared, now, "human"));
+        let d = apart(&was.at(shared, now), &new.at(shared, now));
         worst = (worst.0.max(d.0), worst.1.max(d.1), worst.2.max(d.2), worst.3.max(d.3));
     }
     assert!(worst.0.is_finite() && worst.1.is_finite() && worst.2.is_finite() && worst.3.is_finite());
@@ -1225,7 +1221,7 @@ fn a_body_easing_into_a_reaction_keeps_its_way_when_a_line_is_joined() {
                 let plans = chat.plans(at).unwrap();
                 let after = [Playing::new(shared, plans.0), Playing::new(shared, plans.1)];
                 for (who, (was, now)) in ["me", "other"].iter().zip(before.iter().zip(&after)) {
-                    if let Some((when, what)) = first_difference(shared, was, now, 0.0, at, 1, &["human"], &mut frames) {
+                    if let Some((when, what)) = first_difference(shared, was, now, 0.0, at, 1, &mut frames) {
                         panic!("{text:?} heard, the next by {next:?} arriving at {at:.3} ({:.3} s after its last word), {who}: differs at {when:.3} s: {what}", at - last_word);
                     }
                 }
@@ -1264,7 +1260,7 @@ fn an_eye_swap_takes_the_place_of_a_blink_laid_for_later() {
                 let after = [Playing::new(shared, plans.0), Playing::new(shared, plans.1)];
                 let told = format!("{heard:?} said by {first:?}, the next arriving at {at:.2}");
                 for (who, (was, now)) in ["me", "other"].iter().zip(before.iter().zip(&after)) {
-                    if let Some((when, what)) = first_difference(shared, was, now, 0.0, at, 1, &["human"], &mut frames) {
+                    if let Some((when, what)) = first_difference(shared, was, now, 0.0, at, 1, &mut frames) {
                         panic!("{told}, {who}: differs at {when:.3} s: {what}");
                     }
                     if let Some(what) = crowded_blinks(shared, &now.plan) {

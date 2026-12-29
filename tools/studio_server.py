@@ -314,7 +314,6 @@ import memos  # noqa: E402
 import local_settings  # noqa: E402
 import lottie_compat  # noqa: E402
 import ai_client  # noqa: E402
-import motion_types  # noqa: E402
 import motion_v2  # noqa: E402
 import outfit_drafts  # noqa: E402
 from catalog_model import Catalog  # noqa: E402
@@ -1361,9 +1360,8 @@ def perform(body):
     try:
         if acting_state["head_box"] is None:
             acting_state["head_box"] = catalog_rig.reference_head_box(catalog)
-        mtype, _, _ = motion_types.type_of_selection(catalog, selection)  # a special item gestures its own way
         with stage("motion"):
-            motion, perf = acting.performance_motion(script, motion_type=mtype)
+            motion, perf = acting.performance_motion(script)
         with stage("compose"):
             lottie, missing = catalog_rig.live_compose(catalog, selection, motion, acting_state["head_box"],
                                                        acting_state["rigs"], acting=True)
@@ -2664,19 +2662,17 @@ def chat(body):
     with acting_lock:
         if acting_state["head_box"] is None:
             acting_state["head_box"] = catalog_rig.reference_head_box(catalog)
-        mtypes = {who: motion_types.type_of_selection(catalog, sel)[0] for who, sel in avatars.items()}
         start = 0  # the chat's frame the animations begin at
         if not acted:
             motions = {}
         else:
-            whole = known["motions"] if known and known["mtypes"] == mtypes else \
-                acting.chat_motions(script, motion_types=mtypes)
+            whole = known["motions"] if known else acting.chat_motions(script)
             if any(text is not None for _, text, _ in messages):  # (not a chat of no words: the waiting the page
                 # shows once a chat has played through must not take the place of that chat, which may be interrupted)
-                acting_state["chat"] = {"key": key, "labels": labels, "mtypes": mtypes, "motions": whole}
+                acting_state["chat"] = {"key": key, "labels": labels, "motions": whole}
             motions = whole
             if at is not None:  # (ValueError: a time outside the chat, a blend that is no length)
-                motions = chat_interrupt.interrupted(script, at, motion_types=mtypes, blend=blend,
+                motions = chat_interrupt.interrupted(script, at, blend=blend,
                                                      lead=chat_interrupt.LEAD, acted=whole)
                 start = chat_interrupt.clip_start(at, chat_interrupt.LEAD)
         for who, (motion, perf) in motions.items():

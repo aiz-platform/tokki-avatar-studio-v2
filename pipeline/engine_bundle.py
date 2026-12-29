@@ -22,14 +22,12 @@ from pathlib import Path
 import catalog_rig
 import hair_motion
 import joint_rules
-import motion_types
 import motions as motion_defs
-import regions
 import rig_package
 from catalog_model import Catalog
 
 ROOT = Path(__file__).resolve().parent.parent
-FORMAT_VERSION = 4  # 4: the fixed motions (motions/<name>.json, manifest "motions"); 3 is read by the engine too
+FORMAT_VERSION = 5  # 5: no motion types (parts v1's bodies): every clip is "human"'s; 3 and 4 are read by the engine too
 COMBOS = ROOT / "catalog" / "check_combos.json"
 COMBO_IDS = ("basic", "coat", "gloves", "sleeveless")
 # the poses the reference renderer draws (the ones tests/test_viewer.py checks the prototype against the pipeline with)
@@ -55,18 +53,6 @@ def item_pack(catalog, slot, item, head_box):
         pack["arms"].update(heartReach=float(rig_pose.heart_reach(arm)),
                             heartHeld=[float(v) for v in rig_pose.heart_held(arm)], heartRaised=float(rig_pose.HEART_RAISED))
     return pack
-
-
-def item_motion_type(catalog, slot, item):
-    """The motion type an item gives the combination wearing it (motion_types.type_of_selection), or None."""
-    if slot == motion_types.SPITEM_SLOT:
-        t = motion_types.load().get(item)
-        return t if t in motion_types.TYPES and t != "human" else motion_types.DEFAULT
-    if slot == motion_types.SUIT_SLOT and item in motion_types.suits():
-        return motion_types.SUIT
-    if slot in regions.HEAVY_SLOTS and motion_types.leg_fixed(catalog, slot, item):
-        return motion_types.LEGFIX
-    return None
 
 
 def _num(v):
@@ -186,7 +172,6 @@ def shared_data():
                          "edge": motion_defs.ARM_FRONT_EDGE_TRACK,
                          **{side: {"copies": t[0], "line": t[1], "edge": t[2]} for side, t in motion_defs.ARM_FRONT_TRACKS.items()}},
             "thanksArm": [float(v) for v in motion_defs.THANKS_ARM], "faceSlot": catalog_rig.FACE_SLOT,
-            "spitemSlot": motion_types.SPITEM_SLOT, "suitSlot": motion_types.SUIT_SLOT, "heavySlots": list(regions.HEAVY_SLOTS),
             "acting": acting_data(), "accessories": accessory_data(), "rules": rules_data()}
 
 
@@ -270,8 +255,6 @@ def rules_data():
 # ---------------------------------------------------------------- the acting (pipeline/acting.py)
 SAMPLES = ("greeting", "celebrate", "worry", "tease", "short", "effects", "boundary", "bitter")
 FIXTURE_ONLY = ("boundary", "bitter")  # (the samples that are in the fixtures but not in performances/index.json: the example apps do not show them)
-TYPED_SAMPLES = ("greeting", "celebrate")  # (the samples whose frames are baked for every motion type too)
-TYPES_OF = {"effects": ("human", "tub", "suit")}
 # a chat of ours (not in catalog/chat_samples.json): lines with their feelings given, strong enough to turn the eye and
 # face effects on (acting.EFFECT_FEELINGS: love 0.85 hearts, sad 0.65 water / 0.95 tears, tired 0.95 drool), a gesture
 # (chest, wave) and a mark (zzz) playing over some of them
@@ -322,11 +305,14 @@ def _gesture_names():
     return sorted(names)
 
 
-def _gesture_clip(name, motion_type):
-    """A gesture's version for a motion type as Performance.bodies takes it: the bones it moves, the effects' parts
+HUMAN = {"human": 0}  # a clip's "types", the shape the engine reads since it had one for each body: there is one
+
+
+def _gesture_clip(name):
+    """A gesture as Performance.bodies takes it: the bones it moves, the effects' parts
     it shows (opacity 0..100) and the face parts it hides, every frame 0..frames."""
     import acting
-    m = motion_types.variant(acting.gesture_motion(name), motion_type)
+    m = acting.gesture_motion(name)
     skip = acting.GESTURE_SKIP.get(name, set())
     frames = range(m.frames + 1)
     clip = {"frames": m.frames + 1,
@@ -383,28 +369,11 @@ def _effect_clip(name):
                        for p in morphed}}
 
 
-def _stripped_names(bones, opacity):
-    """{type: {"bones": [...], "opacity": [...]}} of what motion_types.stripped takes out of a motion that has a
-    constant track of each of these names, for every motion type but human."""
-    from rig_model import BoneMotion, Motion, Track
-    two = lambda v: Track([(0, v), (1, v)])  # noqa: E731
-    probe = Motion("probe", 30, 1,
-                   bones={b: BoneMotion(translate=two([0.0, 0.0]), rotate=two(0.0), scale=two([100.0, 100.0])) for b in bones},
-                   opacity={p: two(100.0) for p in opacity})
-    out = {}
-    for t in motion_types.TYPES:
-        if t == "human":
-            continue
-        left = motion_types.stripped(probe, t)
-        out[t] = {"bones": sorted(set(bones) - set(left.bones)), "opacity": sorted(set(opacity) - set(left.opacity))}
-    return out
-
-
-def _whole_face_clip(name, motion_type):
-    """The face of an emotion motion played whole for a motion type (acting.whole_face), every frame 0..frames: its
+def _whole_face_clip(name):
+    """The face of an emotion motion played whole (acting.whole_face), every frame 0..frames: its
     bones [tx, ty, rotate, sx, sy], shapes and parts shown, and its face span."""
     import acting
-    face = acting.whole_face(name, motion_type)
+    face = acting.whole_face(name)
     frames = range(face["frames"] + 1)
     return {"frames": face["frames"] + 1, "span": [float(v) for v in face["span"]],
             "bones": {b: [_bone_value(bm, f) for f in frames] for b, bm in face["bones"].items()},
@@ -497,49 +466,26 @@ def hair_pack(catalog, item, head_box):
 
 
 def motion_clips(motion):
-    """A fixed motion as the engine plays it whole (AvatarEngine::play_motion): its version for every motion type
-    (motion_types.variant) a frame at a time, each distinct clip once ("types": type -> its clip's index), and its face
-    span. What the motion's definition went through is in it as it is (the joints' limits, the held items, the arms'
+    """A fixed motion as the engine plays it whole (AvatarEngine::play_motion): a frame at a time, with its face span
+    (HUMAN: the one body there is). What the motion's definition went through is in it as it is (the joints' limits, the held items, the arms'
     front copies); the items' secondary motions and the hair are not (the engine adds them, as the studio does)."""
     if motion.fps != MOTION_FPS:
         raise ValueError(f"{motion.name}: {motion.fps} fps (the engine's motions are {MOTION_FPS})")
-    clips, types = [], {}
-    for t in motion_types.TYPES:
-        clip = _motion_clip(motion_types.variant(motion, t))
-        if clip not in clips:
-            clips.append(clip)
-        types[t] = clips.index(clip)
     return {"name": motion.name, "fps": MOTION_FPS, "frames": motion.frames + 1,
             "faceSpan": [float(v) for v in motion.face_span] if motion.face_span else None,
-            "types": types, "clips": clips}
+            "types": HUMAN, "clips": [_motion_clip(motion)]}
 
 
 def acting_data():
-    """What the acting player of every avatar shares: the clips the performance plays (the gestures' for every motion
-    type, filtered as Performance.bodies filters them; the comic marks'; the effects'), sampled at 30 fps, the body's
-    constants, what each motion type strips and the joints' limits."""
+    """What the acting player of every avatar shares: the clips the performance plays (the gestures', filtered as
+    Performance.bodies filters them; the comic marks'; the effects'), sampled at 30 fps, the body's constants and the
+    joints' limits."""
     import acting
     import rig_pose
-    gestures = {}
-    for n in _gesture_names():  # (each distinct clip once: a type shares the clip of another when they are equal)
-        clips, types = [], {}
-        for t in motion_types.TYPES:
-            clip = _gesture_clip(n, t)
-            if clip not in clips:
-                clips.append(clip)
-            types[t] = clips.index(clip)
-        gestures[n] = {"types": types, "clips": clips}
+    gestures = {n: {"types": HUMAN, "clips": [_gesture_clip(n)]} for n in _gesture_names()}
     marks = {n: _mark_clip(n) for n in sorted(acting.MARK_CLIPS)}
     effects = {n: _effect_clip(n) for n in sorted(rig_pose.EFFECTS)}
-    wholes = {}
-    for n in sorted(acting.WHOLE_FACE_MOTIONS):  # (their faces, as the gestures' clips: each distinct one once)
-        clips, types = [], {}
-        for t in motion_types.TYPES:
-            clip = _whole_face_clip(n, t)
-            if clip not in clips:
-                clips.append(clip)
-            types[t] = clips.index(clip)
-        wholes[n] = {"types": types, "clips": clips}
+    wholes = {n: {"types": HUMAN, "clips": [_whole_face_clip(n)]} for n in sorted(acting.WHOLE_FACE_MOTIONS)}
     bones, opacity = {"root", "head", *motion_defs.breath_arms(1.0)}, set()
     clips = [c for g in gestures.values() for c in g["clips"]] + list(marks.values()) + list(effects.values()) + \
         [c for w in wholes.values() for c in w["clips"]]
@@ -556,7 +502,7 @@ def acting_data():
                  "headBreath": motion_defs.HEAD_BREATH, "bodyToHead": motion_defs.BODY_TO_HEAD,
                  "breathArms": [_num(v) for v in motion_defs.BREATH_ARMS], "breathRef": motion_defs.BREATH_REF},
         "effectEase": acting.EFFECT_EASE, "gestures": gestures, "marks": marks, "effects": effects, "wholeFaces": wholes,
-        "strip": _stripped_names(sorted(bones), sorted(opacity)), "limits": limits}
+        "limits": limits}
 
 
 def accessory_data():
@@ -635,12 +581,12 @@ def _sampled(track, frames):
     return [track.value(f) for f in range(frames + 1)]
 
 
-def reference_frames(perf, motion_type, fps=30):
+def reference_frames(perf, fps=30):
     """[{bones, morphs, opacity, tints}] of every frame 0..frames of the acting motion (acting._motion), in the
     engine's control format. Left out (they are rest): a bone [0, 0, 0, 1, 1], a morph of 0, a tint of 0; opacity is
     always written (its rest is the part's own)."""
     import acting
-    return motion_frames(acting._motion(perf, "reference", fps, motion_type))
+    return motion_frames(acting._motion(perf, "reference", fps))
 
 
 def motion_frames(m):
@@ -717,15 +663,13 @@ def fade_items(manifest, pkg):
 
 
 def motion_fixtures(out, motions=CODE_MOTIONS, fades=None):
-    """The fixed motions' references (out/motions/): <name>__<type>.frames.json, every frame of the motion's version
-    for the motion type from its tracks (motion_frames: not from the clip the bundle has), <name>.fade.json (the face
+    """The fixed motions' references (out/motions/): <name>__human.frames.json, every frame of the motion
+    from its tracks (motion_frames: not from the clip the bundle has), <name>.fade.json (the face
     items' fade: motion_fade) and picks.json (motion_picks; fades: {combo: fade_items} of FADE_PICK_COMBOS)."""
     out = Path(out)
     for name in motions:
         m = code_motion(name)
-        for t in motion_types.TYPES:
-            _write(out / "motions" / f"{name}__{t}.frames.json",
-                   {"fps": MOTION_FPS, "frames": motion_frames(motion_types.variant(m, t))})
+        _write(out / "motions" / f"{name}__human.frames.json", {"fps": MOTION_FPS, "frames": motion_frames(m)})
         _write(out / "motions" / f"{name}.fade.json", motion_fade(m))
     return motion_picks(out, motions, fades)
 
@@ -807,7 +751,7 @@ def hair_combos(catalog, combos, head_box=None):
 def hair_fixtures(out, catalog, combos, motions=HAIR_MOTIONS, pick_combos=HAIR_PICK_COMBOS,
                   pick_motions=HAIR_PICK_MOTIONS, acting_picks=True):
     """The hair's bend the engine is compared with (out/hair/): motion__<motion>__<combo>.json (hair_values of the
-    combination's hair over the motion's version for its motion type, its wind as set) for every combination of
+    combination's hair over the motion, its wind as set) for every combination of
     `combos` whose hair bends, acting__<sample>__<who>.json (the sample's acting on PICK_COMBOS[who], without wind: the
     acting tab's), and picks.json (the frames drawn: `pick_motions` on `pick_combos`, the acting's picks on theirs)."""
     import acting
@@ -816,11 +760,10 @@ def hair_fixtures(out, catalog, combos, motions=HAIR_MOTIONS, pick_combos=HAIR_P
     picks = []
     for cid in hair_combos(catalog, combos, head_box):
         item, rigged = _hair_rig(catalog, combos[cid], head_box)
-        mtype = motion_types.type_of_selection(catalog, combos[cid])[0]
         settings = hair_motion.settings_for(item)
         for name in motions:
             m = code_motion(name)
-            values = hair_values(*rigged, motion_types.variant(m, mtype), settings)
+            values = hair_values(*rigged, m, settings)
             _write(out / "hair" / f"motion__{name}__{cid}.json", values)
             if cid in pick_combos and name in pick_motions:
                 on, off = m.face_span or (0, m.frames)
@@ -834,7 +777,7 @@ def hair_fixtures(out, catalog, combos, motions=HAIR_MOTIONS, pick_combos=HAIR_P
         for who, perf in sample_performances(sample).items():
             cid = PICK_COMBOS[who]
             item, rigged = _hair_rig(catalog, combos[cid], head_box)
-            values = hair_values(*rigged, acting._motion(perf, "reference", 30, "human"), hair_motion.settings_for(item),
+            values = hair_values(*rigged, acting._motion(perf, "reference", 30), hair_motion.settings_for(item),
                                  wind=False)
             _write(out / "hair" / f"acting__{sample}__{who}.json", values)
             if cid in pick_combos and values["layers"]:
@@ -887,9 +830,7 @@ def acting_fixtures(out, catalog=None):
             _write(out / "performances" / f"{sample}__{who}.json", performance_json(perf))
             _write(out / "acting" / f"{sample}__{who}.poses.json",
                    {"fps": 30, "poses": [{k: round(float(v), 6) for k, v in p.items()} for p in perf.poses(30)]})
-            types = list(motion_types.TYPES) if sample in TYPED_SAMPLES else list(TYPES_OF.get(sample, ("human",)))
-            for t in types:
-                _write(out / "acting" / f"{sample}__{who}__{t}.frames.json", {"fps": 30, "frames": reference_frames(perf, t)})
+            _write(out / "acting" / f"{sample}__{who}__human.frames.json", {"fps": 30, "frames": reference_frames(perf)})
     _write(out / "performances" / "index.json", index)
     # (the chats the performances were made of, for the engine to plan them itself and draw the same moments)
     _write(out / "acting" / "chats.json", {sample: sample_chat(sample) for sample in SAMPLES})
@@ -897,7 +838,7 @@ def acting_fixtures(out, catalog=None):
     _write(out / "curve_cases.json", curve_cases())
 
 
-PICK_COMBOS = {"me": "basic", "other": "coat"}  # (both wear human-type outfits: their frames are the "human" ones)
+PICK_COMBOS = {"me": "basic", "other": "coat"}
 MARK_PICK_AFTER = 10  # frames after a mark shows that it is picked
 
 
@@ -914,7 +855,7 @@ def acting_picks(out):
             last = int(round(perf.duration * fps))
             frames = {last // 3, 2 * last // 3}
             for start, name in perf.gestures:
-                frames.add(int(round(start * fps)) + motion_types.variant(acting.gesture_motion(name), "human").frames // 2)
+                frames.add(int(round(start * fps)) + acting.gesture_motion(name).frames // 2)
             for start, _ in perf.marks:
                 frames.add(int(round(start * fps)) + MARK_PICK_AFTER)
             for start, end, _ in perf.effects:
@@ -998,7 +939,7 @@ def write_bundle(catalog, keys, out, head_box=None, failed=None, each=None, moti
             manifest["aliases"].pop(key, None)
             continue
         digest = _write(out / file, pack)
-        manifest["items"][source] = {"file": file, "sha256": digest, "motionType": item_motion_type(catalog, slot, item)}
+        manifest["items"][source] = {"file": file, "sha256": digest}
         if slot == catalog_rig.EYE_COVER_SLOT:
             scene = catalog_rig.item_rig(catalog, slot, item, head_box)[0]  # (the pack does not carry what it covers)
             manifest["items"][source]["coversEyes"] = bool(catalog_rig.covers_eyes(scene, slot, item))
@@ -1036,21 +977,6 @@ def load_hair(out, manifest):
     """{item: hair_pack} of a written bundle's bending hairs."""
     return {item: json.loads((Path(out) / entry["file"]).read_text(encoding="utf-8"))
             for item, entry in manifest.get("hair", {}).items()}
-
-
-def motion_type(catalog, manifest, selection, shared):
-    """motion_types.type_of_selection, from the items' own types in the manifest."""
-    def own(slot):
-        key = f"{slot}/{catalog.selected(slot, selection)}"
-        return (manifest["items"].get(manifest["aliases"].get(key, key)) or {}).get("motionType")
-    sp = catalog.selected(shared["spitemSlot"], selection)
-    if sp and catalog.item(shared["spitemSlot"], sp):
-        return own(shared["spitemSlot"]) or motion_types.DEFAULT
-    if own(shared["suitSlot"]) == motion_types.SUIT:
-        return motion_types.SUIT
-    if any(own(slot) == motion_types.LEGFIX for slot in shared["heavySlots"] if catalog.selected(slot, selection)):
-        return motion_types.LEGFIX
-    return "human"
 
 
 def assemble(catalog, manifest, shared, packs, selection, hair=None):
@@ -1102,7 +1028,7 @@ def assemble(catalog, manifest, shared, packs, selection, hair=None):
     return {"format": 1, "canvas": shared["canvas"], "items": items, "layers": layers,
             "face": {"brows": any(l["name"] == BROWS_PART for l in layers), "cheeks": any(l["name"] == CHEEK_PART for l in layers)},
             "roles": roles, "arms": arms, "missing": missing, "joints": shared["joints"], "legLimits": leg_limit or None,
-            "motionType": motion_type(catalog, manifest, selection, shared), "held": shared["held"],
+            "held": shared["held"],
             "armFront": shared["armFront"], "thanksArm": shared["thanksArm"],
             "background": rig_package._rgb(background) if background else None}
 
@@ -2291,7 +2217,7 @@ def write_fixtures(catalog, out):
             fades[cid] = fade_items(manifest, pkg)
         bent = assemble(catalog, manifest, shared, packs, sel, hair=hairs)
         _write(out / "combos" / f"{cid}.json", {
-            "selection": sel, "package": pkg, "missing": pkg["missing"], "motionType": pkg["motionType"],
+            "selection": sel, "package": pkg, "missing": pkg["missing"],
             "background": pkg["background"], "order": [f"{l['itemIndex']}:{l['name']}" for l in pkg["layers"]],
             # (the hair bent: what the engine draws with the bundle's hair/; only when the combination's hair bends)
             **({"hairPackage": bent} if bent != pkg else {})})

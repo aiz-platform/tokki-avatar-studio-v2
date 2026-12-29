@@ -1,8 +1,7 @@
 """Where the studio writes. One place decides it, every module that writes under the repository root asks here.
 
 AVATAR_DATA_DIR (the Mac app's data folder, ~ expanded) is the root of everything the studio writes: catalogs/, build/,
-user_motions/, sets/, .env.local, and the settings it saves (catalog/motion_types.json). Without it the root is the
-repository (ROOT), so the studio started from a checkout writes where it always did. The variable is read on every call,
+user_motions/, sets/ and .env.local. Without it the root is the repository (ROOT), so the studio started from a checkout writes where it always did. The variable is read on every call,
 never kept: a module keeps the path it got as it was imported, as before.
 
 A folder that has a variable of its own (AVATAR_CATALOGS_DIR, AVATAR_SETS_DIR, AVATAR_USER_MOTIONS_DIR,
@@ -41,12 +40,3 @@ def page_script(name):
     runner = os.environ.get("AVATAR_PAGE_RUNNER")
     # (sRGB: a window draws in its screen's colors, headless Chrome does not; read from the command line only)
     return [*json.loads(runner), "--force-color-profile=srgb", "--page-script", name] if runner else ["node", str(ROOT / "tools" / "pose_rig_lab" / name)]
-
-
-def writable_setting(rel):
-    """(the file to read, the file to write) of a setting the studio saves: `rel` is its path in the repository
-    ("catalog/motion_types.json"). It is written to data_path(rel); it is read from there when it is there, else from
-    the repository's (the start setting git keeps: a setting never saved follows the sources it came with). With the
-    repository as the data root both are the git file."""
-    write = data_path(rel)
-    return (write if write.exists() else ROOT / rel), write

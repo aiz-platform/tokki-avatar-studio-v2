@@ -71,7 +71,7 @@ fn the_spring_is_the_pipelines() {
             continue;
         }
         let clips = &bundle.motions[&m];
-        let clip = &clips.clips[clips.types[&scene.motion_type]];
+        let clip = &clips.clips[clips.types["human"]];
         let frames = clips.frames - 1;
         let h = &scene.hair[0];
         let bones = &scene.items[h.item_index].bones;

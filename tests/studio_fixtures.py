@@ -1,6 +1,6 @@
 """What the tests share: the studio server in this process (`server`, _raw), one of its own process (run_server), the
 rigged store and the outfits it is made for (store, SELECTIONS), a Lottie drawn by lottie-web. A test module takes them
-from here, never from another test module (tests/test_v1_border.py: the v1 ones go)."""
+from here, never from another test module."""
 import json
 import os
 import socket

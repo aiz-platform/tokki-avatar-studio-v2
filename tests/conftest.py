@@ -66,11 +66,6 @@ def isolated_studio_files(tmp_path_factory):
     os.environ["AVATAR_SETS_DIR"] = str(tmp_path_factory.mktemp("sets"))
     # nor build/motion_ai_usage.jsonl (모션 만들기's usage record)
     os.environ["AVATAR_MOTION_AI_USAGE"] = str(tmp_path_factory.mktemp("motion_ai") / "usage.jsonl")
-    # nor catalog/motion_types.json: an empty assignment file of their own
-    import motion_types
-    path = tmp_path_factory.mktemp("mtypes") / "motion_types.json"
-    os.environ["AVATAR_MOTION_TYPES"] = str(path)
-    motion_types.MOTION_TYPES = path
     yield
 
 

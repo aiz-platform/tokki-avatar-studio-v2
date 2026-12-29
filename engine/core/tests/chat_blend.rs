@@ -314,9 +314,9 @@ fn a_plan_is_read_through_its_origin() {
     for f in 0..30 {
         let now = at + f as f64 * 0.1;
         engine.seek(now);
-        let want = controls_at(shared, &after, &b_after, now - after.origin(), "human", &BTreeMap::new()).unwrap();
+        let want = controls_at(shared, &after, &b_after, now - after.origin(), &BTreeMap::new()).unwrap();
         assert!(same(&engine.controls(), &want), "{now}");
-        let unshifted = controls_at(shared, &after, &b_after, now, "human", &BTreeMap::new()).unwrap();
+        let unshifted = controls_at(shared, &after, &b_after, now, &BTreeMap::new()).unwrap();
         differs += !same(&want, &unshifted) as usize;
     }
     assert!(differs > 0, "reading the plan at the clock itself would have been the same");
@@ -326,10 +326,10 @@ fn a_plan_is_read_through_its_origin() {
     engine.seek(at);
     engine.play_blended(Arc::clone(&after), BLEND).unwrap();
     engine.seek(at);
-    let want = controls_at(shared, &before, &b_before, at, "human", &BTreeMap::new()).unwrap();
+    let want = controls_at(shared, &before, &b_before, at, &BTreeMap::new()).unwrap();
     assert!(same(&engine.controls(), &want));
     engine.seek(at + BLEND + 0.5);
-    let want = controls_at(shared, &after, &b_after, at + BLEND + 0.5 - after.origin(), "human", &BTreeMap::new()).unwrap();
+    let want = controls_at(shared, &after, &b_after, at + BLEND + 0.5 - after.origin(), &BTreeMap::new()).unwrap();
     assert!(same(&engine.controls(), &want));
 }
 
@@ -461,11 +461,11 @@ fn a_blend_survives_a_refused_plan_and_lets_go_of_the_old_plan() {
     engine.play(Arc::clone(&folded)).unwrap();
     engine.seek(at + 0.5);
     engine.play_blended(other, BLEND).unwrap();
-    let want = controls_at(shared, &folded, &breath, at + 0.5 - folded.origin(), "human", &BTreeMap::new()).unwrap();
+    let want = controls_at(shared, &folded, &breath, at + 0.5 - folded.origin(), &BTreeMap::new()).unwrap();
     // (the swap frame has the keys only the new plan has too, at their rest values: the same numbers, not the same keys)
     assert_eq!(change(shared, &engine.controls(), &want), [0.0; 5], "the swap frame is the old plan read through its origin");
     engine.seek(at + 0.5 + 0.1);
-    let read_at_the_clock = controls_at(shared, &folded, &breath, at + 0.6, "human", &BTreeMap::new()).unwrap();
+    let read_at_the_clock = controls_at(shared, &folded, &breath, at + 0.6, &BTreeMap::new()).unwrap();
     assert!(!same(&engine.controls(), &read_at_the_clock));
 }
 

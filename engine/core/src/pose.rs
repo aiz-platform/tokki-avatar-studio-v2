@@ -13,9 +13,9 @@ pub struct Pose {
 
 pub const SIDES: [&str; 2] = ["L", "R"];
 
-/// A forearm's angle within the elbow's range; 0 for a combination whose arms stay put (a special item, a suit).
-pub fn clean_fore(shared: &Shared, scene: &Scene, side: usize, fore: f32) -> f32 {
-    if !matches!(scene.motion_type.as_str(), "human" | "legfix") || !fore.is_finite() {
+/// A forearm's angle within the elbow's range.
+pub fn clean_fore(shared: &Shared, side: usize, fore: f32) -> f32 {
+    if !fore.is_finite() {
         return 0.0;
     }
     match shared.joints.elbow.get(SIDES[side]) {
@@ -26,9 +26,6 @@ pub fn clean_fore(shared: &Shared, scene: &Scene, side: usize, fore: f32) -> f32
 
 /// A leg's (thigh, shin) within the rules and the avatar's own limits under a skirt (joint_rules.clean_leg).
 pub fn clean_leg(shared: &Shared, scene: &Scene, side: usize, leg: [f32; 2]) -> [f32; 2] {
-    if scene.motion_type == "legfix" {
-        return [0.0, 0.0];
-    }
     let j = &shared.joints;
     let lim = |k: &str| scene.leg_limits.get(k).copied().unwrap_or(f32::INFINITY);
     let [mut lo, mut hi] = j.hip.get(SIDES[side]).copied().unwrap_or([0.0, 0.0]);

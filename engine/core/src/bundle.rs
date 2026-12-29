@@ -5,9 +5,9 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 /// The bundle format this engine writes against. 4 adds the fixed motions (manifest "motions", motions/<name>.json) to
-/// 3; the engine reads every format from OLDEST_FORMAT on (a format only adds fields: a field taken out or changed in
+/// 3, 5 takes parts v1's motion types out (every clip is "human"'s); the engine reads every format from OLDEST_FORMAT on (a format only adds fields: a field taken out or changed in
 /// meaning is a new format).
-pub const FORMAT_VERSION: u32 = 4;
+pub const FORMAT_VERSION: u32 = 5;
 pub const OLDEST_FORMAT: u32 = 3;
 
 fn one() -> f32 { 1.0 }
@@ -174,8 +174,6 @@ pub struct FaceFade {
 #[derive(Debug, Clone, Deserialize)]
 pub struct ManifestItem {
     pub file: String,
-    #[serde(rename = "motionType", default)]
-    pub motion_type: Option<String>,
     /// a face item that hides the eyes (it fades nearly away while a fixed motion's face is on)
     #[serde(rename = "coversEyes", default)]
     pub covers_eyes: bool,
@@ -190,7 +188,7 @@ pub struct ManifestMotion {
     pub source: String,
 }
 
-/// A fixed motion's tracks for one motion type, a value a frame (engine_bundle.motion_clips): bones [tx, ty, rotate,
+/// A fixed motion's tracks, a value a frame (engine_bundle.motion_clips): bones [tx, ty, rotate,
 /// sx, sy], shapes, opacities (0..100) and tints (color, amounts).
 #[derive(Debug, Clone, Deserialize, Default)]
 pub struct MotionClip {
@@ -209,7 +207,7 @@ pub struct MotionClip {
     pub head_chain: BTreeMap<String, Vec<[f64; 5]>>,
 }
 
-/// A fixed motion played whole (AvatarEngine::play_motion): its clips and, for every motion type, which one it plays.
+/// A fixed motion played whole (AvatarEngine::play_motion): its clips, and `types`: which one "human" plays (a format before 5 has more bodies: not read).
 #[derive(Debug, Clone, Deserialize)]
 pub struct MotionClips {
     pub name: String,
@@ -527,12 +525,6 @@ pub struct Shared {
     pub arm_front: ArmFronts,
     #[serde(rename = "faceSlot")]
     pub face_slot: String,
-    #[serde(rename = "spitemSlot")]
-    pub spitem_slot: String,
-    #[serde(rename = "suitSlot")]
-    pub suit_slot: String,
-    #[serde(rename = "heavySlots")]
-    pub heavy_slots: Vec<String>,
     pub acting: ActingData,
     /// the items' secondary motions (none in a bundle made before them: the items then stand still)
     #[serde(default)]
@@ -722,10 +714,9 @@ pub struct ActingData {
     pub gestures: BTreeMap<String, GestureClips>,
     pub marks: BTreeMap<String, ClipData>,
     pub effects: BTreeMap<String, EffectClipData>,
-    /// the faces of the emotion motions played whole (acting.whole_face), by motion type
+    /// the faces of the emotion motions played whole (acting.whole_face)
     #[serde(rename = "wholeFaces", default)]
     pub whole_faces: BTreeMap<String, WholeFaceClips>,
-    pub strip: BTreeMap<String, Strip>,
     pub limits: BTreeMap<String, [f64; 2]>,
 }
 
@@ -746,14 +737,14 @@ pub struct ActingBody {
     pub breath_ref: f64,
 }
 
-/// A gesture: its clips and, for every motion type, which clip it plays.
+/// A gesture: its clips, and which one "human" plays.
 #[derive(Debug, Clone, Deserialize)]
 pub struct GestureClips {
     pub types: BTreeMap<String, usize>,
     pub clips: Vec<ClipData>,
 }
 
-/// An emotion motion's face played whole: its clips and, for every motion type, which clip it plays.
+/// An emotion motion's face played whole: its clips, and which one "human" plays.
 #[derive(Debug, Clone, Deserialize)]
 pub struct WholeFaceClips {
     pub types: BTreeMap<String, usize>,
@@ -796,12 +787,6 @@ pub struct EffectClipData {
     pub hidden: BTreeMap<String, Vec<f64>>,
     #[serde(default)]
     pub morphs: BTreeMap<String, BTreeMap<String, Vec<f64>>>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-pub struct Strip {
-    pub bones: Vec<String>,
-    pub opacity: Vec<String>,
 }
 
 fn check_clip(
@@ -1001,11 +986,5 @@ impl Bundle {
     /// The pack of an item ("slot/item"), through the aliases (a face coloring drawn as its source).
     pub fn pack(&self, key: &str) -> Option<&ItemPack> {
         self.packs.get(self.manifest.aliases.get(key).map(String::as_str).unwrap_or(key))
-    }
-
-    /// The motion type an item gives a combination (engine_bundle.item_motion_type), through the aliases.
-    pub fn item_motion_type(&self, key: &str) -> Option<&str> {
-        let source = self.manifest.aliases.get(key).map(String::as_str).unwrap_or(key);
-        self.manifest.items.get(source).and_then(|e| e.motion_type.as_deref())
     }
 }

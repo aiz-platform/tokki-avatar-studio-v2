@@ -63,15 +63,14 @@
     // a leg's (thigh, shin) within the rules and the avatar's own limits (joint_rules.clean_leg)
     cleanLeg(side, leg) {
       const j = this.pkg.joints, lim = this.pkg.legLimits || {};
-      if (!j || this.pkg.motionType === "legfix") return [0, 0];  // (an outfit of too many points: the legs stay still)
+      if (!j) return [0, 0];
       let [lo, hi] = j.hip[side];
       const out = lim.hipOut ?? Infinity, inn = lim.hipIn ?? Infinity, knee = Math.min(j.knee[side][1], lim.knee ?? Infinity);
       if (side === "L") { lo = Math.max(lo, -inn); hi = Math.min(hi, out); } else { lo = Math.max(lo, -out); hi = Math.min(hi, inn); }
       return [clamp(leg?.[0] || 0, lo, hi), clamp(leg?.[1] || 0, -knee, knee)];
     }
     setTarget(t) {
-      const fixed = !["human", "legfix"].includes(this.pkg.motionType || "human");  // (a special item, an animal suit: the arms stay put)
-      const fore = (s) => { const r = this.pkg.joints?.elbow?.[s]; const v = fixed ? 0 : t.arms?.[s]?.[1] || 0; return r ? clamp(v, r[0], r[1]) : v; };
+      const fore = (s) => { const r = this.pkg.joints?.elbow?.[s]; const v = t.arms?.[s]?.[1] || 0; return r ? clamp(v, r[0], r[1]) : v; };
       this.target = { face: { ...(t.face || {}) }, feel: { ...(t.feel || {}) }, look: { x: 0, y: 0, head: 0, ...(t.look || {}) },
                       arms: { L: [0, fore("L")], R: [0, fore("R")] },  // (the shoulders stay put)
                       legs: { L: this.cleanLeg("L", t.legs?.L), R: this.cleanLeg("R", t.legs?.R) }, heart: t.heart ? 1 : 0,

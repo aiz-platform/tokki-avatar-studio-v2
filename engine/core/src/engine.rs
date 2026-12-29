@@ -122,8 +122,8 @@ struct Swap {
 impl Playing {
     /// The controls of this plan or motion, and of those it is blending from, at a moment of the app's clock. The
     /// dials (`added`) add to a plan's channels; a motion is played as it is.
-    fn controls_at(&self, shared: &Shared, motion_type: &str, added: &BTreeMap<String, f64>, faces: Option<&Faces>, now: f64) -> Controls {
-        let own = self.own_at(shared, motion_type, added, faces, now);
+    fn controls_at(&self, shared: &Shared, added: &BTreeMap<String, f64>, faces: Option<&Faces>, now: f64) -> Controls {
+        let own = self.own_at(shared, added, faces, now);
         let Some(swap) = &self.swap else { return own };
         let k = (now - swap.at) / swap.len;
         if k >= 1.0 {
@@ -131,7 +131,7 @@ impl Playing {
         }
         let k = if k > 0.0 { k } else { 0.0 }; // (a moment before the swap shows the old plan; NaN too)
         let rest = |part: &str| shared.rest_opacity(part);
-        let old = swap.old.controls_at(shared, motion_type, added, faces, now);
+        let old = swap.old.controls_at(shared, added, faces, now);
         let mut c = mix(&old, &own, k, &rest);
         if swap.cover {
             cover(&mut c, &old, &own, k, swap.len, swap.hold, swap.arcs, &shared.rules.eye_cover(), &rest);
@@ -140,10 +140,10 @@ impl Playing {
     }
 
     /// The controls of this plan or motion alone (not what it blends from) at a moment of the app's clock.
-    fn own_at(&self, shared: &Shared, motion_type: &str, added: &BTreeMap<String, f64>, faces: Option<&Faces>, now: f64) -> Controls {
+    fn own_at(&self, shared: &Shared, added: &BTreeMap<String, f64>, faces: Option<&Faces>, now: f64) -> Controls {
         match &self.what {
             Source::Plan { plan, breath } => {
-                let mut c = body::controls_at(shared, plan, breath, now - plan.origin(), motion_type, added)
+                let mut c = body::controls_at(shared, plan, breath, now - plan.origin(), added)
                     .unwrap_or_else(|_| controls(shared, &Pose::default())); // (play refused a plan whose names fail: the rules fail only on names, which do not change with the time)
                 if let Some(h) = &self.hair {
                     h.bones_at((now - plan.origin()) * shared.acting.fps, &mut c.bones);
@@ -153,7 +153,7 @@ impl Playing {
             Source::Motion { clips, at, .. } => {
                 // (the face items fade in a motion only, not in acting; a blend mixes the fade with the plan's 100)
                 let frame = (now - at) * clips.fps;
-                let mut c = motion::controls_at(clips, motion_type, frame);
+                let mut c = motion::controls_at(clips, frame);
                 if let Some(f) = faces {
                     f.apply(clips, frame, &mut c);
                 }
@@ -169,13 +169,13 @@ impl Playing {
     /// takes over from) and this one's at its end are of another shape (the dials left out: they do not change the eyes'
     /// shape).
     /// And if so, when the cover blink waits for a blink of this one's own (controls::blink_hold).
-    fn covers(&self, shared: &Shared, motion_type: &str, faces: Option<&Faces>) -> (bool, Option<f64>, bool) {
+    fn covers(&self, shared: &Shared, faces: Option<&Faces>) -> (bool, Option<f64>, bool) {
         let Some(swap) = &self.swap else { return (false, None, false) };
         let none = BTreeMap::new();
         let rest = |part: &str| shared.rest_opacity(part);
         let eyes = shared.rules.eye_cover();
-        let own = |t: f64| self.own_at(shared, motion_type, &none, faces, swap.at + t);
-        let (before, after) = (swap.old.controls_at(shared, motion_type, &none, faces, swap.at), own(swap.len));
+        let own = |t: f64| self.own_at(shared, &none, faces, swap.at + t);
+        let (before, after) = (swap.old.controls_at(shared, &none, faces, swap.at), own(swap.len));
         if !eyes_differ(&before, &after, &eyes, &rest) {
             return (false, None, false);
         }
@@ -215,7 +215,6 @@ fn advance_hair(p: &mut Playing, shared: &Shared, scene: &Scene, rules: Option<&
     }
     let (Some(rules), Some(mut run)) = (rules, p.hair.take()) else { return };
     let fps = shared.acting.fps;
-    let mt = scene.motion_type.as_str();
     let (frame, last) = p.what.frame_at(fps, now);
     let upto = whole(frame, last) + 1;
     let none = BTreeMap::new();
@@ -240,7 +239,7 @@ fn advance_hair(p: &mut Playing, shared: &Shared, scene: &Scene, rules: Option<&
         };
         cache[i].1.get(b).copied().unwrap_or(rest)
     };
-    let shown = |key: i64, t: f64, b: &str| -> [f64; 5] { kept(key, &|| p.controls_at(shared, mt, &none, None, t), b) };
+    let shown = |key: i64, t: f64, b: &str| -> [f64; 5] { kept(key, &|| p.controls_at(shared, &none, None, t), b) };
     let frames = run.frames();
     match &p.what {
         Source::Plan { plan, .. } => {
@@ -257,7 +256,7 @@ fn advance_hair(p: &mut Playing, shared: &Shared, scene: &Scene, rules: Option<&
             });
         }
         Source::Motion { clips, at, .. } => {
-            let clip = motion::clip(clips, mt);
+            let clip = motion::clip(clips);
             let (start, cfps) = (*at, clips.fps);
             let swap = p.swap.as_ref().map(|s| (s.at, s.len, &s.old));
             run.advance(upto, scene, &|g, b| {
@@ -269,7 +268,7 @@ fn advance_hair(p: &mut Playing, shared: &Shared, scene: &Scene, rules: Option<&
                     return Some(own);
                 }
                 let k = if k > 0.0 { k } else { 0.0 };
-                let o = kept(g as i64, &|| old.controls_at(shared, mt, &none, None, t), b);
+                let o = kept(g as i64, &|| old.controls_at(shared, &none, None, t), b);
                 Some(std::array::from_fn(|j| o[j] + (own[j] - o[j]) * k))
             });
         }
@@ -355,7 +354,7 @@ impl AvatarEngine {
     /// The elbow (degrees); the shoulders stay put (joint_rules).
     pub fn set_arm(&mut self, side: Side, fore: f32) {
         let s = side as usize;
-        self.target.arms[s] = [0.0, clean_fore(&self.shared, &self.scene, s, fore)];
+        self.target.arms[s] = [0.0, clean_fore(&self.shared, s, fore)];
     }
 
     pub fn set_leg(&mut self, side: Side, thigh: f32, shin: f32) {
@@ -388,7 +387,7 @@ impl AvatarEngine {
     }
 
     /// Plays a fixed motion of the bundle whole, from the moment `at` of the app's clock (as a plan's origin): the
-    /// clip of this avatar's motion type, frame by frame, at rest on its last frame after its end. It stops a plan or
+    /// clip, frame by frame, at rest on its last frame after its end. It stops a plan or
     /// motion playing; with a `blend` above 0 the avatar goes from what was shown at `at` to the motion over that many
     /// seconds, as `play_blended` mixes. A name the bundle has not, a moment that is no time, or a blend `play_blended`
     /// refuses is an error, and what was playing (or not) stays as it was. On a worn body it is one of the outfit's
@@ -485,19 +484,18 @@ impl AvatarEngine {
 
     /// Marks the blend a plan or motion just taken up plays from as covered by a blink when the eyes change shape.
     fn cover_eyes(&self, new: &mut Playing) {
-        let (covers, hold, arcs) = new.covers(&self.shared, &self.scene.motion_type, self.faces.as_ref());
+        let (covers, hold, arcs) = new.covers(&self.shared, self.faces.as_ref());
         if let Some(swap) = &mut new.swap {
             (swap.cover, swap.hold, swap.arcs) = (covers, hold, arcs);
         }
     }
 
-    /// The breath of a plan the motion type of this avatar can play (else why not).
+    /// The breath of a plan the bundle can play (else why not).
     fn prepared(&self, performance: &Performance) -> Result<Breath, EngineError> {
-        let motion_type = &self.scene.motion_type;
-        body::check(&self.shared, performance, motion_type)?;
+        body::check(&self.shared, performance)?;
         let breath = Breath::new(performance.body(), performance.duration(), self.shared.acting.fps);
         // the names of a plan do not depend on the time: what fails at any moment fails at the start
-        body::controls_at(&self.shared, performance, &breath, 0.0, motion_type, &BTreeMap::new())?;
+        body::controls_at(&self.shared, performance, &breath, 0.0, &BTreeMap::new())?;
         Ok(breath)
     }
 
@@ -564,7 +562,7 @@ impl AvatarEngine {
             return c;
         };
         let added = channels_of(&self.shared, &self.pose);
-        let mut c = p.controls_at(&self.shared, &self.scene.motion_type, &added, self.faces.as_ref(), p.now);
+        let mut c = p.controls_at(&self.shared, &added, self.faces.as_ref(), p.now);
         if !self.accessories.is_empty() {
             // (what is done once: from the avatar's last line in a plan, from its start in a motion, as the studio does)
             let once = match &p.what {

@@ -1241,12 +1241,11 @@ class Performance:
     wholes: dict = field(default_factory=dict)  # {index in gestures: s the next face comes on, or None}: the emotion
     # motions played whole, their face over the acting's (whole_face) till then
 
-    def bodies(self, fps=FPS, motion_type="human"):
+    def bodies(self, fps=FPS):
         """[{bone: (translate, rotate, scale)}] a frame: the breath and the lean of the feelings (layer "body"),
         the gestures' arm and body tracks (and their effects: the confetti) and the comic marks' tracks, sampled
-        from their motions (a special item's version of the gestures); OPACITY: {part: 0..100} of the marks' and
+        from their motions; OPACITY: {part: 0..100} of the marks' and
         the effects' parts shown."""
-        import motion_types
         body = self.layers["body"]
         frames = int(round(self.duration * fps)) + 1
         out = [{} for _ in range(frames)]
@@ -1310,7 +1309,7 @@ class Performance:
                         hidden = out[k].setdefault(HIDDEN, {})
                         hidden[part] = min(hidden.get(part, 100.0), float(m.opacity[part].value(f)))
         for i, (start, name) in enumerate(self.gestures):
-            m = motion_types.variant(gesture_motion(name), motion_type)
+            m = gesture_motion(name)
             k0 = int(round(start * fps))
             size, skip = self.gesture_sizes.get(i, 1.0), GESTURE_SKIP.get(name, set())
             for bone, bm in m.bones.items():
@@ -1338,7 +1337,7 @@ class Performance:
                             hidden[part] = min(hidden.get(part, 100.0), float(track.value(f)))
         for i, until in self.wholes.items():  # a motion whole: its head, eyes and ears move as it moves them, from its
             start, name = self.gestures[i]     # rest, over the acting's (whole_weight)
-            face = whole_face(name, motion_type)
+            face = whole_face(name)
             if face is None:
                 continue
             k0, ease = int(round(start * fps)), whole_ease(fps)
@@ -2070,15 +2069,14 @@ BREATH_EASE = 0.6   # s the breath takes to start and to settle at the ends
 
 
 @functools.lru_cache(maxsize=None)
-def whole_face(name, motion_type="human"):
-    """The face of an emotion motion played whole (WHOLE_FACE_*), for a motion type: {"frames": its last frame,
+def whole_face(name):
+    """The face of an emotion motion played whole (WHOLE_FACE_*): {"frames": its last frame,
     "span": its face span (on, off), "bones": {bone: BoneMotion}, "morphs": {part: {target: Track}}, "opacity":
     {part: Track}}; None for a motion whose face does not go over (WHOLE_FACE_MOTIONS)."""
     if name not in WHOLE_FACE_MOTIONS:
         return None
-    import motion_types
     import rig_pose
-    m = motion_types.variant(gesture_motion(name), motion_type)
+    m = gesture_motion(name)
     played = {p for _, parts in MARK_CLIPS.values() for p in parts} | \
         {p for effect in rig_pose.EFFECTS.values() for p in effect[1]} | set(GESTURE_HIDES.get(name, ()))
     return {"frames": m.frames, "span": tuple(m.face_span),
@@ -2970,16 +2968,15 @@ def perform(script):
                        [tuple(e) for e in effects], clean_gains(script.get("gains")), wholes=wholes)
 
 
-def performance_motion(script, name="acting", fps=FPS, motion_type="human"):
+def performance_motion(script, name="acting", fps=FPS):
     """(Motion, Performance) of a script: every frame the pose the actor holds then, and the body's breath,
-    lean and gestures (a special item's motion type: its versions of the gestures, no arms)."""
+    lean and gestures."""
     perf = perform(script)
-    return _motion(perf, name, fps, motion_type), perf
+    return _motion(perf, name, fps), perf
 
 
-def _motion(perf, name, fps, motion_type):
-    import motion_types
-    m = fc.pose_motion(perf.poses(fps), name=name, fps=fps, bodies=perf.bodies(fps, motion_type))
+def _motion(perf, name, fps):
+    m = fc.pose_motion(perf.poses(fps), name=name, fps=fps, bodies=perf.bodies(fps))
     frames = int(round(perf.duration * fps))
     for start, end, effect in perf.effects:  # the effects' shapes (a heart eye beating, the water welling), which no
         clip, _, morphed, _, a, b = effect_clip(effect)  # channel sets: as their motion morphs them, looping
@@ -2993,7 +2990,7 @@ def _motion(perf, name, fps, motion_type):
                       float(was.value(k)) if was is not None else float(track.value(a))) for k in range(frames + 1)])
     for i, until in perf.wholes.items():  # an emotion motion whole: its face shapes over the acting's (its head: bodies)
         start, name = perf.gestures[i]
-        face = whole_face(name, motion_type)
+        face = whole_face(name)
         if face is None:
             continue
         k0, ease = int(round(start * fps)), whole_ease(fps)
@@ -3013,7 +3010,7 @@ def _motion(perf, name, fps, motion_type):
             m.opacity[part] = Track([(k, base[k] + (float(track.value(at(k))) - base[k]) * w[k])
                                      for k in range(frames + 1)], [LINEAR] * frames)
     import joint_rules
-    return joint_rules.conform(motion_types.stripped(m, motion_type))  # (within the joints' rules)
+    return joint_rules.conform(m)  # (within the joints' rules)
 
 
 # a chat: two avatars side by side, each saying its own lines ({"who": "me" | "other", "text", "emotion"?,
@@ -3037,12 +3034,11 @@ def chat_script(chat, me):
             "at_once": chat.get("at_once"), **({"gains": chat["gains"]} if chat.get("gains") else {})}
 
 
-def chat_motions(chat, fps=FPS, motion_types=None):
-    """{who: (Motion, Performance)} of both avatars of a chat, as long as each other (motion_types: {who: its
-    motion type})."""
+def chat_motions(chat, fps=FPS):
+    """{who: (Motion, Performance)} of both avatars of a chat, as long as each other."""
     perfs = {who: perform(chat_script(chat, who)) for who in CHAT_SIDES}
     until = max(p.duration for p in perfs.values())
     perfs = {who: p if p.duration == until else perform({**chat_script(chat, who), "until": until})
              for who, p in perfs.items()}
-    return {who: (_motion(p, f"chat_{who}", fps, (motion_types or {}).get(who, "human")), p)
+    return {who: (_motion(p, f"chat_{who}", fps), p)
             for who, p in perfs.items()}

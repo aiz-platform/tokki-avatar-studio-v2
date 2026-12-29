@@ -1,18 +1,18 @@
-//! A fixed motion played whole (pipeline/engine_bundle.motion_clips): the values of its clip for the avatar's motion
-//! type at a moment, as the studio plays the motion (a frame a value, a straight line between frames).
+//! A fixed motion played whole (pipeline/engine_bundle.motion_clips): the values of its clip at
+//! a moment, as the studio plays the motion (a frame a value, a straight line between frames).
 use crate::bundle::{Fade, MotionClip, MotionClips};
 use crate::controls::Controls;
 
-/// The clip a motion type plays ("human"'s for a type the motion does not list).
-pub fn clip<'a>(clips: &'a MotionClips, motion_type: &str) -> &'a MotionClip {
-    let i = clips.types.get(motion_type).or_else(|| clips.types.get("human")).copied().unwrap_or(0);
+/// The clip the motion plays.
+pub fn clip<'a>(clips: &'a MotionClips) -> &'a MotionClip {
+    let i = clips.types.get("human").copied().unwrap_or(0);
     &clips.clips[i]
 }
 
 /// The controls at a frame of the motion (any real number: held within its first and last frame; not a number: the
 /// first). Only the names the clip has a track of: the rest is drawn at rest.
-pub fn controls_at(clips: &MotionClips, motion_type: &str, frame: f64) -> Controls {
-    let c = clip(clips, motion_type);
+pub fn controls_at(clips: &MotionClips, frame: f64) -> Controls {
+    let c = clip(clips);
     let last = clips.frames.saturating_sub(1);
     let f = if frame.is_finite() { frame.clamp(0.0, last as f64) } else { 0.0 };
     let i = (f.floor() as usize).min(last);

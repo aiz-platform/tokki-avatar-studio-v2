@@ -23,9 +23,9 @@ const puppeteer = require('../../tools/node_modules/puppeteer-core');
     framesOf[key] = framesOf[key] || JSON.parse(fs.readFileSync(path.join(out, `acting/${key}__human.frames.json`), 'utf8')).frames;
     return framesOf[key][frame];
   };
-  const motionFrameAt = (motion, type, frame) => {
-    const key = `motion:${motion}__${type}`;
-    framesOf[key] = framesOf[key] || JSON.parse(fs.readFileSync(path.join(out, `motions/${motion}__${type}.frames.json`), 'utf8')).frames;
+  const motionFrameAt = (motion, frame) => {
+    const key = `motion:${motion}`;
+    framesOf[key] = framesOf[key] || JSON.parse(fs.readFileSync(path.join(out, `motions/${motion}__human.frames.json`), 'utf8')).frames;
     return framesOf[key][frame];
   };
   // the hair bent (hair/picks.json): the same frame controls with the hair's two bones a layer (hair/<case>.json: the
@@ -64,14 +64,14 @@ ${sheet}
     await page.evaluate(engineSrc);
     for (const file of fs.readdirSync(path.join(out, 'combos'))) {
       const combo = file.replace(/\.json$/, '');
-      const { package: pkg, motionType, hairPackage } = JSON.parse(fs.readFileSync(path.join(out, 'combos', file), 'utf8'));
+      const { package: pkg, hairPackage } = JSON.parse(fs.readFileSync(path.join(out, 'combos', file), 'utf8'));
       const mine = picks.filter((p) => p.combo === combo)
         .map((p) => ({ name: `acting__${p.sample}__${p.who}__${p.frame}`, controls: frameAt(p.sample, p.who, p.frame) }))
         .concat(motionPicks.filter((p) => p.combo === combo)
-          .map((p) => ({ name: `motion__${p.motion}__${combo}__${p.frame}`, controls: motionFrameAt(p.motion, motionType, p.frame), itemOpacity: p.itemOpacity })));
+          .map((p) => ({ name: `motion__${p.motion}__${combo}__${p.frame}`, controls: motionFrameAt(p.motion, p.frame), itemOpacity: p.itemOpacity })));
       const bent = hairPicks.filter((p) => p.combo === combo).map((p) => p.kind === 'motion'
         ? { name: `hair__motion__${p.motion}__${combo}__${p.frame}`,
-            controls: withHair(motionFrameAt(p.motion, motionType, p.frame), hairAt(`motion__${p.motion}__${combo}`, p.frame)) }
+            controls: withHair(motionFrameAt(p.motion, p.frame), hairAt(`motion__${p.motion}__${combo}`, p.frame)) }
         : { name: `hair__acting__${p.sample}__${p.who}__${combo}__${p.frame}`,
             controls: withHair(frameAt(p.sample, p.who, p.frame), hairAt(`acting__${p.sample}__${p.who}`, p.frame)) });
       if (bent.length && !hairPackage) throw new Error(`${combo}: hair picks without a hairPackage`);

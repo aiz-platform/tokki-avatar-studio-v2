@@ -2,7 +2,6 @@
 import numpy as np
 
 import acting
-import motion_types
 import motions
 from auto_rig import build_rig
 from catalog_model import Catalog
@@ -64,9 +63,6 @@ def test_the_cheer_stays_in_the_arm_range_and_ends_at_rest():
         for track in (bm.translate, bm.rotate, bm.scale):
             if track:
                 assert np.allclose(track.value(0), track.value(m.frames)), bone
-    tub = motion_types.variant(m, "tub")
-    assert not [b for b in tub.bones if b.startswith(("forearm", "upperarm", "thigh", "shin"))]
-    assert all(pid in tub.bones for pid in PIECES)  # the confetti falls for a special item too
 
 
 def test_the_acting_celebrates_a_congratulation_with_confetti():

@@ -11,7 +11,6 @@ fn every_test_combination_stacks_as_the_python_assembly() {
         let scene = assemble(&bundle, &selection(&combo));
         let want: Vec<String> = combo["order"].as_array().unwrap().iter().map(|v| v.as_str().unwrap().into()).collect();
         assert_eq!(scene.order_names(), want, "{id}");
-        assert_eq!(scene.motion_type, combo["motionType"].as_str().unwrap(), "{id}");
         assert!(scene.missing.is_empty(), "{id}: {:?}", scene.missing);
     }
 }

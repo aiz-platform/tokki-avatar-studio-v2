@@ -1,7 +1,7 @@
 //! The body of a performance: at any moment the rig controls of the plan, frame for frame what the pipeline bakes
 //! (acting._motion): the face rules on the plan's pose, the breath, lean and bounce, the comic marks, effects and
-//! gestures merged over them (face_channels.pose_motion, acting.Performance.bodies), the effects' shapes, what the
-//! motion type has no tracks of taken out and the joints' ranges kept.
+//! gestures merged over them (face_channels.pose_motion, acting.Performance.bodies), the effects' shapes, the
+//! joints' ranges kept.
 //!
 //! A frame's body moves are computed whole (`Moves`), as Python builds them. Between two frames the moves of both
 //! are joined linearly (a part that one frame lacks is at rest there); the face is evaluated at the exact time.
@@ -110,10 +110,10 @@ fn round(v: f64) -> i64 {
     v.round_ties_even() as i64
 }
 
-/// The face of a motion played whole for a motion type (acting.whole_face), if its face goes over.
-fn whole_face<'a>(shared: &'a Shared, name: &str, motion_type: &str) -> Option<&'a WholeFaceClip> {
+/// The face of a motion played whole (acting.whole_face), if its face goes over.
+fn whole_face<'a>(shared: &'a Shared, name: &str) -> Option<&'a WholeFaceClip> {
     let clips = shared.acting.whole_faces.get(name)?;
-    clips.types.get(motion_type).and_then(|&i| clips.clips.get(i)).filter(|c| c.frames > 0)
+    clips.types.get("human").and_then(|&i| clips.clips.get(i)).filter(|c| c.frames > 0)
 }
 
 /// acting.whole_ease: frames a whole motion's face takes in and out.
@@ -165,7 +165,7 @@ fn lay(moves: &mut Moves, clip: &ClipData, f: usize, size: f64) {
 
 /// The body moves of frame `k` (Performance.bodies). `after_frame`: this frame is the one after a frame it is joined
 /// to; an effect looping round to its first frame here keeps its last (the loop's end is not joined to its start).
-fn moves_at(shared: &Shared, perf: &Performance, breath: &Breath, k: usize, motion_type: &str, after_frame: bool)
+fn moves_at(shared: &Shared, perf: &Performance, breath: &Breath, k: usize, after_frame: bool)
     -> Result<Moves, EngineError> {
     let acting = &shared.acting;
     let (fps, body) = (breath.fps, &acting.body);
@@ -227,8 +227,8 @@ fn moves_at(shared: &Shared, perf: &Performance, breath: &Breath, k: usize, moti
     }
     for g in perf.gestures() {
         let clips = acting.gestures.get(&g.name).ok_or_else(|| EngineError::UnknownClip(g.name.clone()))?;
-        let clip = clips.types.get(motion_type).and_then(|&i| clips.clips.get(i))
-            .ok_or_else(|| EngineError::UnknownClip(format!("{} for {motion_type}", g.name)))?;
+        let clip = clips.types.get("human").and_then(|&i| clips.clips.get(i))
+            .ok_or_else(|| EngineError::UnknownClip(g.name.clone()))?;
         let f = ki.saturating_sub(round(g.start * fps));
         if (0..clip.frames as i64).contains(&f) {
             lay(&mut m, clip, f as usize, g.size);
@@ -236,7 +236,7 @@ fn moves_at(shared: &Shared, perf: &Performance, breath: &Breath, k: usize, moti
     }
     // a motion whole: its head, eyes and ears move as it moves them, from its rest, over the acting's
     for g in perf.gestures().iter().filter(|g| g.whole) {
-        let Some(face) = whole_face(shared, &g.name, motion_type) else { continue };
+        let Some(face) = whole_face(shared, &g.name) else { continue };
         let k0 = round(g.start * fps);
         let end = g.until.map(|u| u * fps - k0 as f64);
         let w = whole_weight(ki.saturating_sub(k0) as f64, face.span, whole_ease(shared, fps), end);
@@ -253,17 +253,17 @@ fn moves_at(shared: &Shared, perf: &Performance, breath: &Breath, k: usize, moti
 }
 
 /// The body moves at time `t` (seconds, inside the frames): those of the frame before and the frame after, joined.
-fn moves_between(shared: &Shared, perf: &Performance, breath: &Breath, t: f64, motion_type: &str) -> Result<Moves, EngineError> {
+fn moves_between(shared: &Shared, perf: &Performance, breath: &Breath, t: f64) -> Result<Moves, EngineError> {
     let pos = t * breath.fps;
     let near = pos.round();
     let pos = if (pos - near).abs() < 1e-7 { near } else { pos }; // (a frame's own time is that frame)
     let k = (pos.floor().max(0.0) as usize).min(breath.frames() - 1);
     let u = pos - k as f64;
-    let first = moves_at(shared, perf, breath, k, motion_type, false)?;
+    let first = moves_at(shared, perf, breath, k, false)?;
     if u <= 0.0 || k + 1 >= breath.frames() {
         return Ok(first);
     }
-    let next = moves_at(shared, perf, breath, k + 1, motion_type, true)?;
+    let next = moves_at(shared, perf, breath, k + 1, true)?;
     // (of the parts the clips show, only what the hands hold is drawn when no clip speaks of it)
     let rest = |part: &str| if shared.held.holds(part) { 100.0 } else { 0.0 };
     Ok(first.blend(&next, u, &rest))
@@ -279,10 +279,10 @@ fn looped(values: &[f64], x: f64) -> f64 {
     if i + 1 >= n || x == i as f64 { values[i] } else { values[i] + (values[i + 1] - values[i]) * (x - i as f64) }
 }
 
-/// The rig controls of a performance at t for a motion type: the face rules on its pose (plus `added` channels, the
-/// dials turned while it plays), then the breath, lean and bounce, the marks, effects and gestures, the type's
-/// stripping and the joints' ranges.
-pub fn controls_at(shared: &Shared, perf: &Performance, breath: &Breath, t: f64, motion_type: &str,
+/// The rig controls of a performance at t: the face rules on its pose (plus `added` channels, the
+/// dials turned while it plays), then the breath, lean and bounce, the marks, effects and gestures and
+/// the joints' ranges.
+pub fn controls_at(shared: &Shared, perf: &Performance, breath: &Breath, t: f64,
                    added: &BTreeMap<String, f64>) -> Result<Controls, EngineError> {
     let acting = &shared.acting;
     let fps = breath.fps;
@@ -301,7 +301,7 @@ pub fn controls_at(shared: &Shared, perf: &Performance, breath: &Breath, t: f64,
         }
     }
     let mut c = crate::face::controls(&shared.face, &channels)?;
-    let moves = moves_between(shared, perf, breath, t, motion_type)?;
+    let moves = moves_between(shared, perf, breath, t)?;
     let rest_opacity = |part: &str| crate::face::rest_opacity(&shared.face, part);
     for (bone, v) in &moves.bones {
         let b = c.bones.entry(bone.clone()).or_insert([0.0, 0.0, 0.0, 1.0, 1.0]);
@@ -334,7 +334,7 @@ pub fn controls_at(shared: &Shared, perf: &Performance, breath: &Breath, t: f64,
     }
     // a motion whole: its shapes and the parts it shows over the acting's (acting._motion)
     for g in perf.gestures().iter().filter(|g| g.whole) {
-        let Some(face) = whole_face(shared, &g.name, motion_type) else { continue };
+        let Some(face) = whole_face(shared, &g.name) else { continue };
         let k0 = round(g.start * fps) as f64;
         let j = pos - k0;
         let near = j.round();
@@ -356,14 +356,6 @@ pub fn controls_at(shared: &Shared, perf: &Performance, breath: &Breath, t: f64,
             c.opacity.insert(part.clone(), (base + (at_frame(values, x) - base) * w) as f32);
         }
     }
-    if let Some(strip) = acting.strip.get(motion_type) {
-        for b in &strip.bones {
-            c.bones.remove(b);
-        }
-        for p in &strip.opacity {
-            c.opacity.remove(p);
-        }
-    }
     for (bone, [lo, hi]) in &acting.limits {
         if let Some(b) = c.bones.get_mut(bone) {
             b[2] = f64::from(b[2]).max(*lo).min(*hi) as f32;
@@ -372,13 +364,13 @@ pub fn controls_at(shared: &Shared, perf: &Performance, breath: &Breath, t: f64,
     Ok(c)
 }
 
-/// Every clip (a gesture's for this motion type too), feeling, region and channel the plan names is in the bundle (else UnknownClip / UnknownFeeling / UnknownChannel).
-pub fn check(shared: &Shared, perf: &Performance, motion_type: &str) -> Result<(), EngineError> {
+/// Every clip, feeling, region and channel the plan names is in the bundle (else UnknownClip / UnknownFeeling / UnknownChannel).
+pub fn check(shared: &Shared, perf: &Performance) -> Result<(), EngineError> {
     let acting = &shared.acting;
     let clip = |found: bool, name: &str| if found { Ok(()) } else { Err(EngineError::UnknownClip(name.into())) };
     for g in perf.gestures() {
         let clips = acting.gestures.get(&g.name).ok_or_else(|| EngineError::UnknownClip(g.name.clone()))?;
-        clip(clips.types.contains_key(motion_type), &format!("{} for {motion_type}", g.name))?;
+        clip(clips.types.contains_key("human"), &g.name)?;
     }
     for m in perf.marks() {
         clip(acting.marks.contains_key(&m.name), &m.name)?;

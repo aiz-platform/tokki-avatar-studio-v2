@@ -482,8 +482,7 @@ def special_limbs(parts, masks, canvas, bones, report):
     joint), drawn right behind the body. The body's side is the one drawn (the armpit's slit, the seam line) and
     it keeps the shoulder above the joint; a paw's root is a ball round its joint (`ball`, the joint the middle of
     the root) so no gap opens as it turns; a leg reaches `overlap` up under the body. Only that item has these
-    bones: the motions move them in its motion type's version (motion_types: cat). Returns [(body part, limb
-    part)]."""
+    bones, and no motion moves them since parts v1's went. Returns [(body part, limb part)]."""
     import catalog_scene
     config = json.loads(SPECIAL_LIMBS.read_text()) if SPECIAL_LIMBS.exists() else {}
     out = []
@@ -1207,8 +1206,8 @@ def build_rig(scene_path, overrides_path=ROOT / "rig_overrides.json"):
         # the heartbeat glow (expect) on the chest, between the armpits and the crotch
         chest = (geo["torso_x"], geo["torso_half"], geo["armpit_y"], geo["crotch_y"])
         marks.append(heartbeat_part(canvas, eye["z"], *chest))
-        # the heart of thanks where the heart beats, for a special item with no hand to lay on the chest (the
-        # motion types but human show it in its place: motion_types.variant): the hand's heart floated off its body
+        # the heart of thanks where the heart beats, at no size in every motion (motions.CHEST_HEART: it was parts
+        # v1's special items', with no hand to lay on the chest)
         marks.append(thanks_heart_part(canvas, eye["z"], heartbeat_center(*chest), (0.0, 0.0), arm["radius"],
                                        pid="thanks_heart_chest"))
         for g in marks:

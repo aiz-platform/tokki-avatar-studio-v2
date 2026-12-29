@@ -232,7 +232,7 @@ Homebrew `llama.cpp` 0.7.0(build 11669)을 설치해 v5 모델을 띄우고 평�
   한꺼번에 표시로 줄여 말하는 문장은 줄이기 전의 음절 수로 잰다.
 - **진짜 통째(C1)**: 대표 셋(어지러움·놀람·피곤함, `WHOLE_FACE_MOTIONS`). 머리·눈·동공·귀 뼈는 `Performance.bodies`(엔진 `body.rs`
   `moves_at`)에서 더하고, 모양과 보이는 부분은 `_motion`(엔진 `controls_at`)에서 섞는다. 다음 표정이 들어오는 순간(`emotion_to`)에
-  물러난다(계획의 몸짓에 `whole`, `until`). 묶음에 `acting.wholeFaces`(모션 타입별 클립).
+  물러난다(계획의 몸짓에 `whole`, `until`). 묶음에 `acting.wholeFaces`(모션의 클립).
 - **2층 문턱**: `FACE_MIN_P` 0.5 → 0.6, `FACE_MIN_P_FOR` 화남·두려움 0.7(Python `chat_classify.face_min_p`, Rust `judge.rs`).
   스튜디오 라벨의 `약하게`도 같은 문턱을 쓴다(`tools/studio_server.py` `sure_from`).
 - **어지러움**: `KEYWORDS`와 레시피 `motion`.

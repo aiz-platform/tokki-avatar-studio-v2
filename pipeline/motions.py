@@ -349,8 +349,7 @@ def sway_steps(frames, step=12, end=48):
 def sway(fps=30, frames=60):
     """살랑살랑, 2 s: the wave without the arm. The body sways from side to side stepping lightly (sway_steps), the
     head tilted and the tail swinging as in the wave, with its light smile. Any avatar can do it: a motion of its
-    own, the 리깅 tab's 몸짓, and what a wave is on an avatar whose arms do not move (motion_types.wave: a special
-    item, an animal suit)."""
+    own."""
     m = wave(fps, frames)
     m.name = "sway"
     del m.bones["forearm_R"]
@@ -1737,9 +1736,8 @@ def thanks(fps=30, frames=90):
                                          translate=Track([(0, [0, 0]), (shown, [0, 0]), (gone - 4, [0, -8]),
                                                           (gone + 1, [0, -8]), (gone + 2, [0, 0]), (frames, [0, 0])],
                                                          [LINEAR, EASE, LINEAR, LINEAR, LINEAR]))
-    # the heart where the heart beats (auto_rig: thanks_heart_chest), shown with the hand's but at no size: a
-    # special item, with no hand on its chest, shows this one instead (motion_types.heart_on_chest: the types move
-    # bones only, the items' layers are made with this motion)
+    # the heart where the heart beats (auto_rig: thanks_heart_chest), shown with the hand's but at no size:
+    # parts v1's special items showed this one
     m.opacity[CHEST_HEART] = m.opacity["thanks_heart"]
     m.bones[CHEST_HEART] = BoneMotion(scale=Track([(0, [0, 0]), (frames, [0, 0])], [LINEAR]))
     down, held, back = 24, 34, 50  # the head at the bottom, starting up, back

@@ -171,35 +171,20 @@ fn every_frame_is_the_baked_motions() {
     let shared = Bundle::from_files(&common::bundle_files()).unwrap().shared;
     let fps = shared.acting.fps;
     let started = std::time::Instant::now();
-    let mut per_type: BTreeMap<String, usize> = BTreeMap::new();
-    let mut files = 0;
-    let mut expected: Vec<(&str, &str, &str)> = Vec::new();
-    for sample in SAMPLES {
-        let types: &[&str] = match sample {
-            "greeting" | "celebrate" => &["human", "tub", "suit", "legfix", "cat", "animal"],
-            "effects" => &["human", "tub", "suit"],
-            _ => &["human"],
-        };
-        for who in ["me", "other"] {
-            for t in types {
-                expected.push((sample, who, t));
-            }
-        }
-    }
-    assert_eq!(expected.len(), 40);
-    for (sample, who, motion_type) in expected {
-        let path = common::out_dir().join(format!("acting/{sample}__{who}__{motion_type}.frames.json"));
+    let (mut files, mut frames) = (0, 0usize);
+    for (sample, who) in SAMPLES.iter().flat_map(|s| ["me", "other"].map(|w| (*s, w))) {
+        let path = common::out_dir().join(format!("acting/{sample}__{who}__human.frames.json"));
         assert!(path.exists(), "missing reference {}", path.display());
         let perf = plan(sample, who);
         let want: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
         let b = breath(&perf, fps);
         let n = (perf.duration() * fps).round_ties_even() as usize + 1;
-        assert_eq!(want["frames"].as_array().unwrap().len(), n, "{sample}/{who}/{motion_type} frame count");
+        assert_eq!(want["frames"].as_array().unwrap().len(), n, "{sample}/{who} frame count");
         // parts an effect shapes: their shapes are compared only while the reference shows them
         let morphed: Vec<&String> = perf.effects().iter().flat_map(|e| shared.acting.effects[&e.name].morphs.keys()).collect();
         for (k, frame) in want["frames"].as_array().unwrap().iter().enumerate() {
-            let got = controls_at(&shared, &perf, &b, k as f64 / fps, motion_type, &BTreeMap::new())
-                .unwrap_or_else(|e| panic!("{sample}/{who}/{motion_type} frame {k}: {e}"));
+            let got = controls_at(&shared, &perf, &b, k as f64 / fps, &BTreeMap::new())
+                .unwrap_or_else(|e| panic!("{sample}/{who} frame {k}: {e}"));
             let mut want = frame.clone();
             if let Some(morphs) = want.get_mut("morphs").and_then(|m| m.as_object_mut()) {
                 for part in &morphed {
@@ -215,13 +200,13 @@ fn every_frame_is_the_baked_motions() {
                     got.morphs.remove(part.as_str());
                 }
             }
-            common::assert_controls(&got, &want, &shared.face.visible_at_rest, &format!("{sample}/{who}/{motion_type} frame {k}"));
-            *per_type.entry(motion_type.to_string()).or_default() += 1;
+            common::assert_controls(&got, &want, &shared.face.visible_at_rest, &format!("{sample}/{who} frame {k}"));
+            frames += 1;
         }
         files += 1;
     }
-    assert!(files == 40 && per_type.len() == 6, "{files} files, types {:?}", per_type.keys());
-    println!("frames compared {}: {per_type:?} in {} files, {:.1} s", per_type.values().sum::<usize>(), files, started.elapsed().as_secs_f64());
+    assert_eq!(files, SAMPLES.len() * 2);
+    println!("frames compared {frames} in {files} files, {:.1} s", started.elapsed().as_secs_f64());
 }
 
 fn bones_of(c: &avatar_engine::Controls) -> BTreeMap<String, [f32; 5]> {
@@ -238,7 +223,7 @@ fn between_frames_nothing_jumps() {
     // the body's own part at t: the plan's bones less (turns, moves) or over (sizes) the face's at that time, which flows
     // through its own keys (a blink between two frames is the face's, not a jump of the body)
     let body_at = |t: f64| -> BTreeMap<String, [f32; 5]> {
-        let got = controls_at(&shared, &perf, &b, t, "human", &BTreeMap::new()).unwrap();
+        let got = controls_at(&shared, &perf, &b, t, &BTreeMap::new()).unwrap();
         let face = avatar_engine::face::controls(&shared.face, &perf.pose(&shared.acting, t)).unwrap();
         let mut out = BTreeMap::new();
         for (bone, g) in &got.bones {
@@ -399,7 +384,7 @@ fn sorted(m: &std::collections::HashMap<String, f32>) -> BTreeMap<String, f32> {
 /// The bones of the body alone at t (the controls less the face rules at t; sizes as ratios): the face flows through
 /// its own keys, so what it does between two frames (a blink) is not the body's jump.
 fn body_part(shared: &avatar_engine::Shared, perf: &Performance, b: &Breath, t: f64) -> BTreeMap<String, [f32; 5]> {
-    let got = controls_at(shared, perf, b, t, "human", &BTreeMap::new()).unwrap();
+    let got = controls_at(shared, perf, b, t, &BTreeMap::new()).unwrap();
     let face = avatar_engine::face::controls(&shared.face, &perf.pose(&shared.acting, t)).unwrap();
     let mut out = BTreeMap::new();
     for (bone, g) in &got.bones {
@@ -413,7 +398,7 @@ fn body_part(shared: &avatar_engine::Shared, perf: &Performance, b: &Breath, t: 
 /// The opacities the body gives at t: the controls' ones the face rules do not set at t0, t1 or t (the face's own go
 /// their own way); a part not there is at the rest it is drawn at (what the hands hold 100, a part shown at rest 100).
 fn body_opacity(shared: &avatar_engine::Shared, perf: &Performance, b: &Breath, t: f64, parts: &[String]) -> BTreeMap<String, f32> {
-    let got = controls_at(shared, perf, b, t, "human", &BTreeMap::new()).unwrap();
+    let got = controls_at(shared, perf, b, t, &BTreeMap::new()).unwrap();
     let held = [&shared.held.r, &shared.held.lr];
     let rest = |p: &String| {
         if held.contains(&p) || shared.held.l.as_ref() == Some(p) || shared.held.all.as_ref() == Some(p) || shared.face.visible_at_rest.contains(p) { 100.0 } else { 0.0 }
@@ -425,7 +410,7 @@ fn opacity_parts(shared: &avatar_engine::Shared, perf: &Performance, b: &Breath,
     let mut parts: std::collections::BTreeSet<String> = Default::default();
     let mut face_set: std::collections::BTreeSet<String> = Default::default();
     for &t in ts {
-        parts.extend(controls_at(shared, perf, b, t, "human", &BTreeMap::new()).unwrap().opacity.into_keys());
+        parts.extend(controls_at(shared, perf, b, t, &BTreeMap::new()).unwrap().opacity.into_keys());
         face_set.extend(avatar_engine::face::controls(&shared.face, &perf.pose(&shared.acting, t)).unwrap().opacity.into_keys());
     }
     parts.difference(&face_set).cloned().collect()
@@ -471,7 +456,7 @@ fn between_frames_opacities_stay_between_the_frames_and_nothing_held_flickers() 
     // the held items the wave takes away dip with it, not under it, at its first and last frame
     let b = breath(&perf, 30.0);
     let start = (perf.gestures()[0].start * 30.0).round_ties_even();
-    let at = |k: f64| controls_at(&shared, &perf, &b, k / 30.0, "human", &BTreeMap::new()).unwrap().opacity.get("held_R").copied().unwrap_or(100.0);
+    let at = |k: f64| controls_at(&shared, &perf, &b, k / 30.0, &BTreeMap::new()).unwrap().opacity.get("held_R").copied().unwrap_or(100.0);
     assert!(at(start - 1.0) > 99.0);
     let mid = at(start - 0.5);
     assert!(mid >= at(start).min(at(start - 1.0)) - 1e-3, "held_R {mid} between the frames");
@@ -585,7 +570,7 @@ fn a_plan_that_would_fail_when_drawn_is_refused_and_the_playing_one_kept() {
     assert!(engine.play(Arc::new(performance_of(&region).unwrap())).is_err(), "an unknown region");
     assert!(engine.playing());
     assert_eq!(bones_of(&engine.controls()), before);
-    // a gesture this avatar's motion type has no clip of (the bundle without that type in the gesture)
+    // a gesture without its clip
     let mut files = common::bundle_files();
     let mut shared: serde_json::Value = serde_json::from_slice(&files["shared.json"]).unwrap();
     let gestures = shared["acting"]["gestures"].as_object_mut().unwrap();

@@ -21,7 +21,7 @@ def bundle(tmp_path_factory):
 
 def test_the_bundle_has_a_file_per_item_and_the_shared_data(bundle):
     cat, out, manifest = bundle
-    assert manifest["formatVersion"] == engine_bundle.FORMAT_VERSION == 4
+    assert manifest["formatVersion"] == engine_bundle.FORMAT_VERSION == 5
     for key in ("base/-", "faceexpression/faceexpression001-01", "hair/hair001", "top/top003", "bottom/bottom001"):
         source = manifest["aliases"].get(key, key)
         entry = manifest["items"][source]
@@ -30,7 +30,7 @@ def test_the_bundle_has_a_file_per_item_and_the_shared_data(bundle):
     shared = json.loads((out / "shared.json").read_text())
     assert shared["canvas"] == list(catalog_rig.CANVAS) and "tables" not in shared
     assert shared["face"]["lookHead"] == [0.6, 0.8] and "joy" in shared["face"]["expressions"]
-    assert shared["faceSlot"] == "faceexpression" and shared["heavySlots"] == ["bottom", "socks", "shoes"]
+    assert shared["faceSlot"] == "faceexpression"
     assert json.loads((out / "catalog.json").read_text())["slots"].keys() == cat.raw["slots"].keys()
 
 
@@ -55,7 +55,7 @@ def test_the_python_assembly_stacks_what_the_catalog_shows(bundle):
         assert l["layerKey"] == "effect" or (it["slot"], it["item"], l["layerKey"]) in shown
     bands = [l["band"] for l in pkg["layers"]]
     assert bands == sorted(bands, reverse=True)  # front to back
-    assert pkg["missing"] == [] and pkg["motionType"] == "human" and pkg["format"] == 1
+    assert pkg["missing"] == [] and pkg["format"] == 1
     colors = cat.colors(BASIC)
     painted = [p for l in pkg["layers"] for p in l["paths"] if p.get("colorId") in colors and p.get("fill") is not None]
     assert painted and all(p["fill"] == [round(int(colors[p["colorId"]][i:i + 2], 16) / 255, 4) for i in (1, 3, 5)]
@@ -154,10 +154,9 @@ def test_every_constant_the_face_rules_read_is_in_the_face_data():
     assert all(key in data for key in covered.values())
 
 
-def test_the_acting_data_has_every_clip_for_every_type():
+def test_the_acting_data_has_every_clip():
     import acting
     import joint_rules
-    import motion_types
     import rig_pose
     data = engine_bundle.acting_data()
     json.dumps(data)
@@ -166,15 +165,13 @@ def test_the_acting_data_has_every_clip_for_every_type():
     assert names <= set(data["gestures"]) and {"smile", "cry"} <= set(data["gestures"])  # (a recipe's whole emotion motion too)
     assert set(data["marks"]) == set(acting.MARK_CLIPS) and set(data["effects"]) == set(rig_pose.EFFECTS)
     for name, g in data["gestures"].items():
-        assert set(g["types"]) == set(motion_types.TYPES) and set(g["types"].values()) == set(range(len(g["clips"])))
+        assert g["types"] == {"human": 0} and len(g["clips"]) == 1
         for clip in g["clips"]:
             assert clip["frames"] > 0 and all(len(v) == clip["frames"] for v in clip["bones"].values())
             assert all(len(k) == 5 for v in clip["bones"].values() for k in v)
             assert all(len(v) == clip["frames"] for v in clip["opacity"].values())
     for clip in data["marks"].values():
         assert all(len(v) == clip["frames"] and all(len(k) == 5 for k in v) for v in clip["bones"].values())
-    assert "human" not in data["strip"] and set(data["strip"]) == set(motion_types.TYPES) - {"human"}
-    assert "arm_front_R" in data["strip"]["suit"]["opacity"]
     assert data["limits"]["forearm_R"] == list(joint_rules.limit("forearm_R"))
     assert data["body"]["breathArms"] == [2.5, 2.0] and data["regionLag"]["mouth"] == pytest.approx(2 / 30, abs=1e-4)
 
@@ -227,8 +224,8 @@ def test_a_performance_is_written_as_the_actor_made_it():
 def test_the_reference_frames_are_the_baked_motion():
     import acting
     perf = engine_bundle.sample_performances("greeting")["me"]
-    frames = engine_bundle.reference_frames(perf, "human")
-    m = acting._motion(perf, "x", 30, "human")
+    frames = engine_bundle.reference_frames(perf)
+    m = acting._motion(perf, "x", 30)
     assert len(frames) == m.frames + 1
     f = frames[40]
     for bone, bm in m.bones.items():
@@ -804,27 +801,23 @@ def test_a_sentence_read_alone_in_v6_takes_its_gesture_from_the_answer_alone(jud
 
 
 # ---------------------------------------------------------------- the fixed motions (format 4: motions/<name>.json)
-def test_a_motion_clip_is_the_motion_sampled_a_frame_for_every_motion_type():
-    import motion_types
+def test_a_motion_clip_is_the_motion_sampled_a_frame():
     m = engine_bundle.code_motion("smile")
     got = engine_bundle.motion_clips(m)
     assert got["name"] == "smile" and got["fps"] == 30 and got["frames"] == m.frames + 1
     assert got["faceSpan"] == ([float(v) for v in m.face_span] if m.face_span else None)
-    assert set(got["types"]) == set(motion_types.TYPES)
-    assert len(got["clips"]) == len({json.dumps(c, sort_keys=True) for c in got["clips"]})  # (each distinct clip once)
+    assert got["types"] == {"human": 0}
+    clip, = got["clips"]
     frames = range(m.frames + 1)
-    for t, i in got["types"].items():
-        v = motion_types.variant(m, t)
-        clip = got["clips"][i]
-        assert set(clip["bones"]) == set(v.bones)
-        for b, bm in v.bones.items():
-            assert clip["bones"][b] == [engine_bundle._bone_value(bm, f) for f in frames], (t, b)
-        for p, tr in v.opacity.items():
-            assert clip["opacity"][p] == [engine_bundle._r5(tr.value(f)) for f in frames], (t, p)
-        for p, ts in v.morphs.items():
-            assert clip["morphs"][p] == {k: [engine_bundle._r5(tr.value(f)) for f in frames] for k, tr in ts.items()}
-        for role, (color, tr) in v.tints.items():
-            assert clip["tints"][role] == [color, [engine_bundle._r5(tr.value(f)) for f in frames]]
+    assert set(clip["bones"]) == set(m.bones)
+    for b, bm in m.bones.items():
+        assert clip["bones"][b] == [engine_bundle._bone_value(bm, f) for f in frames], b
+    for p, tr in m.opacity.items():
+        assert clip["opacity"][p] == [engine_bundle._r5(tr.value(f)) for f in frames], p
+    for p, ts in m.morphs.items():
+        assert clip["morphs"][p] == {k: [engine_bundle._r5(tr.value(f)) for f in frames] for k, tr in ts.items()}
+    for role, (color, tr) in m.tints.items():
+        assert clip["tints"][role] == [color, [engine_bundle._r5(tr.value(f)) for f in frames]]
 
 
 def test_the_fixtures_carry_every_code_motion():
@@ -851,7 +844,7 @@ def test_the_bundle_keeps_its_old_files_byte_for_byte_with_the_motions(tmp_path)
     for f in old:
         assert (tmp_path / "a" / f).read_bytes() == (tmp_path / "b" / f).read_bytes(), f
     man = json.loads((tmp_path / "b" / "manifest.json").read_text())
-    assert man["formatVersion"] == 4 and set(man["motions"]) == set(engine_bundle.CODE_MOTIONS)
+    assert man["formatVersion"] == 5 and set(man["motions"]) == set(engine_bundle.CODE_MOTIONS)
     for name, e in man["motions"].items():
         assert e["frames"] == engine_bundle.code_motion(name).frames + 1, name
     entry = man["motions"]["smile"]
@@ -924,32 +917,15 @@ def test_the_fade_picks_carry_the_face_items_opacity(tmp_path):
     assert all("itemOpacity" not in p for p in picks if p["combo"] in engine_bundle.MOTION_PICK_COMBOS)
 
 
-# the acting gestures whose clip is not what the rules filter out of the motion clip it comes from:
-# (gesture, motion type or "*", the first field apart). Not fixed here: the next stage sorts them out (the design, 6).
-GESTURES_APART = set()
-
-
 def test_the_acting_gestures_are_part_of_the_motion_clips():
+    """Every gesture acting plays is what the rules filter out of the clip of the motion it comes from."""
     import acting
-    import motion_types
-    apart, names = set(), engine_bundle._gesture_names()
-    assert len(names) >= 28  # (every gesture acting plays)
+    names = engine_bundle._gesture_names()
+    assert len(names) >= 28
     for name in names:
-        base = acting.gesture_motion(name).name
-        if base not in engine_bundle.CODE_MOTIONS:
-            apart.add((name, "*", "no code motion"))
-            continue
-        clips = engine_bundle.motion_clips(engine_bundle.code_motion(base))
-        for t in motion_types.TYPES:
-            want = engine_bundle._gesture_clip(name, t)
-            got = engine_bundle.gesture_of_clip(clips["clips"][clips["types"][t]], name, want["frames"])
-            if got == want:
-                continue
-            fields = ["frames"] if got["frames"] != want["frames"] else []
-            for kind in ("bones", "opacity", "hidden"):
-                fields += [f"{kind}:{k}" for k in sorted(set(got[kind]) | set(want[kind])) if got[kind].get(k) != want[kind].get(k)]
-            apart.add((name, t, fields[0]))
-    assert apart == GESTURES_APART
+        want = engine_bundle._gesture_clip(name)
+        clip, = engine_bundle.motion_clips(engine_bundle.code_motion(acting.gesture_motion(name).name))["clips"]
+        assert engine_bundle.gesture_of_clip(clip, name, want["frames"]) == want, name
 
 
 def test_bundle_size_counts_a_folder_alone(tmp_path):

@@ -52,7 +52,7 @@ catalogs/                      (git 제외, .gitignore의 `catalogs/`)
 | 디자이너가 만든 모션 | `user_motions/v2/` |
 | 아이템 버전 히스토리 | `build/item_drafts` |
 | 저장한 세트 | `sets/` |
-| 카탈로그 설정 파일 | git의 `catalog/`: `fixes.json`, `check_combos.json`, `check_ignores.json`, `check_fixed.json`, `motion_types.json`, `special_limbs.json` 등 |
+| 카탈로그 설정 파일 | git의 `catalog/`: `fixes.json`, `check_combos.json`, `check_ignores.json`, `check_fixed.json`, `special_limbs.json` 등 |
 
 - 하나로 두는 것은 버전을 바꿔도 그대로다. 그래서 지금 버전에 없는 아이템을 가리킬 수 있다(세트 카드는 그런 아이템을 「없는 아이템 n개」로 보인다, 9절).
 - `catalog/accessory_parts.json` · `catalog/hair_motion.json`은 git에 남아 (1) 시험의 설정, (2) 지금 버전이 없을 때(맥에서 처음 불러올 때) 새 버전이
@@ -215,7 +215,7 @@ catalogs/                      (git 제외, .gitignore의 `catalogs/`)
 - 2단계 시험: `tests/test_catalog_art.py`(해시 · 비교 · 조각 가져오기), `test_catalog_store.py`(불러오기의 `art.json` · `diff` · 가져오기, `reviewed.json`),
   `test_catalog_server.py` · `test_item_motion_server.py`(요약 개수, manifest의 `catalog`, 저장이 `reviewed.json`에 적힘, 이력의 `catalogVersion`),
   `test_viewer.py`(전환 확인 · 배지 · 거르기), `test_sets_viewer.py`(세트 카드). 모두 시험 고정본의 복사본으로 돈다.
-- git에 들어가는 기준 파일을 만드는 도구는 `AVATAR_CATALOG_DIR`가 없으면 고정본을 쓴다(`tools/motion_graphics_reference.py`, `engine/scripts/fixtures.sh`).
+- git에 들어가는 기준 파일을 만드는 도구는 `AVATAR_CATALOG_DIR`가 없으면 고정본을 쓴다(`engine/scripts/fixtures.sh`).
   시험이 고정본으로 비교하기 때문이다. `tools/motion_layers.py`는 카탈로그를 읽지 않는다.
 
 ## 8. 고칠 때 지킬 것

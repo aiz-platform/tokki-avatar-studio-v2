@@ -303,7 +303,7 @@
     if (!said.length) return "이미 모두 같습니다";
     return `불러왔습니다: ${said.join(" · ")}. 이전 작업은 ${got.backup.split("/").pop()}에 저장했습니다`;
   }
-  // what came in shown: the sets, the manifest (the motions made, the items' settings and motion types), the tab open
+  // what came in shown: the sets, the manifest (the motions made, the items' settings), the tab open
   async function workAfterImport(got) {
     if (got.added.set) { await loadServerSets(); renderSaved(); if (mode === "saved") renderSets(); }
     try { await refreshManifest(); } catch { /* the lists show it next time */ }

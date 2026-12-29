@@ -1,4 +1,4 @@
-"""모아보기 (tools/joint_split/page.html): its poses."""
+"""모아보기 (tools/pose_rig_lab/page.html): its poses."""
 import re
 import sys
 from pathlib import Path

@@ -209,7 +209,7 @@ def clip_start(at, lead, fps=acting.FPS):
     return 0 if lead is None else max(0, round(at * fps) - round(lead * fps))
 
 
-def interrupted(chat, at, idle=IDLE, fps=acting.FPS, motion_types=None, blend=None, lead=None, acted=None):
+def interrupted(chat, at, idle=IDLE, fps=acting.FPS, blend=None, lead=None, acted=None):
     """{who: (Motion, Performance)} of both avatars of a chat (acting.chat_motions) interrupted `at` s in: the chat's
     motion up to there, that motion (it goes on) mixed into waiting over `blend` s (None: acting.INTERRUPT_BLEND; the
     studio tries others; eyes of another shape at the cut and after it are covered by a blink), then `idle` s of waiting. The waiting is a chat with no lines, its 0 at `at` (the engine's
@@ -222,7 +222,7 @@ def interrupted(chat, at, idle=IDLE, fps=acting.FPS, motion_types=None, blend=No
     blend = acting.INTERRUPT_BLEND if blend is None else blend
     if not (number(blend) and 0 < blend <= MAX_BLEND):
         raise ValueError(f"interruptBlend: above 0, up to {MAX_BLEND:g} s")
-    acted = acted or acting.chat_motions(chat, fps, motion_types)
+    acted = acted or acting.chat_motions(chat, fps)
     duration = max(perf.duration for _, perf in acted.values())
     if not (number(at) and 0 <= at <= duration):
         raise ValueError(f"interruptAt: a time of the chat (0 to {duration:.2f} s)")
@@ -230,9 +230,8 @@ def interrupted(chat, at, idle=IDLE, fps=acting.FPS, motion_types=None, blend=No
     start = clip_start(at, lead, fps)
     out = {}
     for who, (motion, perf) in acted.items():
-        mtype = (motion_types or {}).get(who, "human")
         quiet = acting.perform({**acting.chat_script({**chat, "lines": []}, who), "until": blend + idle})
-        waiting = frames_of(acting._motion(quiet, f"chat_{who}_waiting", fps, mtype), range(tail + 1))
+        waiting = frames_of(acting._motion(quiet, f"chat_{who}_waiting", fps), range(tail + 1))
         going_on = frames_of(motion, range(start, cut + tail + 1))  # (its frame k is the chat's start + k)
         frames = going_on[:cut - start + 1]
         cover = eyes_differ(going_on[cut - start], waiting[n])  # (the eyes on the screen at the cut, those after the blend)

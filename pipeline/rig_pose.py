@@ -25,7 +25,6 @@ GESTURES = {"hop": "깡충", "celebrate": "축하", "nod": "끄덕", "shake": "�
             "wave": "손 흔들기", "sway": "살랑살랑"}
 # 살랑살랑 (motions.sway): the body swaying from side to side, stepping lightly, for any avatar (the 몸짓 tab). An
 # avatar whose arms do not move (a special item, an animal suit) waves that way too: its 손 흔들기 is the sway
-ARMLESS_GESTURE = {"wave": "sway"}
 GESTURE_SIZE = (0.5, 1.5)  # how much of its motion a gesture moves (1: as the motion)
 # the 리깅 tab's 모션: one of the avatar's motions played whole (its face too), its body's turns and moves sized (모션 크기,
 # GESTURE_SIZE): the skeleton's bones only, the marks, the effects, the graphics and the face as the motion has them
@@ -187,10 +186,9 @@ def heart_lift(arm):
     return THANKS_HEART_SIZE * float(arm["radius"])
 
 
-def pose_motion(req, arm_geometry=None, motion_type="human"):
+def pose_motion(req, arm_geometry=None):
     """The Motion of a cleaned request. arm_geometry: the rig's geometry["arms"]["R"] (the hand's heart follows the
-    hand; without it the heart stays where the thanks lays the hand). motion_type: the avatar's (motion_types): one
-    whose arms do not move waves with its body (ARMLESS_GESTURE)."""
+    hand; without it the heart stays where the thanks lays the hand)."""
     clips = {}  # name -> (motion, f0, f1, parts, morph parts, hidden parts, bones too)
     for name in req["marks"]:
         motion_name, parts = MARK_CLIPS[name]
@@ -203,9 +201,7 @@ def pose_motion(req, arm_geometry=None, motion_type="human"):
         clips[name] = [m, a, b, parts, morphed, hidden, "effect", name]
     gesture = None
     if req["gesture"]:
-        armed = motion_type in ("human", "legfix")  # (legfix: the legs stay still, the arms move)
-        name = req["gesture"] if armed else ARMLESS_GESTURE.get(req["gesture"], req["gesture"])
-        gesture = motion_defs.__dict__[name]()
+        gesture = motion_defs.__dict__[req["gesture"]]()
     size = req.get("gesture_size", 1.0)
     if req["mode"] == "hold":
         frames = 1

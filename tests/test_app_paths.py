@@ -12,7 +12,6 @@ from pathlib import Path
 
 import app_paths
 import catalog_store
-import motion_types
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -26,7 +25,6 @@ OWN_FOLDERS = {
     "AVATAR_ITEM_DRAFTS_DIR": "item_drafts",
     "AVATAR_TIMING_LOG": "studio_timing.jsonl",
     "AVATAR_MOTION_AI_USAGE": "usage.jsonl",
-    "AVATAR_MOTION_TYPES": "motion_types.json",
 }
 
 # every constant a studio start keeps (as it imports the modules), printed as JSON to the file argv[2]
@@ -36,7 +34,7 @@ from pathlib import Path
 root = Path(sys.argv[1])
 sys.path[:0] = [str(root / "pipeline"), str(root / "tools")]
 import catalog_rig, catalog_scene, catalog_store, fetch_catalog, generated, local_settings, ai_client
-import motion_types, motion_v2, studio_server
+import motion_v2, studio_server
 found = {
     "catalogs": catalog_store.catalogs_dir(),
     "env_file": local_settings.ENV_FILE,
@@ -53,7 +51,6 @@ found = {
     "item_drafts": studio_server.ITEM_DRAFTS_DIR,
     "timing": studio_server.TIMING_LOG,
     "item_preview": studio_server.ITEM_PREVIEW_WORK,
-    "motion_types": motion_types.MOTION_TYPES,
 }
 Path(sys.argv[2]).write_text(json.dumps({k: None if v is None else str(v) for k, v in found.items()}))
 """
@@ -114,7 +111,6 @@ def test_every_writer_follows_the_data_root(tmp_path):
         "item_drafts": str(data / "build" / "item_drafts"),
         "timing": str(data / "build" / "studio_timing.jsonl"),
         "item_preview": str(data / "build" / "item_motion_preview"),
-        "motion_types": None,  # (no file of its own: the setting's place, app_paths.writable_setting)
     }
 
 
@@ -136,7 +132,6 @@ def test_without_the_variable_every_writer_stays_in_the_repository(tmp_path):
         "item_drafts": str(ROOT / "build" / "item_drafts"),
         "timing": str(ROOT / "build" / "studio_timing.jsonl"),
         "item_preview": str(ROOT / "build" / "item_motion_preview"),
-        "motion_types": None,
     }
 
 
@@ -151,49 +146,9 @@ def test_an_existing_variable_wins_over_the_data_root(tmp_path):
     assert found["output"] == own["AVATAR_OUTPUT_DIR"]
     assert found["item_drafts"] == own["AVATAR_ITEM_DRAFTS_DIR"]
     assert found["timing"] == own["AVATAR_TIMING_LOG"]
-    assert found["motion_types"] == own["AVATAR_MOTION_TYPES"]
     # what has no variable of its own follows the data folder
     assert found["env_file"] == str(tmp_path / "data" / ".env.local")
     assert found["generated"] == str(tmp_path / "data" / "build" / "generated")
-
-
-def test_a_setting_has_a_place_to_read_and_a_place_to_write(monkeypatch, tmp_path):
-    monkeypatch.delenv("AVATAR_DATA_DIR", raising=False)
-    git = ROOT / "catalog" / "motion_types.json"
-    assert app_paths.writable_setting("catalog/motion_types.json") == (git, git)  # (the repository: one file, git's)
-    monkeypatch.setenv("AVATAR_DATA_DIR", str(tmp_path))
-    mine = tmp_path / "catalog" / "motion_types.json"
-    assert app_paths.writable_setting("catalog/motion_types.json") == (git, mine)  # (not saved yet: git's is read)
-    mine.parent.mkdir()
-    mine.write_text("{}")
-    assert app_paths.writable_setting("catalog/motion_types.json") == (mine, mine)  # (saved: its own is read)
-
-
-def test_a_studio_written_setting_is_read_from_git_till_saved(tmp_path, monkeypatch):
-    monkeypatch.setattr(motion_types, "MOTION_TYPES", None)  # (tests/conftest.py gives it a file of its own)
-    monkeypatch.setenv("AVATAR_DATA_DIR", str(tmp_path))
-    git = ROOT / "catalog" / "motion_types.json"
-    before = git.read_bytes()
-    assert motion_types.load() == json.loads(before)  # (nothing saved: the start settings in git)
-    motion_types.save({"spitem003": "tub"})
-    mine = tmp_path / "catalog" / "motion_types.json"
-    assert mine.is_file() and json.loads(mine.read_text()) == {"spitem003": "tub"}
-    assert motion_types.load() == {"spitem003": "tub"}  # (saved: its own is read from then on)
-    assert git.read_bytes() == before  # (git's is never written)
-
-
-def test_the_setting_stays_in_git_without_a_data_root(tmp_path, monkeypatch):
-    """The repository's studio writes catalog/motion_types.json itself, as before: here a copy of it stands for it."""
-    fake = tmp_path / "repo"
-    (fake / "catalog").mkdir(parents=True)
-    (fake / "catalog" / "motion_types.json").write_text('{"spitem001": "animal"}')
-    monkeypatch.setattr(motion_types, "MOTION_TYPES", None)
-    monkeypatch.setattr(app_paths, "ROOT", fake)
-    monkeypatch.delenv("AVATAR_DATA_DIR", raising=False)
-    assert motion_types.load() == {"spitem001": "animal"}
-    motion_types.save({"spitem001": "tub"})
-    assert json.loads((fake / "catalog" / "motion_types.json").read_text()) == {"spitem001": "tub"}
-    assert motion_types.load() == {"spitem001": "tub"}
 
 
 def legacy_repository(tmp_path, monkeypatch):

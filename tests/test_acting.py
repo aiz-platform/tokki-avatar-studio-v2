@@ -152,13 +152,6 @@ def test_gestures_come_from_the_motions_once_a_line_and_never_overlap():
             assert abs(arm[k]) < 1.0 + breath, (s, e, arm[k])
 
 
-def test_a_special_item_gestures_its_own_way():
-    """A tub or animal type has no arms to wave: its version of the motion (motion_types), arms stripped."""
-    motion, perf = acting.performance_motion({"lines": [{"speaker": "bot", "text": "[놀람] 헉, 진짜?!"}]},
-                                             motion_type="tub")
-    assert perf.gestures and not [b for b in motion.bones if b.startswith(("forearm", "upperarm"))]
-
-
 def test_a_hand_to_the_chin_is_drawn_in_front_of_the_body(item_rigs):
     """The arms are drawn behind the body: the thinking hand, brought up to the chin, went behind it. The body and
     each outfit carry a copy of their screen-right arm pieces (the body's but the arm's root), skinned alike,
@@ -1834,8 +1827,8 @@ def test_a_motion_played_whole_brings_its_face_and_head_till_the_next_face_comes
 
     def both(text):
         perf = acting.perform({"lines": [{"speaker": "bot", "text": text}]})
-        return perf, acting._motion(perf, "x", fps, "human"), \
-            acting._motion(dataclasses.replace(perf, wholes={}), "x", fps, "human")
+        return perf, acting._motion(perf, "x", fps), \
+            acting._motion(dataclasses.replace(perf, wholes={}), "x", fps)
     perf, m, plain = both("[어지러움] 머리가 핑 돌아…")
     (i, until), = perf.wholes.items()
     assert perf.gestures[i][1] == "dizzy" and until is None

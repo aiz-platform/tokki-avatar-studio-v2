@@ -4,8 +4,8 @@
     .venv/bin/python tools/output_hashes.py --accept   # the change is meant, and the owner saw it: write the file anew
 
 Read from the test catalog (tests/fixtures/catalog) with git's settings, whatever this Mac has loaded:
-  motions   every code motion's tracks, its motion types' too, and the items' own moves' (_accessory)
-  v1        every item's Lottie fragments as a generate writes them: at rest and in MOTIONS, its motion types' too
+  motions   every code motion's tracks and the items' own moves' (_accessory)
+  v1        every item's Lottie fragments as a generate writes them: at rest and in MOTIONS
             (a face of each 인상 in every motion: its effects are its own)
   v2        the layers of every item a v2 avatar draws by the pipeline (face, hair, hats, what is held), in V2_MOTIONS
 The v2 outfits are data (tools/pose_rig_lab/made/), in git themselves. A hash says that something changed, not whether it

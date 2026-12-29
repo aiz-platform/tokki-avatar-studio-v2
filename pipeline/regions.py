@@ -32,7 +32,7 @@ NO_ARMS = {"bottom", "socks", "shoes"}           # slots that never follow the a
 ALWAYS_LEGS = {"socks", "shoes"}                 # drawn one per leg
 # an outfit drawn with more points than this is not moved with the legs: every point of a piece that bends is written
 # again each other frame, and a knit skirt of 15,000 points (bottom012) made one motion's file 17 MB. It stays as
-# drawn, and the avatar wearing it keeps its legs still (motion_types.LEGFIX). The other outfits have 350 at the most
+# drawn on the torso (parts v1's rig). The other outfits have 350 at the most
 HEAVY_POINTS = 2000
 HEAVY_SLOTS = ("bottom", "socks", "shoes")       # the slots it is measured in: the ones going with the legs alone
 

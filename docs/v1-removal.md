@@ -200,8 +200,8 @@ v1만 보는 시험(함께 삭제) [확인: import 기준]
 | 4 | (끝, 2026-12-29) 서버: 표식(2절 끝), 1-4의 엔드포인트, 작업 분기, zip의 v1 부분 | `test_work_import.py`, `test_item_motion_server.py`, `test_motion_v2.py` |
 | 5 | (끝, 2026-12-29. `checks.py`의 그리기 · 깜빡임 · 급변 판정과 `render_server.js`는 연기 시험이 써서 남겼다) 점검: `check_all`의 네 묶음, 의상 점검 도구 4개, `joint_split/`, `app/build.sh` · `page_script.js`의 해당 줄 | 스튜디오 점검 탭의 빠른 점검, `app/build.sh` → `app/verify.sh` |
 | 6 | (끝, 2026-12-29. AI 연결 설명은 `docs/ai-connection.md`로, `ai_client` · `dotlottie` 시험은 `test_ai_client.py` · `test_dotlottie.py`로 옮겼다) `lottie_release` · `catalog/release/`, 모션 만들기 모듈, `user_motions`, `motion_graphics`, B-3 · B-4, `tests/fixtures/user_motions/`와 만드는 도구, v1 데이터 | `fixtures.sh` → `cargo test`, 엔진 패키지 한 번 |
-| 7 | 모션 타입: `motion_types.py`, `acting` · `engine_bundle` · `rig_package` · `catalog_rig`, Rust | `fixtures.sh` → `cargo test --features gpu`, iOS · 웹 예제 |
-| 8 | (`run.sh` 묶음은 끝, 2026-12-29: `run.sh`는 설치만 한다. `parts/mouth.svg`는 얼굴 시험이 써서 `tests/fixtures/`로 옮겼다) 문서, CLAUDE.md, `test_v1_border.py` | `git grep`으로 지운 파일 이름이 남았는지 |
+| 7 | (끝, 2026-12-29. 묶음 형식이 5가 됐다) 모션 타입: `motion_types.py`, `acting` · `engine_bundle` · `rig_package` · `catalog_rig`, Rust | `fixtures.sh` → `cargo test --features gpu`, iOS · 웹 예제 |
+| 8 | (끝, 2026-12-29. `run.sh`: `run.sh`는 설치만 한다. `parts/mouth.svg`는 얼굴 시험이 써서 `tests/fixtures/`로 옮겼다) 문서, CLAUDE.md, `test_v1_border.py` | `git grep`으로 지운 파일 이름이 남았는지 |
 
 - 7단계는 하지 않아도 v2만 쓰는 스튜디오가 된다. 앱 개발 쪽과 맞춘 뒤 해도 된다.
 - 6 · 7단계에서 `output_hashes`는 v1 옷 조각이 빠져 실패할 수 있다. 나온 이름이 v1 옷과 그 모션뿐인지 보고, 사용자 승인 뒤에만 `--accept`한다. 얼굴 · 헤어 · 모자 · 든 것이 나오면 멈춘다.
@@ -231,7 +231,7 @@ v1만 보는 시험(함께 삭제) [확인: import 기준]
 - 아래 6번: `spitem004`는 변환하지 않고 디자이너의 원본 Lottie를 v2에서 그대로 재생한다(2026-12-29에 넣음, `docs/parts-v2.md` 「특수 의상」). 엔진도 그린다.
 - 아래 7번: `run.sh`는 설치 부분만 남기고 옛 모션 만들기와 그 그림 · 결과 파일을 지운다.
 - 아래 8번: 코드 모션의 「테스트」 표시 기능을 지운다. 코드 모션은 모두 엔진 묶음에 들어간다.
-- v1 코드 삭제를 시작하라는 말은 아직 없었다.
+- v1 코드 삭제를 시작했다(2026-12-29 사용자 승인). 맥에 저장된 v1 모션 파일은 지우지 않았다(따로 묻는다).
 
 ### 사용자가 정할 것
 

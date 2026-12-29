@@ -2,8 +2,8 @@
 paths with a space and Korean in them, no `node` on PATH, and nothing in the environment that points a folder somewhere
 else (every AVATAR_* variable the tests set is taken out: the data folder is the one place the studio writes).
 
-One run through what the app's tabs do (a catalog loaded, items made, an accessory's and a hair's motion saved, a motion type
-and a set saved, a Lottie exported and handed back in, the AI settings saved, a plan and a motion asked of the AI as the
+One run through what the app's tabs do (a catalog loaded, items made, an accessory's and a hair's motion saved, a set
+saved, a Lottie exported and handed back in, the AI settings saved, a plan and a motion asked of the AI as the
 tests do: MOTION_AI=fake, another catalog version loaded and switched to), then: every request worked, the server's log has no
 refusal to write, the copy of the sources is as it was (files and contents), each thing the studio wrote is in the data
 folder or the export folder (several of the writes are caught and shrugged off by the studio when they fail, so the files

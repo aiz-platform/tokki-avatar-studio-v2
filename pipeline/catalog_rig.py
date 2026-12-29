@@ -11,7 +11,6 @@ and stacked later. The store (manifest format 4; rigged/ is the catalog version'
 
   rigged/manifest.json                  motions (hash, face span), items (what each has)
   rigged/_tracks/<motion>.json          the motion's bone tracks, pivot-free: shared by all items
-  rigged/_tracks/<motion>@<type>.json   its version for a motion type (special items; motion_types)
   rigged/<slot>/<item>/static.json      the item at rest: made once, whatever the motion
   rigged/<slot>/<item>/<motion>.json    only the layers the motion changes (none: no file)
 
@@ -56,7 +55,6 @@ import accessories
 import app_paths
 import hair_motion
 from auto_rig import ARM_FRONT, ARM_FRONT_COVER, ARM_FRONT_EDGE, ARM_FRONT_FORE, arm_front_side, build_rig
-import motion_types
 from catalog_model import FIXES, Catalog
 from catalog_scene import REFERENCE_SELECTION, write_scene
 from export_lottie import export_lottie, track_prop
@@ -145,9 +143,7 @@ def store_info(motions=None, catalog=None):
     return {"format": FORMAT, "canvas": list(CANVAS),
             "motions": {m.name: {"fps": m.fps, "frames": m.frames, "label": list(labels.get(m.name, ("", m.name))), "parts": PARTS,
                                  "motionHash": motion_hash(m),
-                                 "faceSpan": list(m.face_span) if m.face_span else None,
-                                 # the motion's version per motion type (special items): its tracks' hash
-                                 "variants": {t: motion_hash(v) for t, v in motion_types.variants_of(m).items()}}
+                                 "faceSpan": list(m.face_span) if m.face_span else None}
                         for m in motions.values()},
             # the accessories' secondary motions (_tracks/_accessory.json), apart from the motions'
             "accessoryHash": motion_hash(accessory_motion(motions)),
@@ -171,39 +167,6 @@ def static_path(slot, item):
 
 def fragment_path(slot, item, motion):
     return RIGGED / slot / item / f"{motion}.json"
-
-
-# the body under an animal suit (motion_types.SUIT): its arms must not move, and they are baked into its fragments.
-# The body keeps a second fragment of each motion, made with the suit's version (<motion>@suit.json), which a
-# combination wearing a suit takes (compose, the viewer's composeMotion); the manifest says whether it has layers of
-# its own there (motions[name]["types"]["suit"])
-# Under an outfit whose legs stay still (motion_types.LEGFIX) the legs are baked in the same way: the body and every
-# item of the limbs' slots keep a second fragment (<motion>@legfix.json) of the motions that turn a leg.
-SUIT, LEGFIX = motion_types.SUIT, motion_types.LEGFIX
-
-
-def type_fragments(slot, item=None):
-    """The motion types the item keeps fragments of its own for."""
-    return (SUIT, LEGFIX) if slot == "base" else (LEGFIX,) if slot in LIMB_SLOTS else ()
-
-
-def type_fragment(entry, src, motion_name, motion_type):
-    """(the fragment's name, has it layers of its own?) of the item's fragment of the motion for a motion type: its
-    own version when the store has one (TYPE_FRAGMENTS), else the motion's."""
-    done = entry["motions"][motion_name]
-    types = done.get("types") or {}
-    if motion_type in type_fragments(*src) and motion_type in types:
-        return f"{motion_name}@{motion_type}", types[motion_type]
-    return motion_name, done["own"]
-
-
-def _same_fragment(slot, item, name, other):
-    """Are two of the item's fragments the same but for their names (both missing: the same)?"""
-    a, b = fragment_path(slot, item, name), fragment_path(slot, item, other)
-    if not a.exists() or not b.exists():
-        return a.exists() == b.exists()
-    layers = lambda path: {k: v for k, v in json.loads(path.read_text()).items() if k != "meta"}  # noqa: E731
-    return layers(a) == layers(b)
 
 
 def write_json(path, data):
@@ -270,9 +233,8 @@ def ready_motions(manifest, key):
     return [m for m in manifest.get("motions", {}) if is_current(manifest, key, m)]
 
 
-def variant_tracks_path(motion, motion_type):
-    """_tracks/<motion>.json (human) or _tracks/<motion>@<type>.json (a motion type's version)."""
-    return RIGGED / "_tracks" / (f"{motion}.json" if motion_type == "human" else f"{motion}@{motion_type}.json")
+def tracks_path(motion):
+    return RIGGED / "_tracks" / f"{motion}.json"
 
 
 def accessory_tracks_path():
@@ -313,14 +275,11 @@ def live_accessory_tracks(frames, items):
 
 
 def write_tracks(motions):
-    """_tracks/<motion>.json and _tracks/<motion>@<type>.json for every motion and motion type
-    whose file is missing or was made from another version."""
+    """_tracks/<motion>.json for every motion whose file is missing or was made from another version."""
     for motion in motions.values():
-        for t, m in [("human", motion), *motion_types.variants_of(motion).items()]:
-            path, h = variant_tracks_path(motion.name, t), motion_hash(m)
-            if path.exists() and json.loads(path.read_text()).get("motionHash") == h:
-                continue
-            write_json(path, {**motion_tracks(m), "motionHash": h})
+        path, h = tracks_path(motion.name), motion_hash(motion)
+        if not (path.exists() and json.loads(path.read_text()).get("motionHash") == h):
+            write_json(path, {**motion_tracks(motion), "motionHash": h})
     motion = accessory_motion(motions)
     path, h = accessory_tracks_path(), motion_hash(motion)
     if not (path.exists() and json.loads(path.read_text()).get("motionHash") == h):
@@ -452,36 +411,26 @@ def rig_item(catalog, slot, item, need_static, motions, head_box):
         static_frag = json.loads(static_path(slot, item).read_text())
     covers = covers_eyes(scene, slot, item) if need_static and slot == EYE_COVER_SLOT else None
     sway = "tailsway" in accessories.load().get(item, {})
-    suit = slot == motion_types.SUIT_SLOT and item in motion_types.suits()  # (its arms stay put: its own version)
     hair = hair_motion.settings_for(item) if slot == hair_motion.HAIR_SLOT else None  # (its ends follow the head)
-    own, types = {}, {}
+    own = {}
 
-    def bake(motion, name):
+    def bake(motion):
         baked = accessories.with_tail_sway(motion) if sway else motion  # the tail sways over the motion's bend
         drawn = rig
         if hair is not None:
             drawn, baked = hair_motion.with_hair(drawn, owned, baked, hair)
         names = motion_layers(drawn, baked, owned, static_frag)
-        path = fragment_path(slot, item, name)
+        path = fragment_path(slot, item, motion.name)
         if names:
             lottie = export_lottie(drawn, baked, canvas, BAKE_STEP, only=names)
-            write_json(path, item_fragment(drawn, lottie, owned, {**meta, "motion": name}))
+            write_json(path, item_fragment(drawn, lottie, owned, {**meta, "motion": motion.name}))
         elif path.exists():
             path.unlink()
         return bool(names)
     for motion in motions:
-        own[motion.name] = bake(motion_types.variant(motion, SUIT) if suit else motion, motion.name)
-        for t in type_fragments(slot, item):
-            if t == LEGFIX and not motion_types.turns_legs(motion):
-                continue  # (no leg turned: the motion's own fragment is its legfix one)
-            has = bake(motion_types.variant(motion, t), f"{motion.name}@{t}")
-            if t == LEGFIX and has == own[motion.name] and _same_fragment(slot, item, motion.name, f"{motion.name}@{t}"):
-                # (an item no leg moves, a top: its own fragment serves, not kept twice)
-                fragment_path(slot, item, f"{motion.name}@{t}").unlink(missing_ok=True)
-                continue
-            types.setdefault(motion.name, {})[t] = has
+        own[motion.name] = bake(motion)
     held = sorted({rig.opacity_alias.get(n) for n in owned} & set(HELD_TRACKS))  # (what a hand holds: is_live)
-    return notes, roles, covers, own, types, held
+    return notes, roles, covers, own, held
 
 
 MAX_WORKERS = 8  # processes a generate rigs its items in at the most (each loads the pipeline: about 0.2 GB)
@@ -562,10 +511,9 @@ def generate(items, motion_names=None, force=False, progress=None, catalog=None,
         try:
             if error is not None:
                 raise ValueError(error)
-            notes, roles, covers, own, types, held = got
+            notes, roles, covers, own, held = got
             done = {} if need_static else dict(prev.get("motions", {}))  # a new static fragment: old ones are void
-            done.update({m: {"at": now, "own": own[m], "motionHash": wanted_hash(manifest, key, m),
-                             **({"types": types[m]} if m in types else {})} for m in stale})
+            done.update({m: {"at": now, "own": own[m], "motionHash": wanted_hash(manifest, key, m)} for m in stale})
             entry = {"static": now if need_static else prev["static"], "motions": dict(sorted(done.items())),
                      "notes": notes, "roles": roles}
             if held:
@@ -601,9 +549,6 @@ def delete(items, motion_names, progress=None, catalog=None):
             if path.exists():
                 path.unlink()
                 removed += 1
-            for t in type_fragments(slot, item):  # (its versions for the motion types, with it)
-                if fragment_path(slot, item, f"{name}@{t}").exists():
-                    fragment_path(slot, item, f"{name}@{t}").unlink()
         key = f"{slot}/{item}"
         entry = manifest.get("items", {}).get(key)
         if entry:
@@ -702,9 +647,7 @@ def compose(catalog, selection, motion_name, manifest=None, fade=True):
     fade: dim eye-covering face items over the motion's face span.
     Returns (lottie or None, missing: items not current for the motion, or "_tracks/<motion>")."""
     manifest = manifest or load_manifest()
-    # a special item moves by its motion type: that version's bone tracks (the items are the same)
-    motion_type, _, _ = motion_types.type_of_selection(catalog, selection)
-    path = variant_tracks_path(motion_name, motion_type)
+    path = tracks_path(motion_name)
     if not path.exists():
         return None, [str(path.relative_to(RIGGED).with_suffix(""))]
     tracks = with_accessory_tracks(json.loads(path.read_text()))
@@ -712,9 +655,9 @@ def compose(catalog, selection, motion_name, manifest=None, fade=True):
     def fragments(src, entry):
         if not is_current(manifest, "/".join(src), motion_name):
             return None
-        name, own = type_fragment(entry, src, motion_name, motion_type)
+        own = entry["motions"][motion_name]["own"]
         return (json.loads(static_path(*src).read_text()),
-                json.loads(fragment_path(*src, name).read_text()) if own else None)
+                json.loads(fragment_path(*src, motion_name).read_text()) if own else None)
     face_span = manifest.get("motions", {}).get(motion_name, {}).get("faceSpan")
     return _stack(catalog, selection, tracks, fragments, face_span, manifest, fade, motion_name)
 

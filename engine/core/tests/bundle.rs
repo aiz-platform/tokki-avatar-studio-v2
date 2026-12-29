@@ -17,17 +17,17 @@ fn a_bundle_reads_its_items_and_follows_aliases() {
 fn another_format_version_is_refused() {
     let mut files = common::bundle_files();
     let mut manifest: serde_json::Value = serde_json::from_slice(&files["manifest.json"]).unwrap();
-    manifest["formatVersion"] = 5.into();
+    manifest["formatVersion"] = 6.into();
     files.insert("manifest.json".into(), serde_json::to_vec(&manifest).unwrap());
-    assert!(matches!(Bundle::from_files(&files), Err(EngineError::UnsupportedVersion(5))));
+    assert!(matches!(Bundle::from_files(&files), Err(EngineError::UnsupportedVersion(6))));
     manifest["formatVersion"] = 2.into();
     files.insert("manifest.json".into(), serde_json::to_vec(&manifest).unwrap());
     assert!(matches!(Bundle::from_files(&files), Err(EngineError::UnsupportedVersion(2))));
-    assert_eq!(FORMAT_VERSION, 4);
+    assert_eq!(FORMAT_VERSION, 5);
 }
 
 #[test]
-fn a_format_4_bundle_has_its_motions() {
+fn a_bundle_has_its_motions() {
     let files = common::bundle_files();
     let bundle = Bundle::from_files(&files).unwrap();
     let manifest: serde_json::Value = serde_json::from_slice(&files["manifest.json"]).unwrap();
@@ -93,7 +93,6 @@ fn a_motion_without_the_human_clip_is_refused() {
     let mut files = common::bundle_files();
     edit(&mut files, "motions/smile.json", |m| { m["types"] = serde_json::json!({}); m["clips"] = serde_json::json!([]); });
     assert!(is_format(Bundle::from_files(&files)));
-    // a type the motion has not plays the human clip, so it must be there
     let mut files = common::bundle_files();
     edit(&mut files, "motions/smile.json", |m| { m["types"].as_object_mut().unwrap().remove("human"); });
     assert!(is_format(Bundle::from_files(&files)));

@@ -75,7 +75,6 @@ xattr -dr com.apple.quarantine "/Applications/Avatar Studio v2.app"
 | `sets/` | 저장한 세트 |
 | `build/` | 시안 · 아이템 버전 기록 · 가져온 Lottie · 만든 그림 조각 · AI 사용 기록 · 걸린 시간 기록 |
 | `.env.local` | 모션 만들기 AI 설정(API 키 포함). 앱이 켜질 때 읽는다. 남에게 보내지 않는다 |
-| `catalog/motion_types.json` | 스튜디오에서 저장한 스페셜 아이템의 모션 타입(저장한 적이 있을 때만) |
 | `electron/` | 앱 창(Electron)이 스스로 쓰는 파일. 작업이 아니다 |
 
 내보내기 폴더에는 `<날짜_NN>/`(Lottie · GIF)과 `work-<날짜_NN>.zip`(8절)이 쌓인다. 로그는 10 MB를 넘으면 앱을 켤 때 `server.log.1`로 넘어가고
@@ -87,8 +86,7 @@ xattr -dr com.apple.quarantine "/Applications/Avatar Studio v2.app"
 2. 새 `.dmg`를 열고 `Avatar Studio v2`를 `Applications`로 끌어 넣어 기존 앱을 바꾼다.
 3. 앱을 연다. 3절처럼 다시 막히면 같은 방법으로 연다.
 
-작업은 데이터 폴더에 있으므로 그대로 이어진다. 앱의 버전은 「Avatar Studio v2」 메뉴 → 「Avatar Studio v2 정보」에서 본다. 저장한 적 없는 설정(예:
-`catalog/motion_types.json`)은 새 버전이 가진 시작 설정을 따른다.
+작업은 데이터 폴더에 있으므로 그대로 이어진다. 앱의 버전은 「Avatar Studio v2」 메뉴 → 「Avatar Studio v2 정보」에서 본다.
 
 ### 7. 앱과 작업 지우기
 
@@ -188,7 +186,6 @@ xattr -dr com.apple.quarantine "/Applications/Avatar Studio v2.app"
   환경에 이미 있는 값이 먼저다. `AVATAR_DATA_DIR`가 없으면(저장소) 읽지 않는다.
 - 스튜디오 서버가 쓰던 곳은 `pipeline/app_paths.py`의 `data_path()`를 거친다. `AVATAR_DATA_DIR`가 없으면 저장소 뿌리라서 `./studio.sh`는 예전과 똑같이 쓴다.
   `tools/`의 명령줄 도구는 지금도 저장소 아래에 쓴다.
-  스튜디오가 저장하는 git의 설정(`catalog/motion_types.json`)은 `app_paths.writable_setting`이 데이터 폴더에 저장하고, 저장한 적이 없으면 소스의 파일을 읽는다.
   의상 조정과 조각 수정(`tools/pose_rig_lab/`의 `top_fits` · `hip_widths` · `item_rules` · `part_overrides`)은 앱에서 바꾼 옷의 값만 데이터 폴더의 `outfit_values.json`에 두고
   앱 묶음의 값 위에 덮어 읽는다(`studio_server.outfit_values` · `write_outfit`). 그래서 앱에서 손대지 않은 옷은 새 버전 앱의 값을 따른다.
 - 앱은 묶음 안에 아무것도 쓰지 않는다. `tests/test_app_like_run.py`가 아무도 쓸 수 없는 소스 복사본으로 서버를 돌려 확인한다.
@@ -253,7 +250,6 @@ Apple Silicon 맥에서 한다. 명령과 개발 실행(`npm start`)은 `app/REA
 | `catalog/accessory_parts.json` | `catalog/accessory_parts.json`(시험 설정, 처음 불러올 때의 시작 설정, 엔진 기준 파일의 설정) | `git diff`로 바뀐 아이템을 보고 옮긴다. 바꾸면 `engine/scripts/fixtures.sh` → `cd engine && cargo test`를 돌린다 |
 | `catalog/hair_motion.json` | `catalog/hair_motion.json` | 위와 같다(엔진 기준 파일은 아니다) |
 | `catalog/reviewed.json` | 없음(카탈로그 버전 폴더에만 있다) | 어떤 아이템의 설정을 저장했는지 보는 용도 |
-| `settings/motion_types.json` | `catalog/motion_types.json` | `git diff`로 보고 옮긴다 |
 | `outfits/outfit_values.json` | `tools/pose_rig_lab/`의 `top_fits.json` · `hip_widths.json` · `item_rules.json` · `part_overrides.json` | 저장소 스튜디오에서 「작업 불러오기…」를 하면 이 파일들에 들어간다. `git diff`로 보고 `tools/pose_rig_lab/build.py --page-only`로 페이지를 다시 만든 뒤 점검한다 |
 | `user_motions/v2/<이름>.json` | `user_motions/v2/<이름>.json`(git 제외, 맥마다) | 「작업 불러오기…」로 들인다. 모션 탭의 「내가 만든 모션」에 나온다 |
 | `sets/<id>.json` | `sets/<id>.json`(git이 추적함) | 필요한 세트만 복사한다 |
