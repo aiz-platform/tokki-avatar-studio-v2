@@ -1648,7 +1648,7 @@ function rigSvg(st) {
   for (const id of st.order) {
     if (sf && STUDIO_FACE_PARTS.includes(id)) continue;
     if (bodyOnly && BONE_OF[id] === "head") { if (id === firstOf.head) s += liveMark("head") + worn("head", true); continue; }
-    if (sp && BONE_OF[id] && BONE_OF[id] !== "head") { if (!sp.over && !done.has("special")) { done.add("special"); s += body; } continue; }
+    if (sp && BONE_OF[id] && BONE_OF[id] !== "head") { if (!done.has("special")) { done.add("special"); s += (sp.over ? "" : body) + worn("torso", true); } continue; }  // (and what is on the body: confetti)
     if (id === "front_hair") s += ownedBy("head", faceLayer("under"));
     // a v2 top: the body's skin torso and shoulders first, under all of the body (BODY_SKIN, data-skin: not the outfit's)
     if (v2 && BODY_SKIN && !done.has("bodySkin") && BONE_OF[id] && BONE_OF[id] !== "head") {
