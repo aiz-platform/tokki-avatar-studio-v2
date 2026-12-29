@@ -144,6 +144,27 @@ def test_the_package_tab_lists_the_released_designer_motions(tmp_path, monkeypat
     assert got["leftOut"] == [{"name": "u_flame", "label": "불꽃", "why": user_motions.RELEASE_GRAPHICS}]
 
 
+def test_the_v2_motions_marked_go_into_the_kit_and_a_studio_of_v2_leaves_v1s_clothes_out(built, monkeypatch):
+    plain, ran = engine_package.command, []
+
+    def command(cmd, on_line, **kw):
+        ran.append([str(c) for c in cmd])
+        if ran[-1][-1].endswith("v2_motions.json"):
+            ran[-1][-1] = json.loads(Path(cmd[-1]).read_text())
+        plain(cmd, on_line, **kw)
+    monkeypatch.setattr(engine_package, "command", command)
+    monkeypatch.delenv("AVATAR_PARTS", raising=False)
+    engine_package.run(["android"])
+    assert "--no-outfits" not in ran[0] and len(ran[1]) == 3, ran
+    ran.clear()
+    record = {"name": "m2_00000001", "label": "인사"}
+    monkeypatch.setattr(engine_package.motion_v2, "released", lambda: [record])
+    monkeypatch.setenv("AVATAR_PARTS", "v2")
+    made = engine_package.run(["android"])["platforms"]["android"]
+    assert "--no-outfits" in ran[0] and ran[1][-1] == [record] and made["userMotions"] == ["m2_00000001 (인사)"]
+    assert record in engine_package.info()["released"]
+
+
 def test_the_package_notes_the_designer_motions_it_holds(built, monkeypatch):
     plain = engine_package.command
 

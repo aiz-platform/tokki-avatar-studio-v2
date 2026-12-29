@@ -8,7 +8,7 @@ into its own tracks: which way each side turns, how low the body sits for the fe
 drawn over the body.
 
 Kept as user_motions/v2/<name>.json, apart from v1's (user_motions.py reads the top folder alone): neither the tests,
-the releases nor the engine reads them. The studio server asks it as a job of the AI's queue (studio_server.run_motion_v2).
+v1's release nor the test bundle reads them; the engine package takes the ones marked 릴리즈 (released). The studio server asks it as a job of the AI's queue (studio_server.run_motion_v2).
 """
 import json
 import os
@@ -551,7 +551,8 @@ def record_of(r, name):
     """The record of a file's JSON (this studio's or a work zip's) held to the rig; ValueError (Korean) when it is none of `name`."""
     if not isinstance(r, dict) or not NAME.fullmatch(name) or r.get("name") != name:
         raise ValueError("파일 이름과 모션 이름이 맞지 않습니다")
-    return {**clean_motion(r)[0], "name": name, "request": str(r.get("request", ""))[:REQUEST_MAX], "created": str(r.get("created", ""))[:40]}
+    return {**clean_motion(r)[0], "name": name, "request": str(r.get("request", ""))[:REQUEST_MAX], "created": str(r.get("created", ""))[:40],
+            **({"release": True} if r.get("release") is True else {})}
 
 
 def _read(path, name):
@@ -593,6 +594,11 @@ def saved():
     return sorted((r for _, r in _readable(folder().glob("m2_*.json"), lambda p: p.stem)), key=lambda r: (r["created"], r["name"]))
 
 
+def released():
+    """The records marked 릴리즈: what the engine package takes (tools/engine_package.py). One new or saved over is not, till marked."""
+    return [r for r in saved() if r.get("release")]
+
+
 # ---------------------------------------------------------------- the trash: user_motions/v2/.trash/<name>-<UTC time>.json
 def _trash_file(name):
     (folder() / ".trash").mkdir(parents=True, exist_ok=True)
@@ -614,13 +620,17 @@ def trashed():
 
 
 def trash(body):
-    """POST /api/motion-v2/trash {"do": "trash", "name"} | {"do": "restore" | "purge", "id"}: a kept motion put in the
-    trash, one in it put back (under a new name when its own is taken: an older one saved over), or gone for good
+    """POST /api/motion-v2/trash {"do": "trash" | "release" | "test", "name"} | {"do": "restore" | "purge", "id"}: a kept motion
+    put in the trash, marked 릴리즈 or no longer (released), one in the trash put back (under a new name when its own is taken: an older one saved over), or gone for good
     -> {"motions": saved(), "trash": trashed()}."""
     do = body.get("do") if isinstance(body, dict) else None
     if do == "trash":
         path = _kept(body.get("name"))
         os.replace(path, _trash_file(path.stem))
+    elif do in ("release", "test"):
+        path = _kept(body.get("name"))
+        record = {k: v for k, v in _read(path, path.stem).items() if k != "release"}
+        _write({**record, "release": True} if do == "release" else record)
     elif do == "restore":
         path = _trashed(body.get("id"))
         record = _read(path, path.stem[:11])
@@ -631,5 +641,5 @@ def trash(body):
     elif do == "purge":
         _trashed(body.get("id")).unlink()
     else:
-        raise ValueError("do: trash, restore, purge 중 하나")
+        raise ValueError("do: trash, release, test, restore, purge 중 하나")
     return {"motions": saved(), "trash": trashed()}

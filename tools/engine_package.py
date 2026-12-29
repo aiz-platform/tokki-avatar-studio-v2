@@ -10,7 +10,8 @@ usage: .venv/bin/python tools/engine_package.py [--platforms ios android] [--mod
                            first). --no-model-file leaves them out, for an app that brings its own.
                            The model judges a message only with both: the package that runs it and its files
        ios/bundle/         the whole catalog's data the engine reads (pipeline/engine_bundle.py --all), and in v2/ the
-                           kit and the items of parts v2 (tools/pose_rig_lab/v2_kit.js)
+                           kit and the items of parts v2 (tools/pose_rig_lab/v2_kit.js) with the designer's v2 motions
+                           marked 릴리즈. A studio of v2 alone (AVATAR_PARTS=v2) leaves v1's clothes out
        android/jniLibs/    libavatar_ffi.so of arm64-v8a, armeabi-v7a and x86_64
        android/java/       the Kotlin bindings (uniffi/avatar_ffi/avatar_ffi.kt; they need net.java.dev.jna:jna)
        android/bundle/     the same data
@@ -39,6 +40,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "pipeline"))
+import motion_v2  # noqa: E402  (its motions marked 릴리즈: v2/kit.json holds them)
 import user_motions  # noqa: E402  (the designer motions put into the release: the bundle holds them)
 
 ENGINE = ROOT / "engine"
@@ -140,7 +142,8 @@ def info():
     motions, left = user_motions.released()
     labels = user_motions.labels()
     label = lambda name: labels.get(name, ("", name))[1]  # noqa: E731
-    return {"path": str(OUT), **made, "released": [{"name": n, "label": label(n)} for n in motions],
+    v2 = [{"name": r["name"], "label": r["label"]} for r in motion_v2.released()]
+    return {"path": str(OUT), **made, "released": [{"name": n, "label": label(n)} for n in motions] + v2,
             "leftOut": [{"name": n, "label": label(n), "why": why} for n, why in left.items()]}
 
 
@@ -155,6 +158,7 @@ def run(platforms, model=False, model_file=None, progress=None):
     if model_file:
         check_model()  # (before the builds: not found out minutes later)
     started = time.time()
+    v2_motions = motion_v2.released()
     work = OUT / ".making"  # (inside the package's folder: taking a platform in is a rename)
     shutil.rmtree(work, ignore_errors=True)
 
@@ -162,9 +166,15 @@ def run(platforms, model=False, model_file=None, progress=None):
         def item(line):
             at = BUNDLE_ITEM.match(line)
             say(line, int(at[1]) / int(at[2]) if at and int(at[2]) else 0.0)
-        command([sys.executable, ROOT / "pipeline" / "engine_bundle.py", "--all", "--out", BUNDLE], item)
+        command([sys.executable, ROOT / "pipeline" / "engine_bundle.py", "--all", "--out", BUNDLE,
+                 *(["--no-outfits"] if os.environ.get("AVATAR_PARTS") == "v2" else [])], item)
         say("파츠 v2 옷", 1.0)
-        command(["node", ROOT / "tools" / "pose_rig_lab" / "v2_kit.js", BUNDLE / "v2"], lambda line: say(line, 1.0))
+        kit = ["node", ROOT / "tools" / "pose_rig_lab" / "v2_kit.js", BUNDLE / "v2"]
+        if v2_motions:
+            work.mkdir(parents=True, exist_ok=True)
+            (work / "v2_motions.json").write_text(json.dumps(v2_motions, ensure_ascii=False))
+            kit.append(work / "v2_motions.json")
+        command(kit, lambda line: say(line, 1.0))
 
     def collect(say):
         for platform in platforms:
@@ -204,7 +214,8 @@ def run(platforms, model=False, model_file=None, progress=None):
     made = info()["platforms"]
     manifest = json.loads((BUNDLE / "manifest.json").read_text())
     items = len(manifest.get("items", {}))
-    users = sorted(n for n, e in manifest.get("motions", {}).items() if e.get("source") == "user")
+    users = sorted(n for n, e in manifest.get("motions", {}).items() if e.get("source") == "user") + \
+        [f"{r['name']} ({r['label']})" for r in v2_motions]  # (an app plays it by its name: m2_…)
     for platform in platforms:
         made[platform] = {"at": int(time.time()), "commit": commit(), "items": items, "userMotions": users,
                           "seconds": round(time.time() - started), "files": listed(OUT / platform, platform)}

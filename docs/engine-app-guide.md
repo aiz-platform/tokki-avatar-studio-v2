@@ -256,6 +256,8 @@ engine.takeOff()                                                                
 - 서버는 아이템 파일을 하나씩 내려 줄 수 있다. 새 옷은 그 파일만 받으면 된다. `kit.json`과 아이템은 같은 때 만든 것을 함께 쓴다.
 - 같은 옷을 입은 아바타는 `WornBody` 하나를 함께 써도 된다.
 - 입은 동안 `playMotion`(정해진 모션 하나 재생) · `motionNames` · `motionDuration`은 v2의 모션이고, 대화의 몸짓도 v2의 모션으로 움직인다.
+- 디자이너가 스튜디오에서 만들어 릴리즈에 넣은 v2 모션은 이름이 `m2_…`다. 어느 모션인지는 `package.json`의 `userMotions`에 `m2_1a2b3c4d (인사)`처럼 적혀 있다.
+- 파츠 v2만 쓰는 스튜디오에서 만든 패키지에는 v1 옷의 데이터가 없다(`items/`에 속옷 `top_inner` · `bottom_inner`만). 그때 `selection`에 v1 옷을 넣으면 그 옷이 그려지지 않고 `missing`에 나온다.
 
 ### 3.4 채팅방에 들어갈 때
 

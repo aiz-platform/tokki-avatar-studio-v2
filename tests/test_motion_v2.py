@@ -83,6 +83,19 @@ def test_a_kept_motion_is_saved_over_trashed_and_put_back(server):  # noqa: F811
     server.post("/api/motion-v2/save", {"motion": motion, "label": "셋", "request": "", "name": "m2_00000000"}, expect=400)
 
 
+def test_a_kept_motion_goes_into_the_engine_package_once_marked(server):  # noqa: F811
+    motion = motion_v2.clean_motion(motion_v2.fake_motion("", None))[0]
+    post = lambda do, name: server.post("/api/motion-v2/trash", {"do": do, "name": name})["motions"]  # noqa: E731
+    name = server.post("/api/motion-v2/save", {"motion": motion, "label": "인사", "request": ""})["name"]
+    assert motion_v2.released() == []
+    assert [m["release"] for m in post("release", name)] == [True] and [m["name"] for m in motion_v2.released()] == [name]
+    post("test", name)
+    assert motion_v2.released() == []
+    post("release", name)
+    server.post("/api/motion-v2/save", {"motion": motion, "label": "인사", "request": "", "name": name})  # (changed: looked at again first)
+    assert motion_v2.released() == []
+
+
 def test_the_page_makes_plays_and_saves_one(server):  # noqa: F811
     done = subprocess.run(["node", str(ROOT / "tests" / "viewer_motion_v2.js"), f"{server.base}/rig_test/index.html?view=motions"],
                           capture_output=True, text=True, cwd=ROOT, timeout=120)

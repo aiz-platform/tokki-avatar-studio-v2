@@ -123,7 +123,7 @@ API (JSON)
   POST /api/motion-v2/link    {"url"} -> what is at a link, to be attached: a picture, a Lottie or a page's words and picture (ref_link)
   POST /api/motion-v2/save    {"motion", "label", "request", "name"?: over that one} -> its record, kept in user_motions/v2/
   GET  /api/motion-v2/trash   [{"id", "label", "trashed"}]
-  POST /api/motion-v2/trash   {"do": "trash", "name"} | {"do": "restore" | "purge", "id"} -> {"motions", "trash"}
+  POST /api/motion-v2/trash   {"do": "trash" | "release" | "test", "name"} | {"do": "restore" | "purge", "id"} -> {"motions", "trash"}
   PUT  /api/rig-test/hips     {"item": "bottom/<id>", "mode": "" | "match" | "half" | "orig"} -> written to
                               tools/pose_rig_lab/hip_widths.json (git: the page is built from it, docs/parts-v2.md);
                               the app answers it as a left-out feature's (the file is in its bundle)

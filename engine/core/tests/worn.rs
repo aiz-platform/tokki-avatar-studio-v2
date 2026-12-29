@@ -66,6 +66,35 @@ fn a_worn_bodys_motions_are_the_pages() {
     assert!(far.is_empty(), "{far:?}");
 }
 
+/// A bundle without v1's clothes (engine_bundle.py --no-outfits) draws the same avatar in v2's.
+#[test]
+fn the_clothes_of_v1_are_not_needed() {
+    let mut files = files_of(out_dir().join("bundle"));
+    let whole = Bundle::from_files(&files).unwrap();
+    let mut manifest: serde_json::Value = serde_json::from_slice(&files["manifest.json"]).unwrap();
+    let outfits = ["top/", "bottom/", "setup/", "shoes/", "socks/", "spitem/"];
+    let all = manifest["items"].as_object().unwrap().len();
+    manifest["items"].as_object_mut().unwrap().retain(|k, _| !outfits.iter().any(|s| k.starts_with(s)) || k.ends_with("_inner"));
+    assert!(manifest["items"].as_object().unwrap().len() < all);
+    files.insert("manifest.json".into(), manifest.to_string().into_bytes());
+    let bare = Bundle::from_files(&files).unwrap();
+    let kit = kit();
+    let picks: Vec<serde_json::Value> = serde_json::from_slice(&std::fs::read(out_dir().join("worn/picks.json")).unwrap()).unwrap();
+    for p in &picks {
+        let mut worn = selection(&common::combo(p["combo"].as_str().unwrap()));
+        worn.retain(|k, _| !outfits.contains(&format!("{k}/").as_str()));
+        let items: Vec<&str> = p["items"].as_array().unwrap().iter().map(|i| i.as_str().unwrap()).collect();
+        let draw = |bundle: &Bundle| {
+            let mut engine = AvatarEngine::new(bundle, &worn).unwrap();
+            engine.wear(Some(rigged(&kit, &items)));
+            engine.play_motion(p["motion"].as_str().unwrap(), 0.0, 0.0).unwrap();
+            engine.seek(p["frame"].as_u64().unwrap() as f64 / 30.0);
+            engine.render(545, 763).to_vec()
+        };
+        assert!(draw(&whole) == draw(&bare), "{p}");
+    }
+}
+
 fn plan(name: &str) -> Arc<Performance> {
     Arc::new(Performance::from_json(&std::fs::read(out_dir().join(format!("performances/{name}.json"))).unwrap()).unwrap())
 }

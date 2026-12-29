@@ -959,6 +959,15 @@ def all_keys(catalog):
                          if catalog.kind(slot) == "asset" and slot != "emoji" for item in spec.get("items", [])]
 
 
+OUTFIT_SLOTS = ("top", "bottom", "setup", "shoes", "socks", "spitem")  # what parts v2 has its own of (tools/pose_rig_lab/v2_kit.js)
+
+
+def without_outfits(catalog, keys):
+    """The keys but v1's clothes; a slot's default stays (the inner wear: what an avatar has on before it is dressed)."""
+    defaults = {f"{slot}/{catalog.slots[slot].get('defaultItemId')}" for slot in OUTFIT_SLOTS if slot in catalog.slots}
+    return [k for k in keys if k.split("/")[0] not in OUTFIT_SLOTS or k in defaults]
+
+
 def write_bundle(catalog, keys, out, head_box=None, failed=None, each=None, motions=(), user=None, hair=True):
     """Write the bundle of these items ("slot/item") into out; returns the manifest. An item drawn as an earlier one
     of its group (a face's colorings: catalog_rig.shared_rigs) is written once and aliased.
@@ -2401,6 +2410,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--out", help="where to write (default: engine/fixtures/out, or build/engine_bundle with --all/--items)")
     ap.add_argument("--all", action="store_true", help="the bundle of every item of the catalog, without test references")
+    ap.add_argument("--no-outfits", action="store_true",
+                    help="with --all: without the clothes of parts v1 (OUTFIT_SLOTS, but a slot's default), for an app that wears parts v2's")
     ap.add_argument("--items", nargs="+", metavar="SLOT/ITEM", help="the bundle of these items (and the base) alone")
     ap.add_argument("--motions", nargs="*", metavar="NAME", default=None,
                     help=f"the code's motions written whole with --all/--items (default: every code motion, "
@@ -2417,7 +2428,7 @@ def main():
         unknown = [k for k in args.items or [] if k not in known]
         if unknown:
             ap.error(f"not in the catalog: {' '.join(unknown)}")
-        keys = known if args.all else ["base/-"] + [k for k in args.items if k != "base/-"]
+        keys = without_outfits(catalog, known) if args.all and args.no_outfits else known if args.all else ["base/-"] + [k for k in args.items if k != "base/-"]
         # (by default the code's motions this Mac has not marked 테스트 on the motion tab's 태깅: user_motions.code_tests)
         tests = user_motions.code_tests()
         motions = tuple(n for n in CODE_MOTIONS if n not in tests) if args.motions is None else tuple(args.motions)
