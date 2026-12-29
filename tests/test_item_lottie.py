@@ -84,7 +84,28 @@ def test_what_is_on_the_head_keeps_the_catalog_s_order():
     bands = lambda name: {band: round(leaves[0]["p"].bounds[0]) for band, leaves in got[name].items()}
     assert list(item_lottie.split(markup, ("top",), ())) == [100]
     assert bands("w1") == {1675: 60} and bands("h1.a") == {-1000: 20, 1540: 50}
-    assert bands("f1-01") == {-1001: 10, 101: 40, 1720: 70}
+    assert bands("f1-01") == {-1001: 10, 103: 40, 1720: 70}
+
+
+def test_what_is_in_a_hand_lies_by_its_arm():
+    box = '<path d="M{0} 0H{1}V9H{0}Z" fill="#000000"/>'
+    piece = lambda i, of: f'<g {"id" if of.startswith("own") else "data-v2"}="{of}">{box.format(10 * i + 10, 10 * i + 19)}</g>'
+    grip, glove = "own-worn~bddeco~wand~grip120", "own-worn~bddeco~wand~hand870"
+    order = ["own-worn~bditem~wings~back90", "upperL", grip, "foreL", glove, "torso", "own-worn~bddeco~sash~torso", "upperR", "foreR", glove, "own-head", "foreR", glove]
+    markup = "".join(piece(i, of) for i, of in enumerate(order))
+    bands = lambda whole: {name: {band: [round(leaf["p"].bounds[0]) for leaf in leaves] for band, leaves in of.items()} for name, of in item_lottie.split_worn(markup, (), whole).items()}
+    assert bands(False) == {"wings": {-1910: [10]}, "wand": {-0.219975: [30], 0.217525: [50], 200.8701: [100], 4000.8701: [130]}, "sash": {102: [70]}}
+    assert bands(True) == bands(False)  # (a one-piece outfit's arms are apart from its body for this)
+    assert set(item_lottie.split(markup, ("setup",), ())) == {0, 100, 200, 4000}
+    late = lambda *of: '<g id="own-late">' + "".join(of) + "</g>"  # (hands put together: the right forearm over the left's glove)
+    markup = piece(0, "torso") + piece(1, "foreL") + piece(2, glove) + late(piece(3, "foreR"), piece(4, glove))
+    assert bands(False) == bands(True) == {"wand": {200.8701: [30], 250.8701: [50]}}
+    assert [set(item_lottie.split(markup, (slot,), ())) for slot in ("top", "setup")] == [{100, 200, 250}] * 2
+    markup = piece(0, "foreL") + piece(1, glove) + piece(2, "own-upper") + late(piece(3, "foreR"), piece(4, glove)) + piece(5, "own-upper") + piece(6, "torso")
+    assert bands(False) == bands(True) == {"wand": {0.217525: [20], 0.717525: [50]}}  # (hands behind the back: the upper arms over what is in them)
+    assert [[str(band) for band in item_lottie.split(markup, (slot,), ())] for slot in ("top", "setup")] == [["0", "0.25", "0.5", "0.75", "100"]] * 2  # (as the files are named)
+    markup = piece(0, "torso") + piece(1, "foreL") + piece(2, glove) + piece(3, "own-head") + f'<g opacity="0.4">{piece(4, "foreL")}{piece(5, glove)}</g>'
+    assert {band: [leaf["op"] for leaf in of] for band, of in item_lottie.split_worn(markup, ())["wand"].items()} == {200.8701: [1], 4000.8701: [1]}  # (no hand through it as it comes in front)
 
 
 def test_only_a_place_as_wide_as_it_is_seen_counts():

@@ -32,8 +32,8 @@
 // The page of an item Lottie folder (tools/pose_rig_lab/item_lottie.py): an outfit picked, put together as an app does it.
 // Opened as a file it cannot fetch, so each part is a script too: data/<motion>/<item>.<n>.js.
 const $ = (id) => document.getElementById(id), picks = {};
-const LABELS = { motion: "모션", top: "상의", bottom: "하의", shoes: "신발", socks: "양말", setup: "셋업", faceexpression: "표정", hair: "헤어", headwear: "모자", headitem: "머리 장식", faceitem: "안경", beard: "수염", facedeco: "얼굴 장식" };
-const EXTRAS = ["headwear", "headitem", "faceitem", "beard", "facedeco"], HEADS = ["faceexpression", "hair", ...EXTRAS], items = (slot) => RELEASE.items.filter((i) => i.slot === slot);  // (none picked for the face: the sample head)
+const LABELS = { motion: "모션", top: "상의", bottom: "하의", shoes: "신발", socks: "양말", setup: "셋업", faceexpression: "표정", hair: "헤어", headwear: "모자", headitem: "머리 장식", faceitem: "안경", beard: "수염", facedeco: "얼굴 장식", bditem: "바디템", bddeco: "든 것" };
+const EXTRAS = ["headwear", "headitem", "faceitem", "beard", "facedeco", "bditem", "bddeco"], HEADS = ["faceexpression", "hair", ...EXTRAS], items = (slot) => RELEASE.items.filter((i) => i.slot === slot);  // (none picked for the face: the sample head)
 const SOCKS = RELEASE.items.some((i) => i.slot === "socks");  // (then shoes can be off)
 const of = (slot, item) => RELEASE.items.find((i) => i.slot === slot && i.item === item);
 for (const [slot, label] of Object.entries(LABELS)) {
@@ -79,7 +79,7 @@ async function show() {
   for (const slot of ["hair", ...EXTRAS]) if (picks[slot]) picks[slot].disabled = !picks.faceexpression.value;
   const parts = [...headOf(whole || `bottom/${bottom}`), ...(whole ? partsOf(...whole.split("/")) : [...partsOf("top", top, `bottom/${bottom}`), ...partsOf("bottom", bottom, `top/${top}`), ...(picks.shoes.value === "none" ? [] : partsOf("shoes", picks.shoes.value, `bottom/${bottom}`)), ...(picks.socks.value ? partsOf("socks", picks.socks.value, `bottom/${bottom}`) : [])])]
     .sort((a, b) => a.band - b.band);
-  const keyOf = (p) => p.file.replace(/^lottie\//, "").replace(/\.-?\d+\.lottie$/, "");
+  const keyOf = (p) => p.file.replace(/^lottie\//, "").replace(/\.-?[\d_]+\.lottie$/, "");
   try { await Promise.all([...new Set(parts.map(keyOf))].map(load)); } catch (e) { $("frame").textContent = e.message; return; }
   if (mine !== asked) return;
   players.forEach((p) => p.destroy());

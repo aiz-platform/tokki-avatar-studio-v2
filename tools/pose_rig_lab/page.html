@@ -987,7 +987,7 @@ function avatarAt(st) {
 // the engine's own, drawn at the two marks: the back hair at "back", the rest at "head" (parts_v2_body.py)
 let bodyOnly = false;
 // 아이템별 Lottie (item_lottie.py): whose a drawn piece is where its own marks do not say: the skin legs go with the
-// bottom (a sock's part of them with the sock, the bare foot in a shoe apart from it), a top's part tucked in a skirt with the skirt, the head with neither (back: what of it lies behind the body). Marked only while it reads the frames
+// bottom (a sock's part of them with the sock, the bare foot in a shoe apart from it), a top's part tucked in a skirt with the skirt, the head with neither (late: the forearm drawn last, which may lie over what the other hand holds; back: what of it lies behind the body). Marked only while it reads the frames
 let ownMarks = false;
 const ownedBy = (whose, svg) => (ownMarks && svg ? `<g id="own-${whose}">${svg}</g>` : svg);
 const BODY_SLOTS = ["bditem", "bddeco"];
@@ -1035,7 +1035,7 @@ function avatarLayers(av, W, st, bone, over) {
     if (!shown) return "";
     const m = both ? mul(bothPlace(W, l.item), STUDIO_FACE.xform) :
       mul(W[bone], mul(bone === "head" ? (l.turn ? turn : whole) : bone === "torso" ? [1, 0, 0, 1, 0, 0] : heldPlace(bone[4]), STUDIO_FACE.xform));
-    return ownedBy(`worn~${l.slot}~${l.item}~${bone === "torso" && over ? "torso" : l.band}`, `<g data-worn="${l.slot}"${shown < 1 ? ` opacity="${f6(shown)}"` : ""} transform="matrix(${m.map(f6).join(" ")})" fill="none">${l.template.replace(/\{\{(\d+)\}\}/g, (_, i) => l.values[i].u[l.values[i].k[av.f]])}</g>`);
+    return ownedBy(`worn~${l.slot}~${l.item}~${bone === "head" ? l.band : bone === "torso" ? (over ? "torso" : `back${l.band}`) : `${over ? "hand" : "grip"}${l.band}`}`, `<g data-worn="${l.slot}"${shown < 1 ? ` opacity="${f6(shown)}"` : ""} transform="matrix(${m.map(f6).join(" ")})" fill="none">${l.template.replace(/\{\{(\d+)\}\}/g, (_, i) => l.values[i].u[l.values[i].k[av.f]])}</g>`);
   }).join("");
 }
 function rigSvg(st) {
@@ -1638,7 +1638,10 @@ function rigSvg(st) {
   st.order.forEach((id) => { const b = BONE_OF[id]; lastOf[b] = id; firstOf[b] ??= id; });
   const lastFore = st.order.filter((id) => ["foreL", "foreR"].includes(BONE_OF[id])).pop();
   // a part, with what 편집's avatar has on that bone: the whole head in place of the sample's
-  const dressed = (id) => { const b = BONE_OF[id];
+  // (upper: an upper arm drawn after its own forearm, over what is in that hand: a hand behind the back)
+  const upperLast = (id) => /^upper/.test(BONE_OF[id] || "") && firstOf[BONE_OF[id].replace("upper", "fore")] && st.order.indexOf(firstOf[BONE_OF[id].replace("upper", "fore")]) < st.order.indexOf(id);
+  const dressed = (id) => (BONE_OF[id] && BONE_OF[id] === BONE_OF[lastFore] ? ownedBy("late", clothed(id)) : upperLast(id) ? ownedBy("upper", clothed(id)) : clothed(id));
+  const clothed = (id) => { const b = BONE_OF[id];
     if (!av || !["head", "torso", "foreL", "foreR"].includes(b)) return part(id);
     if (b === "head") return id === firstOf[b] ? worn(b, true) : "";
     return (id === firstOf[b] && b !== "torso" ? worn(b, false) : "") + part(id) + (id === lastOf[b] ? worn(b, true) : "") + (id === lastFore ? worn("both", true) : ""); };

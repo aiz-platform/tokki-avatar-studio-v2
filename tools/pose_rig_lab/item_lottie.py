@@ -34,6 +34,7 @@ SLOTS = ("top", "bottom", "shoes")
 SOCKS = "socks"
 WHOLE = ("setup", "spitem")  # one-piece outfits: their own top, bottom, shoes and socks in one
 WORN = ("base", "faceexpression", "hair", "headwear", "headitem", "faceitem", "beard", "facedeco")  # on the head, each layer of them at the catalog's own band
+ONBODY = ("bditem", "bddeco")  # on the back, the body and the hands
 FACE = "face001"     # the base's, one for all
 MARKS = "head/marks"  # a motion's own marks over a head (stars, a vein)
 HEAD = "head/sample"  # the page's own head, so that the folder's page shows a person
@@ -42,7 +43,11 @@ HEAD = "head/sample"  # the page's own head, so that the folder's page shows a p
 LEG = ("skin", "long sock", "cloth", "sock", "foot", "shoe")  # (foot: the bare foot in a shoe, in the sock's colour with one on)
 LEG_OF = ("bottom", "socks", "bottom", "socks", "shoes", "shoes")
 BACK, ARMS_BEHIND, BODY, TUCK, ARMS, FRONT, ARMS_OVER, FRONT_OVER = -1, 0, 100, 199, 200, 300, 4000, 5000
-WORN_BACK, ON_BODY, WORN_FRONT = -1000, 101, 1000  # of what is on the head, + the catalog's band: behind the body, over it; on the body itself (confetti)
+WORN_BACK, WORN_FRONT = -1000, 1000  # of what is on the head, + the catalog's band: behind the body, over it; what is on the back is as far again behind
+ON_BODY = {"bditem": 101, "bddeco": 102}  # on the body itself; confetti: 103
+LATE = 50            # over its band: the forearm drawn last, for what the other hand holds to lie under it
+# what is in a hand: its arm's band + the catalog's / 1000 (what the hand closes round: as much over the band under it), a bddeco a hair over a bditem (a sack) of the same band
+BEHIND = 0.25        # the arms behind the body, under the legs' 1: each upper arm drawn after its own hand is so much over it, and the other hand after that again (what is in a hand is / 4 there)
 BODY_BAND = 135      # the page's: a layer of the catalog under it lies behind the body
 SAMPLES = 5          # drawings of a motion two items are tried together in, and one of each order the pieces are drawn in
 OFF, WIDE = 40, 3    # 0-255: a pixel is another colour; px: a place that wide off is seen, a thinner one is an edge
@@ -71,13 +76,14 @@ def slot_at(band):
     """Whose a band is (a one-piece outfit's are the top's)."""
     if band in (BACK, FRONT, FRONT_OVER):
         return "head"
-    if band < BACK or band == ON_BODY or WORN_FRONT <= band < ARMS_OVER:
+    if band < BACK or band % 1 and band % BEHIND or BODY < band <= BODY + len(LEG) or WORN_FRONT <= band < ARMS_OVER:
         return "worn"
-    return "top" if band % 100 == 0 else "bottom" if band == TUCK else LEG_OF[(band - 1) % 100 % len(LEG)]
+    return "top" if band % 100 == 0 or 0 < band < 1 or band in (ARMS + LATE, ARMS_OVER + LATE) else "bottom" if band == TUCK else LEG_OF[(band - 1) % 100 % len(LEG)]
 
 
-def split(markup, slots, roles):
-    """{band: its shapes} of these slots in a drawing of the page."""
+def split(markup, slots, roles, worn=None):
+    """{band: its shapes} of these slots in a drawing of the page; worn: what an avatar has on it is put there, {a name of
+    worn_of: {band: its shapes}}."""
     out, body, at, foot = defaultdict(list), False, 0, None  # (at: the leg band before, foot: that foot's side)
     one = len(slots) == 1 and slots[0] in ("head", "marks", *WHOLE)  # (the rest only as under the head or, an arm or a 변기, over it)
 
@@ -90,6 +96,11 @@ def split(markup, slots, roles):
         at, foot = start + place, side or foot
         return at
 
+    def behind(ids):
+        """The band of an arm behind the body: the one before, or the next one up."""
+        last = max((band for band in out if 0 <= band < 1), default=ARMS_BEHIND)
+        return last + BEHIND if "own-upper" in ids and last % (2 * BEHIND) == 0 or "own-late" in ids and last == BEHIND else last
+
     leaves = [leaf for leaf in lottie.Frame(markup, roles).leaves if owner(leaf)]
     calves, socks, before = {leaf["g"] for leaf in leaves if (leaf["g"] or "").startswith("calf")}, 0, None
     for leaf in leaves:
@@ -100,20 +111,35 @@ def split(markup, slots, roles):
         socks += place == "sock" and before != "sock"
         before = place
         calves.discard(leaf["g"])
-        if slot == "worn":  # (split_worn's)
+        if slot == "worn":
+            if "own-head" in ids:
+                out[FRONT]
+            if worn is not None:
+                _, kind, name, at_ = next(i for i in ids if (i or "").startswith("own-worn~")).split("~")
+                arm = ARMS_OVER if FRONT in out else ARMS if body else BODY if at or BODY in out else behind(ids)
+                arm += LATE * (arm >= ARMS and ("own-late" in ids or arm + LATE in out))
+                band = (ON_BODY.get(kind, 103) if at_ == "torso" else round(arm + (float(at_[4:]) / 1000 + 1e-4 * (kind == "bddeco") - (at_[:4] == "grip")) * (BEHIND if arm < 1 else 1), 6) if at_[:4] in ("hand", "grip") else 2 * WORN_BACK + int(at_[4:]) if at_.startswith("back")
+                        else int(at_) + (WORN_BACK if int(at_) < BODY_BAND else WORN_FRONT))
+                worn[name][band].append(leaf)
             continue
         if slot == "head":
-            band = BACK if "own-back" in ids else FRONT_OVER if ARMS_OVER in out or slots[0] == "marks" else FRONT
+            band = BACK if "own-back" in ids else FRONT_OVER if ARMS_OVER in out or ARMS_OVER + LATE in out or slots[0] == "marks" else FRONT
         elif one or slot == "top":
             body = body or leaf["g"] == "torso"
-            band = ARMS_OVER if FRONT in out else BODY if one or leaf["g"] == "torso" else ARMS if body else BODY if at else ARMS_BEHIND
+            if one:  # (a setup's arms apart, for what is in the hands, and all that is drawn after them with them)
+                limb = slots[0] == "setup" and slot == "top" and leaf["g"] != "torso"
+                band = ARMS if ARMS in out or ARMS + LATE in out or limb and body else behind(ids) if limb and BODY not in out else BODY
+            else:
+                band = BODY if leaf["g"] == "torso" else ARMS if body else BODY if at else behind(ids)
+            band = ARMS_OVER if FRONT in out else band
+            band += LATE * (band >= ARMS and ("own-late" in ids or band + LATE in out))
         elif not legs:
             band = TUCK
         else:
             if FRONT in out:
                 raise ValueError("다리와 신발이 겹치는 순서가 달라 나누지 못했습니다")
             if body and at < BODY:  # (a leg lifted in front of the body: what of the top is drawn before it lies under it)
-                out[BODY] += out.pop(ARMS, [])
+                out[BODY] += out.pop(ARMS, []) + out.pop(ARMS + LATE, [])
                 at, foot = BODY + len(LEG), None
             if place == "skin" and at % 100 and LEG[(at % 100 - 1) % len(LEG)] == "long sock":  # (a lifted leg's calf after its thigh's sock: the same leg)
                 band = at - 1
@@ -125,16 +151,25 @@ def split(markup, slots, roles):
     return {band: lottie.merged(out[band]) for band in sorted(out) if (slots[0] if slots[0] in WHOLE and slot_at(band) != "head" else slot_at(band)) in (("head",) if slots[0] == "marks" else slots)}
 
 
-def split_worn(markup, roles):
-    """{a name of worn_of: {band: its shapes}} of what an avatar has on its head."""
+def split_worn(markup, roles, whole=False):
+    """{a name of worn_of: {band: its shapes}} of what an avatar has on it; whole: over a one-piece outfit."""
     out = defaultdict(lambda: defaultdict(list))
-    for leaf in lottie.Frame(markup, roles).leaves:
-        for _, i in ((k[0], k[1]) for k in leaf["key"]):
-            if (i or "").startswith("own-worn~"):
-                _, _, name, at = i.split("~")
-                band = ON_BODY if at == "torso" else int(at) + (WORN_BACK if int(at) < BODY_BAND else WORN_FRONT)
-                out[name][band].append(leaf)
+    split(markup, WHOLE[:1] if whole else SLOTS, roles, out)
+    for of in out.values():  # (a glove's copy in front, coming in with its hand's: whole at once over the same glove, or the bare hand showed through)
+        under, over = ([leaf for band in of if band % 1 and (band >= ARMS_OVER - 1) == front for leaf in of[band]] for front in (False, True))
+        if over and max((leaf["op"] for leaf in under), default=0) >= 0.999:
+            whole_op = {}
+            for leaf in under:
+                whole_op[leaf["fill"]] = max(leaf["op"], whole_op.get(leaf["fill"], 0))
+            for leaf in over:
+                leaf["op"] = whole_op.get(leaf["fill"], leaf["op"])
     return {name: {band: lottie.merged(of[band]) for band in of} for name, of in out.items()}
+
+
+def place_of(line, roles, whole):
+    """Where the things an avatar has on it lie in some drawings: (whose and at which bands, their corners)."""
+    at = [(i, name, band, leaf["p"].bounds) for i, m in enumerate(json.loads(line)) for name, of in sorted(split_worn(m, roles, whole).items()) for band in sorted(of) for leaf in of[band]]
+    return [a[:3] for a in at], [v for a in at for v in a[3]]
 
 
 def file_of(layers, last, name):
@@ -182,12 +217,12 @@ def pieces(line, roles, slots=(*SLOTS, SOCKS)):
 def alike(slot, worn):
     """[(partner, pieces of the item worn with it)] -> [[partners the item is drawn alike with]]: with each it is tried
     as it is drawn with the first of a kind, the rest of the outfit on it: what the rest hides is no difference."""
-    its = lambda band: slot_at(int(band)) == slot
+    its = lambda band: slot_at(json.loads(band)) == slot
 
     def picture(drawings):
         data = file_of([], len(drawings), "tried")
         for i, bands in enumerate(drawings):
-            for band in sorted(bands, key=int, reverse=True):
+            for band in sorted(bands, key=float, reverse=True):
                 layer = file_of([(band, bands[band])], 1, "")["layers"][0]
                 if slot == SOCKS and its(band):  # (a dark sock lying over dark trousers was taken for alike)
                     layer = dyed(layer, "#FF00FF")
@@ -211,9 +246,9 @@ def write_item(line, slot, stem, out, motion, roles):
     return written([split(m, (slot,), roles) for m in json.loads(line)], slot, stem, out, motion, roles)
 
 
-def write_worn(line, worn, out, motion, roles):
-    """The same of many things on a head at once ({a name of worn_of: (its slot, its stem)}): {name: its parts}."""
-    frames = [split_worn(m, roles) for m in json.loads(line)]
+def write_worn(line, worn, out, motion, roles, whole=False):
+    """The same of many things an avatar has on it at once ({a name of worn_of: (its slot, its stem)}): {name: its parts}."""
+    frames = [split_worn(m, roles, whole) for m in json.loads(line)]
     return {name: written([f.get(name, {}) for f in frames], slot, stem, out, motion, roles) for name, (slot, stem) in worn.items()}
 
 
@@ -225,7 +260,7 @@ def written(parts, slot, stem, out, motion, roles):
         off = lottie_compat.problems(data)
         if off:
             raise ValueError(f"{stem}: iOS · Android에서 다르게 재생될 부분이 있습니다: {'; '.join(off)}")
-        file = f"lottie/{motion}/{stem}.{band}.lottie"
+        file = f"lottie/{motion}/{stem}.{str(band).replace('.', '_')}.lottie"
         listed.append({"band": band, "file": file, "bytes": write_dotlottie(out / file, data)})
         made.append([band, data])
     page = out / "data" / motion / f"{stem}.js"
@@ -317,7 +352,7 @@ def samples_of(made, frames, *outfit):
 
 
 def worn_of(worn):
-    """{a name: (its slot, its item, the selection it is drawn in, how a hat covers the hair)} of what goes on the head."""
+    """{a name: (its slot, its item, the selection it is drawn in, how a hat covers the hair)} of what goes on the head and the body."""
     catalog = Catalog()
     covers = {h["id"]: [t.removeprefix("covers:") for t in h.get("tags", []) if t.startswith("covers:")] for h in catalog.raw["slots"]["headwear"]["items"]}
     out = {}
@@ -356,7 +391,7 @@ def items_of(page=PAGE):
     ids = json.loads((page.parent / "v2_items.json").read_text())
     raw = Catalog().raw
     return {**{slot: sorted(i for i in ids if re.fullmatch(rf"{slot}/{slot}\d+", i)) for slot in (*SLOTS, *WHOLE, SOCKS)},
-            "worn": [f"base/{FACE}", *(f"{slot}/{i['id']}" for slot in WORN[1:] for i in raw["slots"][slot]["items"])]}
+            "worn": [f"base/{FACE}", *(f"{slot}/{i['id']}" for slot in (*WORN[1:], *ONBODY) for i in raw["slots"][slot]["items"])]}
 
 
 def parts_for(items, motion, top, bottom="", shoes="", socks="", head=None, covered=()):
@@ -386,17 +421,31 @@ def build(motions, out, made=(), items=None, check=0, tell=print):
             def steps(what, total):
                 done = iter(range(1, total + 1))
                 return lambda: tell(f"  {next(done)}/{total} 모션 {n + 1}/{len(motions)} {what}")
+
+            def put_on(what, i, goes, on):
+                """What goes on the head or the body, made on the outfit `on`, its i-th kind."""
+                tried = [((*on, motion, 0, "", f"{what}{n}"), ({name: (onhead[name][0], f"{name}.{i + 1}") for name in names}, out, motion, roles, not on[1])) for n, names in enumerate(shared[what])]
+                for got in each(pool, made, tried, write_worn, steps({"head": "머리 만들기", "body": "든 것 만들기"}[what], len(tried)), avatars):
+                    for name, parts in got.items():
+                        slot, item, _, covered = onhead[name]
+                        listed[f"{slot}/{item}"].setdefault(motion, []).append({**goes, **({} if covered is None else {"covered": covered}), "parts": parts})
             # every item with each other one that can change it, in a few of the motion's drawings
-            face, shares = known[motion]["face"], defaultdict(list)
-            for name, of in onhead.items():  # (a hair's three in one share: they are rigged once)
-                shares[len(shares) if (at := next((k for k, names in shares.items() if onhead[names[0]][:2] == of[:2]), None)) is None else at].append(name)
-            shares = [[name for names in list(shares.values())[n::3 * WORKERS] for name in names] for n in range(3 * WORKERS)]
-            shares = [names for names in shares if names]
-            drawn_on = list(pool.map(avatars_of, [{name: (onhead[name][2], onhead[name][0]) for name in names} for names in shares], [face] * len(shares)))
-            avatars = {"marks": {face or "idle": {"frames": 0, "skin": None, "layers": []}}}
-            for n, of in enumerate(drawn_on):  # (a share is drawn at once, one body under all of it)
-                (moved, first), = next(iter(of.values())).items()
-                avatars[f"share{n}"] = {moved: {**first, "layers": [layer for got in of.values() for layer in got[moved]["layers"]]}}
+            face, avatars, shared = known[motion]["face"], {}, {}
+            for on, names in (("head", [n for n in onhead if onhead[n][0] in WORN]), ("body", [n for n in onhead if onhead[n][0] in ONBODY])):
+                shares = defaultdict(list)
+                for name in names:  # (a hair's three in one share: they are rigged once)
+                    shares[onhead[name][:2]].append(name)
+                shares = [[name for names in list(shares.values())[n::3 * WORKERS] for name in names] for n in range(3 * WORKERS)]
+                shares = shared[on] = [names for names in shares if names]
+                for n, of in enumerate(pool.map(avatars_of, [{**{name: (onhead[name][2], onhead[name][0]) for name in names}, "": ({}, "base")} for names in shares], [face] * len(shares))):
+                    (moved, first), = of.pop("").items()  # (a share is drawn at once, one body and, for what is raised over it, one face under all of it)
+                    avatars[f"{on}{n}"] = {moved: {**first, "layers": [layer for got in ({"": {moved: first}}, of) for g in got.values() for layer in g[moved]["layers"]]}}
+            if onhead:
+                avatars["marks"] = {face or "idle": {"frames": 0, "skin": None, "layers": []}}
+            if shared["body"]:  # (one of each way a thing is held, to see where the outfits have their hands)
+                moved, first = next(iter(avatars["body0"].items()))
+                ways = {(layer["bone"], layer["held"]): layer["item"] for n in range(len(shared["body"])) for layer in avatars[f"body{n}"][moved]["layers"] if layer["item"]}
+                avatars["ways"] = {moved: {**first, "layers": [layer for n in range(len(shared["body"])) for layer in avatars[f"body{n}"][moved]["layers"] if layer["item"] in ways.values() or not n and not layer["item"]]}}
             some = samples_of(made, known[motion]["frames"], tops[0], bottoms[0], shoes[0], motion, 0)
             jobs = [((t, b, s, motion, some), (roles,)) for t in tops for b in bottoms for s in (shoes if t == tops[0] else shoes[:1])]
             jobs += [((tops[0], b, s, motion, some, k), (roles,)) for b in bottoms for s, k in feet if k]
@@ -422,11 +471,15 @@ def build(motions, out, made=(), items=None, check=0, tell=print):
                 if onhead:
                     jobs.append(((*on, motion, 0, "", "marks"), ("marks", f"marks.{i + 1}", out, motion, roles)))
                     kinds.append((MARKS, goes))
-                tried = [((*on, motion, 0, "", f"share{n}"), ({name: (onhead[name][0], f"{name}.{i + 1}") for name in names}, out, motion, roles)) for n, names in enumerate(shares)]
-                for got in each(pool, made, tried, write_worn, steps("머리 만들기", len(tried)), avatars):
-                    for name, parts in got.items():
-                        slot, item, _, covered = onhead[name]
-                        listed[f"{slot}/{item}"].setdefault(motion, []).append({**goes, **({} if covered is None else {"covered": covered}), "parts": parts})
+                put_on("head", i, goes, on)
+            if shared["body"]:
+                places = []  # (the hands go with the outfit: a long one's arms hang otherwise, a special item has none)
+                tried = [((*of, motion, some, "", "ways"), (roles, not of[1])) for of in worn.values()]
+                for partner, (whose, at) in zip(worn, each(pool, made, tried, place_of, steps("손 비교", len(tried)), avatars)):
+                    same = next((p for p in places if p[0] == whose and np.allclose(p[1], at, atol=0.3)), None)
+                    same[2].append(partner) if same else places.append((whose, at, [partner]))
+                for i, (_, _, partners) in enumerate(places):
+                    put_on("body", i, {"with": partners if len(places) > 1 else None}, worn[partners[0]])
             shod = dict(zip(shod, pool.map(alike, ["bottom"] * len(shod), shod.values())))  # (a hem lies otherwise on some shoes)
             for (slot, item), found in zip(seen, pool.map(alike, [slot for slot, _ in seen], seen.values())):
                 name = item.split("/")[-1]
@@ -455,18 +508,18 @@ def build(motions, out, made=(), items=None, check=0, tell=print):
                 outfits = [o for of in (outfits, [(w, "", "") for w in wholes]) for o in random.Random(motion).sample(of, min(check, len(of)))]
                 for o in random.Random(motion).sample([(t, b, s, k) for t in tops for b in bottoms for s in [*shoes, "none"] for k in socks], min(check, len(tops) * len(bottoms) * (len(shoes) + 1) * len(socks))):
                     outfits.append(o)
-                jobs = [((*o[:3], motion, 0, *o[3:]), (sorted({re.sub(r"^lottie(/.+)\.-?\d+\.lottie$", r"data\1.js", p["file"]) for ps in parts_for(listed, motion, *o).values() for p in ps}), out, roles, colours.get(o[3]) if o[3:] else None)) for o in outfits]
+                jobs = [((*o[:3], motion, 0, *o[3:]), (sorted({re.sub(r"^lottie(/.+)\.-?[\d_]+\.lottie$", r"data\1.js", p["file"]) for ps in parts_for(listed, motion, *o).values() for p in ps}), out, roles, colours.get(o[3]) if o[3:] else None)) for o in outfits]
                 off += [(got, motion, *o) for o, got in zip(outfits, each(pool, made, jobs, stack_off, steps("확인", len(jobs)))) if got]
                 if onhead:  # (whole heads, on some outfits)
-                    has = {slot: sorted({f"{slot}/{of[1]}" for of in onhead.values() if of[0] == slot}) for slot in WORN}
+                    has = {slot: sorted({f"{slot}/{of[1]}" for of in onhead.values() if of[0] == slot}) for slot in (*WORN, *ONBODY)}
                     rand, tried = random.Random(motion), {}
                     for i in range(check):
-                        wear = [rand.choice([*has[s], *([""] if s not in ("base", "faceexpression", "hair") else [])]) for s in WORN if has[s]]
+                        wear = [rand.choice([*has[s], *([""] if s not in ("base", "faceexpression", "hair") else [])]) for s in has if has[s]]
                         tried[f"try{i}"] = [w for w in wear if w]
                     dressed = avatars_of({n: (dict(w.split("/") for w in wear if not w.startswith("base")), None) for n, wear in tried.items()}, face)
                     outfits = [(*rand.choice([(rand.choice(tops), rand.choice(bottoms), rand.choice(shoes)), *([(rand.choice(wholes), "", "")] if wholes else [])]), n) for n in tried]
                     covered = {n: next((covers[w.split("/")[1]] for w in wear if w.startswith("headwear/")), []) for n, wear in tried.items()}
-                    jobs = [((*o[:3], motion, 0, "", o[3]), (sorted({re.sub(r"^lottie(/.+)\.-?\d+\.lottie$", r"data\1.js", p["file"]) for ps in parts_for(listed, motion, *o[:3], head=tried[o[3]], covered=covered[o[3]]).values() for p in ps}), out, roles)) for o in outfits]
+                    jobs = [((*o[:3], motion, 0, "", o[3]), (sorted({re.sub(r"^lottie(/.+)\.-?[\d_]+\.lottie$", r"data\1.js", p["file"]) for ps in parts_for(listed, motion, *o[:3], head=tried[o[3]], covered=covered[o[3]]).values() for p in ps}), out, roles)) for o in outfits]
                     off += [(got, motion, *o[:3], *tried[o[3]]) for o, got in zip(outfits, each(pool, made, jobs, stack_off, steps("머리 확인", len(jobs)), dressed)) if got]
     for one in sorted(off, reverse=True):
         tell("off " + " ".join(map(str, one)))
@@ -500,7 +553,7 @@ def main():
     items = items_of()
     if args.items:
         items = {slot: [i for i in items[slot] if i in args.items] for slot in (*SLOTS, *WHOLE, SOCKS)}
-        items["worn"] = [i for i in args.items if i.split("/")[0] in WORN]
+        items["worn"] = [i for i in args.items if i.split("/")[0] in (*WORN, *ONBODY)]
         if not all(items[slot] for slot in SLOTS):
             ap.error("--items: a top, a bottom and shoes at least")
     if args.types:
