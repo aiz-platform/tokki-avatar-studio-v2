@@ -41,7 +41,7 @@ def item_pack(catalog, slot, item, head_box):
     """One item's rig as the engine reads it: bones, layers (every part, hidden ones too), and what goes with it."""
     _, rig, canvas, owned = catalog_rig.item_rig(catalog, slot, item, head_box)
     pack = {"slot": slot, "item": item,
-            "bones": {n: {"pivot": [float(b.pivot[0]), float(b.pivot[1])], "parent": b.parent} for n, b in rig.bones.items()},
+            "bones": {n: {"pivot": [round(float(v), 5) for v in b.pivot], "parent": b.parent} for n, b in rig.bones.items()},
             "layers": rig_package._live_layers(rig, owned)}
     if slot in catalog_rig.LIMB_SLOTS:
         pack["legLimits"] = rig_package.leg_limits((slot, item), rig, canvas, owned) or None
@@ -461,7 +461,7 @@ def hair_pack(catalog, item, head_box):
     names = {p["name"] for p, _, _ in chains}
     bones = {f"{n}_{k}": bent.bones[f"{n}_{k}"] for n in sorted(names) for k in ("mid", "tip")}
     return {"item": item, "layers": [l for l in rig_package._live_layers(bent, owned) if l["name"] in names],
-            "bones": {n: {"pivot": [float(b.pivot[0]), float(b.pivot[1])], "parent": b.parent} for n, b in bones.items()},
+            "bones": {n: {"pivot": [round(float(v), 5) for v in b.pivot], "parent": b.parent} for n, b in bones.items()},
             "chains": [{"layer": p["name"], "part": which, "base": p["bone"], "span": sp} for p, which, sp in chains]}
 
 

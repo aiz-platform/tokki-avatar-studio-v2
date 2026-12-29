@@ -30,7 +30,7 @@ def write_dotlottie(path, lottie):
                 info = zipfile.ZipInfo(name, date_time=ZIP_TIME)
                 info.compress_type = zipfile.ZIP_DEFLATED
                 info.external_attr = 0o644 << 16
-                z.writestr(info, json.dumps(data, separators=(",", ":")))
+                z.writestr(info, json.dumps(data, separators=(",", ":")), compresslevel=9)
         tmp.replace(path)
     finally:
         with contextlib.suppress(OSError):

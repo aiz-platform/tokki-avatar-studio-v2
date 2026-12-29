@@ -114,7 +114,7 @@ def test_the_bowl_of_noodles_plays_round_by_itself(tmp_path):
     assert (key, loop["frames"], len(loop["back"]), len(loop["front"])) == ("spitem/spitem004", 100, 4, 6)
     parts = item_lottie.write_loop(key, loop, tmp_path, ())
     assert [(p["band"], p["loop"], p["file"]) for p in parts] == [(b, 100, f"lottie/loop/spitem004.{b}.lottie") for b in (-955, 4000)]
-    made = json.loads((tmp_path / "data" / "loop" / "spitem004.js").read_text().partition("=")[2])
+    made = item_lottie.opened(tmp_path / "data" / "loop" / "spitem004.js")
     assert [data["op"] for _, data in made] == [100, 100]
     for _, data in made:
         first, later, last = item_lottie.drawn(data, [0, 50, 100])

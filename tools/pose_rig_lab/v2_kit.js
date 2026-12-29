@@ -32,11 +32,12 @@ function told(made = []) {
   }
   for (const [id, it] of Object.entries(SPITEMS_V2)) put(id, { special: it });
 
-  const motions = {};
+  // (a hundred-thousandth of a degree or a lab unit: the digits after it were a sixth of the file)
+  const motions = {}, short = (v) => typeof v === 'number' ? +v.toFixed(5) : Array.isArray(v) ? v.map(short) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, short(x)])) : v;
   for (const [name, m] of Object.entries(MOTIONS)) {
     if (!m.tracks || m.group === 'made') continue;
     const sf = m.studioFace && STUDIO_FACE.motions[m.studioFace];
-    motions[name] = { frames: m.frames, face: sf ? [m.studioFace, m.group === 'studio' ? 1 : sf.frames / m.frames] : null, tracks: m.tracks, ...some(m, ['orders', 'front', 'raised']) };
+    motions[name] = { frames: m.frames, face: sf ? [m.studioFace, m.group === 'studio' ? 1 : sf.frames / m.frames] : null, tracks: short(m.tracks), ...some(m, ['orders', 'front', 'raised']) };
   }
   const live = (e) => BONE_OF[e.id] === 'head' || e.id === '-';  // (the head is the engine's, the backdrop nobody's)
   const kit = { format: 'avatar-v2-kit', version: 1, fps: 30,

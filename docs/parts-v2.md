@@ -681,7 +681,7 @@
 
 | 파일 | 내용 | 크기 |
 |---|---|---|
-| `kit.json` (`avatar-v2-kit`) | 뼈대, 쉬는 자세, 관절 범위, 맨몸, 모션 61개. 모든 옷과 아바타가 함께 쓴다 | 749KB, gzip 205KB |
+| `kit.json` (`avatar-v2-kit`) | 뼈대, 쉬는 자세, 관절 범위, 맨몸, 모션 61개. 모든 옷과 아바타가 함께 쓴다 | 654KB, gzip 181KB (모션의 숫자는 소수 5자리까지) |
 | `items/<아이템>.json` (`avatar-v2-item`) | 아이템 하나의 조각. `items/top/top001.json`, `items/setup045.json`, `items/spitem001.json` | 187개 합쳐 3.05MB, 하나에 gzip 2~17KB |
 | `index.json` | 아이템 이름 목록 | |
 

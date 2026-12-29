@@ -66,6 +66,7 @@ function headOf(outfit) {
   return [["head", "marks"], ...items("base").map((i) => ["base", i.item]), ["faceexpression", picks.faceexpression.value], ...(picks.hair ? [["hair", picks.hair.value]] : []), ...EXTRAS.filter((s) => picks[s]?.value).map((s) => [s, picks[s].value])]
     .flatMap(([slot, item]) => of(slot, item).motions[picks.motion.value].find((k) => goes(k) && same(k)).parts);
 }
+const opened = async (text) => JSON.parse(await new Response(new Blob([Uint8Array.from(atob(text), (c) => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream("deflate"))).text());  // (kept packed: the page's copies were six times the files themselves)
 const load = (key) => PARTS[key] ? Promise.resolve() : new Promise((ok, no) => {
   const s = document.createElement("script");
   s.src = `data/${key}.js`; s.onload = ok; s.onerror = () => no(new Error(`${s.src}를 읽지 못했습니다`));
@@ -82,13 +83,14 @@ async function show() {
     .sort((a, b) => a.band - b.band);
   const keyOf = (p) => p.file.replace(/^lottie\//, "").replace(/\.-?[\d_]+\.lottie$/, "");
   try { await Promise.all([...new Set(parts.map(keyOf))].map(load)); } catch (e) { $("frame").textContent = e.message; return; }
+  const datas = await Promise.all(parts.map((p) => opened(PARTS[keyOf(p)].find(([band]) => band === p.band)[1])));
   if (mine !== asked) return;
   players.forEach((p) => p.destroy());
   $("stage").replaceChildren();
   const sock = !whole && picks.socks.value && of("socks", picks.socks.value).colour;
-  players = parts.map((p) => {
+  players = parts.map((p, i) => {
     const div = $("stage").appendChild(document.createElement("div"));
-    return Object.assign(lottie.loadAnimation({ container: div, renderer: "svg", loop: false, autoplay: false, animationData: ((data) => (p.foot && sock ? dyed(data, sock) : data))(structuredClone(PARTS[keyOf(p)].find(([band]) => band === p.band)[1])) }), { own: p.loop });
+    return Object.assign(lottie.loadAnimation({ container: div, renderer: "svg", loop: false, autoplay: false, animationData: p.foot && sock ? dyed(datas[i], sock) : datas[i] }), { own: p.loop });
   });
   $("files").replaceChildren(...[...parts].reverse().map((p) => {
     const row = document.createElement("tr");

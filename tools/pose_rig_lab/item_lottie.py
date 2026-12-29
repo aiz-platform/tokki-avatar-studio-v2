@@ -7,6 +7,7 @@ usage: item_lottie.py --motions squat st_wave --out DIR [--items top/top001 bott
        item_lottie.py --list [--made FILE]          the motions there are, JSON
 """
 import argparse
+import base64
 import json
 import os
 import random
@@ -279,11 +280,16 @@ def written(parts, slot, stem, out, motion, roles):
             raise ValueError(f"{stem}: iOS · Android에서 다르게 재생될 부분이 있습니다: {'; '.join(off)}")
         file = f"lottie/{motion}/{stem}.{str(band).replace('.', '_')}.lottie"
         listed.append({"band": band, "file": file, "bytes": write_dotlottie(out / file, data)})
-        made.append([band, data])
+        made.append([band, base64.b64encode(zlib.compress(json.dumps(data, separators=(",", ":")).encode(), 9)).decode()])
     page = out / "data" / motion / f"{stem}.js"
     page.parent.mkdir(parents=True, exist_ok=True)
     page.write_text(f"PARTS[{json.dumps(f'{motion}/{stem}')}]={json.dumps(made, separators=(',', ':'))}")
     return listed
+
+
+def opened(page):
+    """[band, animation] of a preview page's copy (written's; the page opens it the same way)."""
+    return [(band, json.loads(zlib.decompress(base64.b64decode(packed)))) for band, packed in json.loads(page.read_text().partition("=")[2])]
 
 
 def dyed(data, colour):
@@ -303,7 +309,7 @@ def stack_off(line, files, out, roles, sock=None):
     whole = lottie.build(json.loads(line), "whole", roles)
     layers = []
     for file in files:
-        layers += [(band, dyed(data, sock) if sock and is_foot(band) else data) for band, data in json.loads((out / file).read_text().partition("=")[2])]
+        layers += [(band, dyed(data, sock) if sock and is_foot(band) else data) for band, data in opened(out / file)]
     stacked = file_of([(str(band), data["layers"][0]["shapes"]) for band, data in sorted(layers, key=lambda x: -x[0])], whole["op"], "stack")
     frames = range(0, whole["op"], 6)
     return apart(drawn(whole, frames), drawn(stacked, frames))
