@@ -20,7 +20,7 @@ from svg_to_lottie import bezier_points, load_svg_paths, static
 
 REST = Motion("rest", 30, 1)  # no tracks: every layer at rest (the static fragment)
 EYE_COVER_FADE = {"opacity": 10, "frames": 6}  # (20, then 15 before: the eyes under a mask were still hard to read)
-FACE_ITEM_FADE = {"opacity": 30, "frames": 6}  # the other face items (glasses, a patch): dimmed less, the face reads
+FACE_ITEM_FADE = {"opacity": 100, "frames": 6}  # the other face items (glasses, a patch): not dimmed, the eyes read (30 before 2026-12-30; an engine out there needs the value)
 
 
 # ---------------------------------------------------------------- motions

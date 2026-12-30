@@ -13,7 +13,7 @@ import app_paths
 import catalog_rig
 import hair_motion
 from export_svg import export_svg
-from fragments import EYE_COVER_FADE, FACE_ITEM_FADE
+from fragments import EYE_COVER_FADE
 from motions import HELD_ALL, HELD_L, HELD_LR, HELD_R
 from rig_model import hex_rgb, rgb_hex
 from smil_bake import bake
@@ -74,11 +74,10 @@ def recolour(markup, colors):
 
 
 def dimmed(slot, item, scene, motion):
-    """The opacity 0..1 per frame of a face item while the face says something (the studio's: fragments), or None."""
-    if slot != "faceitem" or not motion.face_span:
+    """The opacity 0..1 per frame of a face item over the eyes while the face says something (the studio's: fragments), or None."""
+    if slot != "faceitem" or not motion.face_span or not catalog_rig.covers_eyes(scene, slot, item):
         return None
-    fade = EYE_COVER_FADE if catalog_rig.covers_eyes(scene, slot, item) else FACE_ITEM_FADE
-    (on, off), low, n = motion.face_span, fade["opacity"] / 100, fade["frames"]
+    (on, off), low, n = motion.face_span, EYE_COVER_FADE["opacity"] / 100, EYE_COVER_FADE["frames"]
     share = lambda f: min(1, max(0, (f - on + n) / n), max(0, (off + n - f) / n))  # noqa: E731
     return [round(1 - (1 - low) * share(f), 3) for f in range(motion.frames + 1)]
 

@@ -176,17 +176,17 @@ def test_compose_dims_only_eye_covering_items():
     assert plain[0]["ks"]["o"] == {"a": 0, "k": 100}
 
 
-def test_compose_dims_a_face_item_that_leaves_the_eyes_less():
-    """The rule: a face item that covers much of the face goes to 10% while the face says something, the others
-    (glasses) to 30%; an item of another slot stays as it is."""
-    assert (fragments.EYE_COVER_FADE["opacity"], fragments.FACE_ITEM_FADE["opacity"]) == (10, 30)
+def test_compose_leaves_a_face_item_that_shows_the_eyes():
+    """The rule: a face item over the eyes goes to 10% while the face says something, the others (glasses) and an
+    item of another slot stay as they are."""
+    assert (fragments.EYE_COVER_FADE["opacity"], fragments.FACE_ITEM_FADE["opacity"]) == (10, 100)
     tracks = {"fr": 30, "op": 60, "bones": {}}
     frag = {"meta": {"layers": [{"nm": "a", "layerKey": "faceitem", "band": 810, "order": 0}]},
             "bones": {"head": {"pivot": [0, 0], "parent": None}},
             "layers": [{"ty": 4, "nm": "a", "parentBone": "head", "ks": {"o": {"a": 0, "k": 100}}, "shapes": []}]}
     over = fragments.eye_cover_opacity((8, 50), 60)
     less = fragments.eye_cover_opacity((8, 50), 60, fragments.FACE_ITEM_FADE)
-    assert opacity_keys(less) == [(0, 100), (2, 100), (8, 30), (50, 30), (56, 100), (60, 100)]
+    assert opacity_keys(less) == [(0, 100), (2, 100), (8, 100), (50, 100), (56, 100), (60, 100)]
     item = {"slot": "faceitem", "item": "x", "static": frag, "motion": None, "visible": {"faceitem"}, "effects": True}
     shown = lambda **flags: fragments.compose_layers(tracks, [{**item, **flags}], over, less)[0][0]["ks"]["o"]  # noqa: E731
     assert shown(coversEyes=True, faceItem=True) == over

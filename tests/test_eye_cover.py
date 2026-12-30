@@ -3,7 +3,7 @@ import json
 import catalog_rig
 import catalog_store
 
-EXPECTED = {f"faceitem{n:03d}" for n in (4, 5, 12, 15, 16, 17, 18, 19)}
+EXPECTED = {f"faceitem{n:03d}" for n in (5, 12, 16, 17, 19)}  # (and 022, 023 of a newer catalog)
 
 
 def test_eye_covering_face_items(catalog, item_rigs):

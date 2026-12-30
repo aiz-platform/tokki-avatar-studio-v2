@@ -869,7 +869,7 @@ def test_the_motions_references_leave_the_acting_ones_as_they_are(tmp_path):
     assert len(frames["frames"]) == engine_bundle.code_motion("smile").frames + 1
 
 
-MASK = {**BASIC, "faceitem": "faceitem015"}  # (catalog/fixes.json: it covers the eyes)
+MASK = {**BASIC, "faceitem": "faceitem016"}  # (it covers the eyes)
 
 
 def _mask_bundle(tmp_path):
@@ -882,8 +882,8 @@ def _mask_bundle(tmp_path):
 def test_the_manifest_tells_the_face_items_and_their_fade(tmp_path):
     import fragments
     _, man = _mask_bundle(tmp_path)
-    assert man["items"]["faceitem/faceitem015"]["coversEyes"] is True
-    assert man["items"]["faceitem/faceitem001"]["coversEyes"] is False  # (glasses: dimmed less, as a face item)
+    assert man["items"]["faceitem/faceitem016"]["coversEyes"] is True
+    assert man["items"]["faceitem/faceitem001"]["coversEyes"] is False  # (glasses: not dimmed)
     assert all("coversEyes" not in e for k, e in man["items"].items() if not k.startswith("faceitem/"))
     assert man["faceFade"] == {"slot": "faceitem", "eyeCover": fragments.EYE_COVER_FADE, "faceItem": fragments.FACE_ITEM_FADE}
     assert json.loads((tmp_path / "b" / "manifest.json").read_text())["faceFade"] == man["faceFade"]

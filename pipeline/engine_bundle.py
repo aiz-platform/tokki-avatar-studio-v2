@@ -615,7 +615,7 @@ def motion_frames(m):
 
 MOTION_PICK_COMBOS = ("basic", "coat")  # the combinations the motions' pictures are compared on
 FADE_PICK_MOTIONS = ("smile", "cry", "angry")  # the motions the face items' fade is drawn on
-FADE_PICK_COMBOS = ("gloves", "mask")  # (glasses: dimmed as a face item; a mask over the eyes: nearly gone)
+FADE_PICK_COMBOS = ("gloves", "mask")  # (glasses: as they are; a mask over the eyes: nearly gone)
 
 
 def eye_cover_values(face_span, last, fade):
@@ -910,7 +910,7 @@ def write_bundle(catalog, keys, out, head_box=None, failed=None, each=None, moti
     import fragments
     manifest = {"formatVersion": FORMAT_VERSION, "items": {}, "aliases": {}, "motions": {},
                 # the face items give way while a fixed motion's face is on (fragments.eye_cover_opacity): one over the
-                # eyes ("coversEyes" of its item) nearly gone, the others dimmed
+                # eyes ("coversEyes" of its item) nearly gone, the others not (100)
                 "faceFade": {"slot": catalog_rig.EYE_COVER_SLOT, "eyeCover": fragments.EYE_COVER_FADE,
                              "faceItem": fragments.FACE_ITEM_FADE}}
     for name in motions:
@@ -1042,7 +1042,7 @@ def fixture_combos(catalog):
     face = combos["basic"]["faceexpression"]
     alias = next(k for k, v in sorted(catalog_rig.shared_rigs(catalog).items()) if v == f"faceexpression/{face}")
     combos["coloring"] = {**combos["basic"], "faceexpression": alias.split("/", 1)[1]}
-    combos["mask"] = {**combos["basic"], "faceitem": "faceitem015"}  # (over the eyes: catalog/fixes.json coversEyes)
+    combos["mask"] = {**combos["basic"], "faceitem": "faceitem016"}  # (over the eyes: catalog_rig.covers_eyes)
     combos["front"] = {**combos["basic"], "hair": "hair023"}  # (a hair only the front of which bends)
     combos["wind"] = {**combos["basic"], "hair": "hair004"}  # (its wind blown: catalog/hair_motion.json)
     return combos

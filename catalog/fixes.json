@@ -13,8 +13,7 @@
   "items": ["item016", "Item037", "item040", "item041", "item043", "item045", "item048", "item049"]
  },
  "coversEyes": {
-  "_comment": "Eye-covering face items the measure in catalog_rig.covers_eyes gets wrong: true = dim during expressions.",
-  "faceitem015": true,
-  "faceitem018": true
+  "_comment": "Where the measure in catalog_rig.covers_eyes is not followed: true = dim during expressions, false = not (the user's choice, 2026-12-30: the eyes show between 004's slats).",
+  "faceitem004": false
  }
 }
