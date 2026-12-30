@@ -36,6 +36,7 @@ COLOUR_NAMES = HERE / "colour_names.json"  # the fill of each item an app recolo
 HIP_WIDTHS = HERE / "hip_widths.json"  # each bottom's 엉덩이 폭 as chosen on the page (the studio's PUT /api/rig-test/hips)
 INNER_V2 = HERE / "made" / "inner_v2.json"     # the inner wear converted (INNER), worn in the studio's 모션 and 리깅 tabs alone: no outfit to check or release
 V2_LIST = ROOT / "catalog" / "rig_test" / "v2_items.json"  # the outfits converted, for the studio's 편집 (상의 · 하의: v1 / v2)
+SHOES_FRONT = ROOT / "catalog" / "rig_test" / "shoes_front.json"  # {a shoe: its svg from the front}, for the studio's list of shoes (정면)
 SPITEMS_V2 = HERE / "spitems_v2"  # each special item covering the body (body, feet, tail), its catalog drawing
 SHOES_V2 = HERE / "shoes_v2"  # each shoe drawn from the front as the sample's (shoes_L, shoes_R; data-boot: its top, a boot's; data-over: over long trousers too)
 SOCKS_V2 = HERE / "socks_v2"  # the socks drawn anew from the front (a group a foot, data-top: the height of its top)
@@ -66,6 +67,15 @@ def shoes_v2(files=None):
         out[f"shoes/{f.stem}"] = {sd: f"<g data-shoe=\"{sd}\"{re.sub(r' data-(boot|over)="[^"]*"', '', g.group(2))}>{g.group(3).strip()}</g>" for sd, g in got.items()} | \
             {"boot": float(boot.group(1)) if boot else None, "over": "data-over" in got["L"].group(2)}
     return out
+
+
+def shoes_front():
+    """{"shoes001": the pair from the front, one svg}: the shoes drawn anew, and the sample's, which is shoes002."""
+    sample = re.findall(r'<(?:path|rect) id="(?:Intersect_[45]|Rectangle 43457(?:_2)?)"[^>]*/>', (HERE / "parts_v2_template.svg").read_text())
+    assert len(sample) == 4, "the sample's shoes and soles"
+    drawn = {k: v["L"] + v["R"] for k, v in shoes_v2(sorted(SHOES_V2.glob("*.svg"))).items()}
+    return {k.split("/")[1]: f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="75 207 50 50" fill="none">{v}</svg>'
+            for k, v in sorted({"shoes/shoes002": "".join(sample), **drawn}.items())}
 
 
 def as_paths(markup):
@@ -224,6 +234,7 @@ def main():
                    .replace("/*PARTS_EDIT_JS*/", PARTS_EDIT.read_text())
                    .replace("/*MOTION_CHECK_JS*/", MOTION_CHECK.read_text()))
     V2_LIST.write_text(json.dumps([*V2_ITEMS, *(f"{slot}/{f.stem}" for slot, at in (("setup", SETUPS_V2), ("shoes", SHOES_V2), ("socks", SOCKS_V2), ("spitem", SPITEMS_V2)) for f in sorted(at.glob("*.svg"))), *(f"spitem/{f.stem}" for f in sorted(SPITEMS_V2.glob("*.json")))]) + "\n")
+    SHOES_FRONT.write_text(json.dumps(shoes_front(), indent=0) + "\n")
     print(OUT, f"{OUT.stat().st_size // 1024} KB")
     for n, p in rig["poses"].items():
         big = {b: g for b, g in p["gaps"].items() if g > 0.5}

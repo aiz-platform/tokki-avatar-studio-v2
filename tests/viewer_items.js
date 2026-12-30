@@ -61,6 +61,17 @@ const openTab = require('./open_tab');
       await page.waitForFunction((id) => [...document.querySelectorAll('#grid .cell .name')].some((n) => n.textContent === id), {}, ids[0]);
       out.versions = { ...(out.versions || {}), ...(await priceOrV(ids)) };
     }
+    // 신발: 기본 (the catalog's pictures) at first, 정면 every shoe from the front, and back; no other list has the two
+    const shoes = () => page.evaluate(() => ({ hidden: !document.getElementById('shoes-view').checkVisibility(),
+      on: document.querySelector('#shoes-view [aria-pressed="true"]').textContent, front: [...document.querySelectorAll('#grid img.thumb')].filter((i) => i.src.startsWith('data:image/svg+xml')).length,
+      all: document.querySelectorAll('#grid img.thumb').length, drawn: [...document.querySelectorAll('#grid img.thumb')].slice(0, 3).every((i) => !i.complete || i.naturalWidth > 0) }));
+    out.shoes = { bottom: await shoes() };
+    await page.evaluate(() => [...document.querySelectorAll('#subtabs button')].find((b) => b.textContent === '신발').click());
+    out.shoes.first = await shoes();
+    await page.click('#shoes-view [data-view="front"]'); await new Promise((r) => setTimeout(r, 300));
+    out.shoes.front = await shoes();
+    await page.click('#shoes-view [data-view="catalog"]');
+    out.shoes.back = await shoes();
     await page.evaluate(() => [...document.querySelectorAll('#tabs button')].find((b) => b.textContent === '헤어').click());
     await page.waitForFunction(() => [...document.querySelectorAll('#grid .cell .name')].some((n) => n.textContent === 'hair017'));
     // (편집's avatar wears hair017: the silhouettes below have a hair to show or leave out)

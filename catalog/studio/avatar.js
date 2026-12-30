@@ -375,7 +375,13 @@
   // a cell's small line of facts ([text, what it means?, its class?]), cut to one line: all of it said when pointed at
   const cellFacts = (facts) => `<div class="cell-facts" title="${esc(facts.map(([text, why]) => (why ? `${text}: ${why}` : text)).join("\n"))}">` +
     facts.map(([text, , cls]) => `<span${cls ? ` class="${cls}"` : ""}>${cls === "memo" ? `${MEMO_ICON}<i>메모 </i>${esc(text.slice(3))}` : esc(text)}</span>`).join("") + "</div>";
+  // 신발's list from the front (정면): as the motions wear them (tools/pose_rig_lab/build.py writes shoes_front.json). The list alone
+  let shoesFront = {}, shoesView = "catalog";
+  fetch("rig_test/shoes_front.json").then((r) => (r.ok ? r.json() : {})).then((got) => { shoesFront = got; if (mode === "edit" && leafKey) renderEdit(); }).catch(() => {});
+  document.querySelectorAll("#shoes-view button").forEach((b) => { b.onclick = () => { shoesView = b.dataset.view; renderEdit(); }; });
   function renderGrid(leaf) {
+    $("shoes-view").hidden = leaf.slotKey !== "shoes" || !Object.keys(shoesFront).length;
+    document.querySelectorAll("#shoes-view button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === shoesView)));
     if (V2_SLOTS.includes(leaf.slotKey)) readAdjusted();
     if (POSE_SLOTS[leaf.slotKey]) readDrafts();
     const slot = slots[leaf.slotKey];
@@ -413,8 +419,9 @@
         const tones = Object.values(item.palette);
         visual = `<div class="swatch">${(tones.length > 1 ? tones : [swatchHex(item, slot.key)]).map((h) => `<i style="background:${esc(h)}"></i>`).join("")}</div>`;
       } else {
-        const thumb = THUMBS[`${slot.key}/${item.id}`];
-        visual = thumb ? `<img class="thumb" loading="lazy" src="${esc(thumb)}" alt="">` : `<div class="none">미리보기 없음</div>`;
+        const front = slot.key === "shoes" && shoesView === "front", svg = shoesFront[item.id];
+        const thumb = front ? svg && `data:image/svg+xml,${encodeURIComponent(svg)}` : THUMBS[`${slot.key}/${item.id}`];
+        visual = thumb ? `<img class="thumb" loading="lazy" src="${esc(thumb)}" alt="">` : `<div class="none">${front ? "정면 그림 없음" : "미리보기 없음"}</div>`;
       }
       const said = itemMotionText(slot.key, item.id);  // parts that move on their own (accessories.py, hair_motion.py)
       const motionIcon = said ? `<span class="cell-moves" role="img" aria-label="움직임" title="움직임: ${esc(isHair(slot.key) && manifest?.hairSettings?.[item.id] ? "고침 · " : "")}${esc(said)}"></span>` : "";

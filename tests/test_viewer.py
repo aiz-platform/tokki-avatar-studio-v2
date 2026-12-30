@@ -94,6 +94,10 @@ def test_an_items_plan_card_is_used_in_chrome(store, tmp_path):  # noqa: F811
         assert done.returncode == 0, done.stderr[-3000:]
         out = json.loads(done.stdout)
     assert out["errors"] == [], out["errors"]
+    s = out["shoes"]
+    assert s["bottom"]["hidden"] and not s["first"]["hidden"] and s["first"]["on"] == s["back"]["on"] == "기본", s
+    assert s["first"]["front"] == s["back"]["front"] == 0 and s["front"]["front"] == s["front"]["all"] == s["first"]["all"] >= 20, s
+    assert s["front"]["on"] == "정면" and s["front"]["drawn"], s
     # (the grid: the filter at the row's right end, 「움직임」 on the item worn; an outfit's grid has neither)
     assert out["hairWorn"] == "hair017", out["hairWorn"]
     assert out["hairList"] == {"badges": {"hair017": "움직임", "hair005": None}, "filter": ["전체*", "움직임 있음", "움직임 없음"],

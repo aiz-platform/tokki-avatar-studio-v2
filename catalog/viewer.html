@@ -111,7 +111,7 @@
   .groups, .chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: thin; }
   .chips { flex-wrap: wrap; overflow: visible; }
   .groups:empty { display: none; }
-  .slot-items .filter-row:not(:has(nav button, .works:not([hidden]))) { display: none; }
+  .slot-items .filter-row:not(:has(nav:not([hidden]) button, .works:not([hidden]))) { display: none; }
   .slot-items .groups { flex: 1; min-width: 0; padding-bottom: 0; }
   .slots { display: flex; gap: 14px; align-items: flex-start; }
   .slot-items { flex: 1; min-width: 0; }
@@ -499,6 +499,7 @@
   .brief-overlay.view { pointer-events: none; cursor: auto; }
   .brief-overlay svg { display: block; width: 100%; height: 100%; }
   .seg { display: inline-flex; gap: 2px; background: var(--chip); border-radius: 10px; padding: 2px; }
+  .seg[hidden] { display: none; }
   .seg button { border: 0; background: transparent; border-radius: 8px; padding: 4px 12px; font-size: 13px; color: var(--muted); margin: 0; }
   .seg button[aria-pressed="true"] { background: var(--tab); color: var(--fg); box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
   /* 모아보기: its own page in a frame (tools/pose_rig_lab/page.html) */
@@ -667,7 +668,7 @@
       <div class="slots">
         <nav class="slot-nav" id="tabs" aria-label="아이템 종류"><div id="subtabs"></div></nav>
         <div class="slot-items">
-          <div class="filter-row"><span class="works" id="item-works" hidden><button type="button" class="dd" id="btn-item-works" aria-expanded="false" aria-controls="item-works-list">작업 내역</button><div class="works-list" id="item-works-list" role="menu" hidden></div></span><nav class="groups" id="groups"></nav><nav class="chips" id="items-filter" aria-label="모션으로 거르기"></nav></div>
+          <div class="filter-row"><span class="works" id="item-works" hidden><button type="button" class="dd" id="btn-item-works" aria-expanded="false" aria-controls="item-works-list">작업 내역</button><div class="works-list" id="item-works-list" role="menu" hidden></div></span><nav class="groups" id="groups"></nav><nav class="chips" id="items-filter" aria-label="모션으로 거르기"></nav><nav class="seg" id="shoes-view" aria-label="신발 보기" hidden><button type="button" data-view="catalog" aria-pressed="true" title="카탈로그에서 받은 그림">기본</button><button type="button" data-view="front" aria-pressed="false" title="모션과 리깅에서 신는 정면 그림">정면</button></nav></div>
           <div id="grid"></div>
         </div>
       </div>

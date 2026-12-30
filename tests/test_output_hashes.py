@@ -32,10 +32,11 @@ def test_the_page_is_what_the_data_makes(tmp_path):
     spec = importlib.util.spec_from_file_location("pose_rig_lab_build", LAB / "build.py")  # (pipeline/ has a build.py too)
     build = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(build)
-    page, items = build.OUT, build.V2_LIST
-    build.OUT, build.V2_LIST = tmp_path / "index.html", tmp_path / "v2_items.json"
+    made = {n: getattr(build, n) for n in ("OUT", "V2_LIST", "SHOES_FRONT")}
+    for n, at in made.items():
+        setattr(build, n, tmp_path / at.name)
     build.main()
-    assert build.OUT.read_bytes() == page.read_bytes() and build.V2_LIST.read_bytes() == items.read_bytes()
+    assert [n for n, at in made.items() if (tmp_path / at.name).read_bytes() != at.read_bytes()] == []
 
 
 def test_one_outfit_converted_leaves_the_others(tmp_path):
