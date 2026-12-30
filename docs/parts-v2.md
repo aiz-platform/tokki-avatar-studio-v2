@@ -1130,6 +1130,24 @@ AVATAR_CATALOG_DIR=tests/fixtures/catalog .venv/bin/python tools/pose_rig_lab/ou
 4. **맞닿는 옷 둘 × 포즈**(허리, 신발): 조합 점검. 상의와 신발은 만나지 않으므로 셋을 곱하지 않는다. 그림이 같으면 다시 그리지 않는다.
 5. **맞닿는 옷 둘 × 모션**: 모션 61개의 약 5,000프레임에서 허리·다리 자세가 8° 안으로 같은 것을 하나로 보면 포즈에 없는 자세는 22개다(`motionPoses(8)`). 2,203조합을 이 자세로 모두 보면 약 14분이고, 고칠 것은 없었다(2026-12-27, 28건은 원래 옷 모양). 포즈로 이미 보는 것과 결과가 같아 점검 탭에는 넣지 않았다. 포즈나 다리 모션을 크게 바꾸면 `combo_check.check_item(…, poses=…)`에 이 자세를 주어 다시 본다.
 
+## 모션 전후 비교 (`tools/pose_rig_lab/motion_compare.py`)
+
+모션 점검은 정해 둔 종류의 결함만 찾는다. 이 비교는 고치기 전과 후에 **달라진 모션을 결함인지와 상관없이 모두** 이름으로 말한다. 모션 · 그리는 규칙 · 옷 데이터를 고쳤으면 커밋하기 전에 돌린다.
+
+```
+.venv/bin/python tools/pose_rig_lab/motion_compare.py --expect nod     # 지금 커밋과 비교, 바꾸려던 것은 nod
+.venv/bin/python tools/pose_rig_lab/motion_compare.py --before <커밋>  # 예전 커밋과 비교
+```
+
+- 고치기 전 그림은 git에 있는 그때의 페이지(`catalog/rig_test/index.html`)로 그린다. 기준 그림을 따로 저장하지 않는다. `page.html`을 고쳤으면 `build.py --page-only`로 페이지를 먼저 다시 만든다.
+- 대표 의상(「대표 점검」, 신발 · 양말 · 스페셜까지 119벌)에 기본 모션을 모두 입힌다. 자세는 모든 프레임을, 그림은 3프레임마다와 자세가 달라진 프레임을 비교한다(`--every-frame`은 그림도 모든 프레임, `--all-items`는 모든 옷). 모두 그리면 1~3분(2026-12-30, Chrome 8개), 옷 데이터만 고쳤으면 그 옷만 그린다.
+- 「예상하지 않은 변화」가 0이면 끝코드 0, 있으면 1, 보지 못한 옷이 있으면 2다. 보지 못한 옷은 통과로 치지 않는다.
+- 그리는 코드를 정리하면 그림은 같고 SVG 글자만 달라질 수 있다. 평소에는 모션마다 최대 8프레임만 그림으로 보므로 「눈에 보이는 차이를 못 찾았지만 그리는 내용이 달라짐」으로 따로 모아 말하고 통과로 치지 않는다. `--every-frame`은 모든 프레임을 그림으로 보고, 모두 같으면 바뀐 것에서 뺀다(한 벌에 몇 분 걸리므로 `--items`, `--motions`로 좁혀 본다).
+- 모션마다 가장 크게 달라진 프레임의 전후 그림이 `build/motion_compare/index.html`에 있다. 의도한 변화도 이 그림을 사용자가 보고 정한다.
+- 보지 않는 것: 디자이너가 저장한 모션(`user_motions/`), 머리 · 모자 · 든 것(`tools/output_hashes.py`가 본다), 옷 둘이 만나는 곳(조합 점검), 엔진의 그림(`cargo test`). 자세가 그대로인 채 3프레임 사이의 한두 프레임만 그림이 달라진 것은 `--every-frame`에서만 나온다.
+- git worktree에는 `tools/node_modules`가 없으니 `NODE_PATH`에 본 저장소의 것을 준다.
+- 시험은 `tests/test_motion_compare.py`: 일부러 바꾼 모션 · 한 프레임 · 앞뒤 순서 · 옷 색 · 없앤 모션을 찾고, 다른 것은 말하지 않는지 본다.
+
 ## 대표 점검 (2026-12-29 사용자 결정)
 
 모든 옷 대신 대표를 본다. 코드는 `tools/pose_rig_lab/item_types.py` 하나이고 점검 탭(`check_all.py --types`)과 아이템별 Lottie(`item_lottie.py --types`)가 같이 쓴다.
