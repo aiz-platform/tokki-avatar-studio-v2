@@ -380,7 +380,10 @@
   fetch("rig_test/shoes_front.json").then((r) => (r.ok ? r.json() : {})).then((got) => { shoesFront = got; if (mode === "edit" && leafKey) renderEdit(); }).catch(() => {});
   document.querySelectorAll("#shoes-view button").forEach((b) => { b.onclick = () => { shoesView = b.dataset.view; renderEdit(); }; });
   // what the item picked opens (모션 수정 · 모션 추가, 포즈별로 보기), on the bar at the list's bottom: there while its cell is listed
-  function itemBar(id, open) {
+  // (todo: what its orange dot says, in words)
+  function itemBar(id, open, todo = "") {
+    const says = $("item-bar").querySelector(".todo");
+    says.textContent = says.title = todo.replace("\n", " · ");
     $("item-bar").hidden = false;
     $("item-bar").querySelector("b").textContent = itemLabel(id);
     $("item-bar").querySelector("span").replaceChildren(open);
@@ -444,7 +447,7 @@
       if (moves && (current === item.id || locked)) {  // (one locked cannot be worn now but moves all the same: shown as it is pointed at)
         const open = button(!manifest ? "모션" : said ? "모션 수정" : "모션 추가", null, (e) => { e.stopPropagation(); openItemEditor(item.id); });  // (no manifest yet: not known. A locked cell's own: it cannot be picked)
         open.title = said ? `${said}: 고치거나 지웁니다` : "이 아이템이 스스로 움직이게 만듭니다";
-        if (current === item.id) itemBar(item.id, open);
+        if (current === item.id) itemBar(item.id, open, todo);
         else { open.classList.add("cell-open"); c.querySelector(".pic").append(open); }
       }
       if (opens && current === item.id) {  // (the one picked: in every pose, its memos and its pieces: drafts.js)

@@ -201,6 +201,7 @@ const openTab = require('./open_tab');
       name: c.querySelector('.name').textContent,
       realign: c.querySelector('.cell-todo')?.title ?? null, facts: c.querySelector('.cell-facts').textContent })));
     await page.evaluate(() => loadWorks());  // (the one asked last: no answer still to come draws the grid anew under the presses below)
+    out.barTodo = await page.$eval('#item-bar .todo', (e) => e.checkVisibility() && e.textContent);
     out.working = (await catalogCells()).filter((c) => c.realign).map((c) => `${c.name}:${c.realign}`);  // (its plan asked above, not saved)
     await page.evaluate(() => { itemWorks = []; renderEdit(); });
     out.catalogNone = { cells: (await catalogCells()).filter((c) => c.realign).length,
