@@ -39,8 +39,8 @@ models/
 # the v2 outfits' pictures kept as right (the 점검 tab's 확인된 그림): this Mac's
 /check_base/
 
-# the Mac app (app/): Electron's packages, its dev run's folders, the version the build writes, the built .dmg
-# (build-flags.json and auth.config.json are left from the Google sign-in the app had until 2026-12-28: the second holds a secret)
+# the Mac app (app/): Electron's packages, its dev run's folders, the version and the build flags the build writes, the sign-in
+# settings (a secret of the company: the sample is auth.config.sample.json), the built .dmg
 app/node_modules/
 app/build/
 app/version.json

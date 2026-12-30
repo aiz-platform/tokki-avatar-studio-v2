@@ -1,4 +1,5 @@
-"""app/build.sh --clear: lists the earlier builds, deletes them only on y. Run on a copy with no python.lock, so the
+"""app/build.sh --clear: lists the earlier builds, deletes them only on y. Run on a copy with no python.lock (and no sign-in
+settings: --no-login), so the
 build stops right after that step."""
 import platform
 import shutil
@@ -25,7 +26,7 @@ def test_clear_deletes_only_when_told_to(tmp_path, answer, deleted):
     subprocess.run([*git, "init", "-q"], cwd=tmp_path, check=True)
     subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "t"], cwd=tmp_path, check=True)
 
-    out = subprocess.run([tmp_path / "app/build.sh", "--clear"], cwd=tmp_path, input=answer, capture_output=True, text=True)
+    out = subprocess.run([tmp_path / "app/build.sh", "--clear", "--no-login"], cwd=tmp_path, input=answer, capture_output=True, text=True)
 
     assert out.returncode != 0
     assert all(name in out.stdout for name in ("Avatar Studio-1.dmg", "Avatar Studio v2-2.dmg", "build/electron", "build/package"))

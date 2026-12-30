@@ -224,6 +224,7 @@ def test_the_app_page_opens_every_tab_and_saves_an_outfits_changes(store, tmp_pa
         out = json.loads(done.stdout)
     assert out["errors"] == [] and out["notFound"] == [], out
     assert out["app"] == {"version": "20261124-abc1234"}, out["app"]
+    assert out["help"] == ["사용 설명서"], out["help"]  # (one window, pressed twice)
     assert out["modes"] == ["edit", "saved", "motion", "rig", "lab", "check", "package"], out["modes"]
     assert out["groups"] == ["아이템", "모션", "리깅", "검수", "출시"], out["groups"]
     assert all(panels == [f"panel-{PANELS.get(m, m)}"] for m, panels in out["tabs"].items()), out["tabs"]
@@ -233,6 +234,7 @@ def test_the_app_page_opens_every_tab_and_saves_an_outfits_changes(store, tmp_pa
     kept = json.loads((tmp_path / "data" / "outfit_values.json").read_text())
     assert kept["top_fits"] == {"top/top001": {"length": "tuck"}} and list(kept["part_overrides"]) == ["top/top001"], kept
     assert out["lab"] and out["checks"] == ["move", "outline", "combo", "same"], out
+    assert out["logout"] == {"without": False, "beside": "btn-logout", "cancelled": 0, "yes": 1}, out["logout"]
 
 
 STUDIO_SCRIPTS = [f"studio/{n}.js" for n in ("avatar-core", "avatar", "store", "checks", "jobs", "settings", "ask", "history",

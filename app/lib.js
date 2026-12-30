@@ -3,6 +3,7 @@
 const fs = require('fs');
 const net = require('net');
 const path = require('path');
+const { pathToFileURL } = require('url');
 const { execFileSync } = require('child_process');
 
 /** A port on 127.0.0.1 nothing listens on (the studio server binds that address only). */
@@ -84,6 +85,29 @@ function isStudioUrl(url, port) {
     && parsed.port === expected.port
     && !parsed.username
     && !parsed.password;
+}
+
+/**
+ * Whether `url` is the `file:` address of the app's own page `name` in `pagesDir` (a `?query` after it is allowed, a `#fragment`
+ * is not): the frames whose messages the shell obeys (the login page's sign-in). Compared as addresses, so `..` and escapes
+ * in the path do not pass, and neither does another host. `url` that is not an address at all (undefined, '') is false.
+ */
+function isAppPage(url, pagesDir, name) {
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch (e) {
+    return false;  // (not an address at all)
+  }
+  return parsed.protocol === 'file:'
+    && parsed.host === ''
+    && parsed.hash === ''
+    && parsed.pathname === pathToFileURL(path.join(pagesDir, name)).pathname;
+}
+
+/** Whether `url` is the studio's user guide (the header's 「도움말」): it opens in a window of the app. */
+function isGuideUrl(url, port) {
+  return isStudioUrl(url, port) && new URL(url).pathname === '/guide.html';
 }
 
 /** Whether `url` may be handed to the system (`shell.openExternal`): a web page or a mail address, nothing that starts an app. */
@@ -200,6 +224,6 @@ async function reapOrphanOrLog(pidFile, log, graceMs) {
 }
 
 module.exports = {
-  freePort, APP_NAME, dataDir, serverEnv, pythonCommand, isStudioUrl, isOpenableUrl, killTree,
+  freePort, APP_NAME, dataDir, serverEnv, pythonCommand, isStudioUrl, isGuideUrl, isAppPage, isOpenableUrl, killTree,
   readPidFile, writePidFile, removePidFile, isStudioServerPid, reapOrphan, reapOrphanOrLog,
 };

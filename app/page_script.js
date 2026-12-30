@@ -2,7 +2,7 @@
 // The app as what draws the 리깅 테스트 page for a check: `<app> --page-script outline_poses.js <its arguments>` runs that
 // script of tools/pose_rig_lab as `node` does in a checkout, its Chrome being this app's own Chromium in a hidden window
 // (the little of puppeteer-core those scripts use). The studio server asks for it (AVATAR_PAGE_RUNNER, app_paths.page_script):
-// a Mac with the app needs neither Node nor Chrome, and the drawings are read by the same code. No window, no
+// a Mac with the app needs neither Node nor Chrome, and the drawings are read by the same code. No window, no sign-in, no
 // studio server, and nothing kept: only these scripts, by name.
 const { app, BrowserWindow } = require('electron');
 const fs = require('fs');

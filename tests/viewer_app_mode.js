@@ -22,6 +22,16 @@ const openTab = require('./open_tab');
     const app = await page.evaluate(() => window.AVATAR_APP);
     const modes = await page.$$eval('#modes button[data-mode]', (bs) => bs.map((b) => b.dataset.mode));
     const groups = await page.$$eval('#menus button', (ls) => ls.map((l) => l.textContent));
+    // 「도움말」: the user guide in a window of its own, the same one when pressed again
+    const guides = async () => (await browser.pages()).filter((p) => p.url().endsWith('/guide.html'));
+    await page.click('#btn-help');
+    for (let i = 0; i < 50 && !(await guides()).length; i++) await new Promise((r) => setTimeout(r, 100));
+    await page.bringToFront();
+    await page.click('#btn-help');
+    await new Promise((r) => setTimeout(r, 300));
+    const help = await Promise.all((await guides()).map((p) => p.waitForSelector('h1').then(() => p.$eval('h1', (h) => h.textContent))));
+    for (const p of await guides()) await p.close();
+    await page.bringToFront();
     const tabs = {};
     for (const m of modes) {
       await openTab(page, m);
@@ -61,7 +71,19 @@ const openTab = require('./open_tab');
     await frame.waitForFunction(() => document.getElementById('peFlow').textContent);
     poses.flow = await frame.$eval('#peFlow', (b) => b.textContent);
     poses.saved = await frame.evaluate(() => ['fitSaved', 'peSaved'].map((i) => document.getElementById(i).textContent));
-    process.stdout.write(JSON.stringify({ poses, app, modes, groups, tabs, lab, checks, notFound, errors }));
+    // 「로그아웃」: only with the shell that asked for the sign-in (app/preload.js), and only after a yes
+    const logout = { without: await page.$eval('#btn-logout', (b) => b.checkVisibility()) };
+    const signedIn = await browser.newPage();
+    await signedIn.evaluateOnNewDocument(() => { window.logouts = 0; window.avatarShell = { logout: () => { window.logouts += 1; } }; });
+    await signedIn.goto(url, { waitUntil: 'networkidle0' });
+    logout.beside = await signedIn.$eval('#btn-help', (b) => b.nextElementSibling.id);
+    await signedIn.click('#btn-logout');
+    await signedIn.click('#ask-yes-cancel');
+    logout.cancelled = await signedIn.evaluate(() => window.logouts);
+    await signedIn.click('#btn-logout');
+    await signedIn.click('#ask-yes-ok');
+    logout.yes = await signedIn.evaluate(() => window.logouts);
+    process.stdout.write(JSON.stringify({ help, logout, poses, app, modes, groups, tabs, lab, checks, notFound, errors }));
   } finally {
     await browser.close();
   }

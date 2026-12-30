@@ -144,6 +144,15 @@
 
   $("btn-settings").hidden = !SERVER;  // (the AI connection is the server's)
   $("btn-settings").onclick = openSettings;
+  $("btn-logout").hidden = !window.avatarShell?.logout;  // (the Mac app that asked for the sign-in gives it: app/preload.js)
+  $("btn-logout").onclick = async () => {
+    if (await askYes("로그아웃할까요?", "저장하지 않은 작업은 사라지고, 돌고 있는 작업은 멈춥니다.", { ok: "로그아웃" })) window.avatarShell.logout();
+  };
+  let guide = null;  // (the user guide's window; in the app the shell opens its own and this stays null, app/main.js)
+  $("btn-help").onclick = () => {
+    if (guide && !guide.closed) guide.focus();
+    else guide = window.open("guide.html", "studio-guide", "width=1100,height=800");
+  };
   // (작업 ▾: work.js)
   $("btn-save").onclick = openSaveForm;
   $("btn-random").onclick = () => setSelection(randomSelection());
