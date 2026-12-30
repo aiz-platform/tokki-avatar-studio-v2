@@ -86,6 +86,11 @@ function isStudioUrl(url, port) {
     && !parsed.password;
 }
 
+/** Whether `url` is the studio's user guide (the header's 「도움말」): it opens in a window of the app. */
+function isGuideUrl(url, port) {
+  return isStudioUrl(url, port) && new URL(url).pathname === '/guide.html';
+}
+
 /** Whether `url` may be handed to the system (`shell.openExternal`): a web page or a mail address, nothing that starts an app. */
 function isOpenableUrl(url) {
   try {
@@ -200,6 +205,6 @@ async function reapOrphanOrLog(pidFile, log, graceMs) {
 }
 
 module.exports = {
-  freePort, APP_NAME, dataDir, serverEnv, pythonCommand, isStudioUrl, isOpenableUrl, killTree,
+  freePort, APP_NAME, dataDir, serverEnv, pythonCommand, isStudioUrl, isGuideUrl, isOpenableUrl, killTree,
   readPidFile, writePidFile, removePidFile, isStudioServerPid, reapOrphan, reapOrphanOrLog,
 };

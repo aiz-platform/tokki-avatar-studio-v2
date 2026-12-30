@@ -144,6 +144,11 @@
 
   $("btn-settings").hidden = !SERVER;  // (the AI connection is the server's)
   $("btn-settings").onclick = openSettings;
+  let guide = null;  // (the user guide's window; in the app the shell opens its own and this stays null, app/main.js)
+  $("btn-help").onclick = () => {
+    if (guide && !guide.closed) guide.focus();
+    else guide = window.open("guide.html", "studio-guide", "width=1100,height=800");
+  };
   // (작업 ▾: work.js)
   $("btn-save").onclick = openSaveForm;
   $("btn-random").onclick = () => setSelection(randomSelection());

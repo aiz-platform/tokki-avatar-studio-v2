@@ -61,6 +61,7 @@ function serverEnvironment() {
 }
 
 let win = null;
+let guide = null;  // the user guide's window (openGuide)
 let server = null;      // the running one: {child, port, gone}; null while none runs or when it is being stopped
 let quitting = false;
 let restarting = false;
@@ -222,6 +223,32 @@ function openOutside(url) {
   if (lib.isOpenableUrl(url)) shell.openExternal(url);
 }
 
+// The user guide in a window of its own, one at most: from the file, so it opens with the server stopped too.
+function openGuide() {
+  if (guide) {
+    if (guide.isMinimized()) guide.restore();
+    guide.focus();
+    return;
+  }
+  guide = new BrowserWindow({
+    width: 1100,
+    height: 800,
+    title: '도움말',
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
+  });
+  guide.on('closed', () => { guide = null; });
+  guide.webContents.setWindowOpenHandler(({ url }) => {
+    openOutside(url);
+    return { action: 'deny' };
+  });
+  guide.webContents.on('will-navigate', (event, url) => {
+    event.preventDefault();
+    openOutside(url);
+  });
+  guide.loadFile(path.join(lib.pythonCommand(process.resourcesPath, DEV, REPO).cwd, 'catalog', 'guide.html'))
+    .catch(() => { /* the window went away */ });
+}
+
 function createWindow() {
   win = new BrowserWindow({
     width: 1440,
@@ -239,12 +266,16 @@ function createWindow() {
     },
   });
   win.once('ready-to-show', () => win.show());
-  win.on('closed', () => { win = null; });
+  win.on('closed', () => {
+    win = null;
+    if (guide) guide.close();  // (left open, the app would not quit)
+  });
   const contents = win.webContents;
   // The window shows this server's pages and the app's own; any other address opens in the browser.
   const studioUrl = (url) => lib.isStudioUrl(url, server ? server.port : -1);
   contents.setWindowOpenHandler(({ url }) => {
-    openOutside(url);
+    if (lib.isGuideUrl(url, server ? server.port : -1)) openGuide();
+    else openOutside(url);
     return { action: 'deny' };
   });
   contents.on('will-navigate', (event, url) => {
@@ -276,6 +307,7 @@ function buildMenu() {
     { role: 'editMenu' },
     { role: 'viewMenu' },
     { role: 'windowMenu' },
+    { role: 'help', label: '도움말', submenu: [{ label: '도움말', click: openGuide }] },
   ]));
   // (the same text as the build number too: macOS shows one version, not "1 (1)", when they are alike)
   app.setAboutPanelOptions({ applicationName: NAME, applicationVersion: VERSION, version: VERSION });
@@ -303,6 +335,7 @@ app.on('before-quit', (event) => {
   if (quitStep === 'stopped' || (!server && !pendingStop)) return;
   event.preventDefault();  // (the server and its jobs go first, then the quit goes on)
   if (win && !win.isDestroyed()) win.hide();
+  if (guide) guide.hide();
   if (quitStep === 'stopping') return;
   quitStep = 'stopping';
   stopServer().finally(() => {
