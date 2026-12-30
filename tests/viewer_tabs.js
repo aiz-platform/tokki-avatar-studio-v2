@@ -12,6 +12,16 @@ const openTab = require('./open_tab');
     const page = await browser.newPage();
     const errors = [];
     page.on('pageerror', (e) => errors.push(String(e.message || e)));
+    // what the 모션 and 리깅 pages' preview shows from their start: 편집's avatar, the sample's head, or neither yet
+    await page.evaluateOnNewDocument(() => {
+      if (!location.pathname.includes('rig_test/')) return;
+      window.shownFirst = [];
+      new MutationObserver((ms) => {
+        const rig = ms.find((m) => m.target.id === 'rig')?.target;
+        const now = rig && (rig.querySelector('[data-worn]') ? 'avatar' : rig.textContent.includes('불러오는 중') ? 'waiting' : 'sample');
+        if (now && now !== window.shownFirst.at(-1)) window.shownFirst.push(now);
+      }).observe(document, { childList: true, subtree: true });
+    });
     await page.goto(url, { waitUntil: 'networkidle0' });
     await page.evaluate(() => window.studioSetsReady);
     const modes = await page.$$eval('#modes button', (bs) => bs.map((b) => b.dataset.mode));
@@ -50,6 +60,8 @@ const openTab = require('./open_tab');
     await page.evaluate(() => document.querySelector('#rigtest-frame').contentDocument.querySelector('#btnZoom').click());
     // the studio told the page the outfit 편집 has on (rig-test:ready → rig-test:avatar)
     await page.waitForFunction(() => document.querySelector('#rigtest-frame').contentWindow.eval('editAvatar') !== null, { timeout: 30000 });
+    await page.waitForFunction(() => document.querySelector('#rigtest-frame').contentWindow.shownFirst.includes('avatar'), { timeout: 30000 });
+    sizes.first = await page.evaluate(() => document.querySelector('#rigtest-frame').contentWindow.shownFirst);
     sizes.told = await page.evaluate(() => Object.keys(document.querySelector('#rigtest-frame').contentWindow.eval('editAvatar')).sort());
     sizes.player = await page.evaluate(() => {
       const d = document.querySelector('#rigtest-frame').contentDocument;
@@ -60,9 +72,11 @@ const openTab = require('./open_tab');
     const mf = await (await page.$('#motionv2-frame')).contentFrame();
     await mf.waitForFunction(() => document.querySelector('#motionBtns img')?.src && eval('editSelection') && eval('avatarAsk').get('idle')?.got, { timeout: 30000 });
     const first = await mf.evaluate(() => eval('playing'));
+    await mf.waitForFunction(() => window.shownFirst.includes('avatar'), { timeout: 30000 });
+    const drawn = await mf.evaluate(() => window.shownFirst);
     await mf.$eval('#motionBtns button[data-m="st_wave"]', (b) => b.click());
     await new Promise((r) => setTimeout(r, 400));
-    const motionV2 = { ...(await shown()), note: await page.$eval('#tab-note', (e) => e.textContent), first, ...(await mf.evaluate(() => ({
+    const motionV2 = { ...(await shown()), note: await page.$eval('#tab-note', (e) => e.textContent), first, drawn, ...(await mf.evaluate(() => ({
       cards: document.querySelectorAll('#motionBtns button').length, motions: Object.keys(eval('MOTIONS')).length,
       playing: eval('playing'), frame: eval('frame'), pressed: [...document.querySelectorAll('#motionBtns button[aria-pressed="true"]')].map((b) => b.dataset.m),
       sample: eval('sampleOn'), name: document.querySelector('#motionName').textContent, info: document.querySelector('#motionInfo').textContent, card: document.querySelector('#motionBtns button[data-m="st_wave"]').textContent, note2: document.querySelector('#avatarNote').textContent, canExport: !document.querySelector('#btnExport').disabled,

@@ -180,6 +180,8 @@ def every_tab_opens(server):
     assert sizes["zoom"][1] == 480 and sizes["player"] == {"play": True, "scrub": True, "bar": True}, sizes
     assert sizes["told"] == ["bottom", "setup", "shoes", "socks", "spitem", "top"], sizes
     assert rig["frame"] == "rig_test/index.html", rig
+    # (on 편집's avatar from the first: the sample's head and clothes flashed till it had come)
+    assert sizes["first"] == rig["motionV2"]["drawn"] == ["waiting", "avatar"], (sizes, rig["motionV2"]["drawn"])
     got = rig["motionV2"]  # (모션: on 편집's avatar, played and exported, none made yet)
     assert got["panels"] == ["panel-motionv2"] and got["tab"] == "motion", got
     assert got["cards"] == got["motions"] >= 62 and got["first"] == "st_idle" and got["hidden"] and not got["sample"], got

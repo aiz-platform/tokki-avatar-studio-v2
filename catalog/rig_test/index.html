@@ -1020,6 +1020,14 @@ function askAvatar(motion) {
   asked.set(motion, p);
   return p;
 }
+// (in the studio: 편집's avatar not told or not come yet. The sample's clothes and head were seen till then)
+let avatarDue = false;  // (true once the page is up in the studio: it is going to be told)
+function avatarComing() {
+  if (!avatarDue || sampleOn) return false;
+  if (!editSelection) return true;
+  const p = askAvatar("idle");
+  return !p.got && !p.error;
+}
 function avatarAt(st) {
   if (!editSelection || sampleOn || (location.protocol === "file:" && !ownMarks)) return null;
   const name = st.studio?.name, own = name && askAvatar(name).got, d = own || askAvatar("idle").got;
@@ -2085,7 +2093,7 @@ function gapsSvg() {
   }).join("");
 }
 function draw() {
-  $("rig").innerHTML = rigSvg(state) + gapsSvg();
+  $("rig").innerHTML = avatarComing() ? '<rect width="200" height="280" rx="20" fill="#616161"/><text x="100" y="142" text-anchor="middle" font-size="9" fill="#fff">아바타 불러오는 중…</text>' : rigSvg(state) + gapsSvg();
   $("stageTitle").textContent = picked ? `모션: ${MOTIONS[picked].label}` : shownPose ? `포즈: ${poseLabel(shownPose)}` : "리그 (뼈대로 그림)";
 }
 function setPose(n, keepFace = true) {  // (the face set in 얼굴 kept: a pose sets the joints only)
@@ -5821,6 +5829,7 @@ if (DRAFT && new URLSearchParams(location.search).get("view") !== "draft") {  //
     window.partsEdit.mend(fix);
   });
 }
+if (parent !== window && location.protocol !== "file:" && !DRAFT) { avatarDue = true; draw(); }
 if (parent !== window) parent.postMessage({ type: "rig-test:ready" }, location.origin === "null" ? "*" : location.origin);
 // ---- 조각 (parts_edit.js, put into the page by build.py): a converted v2 outfit's pieces apart by bone, a piece picked
 // and its points and handles moved, an SVG drawn by the designer put in its place, its color changed; seen at once in
