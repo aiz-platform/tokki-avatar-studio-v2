@@ -307,3 +307,33 @@ def test_the_page_makes_one_for_a_skirt(server):  # noqa: F811
     assert got["later"]["kinds"] == ["skirt"] and got["later"]["own"] == ["elbowR", "head"] and "고치기 전 것 그대로" in got["later"]["fixes"], got["later"]
     assert got["saved"] == {"fits": ["skirt"], "plays": ["skirt"], "setup": ""}, got["saved"]
     assert got["unfit"] == [1, True, True, True], got["unfit"]
+
+
+def test_a_version_is_seen_in_the_outfits(server):  # noqa: F811
+    done = subprocess.run(["node", str(ROOT / "tests" / "viewer_motion_outfits.js"), f"{server.base}/rig_test/index.html?view=motions"],
+                          capture_output=True, text=True, cwd=ROOT, timeout=150)
+    assert done.returncode == 0, done.stderr
+    got = json.loads(done.stdout)
+    assert got["errors"] == [], got
+    assert got["first"] == [True, "의상 점검이 아직 끝나지 않았습니다.\n" + got["first"][1].split("\n", 1)[1], False, 1], got["first"]
+    assert got["found"]["sum"] == "2벌 중 1벌에서 볼 것이 있습니다" and "기웁니다" in got["found"]["skirt"] and got["found"]["others"].startswith("✓") and "문제를 찾지 못했습니다" in got["found"]["others"], got["found"]
+    look = got["look"]
+    assert look["at"][0][2] == "bottom/bottom014" and look["at"][1] is None and look["at"][2] == got["found"]["marks"][0] and look["at"][3], look
+    assert look["n"][0] == 1 and look["n"][1] == 200 and look["n"][2] == look["at"][0], look  # (its picture made, what is worn as it was)
+    assert look["back"] == ["", "top/top003", ""] and look["playing"] == "draft", look
+    assert "점검에서 찾은 것: 발바닥이" in got["told"], got["told"]
+    assert got["fitted"]["own"].startswith("전용 움직임이 있습니다") and not got["fitted"]["old"], got["fitted"]
+    assert got["old"][0] == "고치기 전 움직임" and "고치기 전 것입니다" in got["old"][1], got["old"]
+    assert got["left"] == ["stopped", None], got["left"]
+    assert got["failed"][0].startswith("의상을 점검하지 못했습니다: <b>안 됨</b>") and got["failed"][1:] == [0, True], got["failed"]
+
+
+def test_the_outfits_it_is_seen_in_stand_for_all():
+    import motion_outfits
+    items = motion_outfits.outfits()
+    assert {i.split("/")[0] for i in items} == {"top", "bottom", "setup"} and "bottom/bottom014" in items and "setup/setup016" in items and len(items) < 120
+
+
+def test_what_is_no_motion_is_not_seen_in_them(server):  # noqa: F811
+    for bad in ([], {}, {"motion": 3}, {"motion": {"frames": 60, "tracks": {"tail": [[0, 0]]}}}):
+        server.post("/api/motion-v2/outfits", bad, expect=400)

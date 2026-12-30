@@ -116,7 +116,8 @@ API (JSON)
   POST /api/motion-v2/create  {"plan"?, "request", "previous"?: the motion on show, "base"?: the page's own motion changed} -> 202 a job (the AI's queue): its "result" is
                               {"motion", "fixes", "usage", "mode"}
                               ("refs"?: what the AI is to look at (motion_v2.clean_refs), of either)
-  POST /api/motion-v2/cancel  {"job"} -> {"state"}: a v2 make or plan stopped (중지): "stopped", or as it already ended; 400 for any other job
+  POST /api/motion-v2/outfits {"motion"} -> 202 a job: the motion being made seen in the outfits (의상 대응, motion_outfits.check), its "result" the outfits
+  POST /api/motion-v2/cancel  {"job"} -> {"state"}: a v2 make, plan or 의상 대응 stopped (중지): "stopped", or as it already ended; 400 for any other job
   POST /api/motion-v2/link    {"url"} -> what is at a link, to be attached: a picture, a Lottie or a page's words and picture (ref_link)
   POST /api/motion-v2/save    {"motion", "label", "request", "name"?: over that one} -> its record, kept in user_motions/v2/
   GET  /api/motion-v2/trash   [{"id", "label", "trashed"}]
@@ -315,6 +316,7 @@ import local_settings  # noqa: E402
 import lottie_compat  # noqa: E402
 import ai_client  # noqa: E402
 import motion_v2  # noqa: E402
+import motion_outfits  # noqa: E402
 import outfit_drafts  # noqa: E402
 from catalog_model import Catalog  # noqa: E402
 
@@ -379,6 +381,8 @@ work = queue.Queue()
 # 모션 만들기's jobs: a queue and a worker of their own (create_worker), as asking the AI may take minutes (claude -p up
 # to 15) and the other tabs' jobs (a generation, the items the acting or a pose needs) must not wait behind it
 create_work = queue.Queue()
+# 의상 대응's (outfits_worker): it draws in Chromes for a while, and neither the AI nor a generation waits behind it
+outfits_work = queue.Queue()
 lock = threading.Lock()
 
 store_info_lock = threading.Lock()
@@ -1503,7 +1507,7 @@ MOTION_POSTS = ("/api/motion-ai/settings", "/api/motion-create/export-gif",
                 "/api/import/work", "/api/models/acting",
                 "/api/rig-test/parts/check", "/api/rig-test/build", "/api/rig-test/export", "/api/rig-test/export-data", "/api/rig-test/avatar",
                 "/api/motion-v2/create", "/api/motion-v2/plan", "/api/motion-v2/save", "/api/motion-v2/trash", "/api/motion-v2/link",
-                "/api/motion-v2/cancel", "/api/outfit-drafts", "/api/outfit-drafts/again", "/api/outfit-drafts/note", "/api/outfit-drafts/parts",
+                "/api/motion-v2/cancel", "/api/motion-v2/outfits", "/api/outfit-drafts", "/api/outfit-drafts/again", "/api/outfit-drafts/note", "/api/outfit-drafts/parts",
                 "/api/outfit-drafts/trash", "/api/outfit-drafts/confirm", "/api/outfit-drafts/adopt", "/api/memos", "/api/memos/done", "/api/memos/keep",
                 "/api/item-drafts/delete")
 CREATE_ACTIONS = ("itemplan", "partcheck", "motionv2", "motionv2plan")  # the jobs that ask the AI: a queue of their own, one at a time
@@ -2081,8 +2085,8 @@ def trash_motion_v2(body):
     return motion_v2.trash(body)
 
 
-STOPPABLE = ("motionv2", "motionv2plan")  # the AI jobs the maker can stop (중지)
-job_stops = {}                            # job id -> threading.Event: set, its ask stops (ai_client.stopper)
+STOPPABLE = ("motionv2", "motionv2plan", "motionoutfits")  # the maker's jobs it can stop (중지)
+job_stops = {}                            # job id -> threading.Event: set, it stops (ai_client.stopper, motion_outfits.check)
 
 
 def cancel_motion_v2(body):
@@ -3324,7 +3328,7 @@ def new_job(items, motions, force, label, action="generate", check=None, inputs=
         job_order.append(job["id"])
         while len(job_order) > 50:
             jobs.pop(job_order.pop(0), None)
-    (create_work if action in CREATE_ACTIONS else work).put(job["id"])
+    (create_work if action in CREATE_ACTIONS else outfits_work if action == "motionoutfits" else work).put(job["id"])
     return job
 
 
@@ -3339,6 +3343,11 @@ def create_going():
 def create_worker():
     """The worker of the create jobs (create_work), beside the one of every other job."""
     worker(create_work)
+
+
+def outfits_worker():
+    """The worker of 의상 대응 (outfits_work)."""
+    worker(outfits_work)
 
 
 def worker(source=None):
@@ -3357,7 +3366,7 @@ def worker(source=None):
             job_stops.pop(job_id, None)
             continue
         action = {"itemplan": "아이템 연출안", "partcheck": "조각 검사", "motionv2": "v2 모션 만들기", "motionv2plan": "v2 모션 연출안", "catalog": "카탈로그 불러오기",
-                  "itemlottie": "아이템별 Lottie 내보내기", "outfitdraft": "시안 점검"}.get(job["action"], "생성")
+                  "itemlottie": "아이템별 Lottie 내보내기", "outfitdraft": "시안 점검", "motionoutfits": "의상 대응"}.get(job["action"], "생성")
         print(f"[job {job_id}] {action} 시작: {job['label']} ({len(job['items'])}개 아이템)", flush=True)
 
         def progress(done, total, message):
@@ -3387,6 +3396,12 @@ def worker(source=None):
                     job["result"] = run_motion_v2_plan(job, progress)
                 job.update(state="done", finished=time.time(), message="연출안 완료")
                 print(f"[job {job_id}] v2 모션 연출안 완료 ({time.time() - job['started']:.1f}s)", flush=True)
+                continue
+            if job["action"] == "motionoutfits":
+                page = own_rig_page() if app_paths.in_app_data() else RIG_TEST_PAGE
+                job["result"] = motion_outfits.check(create_inputs.pop(job_id), page, progress, job_stops.setdefault(job_id, threading.Event()))
+                job.update(state="done", finished=time.time(), message="점검 완료")
+                print(f"[job {job_id}] 의상 대응 완료 ({time.time() - job['started']:.1f}s)", flush=True)
                 continue
             if job["action"] == "itemplan":
                 job["result"] = run_item_plan(job, progress)
@@ -4060,6 +4075,9 @@ class Handler(SimpleHTTPRequestHandler):
                     return self.send_json(model_loader.load(body), HTTPStatus.ACCEPTED)
                 except model_loader.Busy as e:
                     return self.send_json({"error": str(e)}, HTTPStatus.CONFLICT)
+            if self.path == "/api/motion-v2/outfits":
+                motion = motion_v2.clean_motion(body.get("motion") if isinstance(body, dict) else None)[0]
+                return self.send_json(summary(new_job([], None, False, f"의상 대응: {motion['label']}", "motionoutfits", inputs=motion)), HTTPStatus.ACCEPTED)
             if self.path in ("/api/item-motion/plan", "/api/rig-test/parts/check",
                              "/api/motion-v2/create", "/api/motion-v2/plan"):
                 with create_lock:  # (the check and the queuing as one: two at once never both go)
@@ -4380,6 +4398,7 @@ def main():
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     threading.Thread(target=worker, daemon=True).start()
     threading.Thread(target=create_worker, daemon=True).start()
+    threading.Thread(target=outfits_worker, daemon=True).start()
     print(f"Avatar Studio: http://127.0.0.1:{args.port}/viewer.html  (Ctrl+C to stop)", flush=True)
     try:
         server.serve_forever()

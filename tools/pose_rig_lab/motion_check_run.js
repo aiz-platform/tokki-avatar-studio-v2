@@ -1,23 +1,25 @@
 // 모션 점검 (motion_check.js, in the page) in Chrome, for motion_check.py.
 //
-// usage: node motion_check_run.js <page .html> <outfits, JSON> <shapes: "shapes" (모양이 튐 too, mcShapes) or ""> [{outfit: key}, JSON]
+// usage: node motion_check_run.js <page .html> <outfits, JSON> <shapes: "shapes" (모양이 튐 too, mcShapes) or ""> [{outfit: key}, JSON] [<a motion .json>]
 //   an outfit whose key is the one given is as it was when that was made: {item, key}, not checked again. A key is all that is
 //   read here: the browser, this file, the page but for the outfits' own data, and that data of what is worn
 //   outfits: ("top/top001", "bottom/…", "setup/…", "shoes/…", "socks/…";
 //   "shoes/…+bottom/…": worn with that)
+//   a motion (motion_v2's record): that one alone, one being made (pipeline/motion_outfits.py) -> {item, fit: fitWorn's, found: no png}
 //   -> a line an outfit: {item, key, found: [{motion, label, kind, level, frame, value, message, at?, png?}]}
 const puppeteer = require('puppeteer-core'), fs = require('fs'), crypto = require('crypto');
 
 const OWN = /^const (PARTS_V2|SHOES_V2|SOCKS_V2|SPITEMS_V2|NECKS_V2|BELLIES_V2|PART_OVERRIDES|HIP_WIDTHS|TOP_FITS|ITEM_RULES) = .*$/gm;
 
 async function main() {
-  const [file, items, shapes, known] = process.argv.slice(2);
+  const [file, items, shapes, known, one] = process.argv.slice(2);
   const browser = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true, protocolTimeout: 0 });  // (모양이 튐 can take over puppeteer's 3 minutes)
   try {
     const page = await browser.newPage();
     page.setDefaultTimeout(0);
     await page.goto('file://' + file, { waitUntil: 'load' });
     const code = [await browser.version(), fs.readFileSync(__filename), fs.readFileSync(file, 'utf8').replace(OWN, ''), shapes], had = JSON.parse(known || '{}');
+    if (one) await page.evaluate((m) => { MOTIONS.draft = madeMotion(m); }, JSON.parse(fs.readFileSync(one, 'utf8')));
     for (const item of JSON.parse(items)) {
       const own = await page.evaluate((item) => {
         const worn = item.split('+'), [slot, id] = worn[0].split('/'), on = { outfitSetup: '' };
@@ -33,6 +35,12 @@ async function main() {
         const mine = (id) => id.startsWith('base/') || wearing.has(name(id)), of = (o) => Object.entries(o || {}).filter(([id]) => mine(id));
         return JSON.stringify([PARTS_V2.filter((it) => mine(it.id)), ...[SHOES_V2, SOCKS_V2, SPITEMS_V2, NECKS_V2, BELLIES_V2, partOverrides, hipModes, topFits, itemRules].map(of)]);
       }, item);
+      if (one) {
+        const r = await page.evaluate(async (feet) => ({ fit: fitWorn(), found: (await motionCheck(['draft'], undefined, true, feet)).filter((f) => f.level !== 'ok')
+          .map(({ kind, level, frame, value, message }) => ({ kind, level, frame, value, message })) }), !item.startsWith('top/'));  // (a top has no ankle)
+        process.stdout.write(JSON.stringify({ item, ...r }) + '\n');
+        continue;
+      }
       const key = code.concat(own).reduce((h, x) => h.update(x), crypto.createHash('sha1')).digest('hex');
       if (had[item] === key) { process.stdout.write(JSON.stringify({ item, key }) + '\n'); continue; }
       const found = await page.evaluate(async (item, shapes) => {

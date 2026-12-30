@@ -21,6 +21,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 import catalog_rig  # noqa: E402
 import local_settings  # noqa: E402
+import motion_outfits  # noqa: E402
 import motion_v2  # noqa: E402
 import studio_server  # noqa: E402
 from catalog_scene import REFERENCE_SELECTION  # noqa: E402
@@ -142,13 +143,14 @@ def server(tmp_path, monkeypatch):
     os.environ["AVATAR_MOTION_AI_USAGE"] = str(tmp_path / "usage.jsonl")
     for key in ("ANTHROPIC_API_KEY", "MOTION_AI_MODEL", "MOTION_AI_EFFORT", "MOTION_AI_MAX_TOKENS"):
         os.environ.pop(key, None)
+    monkeypatch.setattr(motion_outfits, "outfits", lambda: ["top/top001", "bottom/bottom014"])  # (all of them: 20 s a version)
     monkeypatch.setattr(motion_v2, "USER_MOTIONS_DIR", made)
     monkeypatch.setattr(local_settings, "ENV_FILE", tmp_path / ".env.local")
     monkeypatch.setattr(studio_server, "TIMING_LOG", tmp_path / "timing.jsonl")
     studio_server._store_info_cache.update(mtime=None, data=None)
     if not _worker:  # (the module's workers, once, as main() starts them)
         _worker.extend(threading.Thread(target=t, daemon=True) for t in (studio_server.worker,
-                                                                           studio_server.create_worker))
+                                                                           studio_server.create_worker, studio_server.outfits_worker))
         for t in _worker:
             t.start()
     httpd = studio_server.StudioHTTPServer(("127.0.0.1", 0), studio_server.Handler)

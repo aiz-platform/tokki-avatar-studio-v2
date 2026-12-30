@@ -38,7 +38,7 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     await page.evaluate(() => { $('makeRequest').value = '덜'; $('btnMake').click(); });
     await said('시안을 재생');
     out.later = { ...(await state()), fixes: await page.evaluate(() => made.versions[made.at].fixes.at(-1)) };
-    await page.evaluate(() => { $('btnMadeSave').click(); });
+    await page.evaluate(() => { $('btnMadeSave').click(); if ($('saveAsk').open) $('btnSaveAnyway').click(); });
     await said('저장했습니다');
     await page.reload();
     await page.waitForFunction(() => document.querySelector('[data-m^="m2_"]'), { timeout: 30000 });
