@@ -62,6 +62,27 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
       const long = madeMotion({ label: '', frames: 120, face: 'smile', over: '', tracks: { head: [[0, 0], [60, 4], [120, 0]] } });
       return { face: [60, 120].map((f) => Math.round(motionState(long, f).studio.t * 30)), feet: [low(15), low(40)], rest: plain(rigSvg(motionState(m, 0))) === plain(rigSvg({ ...clone(down), moving: true })) };
     }));
+    // a foot turned to the side: every shoe and sock has a side (none: those without), at rest the drawing with no such track, turned
+    // another one (still: those that stay), the toe to the way it goes; a one-piece outfit's own shoes too (own)
+    out.side = await page.evaluate(() => {
+      const track = (v) => [[0, 0], [10, v], [20, v], [30, 0]], plain = (s) => s.replace(/(id="|url\(#|href="#)[^")]*/g, '$1');
+      const make = (v) => madeMotion({ label: '', frames: 30, face: '', over: '', tracks: v ? { footL: track(v), footR: track(v) } : { head: track(0) } });
+      const [none, right, left] = [0, 1, -1].map(make), draw = (m, f) => plain(rigSvg(motionState(m, f)));
+      const pairs = [...Object.keys(SHOES_V2), ...Object.keys(SOCKS_V2)].filter((id) => !id.includes('/setup')), was = [$('outfitShoes').value, $('outfitSocks').value];
+      const wear1 = (id) => { $('outfitShoes').value = id.startsWith('socks/') ? 'none' : id; $('outfitSocks').value = id.startsWith('socks/') ? id : ''; };
+      const got = { none: [...pairs, ...Object.keys(SHOES_V2)].filter((id) => !FEET_SIDE[id]), same: true, still: [], mirrored: [] };
+      for (const id of ['', ...pairs]) {
+        wear1(id);
+        const front = draw(none, 15), side = draw(right, 15);
+        if (!id || id === pairs.at(-1)) got.same &&= draw(right, 0) === draw(none, 0) && draw(right, 30) === draw(none, 30);
+        if (side === front) got.still.push(id);
+        if (side === draw(left, 15)) got.mirrored.push(id);
+      }
+      const own = Object.keys(SHOES_V2).find((id) => id.includes('/setup'));
+      wear1(own); got.own = draw(right, 15) !== draw(none, 15);
+      [$('outfitShoes').value, $('outfitSocks').value] = was;
+      return got;
+    });
     await page.reload();
     await page.waitForFunction(() => document.querySelector('[data-m^="m2_"]'), { timeout: 30000 });
     out.after = await page.evaluate(() => document.querySelectorAll('[data-m^="m2_"]').length);

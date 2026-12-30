@@ -41,6 +41,8 @@ pub struct State {
     pub raised: Option<(Vec<usize>, f64)>,
     pub turn: f64,
     pub pitch: f64,
+    /// each foot turned to the side: -1 its toe to the left of the screen, 0 the front, 1 to the right
+    pub foot: [f64; 2],
     /// seconds of the studio motion whose face goes with it
     pub studio: Option<f64>,
     pub moving: bool,
@@ -77,7 +79,7 @@ struct MotionJson {
 #[derive(Deserialize)]
 pub(super) struct RigFile { rig: RigJson, rest: StateJson, #[serde(default)] rules: Option<HashMap<String, [f64; 2]>>, xform: M, eyes: P, motions: BTreeMap<String, MotionJson> }
 
-enum Track { Rx, Ry, Ra, Turn, Pitch, Face, Front, Raised, Offset(usize, usize), Angle(usize) }
+enum Track { Rx, Ry, Ra, Turn, Pitch, Face, Front, Raised, Foot(usize), Offset(usize, usize), Angle(usize) }
 pub struct Motion { pub frames: usize, pub face: Option<(String, f64)>, tracks: Vec<(Track, Keys)>, orders: Vec<(f64, Vec<usize>)>, front: Vec<usize>, raised: Vec<usize>, /** the frames an arm is off its hanging, first and last: left, right, either */ off: [Option<P>; 3], fits: HashMap<String, Motion> }
 /// An arm turned past this from its hanging lets go of what it holds; frames it takes to be gone.
 const ARM_OFF: f64 = 5.0;
@@ -176,7 +178,7 @@ impl Rig {
         let (mut angles, mut offsets) = ([0.0; 11], [None; 11]);
         for (n, v) in &f.rest.angles { angles[bone(n).ok_or_else(|| bad("rest"))?] = *v }
         for (n, v) in &f.rest.offsets { offsets[bone(n).ok_or_else(|| bad("rest"))?] = Some(*v) }
-        let rest = State { angles, offsets, root_angle: f.rest.root.angle, root_move: f.rest.root.go, order: order(&f.rest.order)?, front: None, raised: None, turn: 0.0, pitch: 0.0, studio: None, moving: false };
+        let rest = State { angles, offsets, root_angle: f.rest.root.angle, root_move: f.rest.root.go, order: order(&f.rest.order)?, front: None, raised: None, turn: 0.0, foot: [0.0; 2], pitch: 0.0, studio: None, moving: false };
         let one = |name: &str, m: MotionJson| -> Result<Motion, String> {
             let wrong = || format!("the motion {name:?}");
             if !(1..=300).contains(&m.frames) || m.face.as_ref().is_some_and(|(_, r)| !(r.is_finite() && *r > 0.0 && *r < 100.0)) { return Err(wrong()) }
@@ -184,7 +186,7 @@ impl Rig {
             for (ch, keys) in m.tracks {
                 if keys.is_empty() || keys.windows(3).any(|w| w[2].0 <= w[0].0) || keys.iter().any(|k| !(k.0.abs() < 1e5 && k.1.abs() < 1e5)) { return Err(wrong()) }
                 let track = match ch.as_str() {
-                    "rx" => Track::Rx, "ry" => Track::Ry, "ra" => Track::Ra, "front" => Track::Front, "raised" => Track::Raised, "face.turn" => Track::Turn, "face.pitch" => Track::Pitch,
+                    "rx" => Track::Rx, "ry" => Track::Ry, "ra" => Track::Ra, "front" => Track::Front, "raised" => Track::Raised, "face.turn" => Track::Turn, "face.pitch" => Track::Pitch, "footL" => Track::Foot(0), "footR" => Track::Foot(1),
                     c if c.starts_with("face.") => Track::Face,
                     c => match (c.strip_suffix(".ox"), c.strip_suffix(".oy")) {
                         (Some(b), _) => Track::Offset(bone(b).ok_or_else(wrong)?, 0),
@@ -250,6 +252,7 @@ impl Rig {
                 Track::Pitch => s.pitch = v,
                 Track::Front => s.front = Some((m.front.clone(), v.clamp(0.0, 1.0))),
                 Track::Raised => s.raised = Some((m.raised.clone(), v.clamp(0.0, 1.0))),
+                Track::Foot(s_) => s.foot[s_] = v.clamp(-1.0, 1.0),
                 Track::Offset(b, k) => s.offsets[b].get_or_insert_default()[k] = v,
                 Track::Angle(b) => s.angles[b] = v,
                 Track::Face => {}

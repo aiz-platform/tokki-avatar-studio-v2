@@ -57,6 +57,13 @@ const HEM_CORNER: f64 = 0.8;
 const SAMPLE_SHOE_TOP: f64 = 226.5;
 const SHOE_LEAN: f64 = 0.8;
 const LONG_HEM: f64 = 226.0;
+const ANKLE: P = [89.2, 110.692]; // a foot turned to the side: the ankles' middles, from there back to its heel,
+const HEEL: f64 = 6.35;
+const HEEL_IN: f64 = 0.4; // how far in from the hem's back that stands, a boot up over the ankle
+const BOOT_TOP: f64 = 223.0;
+const TOE_UP: f64 = 2.8; // px: how far a turned toe comes up over a skirt's hem beside it, and how far out from it
+const TOE_OUT: f64 = 1.5;
+const TOE_SHORT: f64 = 0.4; // times as long as it is, a side's toe at the middle of the turn
 const KNEE_FOLDED: f64 = 130.0;
 const TAIL: [f64; 3] = [6.0, 2.0, 60.0]; // sway, lean, every
 
@@ -232,7 +239,7 @@ type Done = (&'static str, usize);
 pub struct Drawn { pub runs: [Nodes; 3], pub names: HashMap<Name, Arc<Clip>> }
 
 struct Draw<'a> {
-    k: &'a Kit, o: &'a Outfit, w: Worlds, st: State,
+    k: &'a Kit, o: &'a Outfit, /** the shoe (or the sock alone) worn, as its feet are turned */ shoe: Option<&'a Shoe>, w: Worlds, st: State,
     top: Option<(&'a Top, Sleeves)>,
     mv: Option<TorsoMove>,
     bottom: OnceCell<PelvisMove<'a>>,
@@ -256,7 +263,8 @@ pub fn draw(k: &Kit, o: &Outfit, posed: &State) -> (Drawn, Worlds) {
     let st = k.rig.ruled(posed, &o.hold);
     let mut w = k.rig.worlds(&st);
     if o.special.as_ref().is_some_and(|s| s.round.is_some()) { w[HEAD] = in_bowl(k, &w[HEAD]) }
-    let mut d = Draw { k, o, w, st, top: o.top.as_ref().map(|t| (t, Sleeves::of(k, &t.placed, &w))), mv: None, bottom: OnceCell::new(), skin: OnceCell::new(), body: OnceCell::new(),
+    let turned = turned_feet(k, o, st.foot);
+    let mut d = Draw { k, o, shoe: turned.as_ref().or(o.shoe.as_ref()), w, st, top: o.top.as_ref().map(|t| (t, Sleeves::of(k, &t.placed, &w))), mv: None, bottom: OnceCell::new(), skin: OnceCell::new(), body: OnceCell::new(),
                        names: HashMap::new(), done: HashSet::new(), in_front: false, behind: false, last_pants: None };
     d.mv = d.torso_moved();
     d.ordered();
@@ -302,6 +310,36 @@ pub fn draw(k: &Kit, o: &Outfit, posed: &State) -> (Drawn, Worlds) {
         runs[2].push(faded((a.min(1.0) * 1e3).round() / 1e3, kids));
     }
     (Drawn { runs, names: d.names }, w)
+}
+/// shortToe (page.html)
+fn short_toe(nodes: &[Node], x0: f64, g: f64) -> Nodes {
+    let mut q = |p: P| if p[0] < x0 { [x0 - (x0 - p[0]) * g, p[1]] } else { p };
+    each_path(nodes, &mut |p| vec![Node::Path(Path { d: D::new(p.d.iter().map(|s| s.map(&mut q)).collect()), ..p.clone() })])
+}
+/// turnedFeet (page.html): the shoe worn with a foot or both turned to the side, the front's drawing up to the middle of the
+/// turn, from there the side's, its toe as short as the front's at first; None: as it is (no foot turned, or the item has no side of its own)
+fn turned_feet(k: &Kit, o: &Outfit, foot: [f64; 2]) -> Option<Shoe> {
+    if foot == [0.0; 2] { return None }
+    let (front, alone) = (o.shoe.as_ref().unwrap_or(&k.sample_feet), o.shoe.is_some() && o.shoe_is_sock);
+    let (side, sock) = (front.side.as_ref()?, o.sock());
+    let under = sock.and_then(|s| s.side.as_ref());
+    let mut out = Shoe { join: if alone { side.join } else { under.map_or(super::SIDE_JOIN, |u| u.join) }, ..front.clone() };
+    for s in 0..2 {
+        let (v, t) = (foot[s], foot[s].abs() * 2.0);
+        if t < 1.0 { continue }
+        let turn = |n: f64, x: f64, kids: Nodes| vec![at(&mul(&tr(ANKLE[s], 0.0), &mul(&[n, 0.0, 0.0, 1.0, 0.0, 0.0], &tr(-x, 0.0))), kids)];
+        let (n, x0, g) = (-v.signum(), side.neck, (TOE_SHORT + (1.0 - TOE_SHORT) * (t - 1.0)).min(1.0));
+        let short = |kids: Nodes| if g >= 1.0 { kids } else { short_toe(&kids, x0, g) };
+        let mut kids = if side.shows == 0 { vec![] } else if let Some(u) = under { u.under.get(side.shows - 1).cloned().unwrap_or_default() } else {
+            let skin = k.side_skin.get(side.shows - 1).cloned().unwrap_or_default();
+            match sock.and_then(|s| s.fill.as_ref()) { Some(c) => each_path(&skin, &mut |p| vec![Node::Path(Path { paint: Paint { fill: Some(c.clone()), ..p.paint.clone() }, ..p.clone() })]), None => skin }
+        };
+        kids.extend(side.m.iter().cloned());
+        out.sides[s] = turn(n, ANKLE[0], short(kids));
+        out.toe[s] = Some([v.signum(), ANKLE[s] - (ANKLE[0] - x0 + (side.tip - ANKLE[0] + x0) * g + 0.3) * n]);
+        if alone { out.sock_foot[s] = Some(turn(n, ANKLE[0], short(side.foot.clone()))) }
+    }
+    Some(out)
 }
 /// Where what an avatar carries is drawn among the clothes (a mark: flat.rs `Leaf::item`): on the torso, in the left hand,
 /// the right, both; under or over that bone's parts.
@@ -949,7 +987,13 @@ impl<'a> Draw<'a> {
 
     // ------------------------------------------------------------ the feet
     fn under_hem(&self, nodes: Nodes) -> Nodes {
-        match self.legs() { Some(l) if l.bottom.skirt => without(&[self.over_hip(&l.bottom, l.bottom.skirt_hem - 1.0)], nodes), _ => nodes }
+        let Some(l) = self.legs().filter(|l| l.bottom.skirt) else { return nodes };
+        let y = l.bottom.skirt_hem - 1.0;
+        let Some([dir, _]) = self.shoe.and_then(|k| k.toe[0].or(k.toe[1])) else { return without(&[self.over_hip(&l.bottom, y)], nodes) };
+        // (a toe out past the hem's end may curl up beside it, setup016's)
+        let ([h0, h1], up, m) = (hem_span(&l.bottom.bone[PELVIS], y - 1.0), y - TOE_UP, mul(&self.w[PELVIS], &l.bottom.rest[PELVIS]));
+        let (x0, x1) = (if dir < 0.0 { h0 - TOE_OUT } else { -200.0 }, if dir > 0.0 { h1 + TOE_OUT } else { 400.0 });
+        without(&[[[x0, y], [x1, y], [x1, up], [400.0, up], [400.0, y - 200.0], [-200.0, y - 200.0], [-200.0, up], [x0, up]].iter().map(|q| ap(&m, *q)).collect()], nodes)
     }
     fn hem_of(&self, s: usize) -> f64 { self.legs().and_then(|l| l.bottom.hem[s]).unwrap_or(-1000.0) }
     fn boot_over(&self, s: usize, it: &Shoe) -> bool {
@@ -957,9 +1001,14 @@ impl<'a> Draw<'a> {
     }
     fn hem_span(&self, s: usize, y: f64) -> P { hem_span(match self.legs() { Some(l) => &l.bottom.bone[calf(s)], None => &self.k.sample_calf[s] }, y) }
     fn shoe_out(&self, s: usize, span: P, hem: f64) -> f64 {
-        if hem < LONG_HEM { return 0.0 }
+        let dir = self.shoe.and_then(|k| k.toe[s]).map(|t| t[0]);
+        if hem < LONG_HEM && !(dir.is_some() && self.shoe.is_some_and(|k| k.fill.is_none() && k.boot.is_some_and(|b| b < BOOT_TOP))) { return 0.0 }
         let [x0, x1] = self.hem_span(s, hem - HEM_CORNER);
-        (x0 + x1 - span[0] - span[1]) / 2.0 + way(s) * SHOE_LEAN
+        let go = if hem < LONG_HEM { 0.0 } else { (x0 + x1 - span[0] - span[1]) / 2.0 + way(s) * SHOE_LEAN };
+        let Some(dir) = dir else { return go };
+        // (turned to the side: its heel no more than HEEL_IN in from the hem's back)
+        let back = if dir > 0.0 { x0 } else { x1 } + dir * HEEL_IN - (ANKLE[s] - dir * HEEL);
+        if dir > 0.0 { go.min(back) } else { go.max(back) }
     }
     fn shoe_over(&self, s: usize, hem: f64, it: &Shoe) -> Nodes {
         self.at(calf(s), vec![at(&tr(self.shoe_out(s, it.span[s], hem), 0.0), it.bare[s].clone())])
@@ -968,7 +1017,10 @@ impl<'a> Draw<'a> {
         let ([x0, x1], go) = (self.hem_span(s, hem - HEM_CORNER), self.shoe_out(s, it.span[s], hem));
         let [s0, s1] = it.span[s].map(|x| x + go);
         let end = |x: f64, out: f64| { let w = out - x; let h = (w.abs() * 1.5).min(4.5); [[x, hem], [x + w * 0.55, hem], [out, hem + h * 0.45], [out, hem + h]] };
-        let (r, l) = (end(x1.min(s1), s1), end(x0.max(s0), s0));
+        // (a toe out to the side: its top from the hem's end round down to its own tip)
+        let toe = it.toe[s].map(|[dir, tip]| (dir, tip + go));
+        let r = match toe { Some((dir, tip)) if dir > 0.0 => end(x1, tip.max(x1 + 1.0)), _ => end(x1.min(s1), s1) };
+        let l = match toe { Some((dir, tip)) if dir < 0.0 => end(x0, tip.min(x0 - 1.0)), _ => end(x0.max(s0), s0) };
         let d = vec![Seg::M(l[0]), Seg::L(r[0]), Seg::C(r[1], r[2], r[3]), Seg::L([1000.0, r[3][1]]), Seg::L([1000.0, 1000.0]), Seg::L([-1000.0, 1000.0]), Seg::L([-1000.0, l[3][1]]), Seg::L(l[3]), Seg::C(l[2], l[1], l[0]), Seg::Z];
         self.at(calf(s), vec![clipped(Clip::of(Arc::new(d)), vec![at(&tr(go, 0.0), kids)])])
     }
@@ -984,7 +1036,8 @@ impl<'a> Draw<'a> {
     /// sockLeg: a sock under a shoe
     fn sock_leg(&self, s: usize, hem: f64, sock: &Shoe) -> Nodes {
         let Some(l) = self.legs() else { return vec![] };
-        let cut = |m: M, kids: Nodes| vec![clipped(clip_of(vec![(poly(&[[-1000.0, -1000.0], [1000.0, -1000.0], [1000.0, SOCK_IN], [-1000.0, SOCK_IN]]), m, false)]), kids)];
+        let low = self.shoe.filter(|k| k.toe[s].is_some()).map_or(SOCK_IN, |k| k.join);
+        let cut = |m: M, kids: Nodes| vec![clipped(clip_of(vec![(poly(&[[-1000.0, -1000.0], [1000.0, -1000.0], [1000.0, low], [-1000.0, low]]), m, false)]), kids)];
         if self.sock_bends(s) { return self.under_hem(cut(mul(&self.w[calf(s)], &l.skin.rest[calf(s)]), self.sock_at(s))) }
         let own = cut(ID, sock.sides[s].clone());
         if self.boot_over(s, sock) { self.under_hem(self.at(calf(s), own)) } else { self.boot_under(s, hem + HEM_LOW, sock, own) }
@@ -1065,7 +1118,7 @@ impl<'a> Draw<'a> {
             out.extend(self.part_of(id));
             return out;
         }
-        let shoe = self.o.shoe.as_ref();
+        let shoe = self.shoe;
         if el.role == Role::Pants { if let Some(legs) = self.legs() { return self.pants(id, b, legs) } }
         if let Some(shoe) = shoe.filter(|_| el.role == Role::Shoe) {
             if self.done.contains(&("shoe", s)) || (shoe.boot.is_some() && self.legs().is_some()) { return vec![] }
@@ -1125,8 +1178,8 @@ impl<'a> Draw<'a> {
             if !lifted { self.done.insert(("skinCalf", s)); out.extend(self.skin_leg(calf(s), bare)) }
         }
         if is_calf(b) && self.done.insert(("skinCalf", s)) { let leg = self.skin_leg(b, bare); out.extend(if lifted { self.under_hem(leg) } else { leg }) }
-        let boot = o.shoe.as_ref().filter(|k| k.boot.is_some() && is_calf(b));
-        let over = boot.is_some_and(|k| k.over && (l.no_skin || !self.boot_over(s, k)));
+        let boot = self.shoe.filter(|k| k.boot.is_some() && is_calf(b));
+        let over = boot.is_some_and(|k| k.over && k.toe[s].is_none() && (l.no_skin || !self.boot_over(s, k)));
         let mut feet = match o.sock().filter(|_| is_calf(b)) { Some(k) => self.sock_leg(s, hem, k), None => vec![] };
         if let Some(k) = boot.filter(|k| !over && !self.boot_over(s, k)) { feet.extend(self.boot_under(s, hem + HEM_LOW, k, k.sides[s].clone())) }
         if l.no_skin { out.append(&mut feet) }
@@ -1134,7 +1187,13 @@ impl<'a> Draw<'a> {
         out.append(&mut feet);
         if let Some(k) = boot {
             if over { out.extend(self.shoe_over(s, hem + HEM_LOW, k)) }
-            else if self.boot_over(s, k) { let on = if o.shoe_is_sock && self.sock_bends(s) { self.sock_at(s) } else { self.at(b, k.sides[s].clone()) }; out.extend(self.under_hem(on)) }
+            else if let Some((foot, sock)) = k.sock_foot[s].as_ref().zip(o.socks.as_ref()).filter(|_| self.boot_over(s, k)) {
+                // (a sock alone, turned: the leg's own down to the ankle, the foot under it)
+                let own = if self.sock_bends(s) { self.sock_at(s) } else { self.at(b, sock.sides[s].clone()) };
+                let mut on = vec![clipped(clip_of(vec![(poly(&[[-1000.0, -1000.0], [1000.0, -1000.0], [1000.0, k.join], [-1000.0, k.join]]), self.w[b], false)]), own)];
+                on.extend(self.at(b, foot.clone()));
+                out.extend(self.under_hem(on));
+            } else if self.boot_over(s, k) { let on = if o.shoe_is_sock && self.sock_bends(s) { self.sock_at(s) } else { self.at(b, k.sides[s].clone()) }; out.extend(self.under_hem(on)) }
         }
         if Some(id) == self.last_pants {
             if l.skirt { self.done.insert(("skirt", 0)); }

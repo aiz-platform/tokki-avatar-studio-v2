@@ -22,9 +22,11 @@ pub const V2_FORMAT: u32 = 1;
 const DRESS_LONG: f64 = 210.0;
 /// The most frames an item going round by itself may have.
 const LOOP_MOST: usize = 1800;
+/// The height of the sample shoe's top.
+const SAMPLE_BOOT: f64 = 226.2;
 
 #[derive(Deserialize)]
-struct KitFile { format: String, version: u32, fps: f64, #[serde(default, rename = "gripLeft")] grip_left: Vec<String>, #[serde(flatten)] rig: RigFile, body: TopJson, legs: HashMap<String, LegsJson> }
+struct KitFile { format: String, version: u32, fps: f64, #[serde(default, rename = "gripLeft")] grip_left: Vec<String>, #[serde(default)] feet: FeetJson, #[serde(flatten)] rig: RigFile, body: TopJson, legs: HashMap<String, LegsJson> }
 #[derive(Deserialize)]
 struct ItemFile { format: String, version: u32, id: String, parts: Parts }
 #[derive(Deserialize, Default)]
@@ -34,8 +36,14 @@ struct BottomJson { #[serde(flatten)] legs: LegsJson, /** which of the kit's bar
 #[derive(Deserialize)]
 struct ShoeJson {
     #[serde(rename = "L")] l: String, #[serde(rename = "R")] r: String, boot: Option<f64>, #[serde(rename = "bootR")] boot_r: Option<f64>, #[serde(default)] over: bool, fill: Option<String>,
-    up: Option<Vec<(f64, String)>>, bend: Option<HashMap<String, String>>,
+    up: Option<Vec<(f64, String)>>, bend: Option<HashMap<String, String>>, side: Option<SideJson>,
 }
+/// A shoe or a sock from the side (tools/pose_rig_lab/feet_side.py): laid on the left leg, its toe to the left.
+#[derive(Deserialize)]
+struct SideJson { m: String, tip: f64, neck: Option<f64>, #[serde(default)] shows: usize, join: Option<f64>, #[serde(default)] foot: String, #[serde(default)] under: Vec<String> }
+/// What a turned foot is without an item's own: the bare foot (in a shoe that shows some of it, all of it), the sample's shoe.
+#[derive(Deserialize, Default)]
+struct FeetJson { #[serde(default)] skin: Vec<String>, sample: Option<SideJson> }
 #[derive(Deserialize)]
 struct SpecialJson { feet: String, tail: String, body: String, foot: f64, #[serde(default)] over: bool, pivot: Option<P>, #[serde(rename = "loop")] round: Option<LoopJson> }
 #[derive(Deserialize)]
@@ -48,11 +56,23 @@ struct LoopPiece { svg: Markups, m: Option<Vec<M>>, o: Option<Vec<f64>> }
 enum Markups { One(String), Each(Vec<String>) }
 
 /// What every outfit of parts v2 is put on.
-pub struct Kit { rig: Rig, arms: [Arm; 2], joints: [Joints; 2], skin: Placed, legs: HashMap<String, LegsJson>, sample_calf: [Markup; 2], sample_span: [P; 2], sample_ring: Vec<P>, pub(crate) fps: f64, /** what both hands hold that is open where the left one is */ pub(crate) grip_left: Vec<String> }
+pub struct Kit { rig: Rig, arms: [Arm; 2], joints: [Joints; 2], skin: Placed, legs: HashMap<String, LegsJson>, sample_calf: [Markup; 2], sample_span: [P; 2], /** the sample's shoes as an item, for a turned foot */ sample_feet: Shoe, side_skin: Vec<Nodes>, sample_ring: Vec<P>, pub(crate) fps: f64, /** what both hands hold that is open where the left one is */ pub(crate) grip_left: Vec<String> }
 
 struct Legs { bottom: Leg, skin: Leg }
 #[derive(Clone)]
-struct Shoe { sides: [Nodes; 2], /** without what is the foot's own skin */ bare: [Nodes; 2], span: [P; 2], boot: Option<f64>, boot_r: Option<f64>, over: bool, fill: Option<Arc<str>>, up: Option<Vec<(f64, Arc<str>)>>, bend: Option<[Arc<Markup>; 2]> }
+struct Shoe { sides: [Nodes; 2], /** without what is the foot's own skin */ bare: [Nodes; 2], span: [P; 2], boot: Option<f64>, boot_r: Option<f64>, over: bool, fill: Option<Arc<str>>, up: Option<Vec<(f64, Arc<str>)>>, bend: Option<[Arc<Markup>; 2]>, side: Option<Arc<Side>>,
+              /** a foot turned to the side (draw.rs turned_feet): the way its toe goes, how far; a sock's alone; where the leg's own sock ends */ toe: [Option<P>; 2], sock_foot: [Option<Nodes>; 2], join: f64 }
+struct Side { m: Nodes, tip: f64, neck: f64, shows: usize, join: f64, foot: Nodes, under: Vec<Nodes> }
+impl Side {
+    fn of(j: &SideJson) -> Result<Arc<Side>, String> {
+        let all = |v: &[String]| v.iter().map(|m| nodes_or_none(m)).collect::<Result<Vec<_>, _>>();
+        Ok(Arc::new(Side { m: nodes_or_none(&j.m)?, tip: j.tip, neck: j.neck.unwrap_or(ANKLE_FRONT), shows: j.shows, join: j.join.unwrap_or(SIDE_JOIN), foot: nodes_or_none(&j.foot)?, under: all(&j.under)? }))
+    }
+}
+/// A side's toe is what is out from here, but for one whose ankle is wider.
+const ANKLE_FRONT: f64 = 82.3;
+/// Where a sock on the leg ends and the turned foot begins, but for one whose pattern says another.
+const SIDE_JOIN: f64 = 227.2;
 struct Special { feet: Nodes, tail: Nodes, body: Nodes, foot: f64, over: bool, pivot: P, round: Option<Loop> }
 /// An item its designer animated (tools/pose_rig_lab/spitem_loop.py): it goes round by itself, whatever the body does; what is
 /// under the head and what is over it.
@@ -143,7 +163,8 @@ impl Shoe {
         let span = [across(&sides[0]), across(&sides[1])];
         if span.iter().flatten().any(|v| !v.is_finite()) || j.up.as_ref().is_some_and(Vec::is_empty) { return Err("a shoe".into()) }
         Ok(Shoe { bare: [0, 1].map(|s| each_path(&sides[s], &mut |p| if p.paint.skin() { vec![] } else { vec![Node::Path(p.clone())] })), span, sides, boot: j.boot.filter(|b| *b != 0.0), boot_r: j.boot_r, over: j.over,
-                  fill: j.fill.as_deref().map(Arc::from), up: j.up.as_ref().map(|u| u.iter().map(|(y, c)| (*y, Arc::from(&**c))).collect()), bend })
+                  fill: j.fill.as_deref().map(Arc::from), up: j.up.as_ref().map(|u| u.iter().map(|(y, c)| (*y, Arc::from(&**c))).collect()), bend,
+                  side: j.side.as_ref().map(Side::of).transpose()?, toe: [None; 2], sock_foot: [None, None], join: SIDE_JOIN })
     }
     /// a shoe over a sock: the foot's skin in its colour
     fn over_sock(mut self, sock: &Shoe) -> Shoe {
@@ -163,8 +184,13 @@ impl Kit {
         let calf = |s: usize| { let mut paths = vec![]; all_paths(&rig.elements[rig.sample_calf[s]].nodes, &ID, &mut |p, m| paths.push(Path { m: *m, ..p.clone() })); Markup::of(paths) };
         let span = |s: usize| rig.sample_shoe[s].iter().map(|i| across(&rig.elements[*i].nodes)).fold([f64::INFINITY, f64::NEG_INFINITY], |a, b| [a[0].min(b[0]), a[1].max(b[1])]);
         let [Some(l), Some(r)] = f.body.joints.both() else { return Err(bad("the body's joints")) };
+        let feet = |s: usize| rig.sample_shoe[s].iter().flat_map(|i| rig.elements[*i].nodes.clone()).collect::<Nodes>();
+        let made = || -> Result<_, String> { Ok((f.feet.sample.as_ref().map(Side::of).transpose()?, f.feet.skin.iter().map(|m| nodes_or_none(m)).collect::<Result<Vec<_>, _>>()?)) };
+        let (side, side_skin) = made().map_err(|e| bad(&e))?;
+        let sample_feet = Shoe { sides: [feet(0), feet(1)], bare: [feet(0), feet(1)], span: [span(0), span(1)], boot: Some(SAMPLE_BOOT), boot_r: None, over: false, fill: None, up: None, bend: None,
+                                 side, toe: [None; 2], sock_foot: [None, None], join: SIDE_JOIN };
         let sample_ring = item::body_ring(&f.body, l.shoulder[1]).map_err(|e| bad(&e))?;
-        Ok(Kit { sample_ring, arms, joints: [l, r], skin, legs: f.legs, sample_calf: [calf(0), calf(1)], sample_span: [span(0), span(1)], rig, fps: f.fps, grip_left: f.grip_left })
+        Ok(Kit { sample_feet, side_skin, sample_ring, arms, joints: [l, r], skin, legs: f.legs, sample_calf: [calf(0), calf(1)], sample_span: [span(0), span(1)], rig, fps: f.fps, grip_left: f.grip_left })
     }
     /// heldPlace: from the studio's drawing of what a hand holds to the forearm's space
     fn held(&self, s: usize) -> M {

@@ -24,11 +24,11 @@ function told(made = []) {
     if (id.includes('#') || id.startsWith('base/') || setup(id)) continue;
     put(id, id.startsWith('top/') ? { top: top(id) } : { bottom: bottom(id) });
   }
-  for (const [id, it] of Object.entries(SHOES_V2)) if (!setup(id)) put(id, { shoes: it });
-  for (const [id, it] of Object.entries(SOCKS_V2)) if (!setup(id)) put(id, { socks: it });
+  for (const [id, it] of Object.entries(SHOES_V2)) if (!setup(id)) put(id, { shoes: { ...it, ...some({ side: FEET_SIDE[id] }, ['side']) } });
+  for (const [id, it] of Object.entries(SOCKS_V2)) if (!setup(id)) put(id, { socks: { ...it, ...some({ side: FEET_SIDE[id] }, ['side']) } });
   for (const id of PARTS_V2.map((it) => it.id).filter((id) => id.startsWith('top/setup')).map((id) => id.slice(4))) {
     const w = setupWorn(id);
-    put(id, { top: top(w.top), ...(found(w.bottom) && { bottom: bottom(w.bottom) }), ...(SHOES_V2[w.shoes] && { shoes: SHOES_V2[w.shoes] }), ...(w.socks && { socks: SOCKS_V2[w.socks] }) });
+    put(id, { top: top(w.top), ...(found(w.bottom) && { bottom: bottom(w.bottom) }), ...(SHOES_V2[w.shoes] && { shoes: { ...SHOES_V2[w.shoes], ...some({ side: FEET_SIDE[w.shoes] }, ['side']) } }), ...(w.socks && { socks: SOCKS_V2[w.socks] }) });
   }
   for (const [id, it] of Object.entries(SPITEMS_V2)) put(id, { special: it });
 
@@ -44,7 +44,7 @@ function told(made = []) {
   const kit = { format: 'avatar-v2-kit', version: 1, fps: 30,
     rig: { bones: Object.fromEntries(BONES.map((b) => [b, { parent: RIG.bones[b].parent }])), boneOf: BONE_OF, pivots: RIG.pivots, root_pivot: RIG.root_pivot,
       elements: RIG.elements.map((e) => ({ id: e.id, markup: live(e) ? '' : e.markup })) },
-    rest: { angles: down.angles, offsets: down.offsets, root: down.root, order: down.order }, rules: rulesSaved, gripLeft: GRIP_LEFT,
+    rest: { angles: down.angles, offsets: down.offsets, root: down.root, order: down.order }, rules: rulesSaved, gripLeft: GRIP_LEFT, feet: { skin: FEET_SIDE.skin, sample: FEET_SIDE['shoes/shoes002'] },
     xform: STUDIO_FACE.xform, eyes: [(EYES[0].c[0] + EYES[1].c[0]) / 2, EYES[0].c[1]], motions,
     body: top('base/body'), legs: Object.fromEntries(PARTS_V2.filter((it) => it.id.split('#')[0] === 'base/legs').map((it) => [it.id.slice(9), legs(it.id)])) };
   return { kit, items };

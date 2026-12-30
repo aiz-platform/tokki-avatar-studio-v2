@@ -39,6 +39,7 @@ V2_LIST = ROOT / "catalog" / "rig_test" / "v2_items.json"  # the outfits convert
 SHOES_FRONT = ROOT / "catalog" / "rig_test" / "shoes_front.json"  # {a shoe: its svg from the front}, for the studio's list of shoes (정면)
 SPITEMS_V2 = HERE / "spitems_v2"  # each special item covering the body (body, feet, tail), its catalog drawing
 SHOES_V2 = HERE / "shoes_v2"  # each shoe drawn from the front as the sample's (shoes_L, shoes_R; data-boot: its top, a boot's; data-over: over long trousers too)
+FEET_SIDE = HERE / "made" / "feet_side.json"  # the shoes and socks from the side (feet_side.py)
 SOCKS_V2 = HERE / "socks_v2"  # the socks drawn anew from the front (a group a foot, data-top: the height of its top)
 SETUPS_V2 = HERE / "setups_v2"  # the one-piece outfits: top and bottom as drawn, in two at the waist, shoes and socks from the front (one svg each)
 PART_OVERRIDES = HERE / "part_overrides.json"  # the pieces the designer replaced (the page's 조각 card, PUT /api/rig-test/parts)
@@ -227,6 +228,7 @@ def main():
                    .replace("/*ITEM_RULES*/null", ITEM_RULES.read_text() if ITEM_RULES.exists() else "{}")
                    .replace("/*SHOES_V2*/null", json.dumps(shoes_v2()))
                    .replace("/*SOCKS_V2*/null", json.dumps(socks_v2()))
+                   .replace("/*FEET_SIDE*/null", one_line(FEET_SIDE))
                    .replace("/*NECKS_V2*/null", json.dumps({**necks_v2(), **necks_v2(json.loads(INNER_V2.read_text()))}))
                    .replace("/*BELLIES_V2*/null", json.dumps(bellies_v2()))
                    .replace("/*SPITEMS_V2*/null", json.dumps(spitems_v2()))

@@ -110,6 +110,7 @@ def test_the_page_makes_plays_and_saves_one(server):  # noqa: F811
     assert got["saved"]["first"] == "<b>인사</b>" and got["saved"]["group"] == "내가 만든 모션" and got["saved"]["kept"] == 0, got  # (saved: gone from 작업 내역)
     assert got["saved"]["bold"] == 0 and got["saved"]["playing"].startswith("m2_"), got  # (the name shown as text)
     assert got["feet"] == [246, 258] and got["rest"] is True, got
+    assert got["side"] == {"none": [], "same": True, "still": [], "mirrored": [], "own": True}, got["side"]
     assert got["worn"] == [[k, True, True, 0, True] for k in ("squat", "jump_squat", "lunge", "disco", "dance_combo", "hi_step", "knee_dance")], got
     assert got["face"] == [30, 60], got  # (a 60-frame face over 120 frames: as long as the motion)
     assert got["code"] == [False, True] and got["bar"] == ["btnMadeEdit", True], got
@@ -228,7 +229,7 @@ def test_the_walk_the_ai_is_shown_is_within_the_rig():
     told = motion_v2.EXAMPLES.split("turned): ")[1]
     tracks = {c: [(int(f), float(v)) for f, v in re.findall(r"\((\d+),([-\d.]+)\)", keys)] for c, keys in re.findall(r"(\w+) ((?:\([-\d.,]+\))+)", told)}
     got, fixes = motion_v2.clean_motion(raw(tracks, frames=84))
-    assert fixes == [] and len(got["tracks"]) == 11 and min(v for _, v in got["tracks"]["kneeL"]) < -30  # (the back foot kicked up outward)
+    assert fixes == [] and len(got["tracks"]) == 13 and min(v for _, v in got["tracks"]["kneeL"]) < -30  # (the back foot kicked up outward)
 
 
 def test_a_v2_job_is_stopped_and_the_queue_goes_on(server, monkeypatch):  # noqa: F811

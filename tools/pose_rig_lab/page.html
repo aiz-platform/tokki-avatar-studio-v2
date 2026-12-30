@@ -1452,18 +1452,25 @@ function rigSvg(st) {
   const foot = (all, id) => all && all[id] && named(id, all[id]), marked = (it, whose, find) => (ownMarks && it ? { ...it, ...Object.fromEntries(["L", "R"].map((sd) => [sd, it[sd].replace(find, (m) => ownedBy(whose, m))])) } : it),
     socks = marked(foot(SOCKS_V2, $("outfitSocks").value), "sock", /<path[^>]*>/g), own = marked(foot(SHOES_V2, $("outfitShoes").value), "foot", FOOT_SKIN);
   const sockPaint = (c, line = "") => named($("outfitSocks").value, ` fill="${c}"`) + line;  // (the sock's colour on a drawing that is not its own)
-  const shoe = $("outfitShoes").value === "none" ? socks : own && socks ? { ...own, ...Object.fromEntries(["L", "R"].map((sd) => [sd, own[sd].replace(FOOT_SKIN, (m) => ownedBy("sock", m.replace(' fill="#F39F8D"', sockPaint(socks.fill))))])) } : own;
+  let shoe = $("outfitShoes").value === "none" ? socks : own && socks ? { ...own, ...Object.fromEntries(["L", "R"].map((sd) => [sd, own[sd].replace(FOOT_SKIN, (m) => ownedBy("sock", m.replace(' fill="#F39F8D"', sockPaint(socks.fill))))])) } : own;
   const sock = shoe === socks ? null : socks;
+  if (st.foot) shoe = turnedFeet(shoe, st.foot, shoe ? (shoe === socks ? $("outfitSocks") : $("outfitShoes")).value : "shoes/shoes002", sock && $("outfitSocks").value, sock);
   // (a boot up under a long skirt: only below its hem, it stood out beside the skirt's side)
   const underHem = (markup) => { if (!legs.bottom.skirt) return markup;
-    const M = mul(W.pelvis, legs.bottom["rest:pelvis"]), y = legs.bottom.skirtHem - 1;
-    return without([[[-200, y], [400, y], [400, y - 200], [-200, y - 200]].map((q) => apply(M, q))], markup); };
+    const M = mul(W.pelvis, legs.bottom["rest:pelvis"]), y = legs.bottom.skirtHem - 1, dir = (shoe?.toe?.L || shoe?.toe?.R)?.[0], up = y - TOE_UP;
+    // (a toe out past the hem's end may curl up beside it, setup016's)
+    const [h0, h1] = dir ? hemSpan(legs.bottom.pelvis, y - 1) : [], x0 = dir < 0 ? h0 - TOE_OUT : -200, x1 = dir > 0 ? h1 + TOE_OUT : 400;
+    return without([(dir ? [[x0, y], [x1, y], [x1, up], [400, up], [400, y - 200], [-200, y - 200], [-200, up], [x0, up]] : [[-200, y], [400, y], [400, y - 200], [-200, y - 200]]).map((q) => apply(M, q))], markup); };
   const bootOver = (sd, it = shoe) => !!(it && it.boot && legs && (legs.bottom.hem[sd] ?? -1000) + HEM_LOW <= ((sd === "R" && it.bootR) || it.boot) + (it.fill ? 0 : 1));  // (+ 1, not for a sock, whose top lay over the hem, 015 under bottom008: a boot's top a hair over the hem, bottom015 with shoes003: its end stood out beside the bent leg)
   // how far a shoe goes over to stand under its trousers' hem: its middle under the hem's, and out with the leg's lean
   // (the same place under them all, it looked in from the leg: 010's wide hem by 1.8, shoes014 by 0.8)
-  const shoeOut = (sd, markup, hem) => { if (hem < LONG_HEM) return 0;  // (ankle trousers: the bare leg showed beside a boot moved off it, 030 with 007)
+  const shoeOut = (sd, markup, hem) => { const dir = shoe?.toe?.[sd]?.[0]; if (hem < LONG_HEM && !(dir && !shoe.fill && shoe.boot < BOOT_TOP)) return 0;  // (ankle trousers: the bare leg showed beside a boot moved off it, 030 with 007)
     const [x0, x1] = hemSpan(legs ? legs.bottom["calf" + sd] : MARKUP[SAMPLE_CALF[sd]], hem - HEM_CORNER), [s0, s1] = shoeSpan(markup);
-    return (x0 + x1 - s0 - s1) / 2 + (sd === "L" ? -SHOE_LEAN : SHOE_LEAN); };
+    const go = hem < LONG_HEM ? 0 : (x0 + x1 - s0 - s1) / 2 + (sd === "L" ? -SHOE_LEAN : SHOE_LEAN);
+    if (!dir) return go;
+    // (turned to the side: its heel no more than HEEL_IN in from the hem's back)
+    const back = (dir > 0 ? x0 : x1) + dir * HEEL_IN - (ANKLE[sd] - dir * HEEL);
+    return dir > 0 ? Math.min(go, back) : Math.max(go, back); };
   // (a face on the shoe, 014's: over long trousers too, without its bare foot)
   const shoeOver = (sd, hem) => at("calf" + sd, `<g transform="translate(${f3(shoeOut(sd, shoe[sd], hem))} 0)">${own[sd].replace(FOOT_SKIN, "")}</g>`);
   const bootUnder = (sd, hem, it = shoe) => { const cid = `v2-boot-${sd}-${++clipCount}`;  // (under trousers: only what is below their hem)
@@ -1471,11 +1478,13 @@ function rigSvg(st) {
     // (a shoe wider than the hem goes round from the hem's end out to its side: cut flat, its corners stood out beside the hem)
     const end = (x, out) => { const w = out - x, h = Math.min(4.5, Math.abs(w) * 1.5);
       return [[x, hem], [x + w * 0.55, hem], [out, hem + h * 0.45], [out, hem + h]].map((q) => q.map(f3).join(" ")); };
-    const r = end(Math.min(x1, s1), s1), l = end(Math.max(x0, s0), s0);
+    // (a toe out to the side: its top from the hem's end round down to its own tip)
+    const toe = it.toe?.[sd], tip = toe && toe[1] + go;
+    const r = toe?.[0] > 0 ? end(x1, Math.max(tip, x1 + 1)) : end(Math.min(x1, s1), s1), l = toe?.[0] < 0 ? end(x0, Math.min(tip, x0 - 1)) : end(Math.max(x0, s0), s0);
     return at("calf" + sd, `<defs><clipPath id="${cid}"><path d="M${l[0]}L${r[0]}C${r[1]} ${r[2]} ${r[3]}L1000 ${r[3].split(" ")[1]}V1000H-1000V${l[3].split(" ")[1]}L${l[3]}C${l[2]} ${l[1]} ${l[0]}Z"/></clipPath></defs><g clip-path="url(#${cid})"><g transform="translate(${f3(go)} 0)">${it[sd]}</g></g>`); };
   // (without its foot: the shoe's own outline stands over it)
-  const sockLeg = (sd, hem) => { const id = `v2-sock-${sd}-${++clipCount}`, cut = { ...sock, [sd]: `<g clip-path="url(#${id})">${sock[sd]}</g>` };
-    return `<defs><clipPath id="${id}"><path d="M-1000 -1000H1000V${SOCK_IN}H-1000Z"/></clipPath><clipPath id="${id}-bent"><path transform="matrix(${mul(W["calf" + sd], legs.skin["rest:calf" + sd]).map(f6).join(" ")})" d="M-1000 -1000H1000V${SOCK_IN}H-1000Z"/></clipPath></defs>` + (sockBends(sd) ? underHem(`<g clip-path="url(#${id}-bent)">${sockAt(sd)}</g>`) : bootOver(sd, sock) ? underHem(at("calf" + sd, cut[sd])) : bootUnder(sd, hem + HEM_LOW, cut)); };
+  const sockLeg = (sd, hem) => { const id = `v2-sock-${sd}-${++clipCount}`, cut = { ...sock, [sd]: `<g clip-path="url(#${id})">${sock[sd]}</g>` }, low = shoe?.toe?.[sd] ? shoe.join : SOCK_IN;
+    return `<defs><clipPath id="${id}"><path d="M-1000 -1000H1000V${low}H-1000Z"/></clipPath><clipPath id="${id}-bent"><path transform="matrix(${mul(W["calf" + sd], legs.skin["rest:calf" + sd]).map(f6).join(" ")})" d="M-1000 -1000H1000V${low}H-1000Z"/></clipPath></defs>` + (sockBends(sd) ? underHem(`<g clip-path="url(#${id}-bent)">${sockAt(sd)}</g>`) : bootOver(sd, sock) ? underHem(at("calf" + sd, cut[sd])) : bootUnder(sd, hem + HEM_LOW, cut)); };
   // an arm drawn behind the trousers (뒷짐): not in the gap between their legs, a hand or a wide sleeve showed there
   const part = (id) => { const L = legs && legs.bottom, i = st.order.indexOf(id), b = BONE_OF[id];
     // (or before them with its hand still at the hem: handBehind)
@@ -1566,7 +1575,7 @@ function rigSvg(st) {
       if (b === "calf" + sd && !done.has("skinCalf" + sd)) { done.add("skinCalf" + sd); out += lifted ? underHem(skinLeg(b, bare)) : skinLeg(b, bare); }
       // (a boot between the skin leg and the trousers: drawn at the shoe's own turn, the bare ankle lay over it, bottom019 동작02)
       const boot = shoe && shoe.boot && b === "calf" + sd;
-      const over = boot && shoe.over && (legs.bottom.noSkin || !bootOver(sd));
+      const over = boot && shoe.over && !shoe.toe?.[sd] && (legs.bottom.noSkin || !bootOver(sd));
       // (cut at the hem: after its own trousers, a stripe folded past the hem lay over it, 024 in 양반다리; before 006's, whose hem comes down over it)
       const under = boot && !over && !bootOver(sd) ? bootUnder(sd, hem + HEM_LOW) : "";
       const leg = sock && b === "calf" + sd ? sockLeg(sd, hem) : "";
@@ -1574,7 +1583,10 @@ function rigSvg(st) {
       if (b !== "pelvis") out += b.startsWith("thigh") ? without([...pastKnee(), ...pastHem()], legLayer(legs.bottom, b, true)) : legLayer(legs.bottom, b, true);
       if (!legs.bottom.noSkin) out += leg + under;
       if (over) out += shoeOver(sd, hem + HEM_LOW);
-      else if (boot && bootOver(sd)) out += underHem(shoe === socks && sockBends(sd) ? sockAt(sd) : at(b, shoe[sd]));
+      else if (boot && bootOver(sd) && shoe.sockFoot?.[sd]) {  // (a sock alone, turned: the leg's own down to the ankle, the foot under it)
+        const id = `v2-sside-${sd}-${++clipCount}`;
+        out += underHem(`<defs><clipPath id="${id}"><path transform="matrix(${W[b].map(f6).join(" ")})" d="M-1000 -1000H1000V${shoe.join}H-1000Z"/></clipPath></defs><g clip-path="url(#${id})">${sockBends(sd) ? sockAt(sd) : at(b, socks[sd])}</g>` + at(b, shoe.sockFoot[sd]));
+      } else if (boot && bootOver(sd)) out += underHem(shoe === socks && sockBends(sd) ? sockAt(sd) : at(b, shoe[sd]));
       if (id === lastPants && legs.bottom.skirt) done.add("skirt");
       if (id === lastPants) out += without([...pastKnee(), ...pastHem()], legs.bottom.pelvisRaw ? `<g data-v2="pelvis">${sitWaist(v2Pelvis(W, legs.bottom, legs.skin))}</g>` : legLayer(legs.bottom.skirt ? { ...legs.bottom, pelvis: skirtOver(W, { ...legs.bottom, over: tuckedInto() && tuckSides(legs.bottom).sides }, legs.skin) } : legs.bottom, "pelvis", true));
       return out;
@@ -3542,6 +3554,32 @@ torsoRing.wing = (id, sd) => {
   const far = Math.max(...top.pieces.filter((p) => p.bone === "upper" + sd).flatMap((p) => (p.d.match(/-?\d*\.?\d+(?:e-?\d+)?/g) || []).filter((_, i) => i % 2 === 0).map((v) => (v - x) * k)));
   return far > WING ? [[-50, -50], [100, -50], [100, WING_END], [-50, WING_END]].map(([a, b]) => [x + a * k, y + b]) : null;
 };
+// a foot turned to the side in a motion (tracks footL, footR: -1 its toe to the left of the screen, 0 the front, 1 to the
+// right): the front's drawing up to the middle of the turn, from there the side's (feet_side.py), its toe as short as the front's
+// at first. One
+// with no side of its own (a 시안) stays as it is
+const FEET_SIDE = /*FEET_SIDE*/null, ANKLE = { L: 89.2, R: 110.692 }, HEEL = 6.35, HEEL_IN = 0.4, BOOT_TOP = 223, TOE_UP = 2.8, TOE_OUT = 1.5;  // px: the ankles' middles, from there back to a side's heel, a boot up over the ankle, how far a toe comes up over a skirt's hem and how far out from it
+const ANKLE_FRONT = 82.3, TOE_SHORT = 0.4;  // px: what of a side is its toe, out from here; times as long, at the middle of the turn
+const shortToe = (m, x0, g) => (g >= 1 ? m : m.replace(/ d="([^"]*)"/g, (_, d) => { let i = 0; return ` d="${d.replace(/-?\d*\.?\d+/g, (n) => (i++ % 2 || +n >= x0 ? n : f3(x0 - (x0 - n) * g)))}"`; }));
+function turnedFeet(shoe, foot, id, sockId, sock) {
+  const side = (FEET_SIDE || {})[id], under = (FEET_SIDE || {})[sockId];
+  if (!side || !(foot.L || foot.R)) return shoe;
+  const alone = id.startsWith("socks/"), all = named(id, side), front = shoe || SAMPLE_FEET, x0 = side.neck ?? ANKLE_FRONT;
+  const out = { ...front, toe: {}, sockFoot: {}, join: (alone ? side : under)?.join ?? SIDE_JOIN };
+  const ofSock = (m) => ownedBy("sock", m), turn = (sd, k, x, m) => `<g transform="translate(${ANKLE[sd]} 0) scale(${f3(k)} 1) translate(${-x} 0)">${m}</g>`;
+  for (const sd of ["L", "R"]) {
+    const v = foot[sd] || 0, t = Math.abs(v) * 2;
+    if (t < 1) continue;
+    const k = v > 0 ? -1 : 1, g = Math.min(1, TOE_SHORT + (1 - TOE_SHORT) * (t - 1)), skin = side.shows && FEET_SIDE.skin[side.shows - 1];
+    const inside = !side.shows ? "" : under ? ofSock(named(sockId, under.under[side.shows - 1])) : sock ? ofSock(skin.replace(' fill="#F39F8D"', named(sockId, ` fill="${sock.fill}"`))) : skin;
+    out[sd] = turn(sd, k, ANKLE.L, shortToe(alone ? ofSock(all.m) : `<g data-shoe="${sd}">${ownedBy(under ? "under" : "foot", inside)}${all.m}</g>`, x0, g));
+    out.toe[sd] = [Math.sign(v), ANKLE[sd] - (ANKLE.L - x0 + (side.tip - ANKLE.L + x0) * g + 0.3) * k];
+    if (alone) out.sockFoot[sd] = turn(sd, k, ANKLE.L, shortToe(ofSock(all.foot), x0, g));
+    shoeSpans.set(out[sd], shoeSpan(front[sd]));  // (it stands where the front one does)
+  }
+  return out;
+}
+const SIDE_JOIN = 227.2, SAMPLE_FEET = { ...Object.fromEntries(["L", "R"].map((sd) => [sd, `<g>${Object.keys(SHOE_SIDE).filter((id) => SHOE_SIDE[id] === sd).map((id) => MARKUP[id]).join("")}</g>`])), boot: 226.2 };
 // a shoe across, its widest, in its bone's space
 const shoeSpans = new Map();
 function shoeSpan(markup) {
@@ -4010,6 +4048,7 @@ function trackState(m, f) {
     if (ch === "rx") s.root.move[0] = v; else if (ch === "ry") s.root.move[1] = v; else if (ch === "ra") s.root.angle = v;
     else if (ch.startsWith("face.")) { s.face = s.face || noFace(); s.face[ch.slice(5)] = v; }
     else if (ch === "front") s.front = { bones: m.front, a: clampV(v, 0, 1) };
+    else if (ch === "footL" || ch === "footR") (s.foot ||= {})[ch[4]] = clampV(v, -1, 1);
     else if (ch === "raised") s.raised = { bones: m.raised, a: clampV(v, 0, 1) };
     else if (ch.endsWith(".ox") || ch.endsWith(".oy")) {
       const b = ch.slice(0, -3); s.offsets[b] = s.offsets[b] || [0, 0]; s.offsets[b][ch.endsWith(".ox") ? 0 : 1] = v;
@@ -4414,7 +4453,7 @@ for (const [key, [arms, a, b]] of Object.entries(RAISED)) if (MOTIONS[key]) {
 // the body while folded in
 const FLOOR_Y = 258;
 // channel -> [the page's track, its sign, its value at rest]
-const CHANNEL_TRACK = { shiftX: ["rx", 1, 0], lean: ["ra", 1, 0], torso: ["torso", 1, 0], head: ["head", 1, 0], faceTurn: ["face.turn", 1, 0], facePitch: ["face.pitch", 1, 0],
+const CHANNEL_TRACK = { shiftX: ["rx", 1, 0], lean: ["ra", 1, 0], torso: ["torso", 1, 0], head: ["head", 1, 0], faceTurn: ["face.turn", 1, 0], facePitch: ["face.pitch", 1, 0], footL: ["footL", 1, 0], footR: ["footR", 1, 0],
   ...Object.fromEntries([["L", 1], ["R", -1]].flatMap(([sd, s]) => [["arm" + sd, ["upper" + sd, s, -s * REST_ARM]], ["elbow" + sd, ["fore" + sd, s, 0]],
     ["leg" + sd, ["thigh" + sd, s, 0]], ["knee" + sd, ["calf" + sd, -s, 0]]])) };
 const overOf = (m) => ["L", "R"].filter((sd) => m.front?.includes("fore" + sd)).join("");
@@ -4720,7 +4759,7 @@ $("motionSize").addEventListener("dblclick", () => { $("motionSize").value = "1"
 // browser, a work under a key of its own (작업 내역), till it is saved or thrown away: they were paid for
 const WORKS_KEY = "pose-rig-lab.motion-works", WORK_KEY = (id) => `pose-rig-lab.motion-work.${id}`, OLD_DRAFT_KEY = "pose-rig-lab.motion-draft", DRAFTS_MAX = 20;
 const PLAN_TITLES = { flow: "흐름", face: "얼굴", head: "고개와 시선", arms: "팔과 손", body: "몸과 다리" };  // (motion_v2.PLAN_ITEMS)
-const PART_OF = { hop: "몸", shiftX: "몸", lean: "몸", torso: "몸", head: "고개", faceTurn: "고개", facePitch: "고개", arm: "팔", elbow: "팔", leg: "다리", knee: "다리", lift: "다리" };  // (motion_v2.CHANNELS, a side's without L/R)
+const PART_OF = { hop: "몸", shiftX: "몸", lean: "몸", torso: "몸", head: "고개", faceTurn: "고개", facePitch: "고개", arm: "팔", elbow: "팔", leg: "다리", knee: "다리", lift: "다리", foot: "발" };  // (motion_v2.CHANNELS, a side's without L/R)
 // a work: {id, touched, label, base?: the page's own motion changed, name?: the kept one changed, request: the box's words, refs: what is
 //  attached (below), versions: [{motion, fixes, request, n: its number, from: the number of the one it goes on from (0: 원본, null: from
 //  nothing), refs: [{name, title}], plan?: the 연출안 it was made from, as the designer left it, gone?: thrown away with versions going on

@@ -72,6 +72,13 @@ const puppeteer = require('../../tools/node_modules/puppeteer-core');
       for (const r of made) MOTIONS[r.name] = { ...madeMotion(r), group: 'released' };
       for (const [items, w] of [[['bottom/bottom001'], { top: '', bottom: 'bottom/bottom001', shoes: '', socks: '' }], [['bottom/bottom014'], { top: '', bottom: 'bottom/bottom014', shoes: '', socks: '' }], [['setup016'], setupWorn('setup016')], [['spitem001'], 'spitem001']])
         for (const frame of [12, 24]) pages.push(() => drawn(items, w, made[0].name, frame));
+      // (feet turned to the side: every shoe and sock, a sock in every other shoe, under every bottom; the sample's shoe; every one-piece outfit in its own)
+      const feet = [...S.map((s, i) => [s, i % 2 ? '' : K[i % K.length]]), ...K.map((k) => ['none', k]), ['', '']];
+      for (let i = 0; i < Math.max(feet.length, B.length) * 2; i++) {
+        const [shoes, socks] = feet[i % feet.length], w = { top: 'top/top001', bottom: B[(i * 5) % B.length], shoes, socks };
+        for (const frame of [6, 10, 16, 44]) pages.push(() => drawn(Object.values(w).filter((v) => v && v !== 'none'), w, made[1].name, frame));
+      }
+      for (const id of Object.keys(FEET_SIDE).filter((id) => id.startsWith('shoes/setup')).map((id) => id.slice(6))) for (const frame of [6, 16]) pages.push(() => drawn([id], setupWorn(id), made[1].name, frame));
       return pages.length;
     }, JSON.parse(fs.readFileSync(path.join(folder, 'made.json'), 'utf8')));
     const out = fs.openSync(path.join(folder, 'pages.jsonl'), 'w');

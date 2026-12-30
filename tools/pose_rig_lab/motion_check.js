@@ -26,11 +26,11 @@ async function mcPixels(inner) {
   x.clearRect(0, 0, mcCanvas.width, mcCanvas.height); x.drawImage(im, 0, 0);
   return x.getImageData(0, 0, mcCanvas.width, mcCanvas.height).data;
 }
-// the figure without its head (hair, face and hat are not the body's)
+// the figure without its head (hair, face and hat are not the body's), its feet from the front (one turned to the side changes at once)
 const mcBody = (st) => {
   const was = bodyOnly;
   bodyOnly = true;
-  try { return rigSvg({ ...st, order: st.order.filter((id) => id !== "-" && BONE_OF[id] !== "head") }); } finally { bodyOnly = was; }
+  try { return rigSvg({ ...st, foot: undefined, order: st.order.filter((id) => id !== "-" && BONE_OF[id] !== "head") }); } finally { bodyOnly = was; }
 };
 // the largest square of the picture that changed: {side, at} in lab (a line that moved is long but thin); with `c`, only
 // where that differs from b too
@@ -147,7 +147,7 @@ async function mcAnkles(keys) {
   for (const key of keys) for (let f = 0; f <= motionEnd(MOTIONS[key]); f++) {
     const st = motionAt(MOTIONS[key], f), order = legs(st);
     const id = [order, ...["L", "R"].flatMap((sd) => ["thigh" + sd, "calf" + sd].flatMap((b) => [Math.round(st.angles[b] / 5), ...(st.offsets?.[b] || [0, 0]).map((v) => Math.round(v / 3))]))].join("|");
-    if (!poses.has(id)) poses.set(id, { st: { ...st, order }, at: {}, tops: {} });
+    if (!poses.has(id)) poses.set(id, { st: { ...st, order, foot: undefined }, at: {}, tops: {} });
     poses.get(id).at[key] ??= f;
   }
   const paint = (s) => s.replace(FOOT_SKIN, "").replace(/(fill|stroke)="#[0-9A-Fa-f]{3,8}"/g, '$1="#ff00ff"'), was = bodyOnly, skirt = bottomV2()?.bottom.skirt;

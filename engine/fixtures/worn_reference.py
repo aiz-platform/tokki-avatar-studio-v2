@@ -32,7 +32,11 @@ CASES |= {c: ("wind", {"top": "top/top002", "bottom": "bottom/bottom001", "shoes
 MADE = [{"name": "m2_00000001", "label": "걷기", "frames": 60, "face": "smile", "over": "", "tracks": {
     "legR": [[0, 0], [12, 30], [30, 0], [60, 0]], "kneeR": [[0, 0], [12, -4], [30, 0], [60, 0]], "armR": [[0, 0], [12, 30], [30, 0], [60, 0]]}, "fits": {
         "skirt": {"over": "R", "tracks": {"shiftX": [[0, 0], [12, 6], [30, 0], [60, 0]], "hop": [[0, 0], [12, 4], [30, 0], [60, 0]], "elbowR": [[0, 0], [12, -110], [30, -110], [60, 0]]}},
-        "long": {"over": "", "tracks": {"lean": [[0, 0], [12, 5], [30, -5], [60, 0]], "elbowL": [[0, 0], [12, 90], [30, 90], [60, 0]]}}}}]
+        "long": {"over": "", "tracks": {"lean": [[0, 0], [12, 5], [30, -5], [60, 0]], "elbowL": [[0, 0], [12, 90], [30, 90], [60, 0]]}}}},
+        # (and one whose feet turn to the side: both to the right, then the right one alone to the left)
+        {"name": "m2_00000002", "label": "옆 걷기", "frames": 60, "face": "", "over": "", "tracks": {
+            "legL": [[0, 0], [16, 24], [30, 0], [44, 20], [60, 0]], "legR": [[0, 0], [16, 30], [30, 0], [44, 12], [60, 0]], "kneeL": [[0, 0], [16, -30], [30, 0], [60, 0]],
+            "liftR": [[0, 0], [30, 0], [44, 0.8], [60, 0]], "footL": [[0, 0], [16, 1], [30, 0], [60, 0]], "footR": [[0, 0], [16, 1], [30, 0], [44, -1], [60, 0]]}}]
 FRAMES = (0, 3, 11, 23, 34, 47)  # (3: an arm on its way up, what it holds half gone)
 OUTFITS = {"shirt": ("긴팔 티셔츠와 바지", '{"top": "top/top001", "bottom": "bottom/bottom001", "shoes": "", "socks": ""}'),
            "sport": ("운동복 (setup045)", "setup045"), "animal": ("동물 옷 (setup036)", "setup036")}

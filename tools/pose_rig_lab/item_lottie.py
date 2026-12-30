@@ -42,6 +42,7 @@ HEAD = "head/sample"  # the page's own head, so that the folder's page shows a p
 # The bands, from the back; what is drawn at one band is all one item's. Between a top's a leg goes: LEG again and again, each
 # foot from a new start (LEGS on: a leg lifted in front of the body)
 LEG = ("skin", "long sock", "cloth", "sock", "foot", "shoe")  # (foot: the bare foot in a shoe, in the sock's colour with one on)
+UNDER = 0.5  # over a foot's band: what shows of a sock in a shoe seen from the side, with its own pattern, the sock's
 BARE = "socks/none"  # a bare foot (item_frames.js): a sock worn without shoes alone
 LEG_OF = ("bottom", "socks", "bottom", "socks", "shoes", "shoes")
 BACK, ARMS_BEHIND, BODY, TUCK, ARMS, FRONT, ARMS_OVER, FRONT_OVER = -1, 0, 100, 199, 200, 300, 4000, 5000
@@ -79,6 +80,8 @@ def slot_at(band):
     """Whose a band is (a one-piece outfit's are the top's)."""
     if band in (BACK, FRONT, FRONT_OVER):
         return "head"
+    if band > 1 and band % 1 == UNDER:
+        return SOCKS
     if band < BACK or band % 1 and band % BEHIND or BODY < band <= BODY + len(LEG) or WORN_FRONT <= band < ARMS_OVER:
         return "worn"
     return "top" if band % 100 == 0 or 0 < band < 1 or band in (ARMS + LATE, ARMS_OVER + LATE) else "bottom" if band == TUCK else LEG_OF[(band - 1) % 100 % len(LEG)]
@@ -110,7 +113,7 @@ def split(markup, slots, roles, worn=None):
         slot, ids = owner(leaf), {k[1] for k in leaf["key"]}
         side = next((k[3] for k in leaf["key"] if k[0] == "g" and k[3]), None)
         legs, long = not one and slot in ("bottom", "shoes", SOCKS) and "own-tuck" not in ids, "own-legs" in ids
-        place = legs and (("long sock" if long else "sock") if slot == SOCKS else "foot" if "own-foot" in ids else "shoe" if slot == "shoes" else "skin" if long else "cloth")
+        place = legs and ("under" if "own-under" in ids else ("long sock" if long else "sock") if slot == SOCKS else "foot" if "own-foot" in ids else "shoe" if slot == "shoes" else "skin" if long else "cloth")
         socks += place == "sock" and before != "sock"
         before = place
         calves.discard(leaf["g"])
@@ -149,7 +152,7 @@ def split(markup, slots, roles, worn=None):
             elif place == "sock" and len(calves) > 2 - socks:  # (its trousers' calf is still to come, bottom006's: under it, which lies where it does without a sock)
                 band = at - (at % 100 - 1) % len(LEG) + 1 + len(LEG) * (LEG[(at % 100 - 1) % len(LEG)] not in LEG[:3])
             else:
-                band = leg(place, side)
+                band = leg("foot", side) + UNDER if place == "under" else leg(place, side)
         out[band].append(leaf)
     return {band: lottie.merged(out[band]) for band in sorted(out) if (slots[0] if slots[0] in WHOLE and slot_at(band) != "head" else slot_at(band)) in (("head",) if slots[0] == "marks" else slots)}
 
@@ -302,7 +305,7 @@ def dyed(data, colour):
 
 
 def is_foot(band):
-    return slot_at(band) == "shoes" and LEG[(band - 1) % 100 % len(LEG)] == "foot"
+    return band % 1 == 0 and slot_at(band) == "shoes" and LEG[(band - 1) % 100 % len(LEG)] == "foot"
 
 
 def stack_off(line, files, out, roles, sock=None):
@@ -341,8 +344,9 @@ def motions_of(made=()):
     return json.loads(next(page_lines(list(made), None)))
 
 
-def sock_colours():
-    return json.loads(list(page_lines([], None))[1])
+def feet_facts():
+    """({a sock: its colour}, {a shoe: how much of the foot in it shows from the side (feet_side.py)})"""
+    return [json.loads(line) for line in list(page_lines([], None))[1:]]
 
 
 def each(pool, made, jobs, work, tell, avatars=None):
@@ -440,7 +444,7 @@ def build(motions, out, made=(), items=None, check=0, tell=print):
         raise ValueError(f"없는 모션입니다: {', '.join(unknown)}")
     onhead, covers = worn_of(items.get("worn", ()))
     rounds = {key: write_loop(key, loop, out, roles) for key, loop in loops().items() if key in items.get("spitem", ())}
-    listed, off, colours = defaultdict(dict), [], sock_colours()
+    listed, off, (colours, shows) = defaultdict(dict), [], feet_facts()
     with ProcessPoolExecutor(WORKERS) as pool:
         for n, motion in enumerate(motions):
             def steps(what, total):
@@ -514,15 +518,20 @@ def build(motions, out, made=(), items=None, check=0, tell=print):
                     jobs.append(((*worn, motion, 0, *(socks[:1] if worn[2] == "none" else [])), (slot, f"{name}.{i + 1}", out, motion, roles)))
                     kinds.append((f"{slot}/{name}", {"with": partners, **({"shoes": on} if len(hems) > 1 else {})}))
             # a sock with every bottom, in shoes (left out of the picture: which pair it is changes only what they hide) and alone
-            ways = [(k, s) for k in socks for s in (shoes[0], "none") if (k, s) != (BARE, shoes[0])]
+            # (feet turned to the side: one of each kind of shoe that shows as much of it)
+            open_ = defaultdict(list)
+            for s in shoes:
+                open_[shows.get(s, 0) if known[motion]["turns"] else 0].append(s)
+            ways = [(k, s) for k in socks for s in ([of[0] for of in open_.values()] if k != BARE else []) + ["none"]]
             tried = [((tops[0], b, s, motion, some, k), (roles, ("top", "bottom", SOCKS))) for k, s in ways for b in bottoms]
             got, many = each(pool, made, tried, pieces, steps("양말 비교", len(tried))), len(bottoms)
             found = pool.map(alike, [SOCKS] * len(ways), [list(zip(bottoms, got[i:i + many])) for i in range(0, len(got), many)])
             for i, of in enumerate(found):
-                item, alone = ways[i][0], ways[i][1] == "none"
+                (item, on), alone = ways[i], ways[i][1] == "none"
+                only = {} if alone or len(open_) == 1 else {"shoes": next(of for of in open_.values() if on in of)}
                 for j, partners in enumerate(of):
-                    jobs.append(((tops[0], partners[0], "none" if alone else shoes[0], motion, 0, item), (SOCKS, f"{item.split('/')[1]}.{'alone' if alone else 'on'}{j + 1}", out, motion, roles)))
-                    kinds.append((item, {"with": partners, "alone": alone}))
+                    jobs.append(((tops[0], partners[0], on, motion, 0, item), (SOCKS, f"{item.split('/')[1]}.{'alone' if alone else 'on' if on == shoes[0] else f'in{shows[on]}_'}{j + 1}", out, motion, roles)))
+                    kinds.append((item, {"with": partners, "alone": alone, **only}))
             for item, parts in rounds.items():
                 listed[item][motion] = [{"with": None, "parts": parts}]
             wholes = [w for w in wholes if w not in rounds]
