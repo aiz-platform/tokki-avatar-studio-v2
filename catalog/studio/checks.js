@@ -9,7 +9,7 @@
   // (as the 점검 항목 list says them; the logs and docs/check-checklist.md keep check_all.py's names)
   const CHECK_GROUPS = { move: "모션 움직임", outline: "옷 외곽선", combo: "옷 사이 틈", same: "레퍼런스와 비교" };
   const CHECK_ORDER = Object.keys(CHECK_GROUPS);  // (as the rows)
-  const ALL_KINDS = { pop: "깜빡임", jump: "급변", rest: "시작·끝 자세", speed: "관절이 튐", swap: "앞뒤가 튐", hand: "숨은 손이 보임", foot: "발이 들뜸", ankle: "발목 길이가 바뀜", shape: "모양이 튐", kink: "꺾임", step: "턱", gap: "틈", speck: "조각", facet: "각진 곡선", apart: "끊김", seam: "맨살 선", inner: "안쪽 꺾임", lost: "무늬 빠짐", skin: "피부 비침", legslit: "맨다리 틈", waist_gap: "허리 틈", shoe_gap: "신발 틈", top_out: "상의 조각", bottom_out: "하의 조각", shoe_out: "신발 조각", skin_out: "살 조각", belly_out: "배 위 하의", arm_out: "팔 비침", side_step: "옆선 턱", changed: "기준과 다름", nobase: "기준 없음" };
+  const ALL_KINDS = { pop: "깜빡임", jump: "급변", rest: "시작·끝 자세", speed: "관절이 튐", swap: "앞뒤가 튐", hand: "숨은 손이 보임", foot: "발이 들뜸", ankle: "발목 길이가 바뀜", shape: "모양이 튐", clasp: "두 손이 겹침", hat: "손이 모자 뒤로 감", kink: "꺾임", step: "턱", gap: "틈", speck: "조각", facet: "각진 곡선", apart: "끊김", seam: "맨살 선", inner: "안쪽 꺾임", lost: "무늬 빠짐", skin: "피부 비침", legslit: "맨다리 틈", waist_gap: "허리 틈", shoe_gap: "신발 틈", top_out: "상의 조각", bottom_out: "하의 조각", shoe_out: "신발 조각", skin_out: "살 조각", belly_out: "배 위 하의", arm_out: "팔 비침", side_step: "옆선 턱", changed: "기준과 다름", nobase: "기준 없음" };
   const FOLD_SHOWN = 20;  // a group's cards at first and with each 더 보기; a group of more starts folded
   let checkFolds = { run: null };  // {run, <group>: {open, shown}}: as left, until another run is shown
   const ALSO_SHOWN = 12;  // (a combination's: hundreds)

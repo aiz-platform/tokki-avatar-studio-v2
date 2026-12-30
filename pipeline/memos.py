@@ -18,7 +18,7 @@ MAX = 500
 MAX_ANSWER = 200
 SAYS = re.compile(r"[^\x00-\x1f<>]{1,200}")
 KIND = re.compile(r"[a-z]{1,20}")
-ANY_OUTFIT = ("speed", "rest")  # the findings of the motion alone: fine in one outfit is fine in all
+ANY_OUTFIT = ("speed", "rest", "clasp", "hat")  # the findings of the motion alone: fine in one outfit is fine in all
 
 
 def _file():

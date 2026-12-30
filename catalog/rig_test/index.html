@@ -6837,12 +6837,14 @@ const MC = {
   TILT: 4.7, LIFT: 3,   // degrees a planted foot tilts; lab a foot is off the floor by when it is lifted
   ANKLE: [1, 6],        // lab: a shoe begins this much higher or lower on its leg than in most frames (mended 2); more is the other foot passing
   SHAPE: 2.5, ALIKE: 4,  // lab: an outfit's drawing changing at once (mended 2.5-11.5; under it nothing is seen); degrees between poses taken for one
+  CLASP: 5.3,           // lab: two hands held in front nearer than this look one lump: mended ones 1.7-5.1, accepted ones 5.5 (the squats, 박수)
+  HELD: 8,              // frames in a row, of the two below: less is a hand passing by
   SEEN: 40,             // 0-1020: a pixel's change seen (a hand coming in over a cloth near its colour)
   SCALE: 2,
 };
 // looked at by the user and kept as they are: [motion, kind] -> why
-const MC_KEPT = { disco: { fast: "박자에 맞춰 탁 찌르는 동작이라 그대로 두기로 함" }, auto_sway: { foot: "발랄한 느낌이 좋아 그대로 두기로 함" }, auto_celebrate: { fast: "만세로 팔을 번쩍 드는 동작이라 그대로 두기로 함" } };
-const MC_KINDS = { speed: "관절이 튐", rest: "시작·끝 자세", swap: "앞뒤가 튐", hand: "숨은 손이 보임", foot: "발이 들뜸", ankle: "발목 길이가 바뀜", shape: "모양이 튐" };
+const MC_KEPT = { disco: { fast: "박자에 맞춰 탁 찌르는 동작이라 그대로 두기로 함" }, auto_sway: { foot: "발랄한 느낌이 좋아 그대로 두기로 함" }, auto_celebrate: { fast: "만세로 팔을 번쩍 드는 동작이라 그대로 두기로 함" }, auto_awkward: { hat: "손이 머리 뒤로 가는 동작" } };
+const MC_KINDS = { speed: "관절이 튐", rest: "시작·끝 자세", swap: "앞뒤가 튐", hand: "숨은 손이 보임", foot: "발이 들뜸", ankle: "발목 길이가 바뀜", shape: "모양이 튐", clasp: "두 손이 겹침", hat: "손이 모자 뒤로 감" };
 const MC_JOINT = { upperL: "왼쪽 위팔이", upperR: "오른쪽 위팔이", foreL: "왼쪽 팔꿈치가", foreR: "오른쪽 팔꿈치가", thighL: "왼쪽 허벅지가", thighR: "오른쪽 허벅지가", calfL: "왼쪽 무릎이", calfR: "오른쪽 무릎이", torso: "몸통이", pelvis: "골반이", head: "머리가" };
 const mcCanvas = document.createElement("canvas");
 mcCanvas.width = 200 * MC.SCALE; mcCanvas.height = 280 * MC.SCALE;
@@ -6890,9 +6892,36 @@ const mcFar = (a, b) => Math.max(...a.map((p, i) => Math.hypot(p[0] - b[i][0], p
 const mcOrder = (st) => (st.order || []).join() + (st.front?.a > 0.001 ? "+" + st.front.a.toFixed(3) : "");
 const mcRaised = (st) => (st.raised?.a ?? 0).toFixed(3);
 const mcDraws = (st) => worlds(ruled(st), $("useOffsets").checked);
-// what does not hang on the outfit worn (once a motion): speed, rest, foot
+// where the hats and the hair reach, the head at rest: [y, from x, to x] every 6 lab, the widest of all of them (tests/test_motion_check.py
+// draws them from the catalog and names one that reaches further). Under 150 only long hair hangs
+const MC_HATS = [[12, 86, 158], [18, 53, 162], [24, 43, 169], [30, 35, 169], [36, 34, 168], [42, 34, 168], [48, 30, 168], [54, 30, 168], [60, 30, 169], [66, 29, 169], [72, 27, 168], [78, 26, 168],
+  [84, 26, 168], [90, 27, 168], [96, 27, 171], [102, 30, 170], [108, 30, 170], [114, 28, 171], [120, 28, 172], [126, 27, 172], [132, 27, 172], [138, 28, 171], [144, 30, 168], [150, 30, 168]];
+const mcInHat = ([x, y]) => { const r = MC_HATS.find(([at]) => Math.abs(y - at) <= 3); return !!r && x > r[1] && x < r[2]; };
+// the hands, whatever is worn: the two held on one spot in front; one held where a wide hat hides it, its arm not drawn over the head
+function mcHands(key, states, Ws) {
+  const m = MOTIONS[key], hands = Ws.map((W) => ["L", "R"].map((sd) => mcHand(W, sd))), out = [], toHead = mcDraws(down).head;
+  const over = (st, b) => [st.raised, st.front].some((c) => c?.a >= 0.5 && c.bones.includes(b));
+  const at = (st, b) => st.order.findIndex((id) => BONE_OF[id] === b);
+  // the longest run of frames `is` holds in -> [how many, the middle one]
+  const longest = (is) => { let n = 0, best = [0]; for (let f = 1; f < hands.length; f++) { n = is(f) ? n + 1 : 0; if (n > best[0]) best = [n, f - (n >> 1)]; } return best; };
+  const apart = (f) => [hands[f][0][0] - hands[f][1][0], hands[f][0][1] - hands[f][1][1]];
+  const [n, f] = longest((f) => { const a = apart(f), b = apart(f - 1);
+    return Math.hypot(...a) < MC.CLASP && Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.5 && (over(states[f], "foreL") || over(states[f], "foreR") || at(states[f], "foreL") > at(states[f], "torso")); });
+  if (n >= MC.HELD) { const d = Math.hypot(...apart(f)); out.push(["clasp", "fix", f, d, `모은 두 손이 ${d.toFixed(1)}밖에 떨어지지 않아 한 덩어리로 보입니다: 한 손을 조금 높게 두세요`, hands[f][0]]); }
+  let hid = [0];
+  ["L", "R"].forEach((sd, i) => {
+    const [n, f] = longest((f) => !over(states[f], "fore" + sd) && mcInHat(apply(mul(toHead, inv(Ws[f].head)), hands[f][i])));
+    if (n > hid[0]) hid = [n, f, sd, hands[f][i]];
+  });
+  if (hid[0] >= MC.HELD) {
+    const kept = MC_KEPT[key]?.hat;
+    out.push(["hat", kept ? "ok" : "look", hid[1], hid[0], `${hid[2] === "L" ? "왼손" : "오른손"}이 머리 뒤에 있어 큰 모자를 쓰면 ${hid[0]}프레임 동안 가려집니다${kept ? `: ${kept}` : ""}`, hid[3]]);
+  }
+  return out;
+}
+// what does not hang on the outfit worn (once a motion): speed, rest, foot, clasp, hat
 function mcMoves(key) {
-  const m = MOTIONS[key], end = Math.floor(motionEnd(m)), out = [], add = (kind, level, f, value, message) => out.push({ kind, level, frame: f, value: +value.toFixed(1), message });
+  const m = MOTIONS[key], end = Math.floor(motionEnd(m)), out = [], add = (kind, level, f, value, message, at) => out.push({ kind, level, frame: f, value: +value.toFixed(1), message, ...(at && { at: at.map((v) => +v.toFixed(1)) }) });
   const states = Array.from({ length: end + 1 }, (_, f) => ruled(motionAt(m, f))), Ws = states.map((st) => worlds(st, $("useOffsets").checked));
   let top = [0];
   for (let f = 1; f <= end; f++) for (const b of BONES) {
@@ -6908,6 +6937,7 @@ function mcMoves(key) {
     const by = mcFar(rest, mcPoints(Ws[f]));
     if (by > MC.REST) add("rest", "fix", f, by, `${what} 프레임이 대기 자세와 ${by.toFixed(1)}만큼 다릅니다: 다른 모션과 이어질 때 튑니다`);
   }
+  for (const found of mcHands(key, states, Ws)) add(...found);
   // both feet on the floor from end to end: a foot tilting is a slip (one that steps, jumps or is the designer's pose is not)
   const feet = Ws.map((W) => ["L", "R"].map((sd) => [-8, 8].map((dx) => apply(W["calf" + sd], [RIG.pivots["calf" + sd][0] + dx, FLOOR_Y]))));
   const lifted = feet.some((two) => two.some((p) => Math.max(p[0][1], p[1][1]) < FLOOR_Y - MC.LIFT));
@@ -7108,7 +7138,7 @@ async function motionShot(key, frame) {
 // the card over the motions (모션 menu): the outfit worn, every motion; a finding opens its motion at its frame, goes to
 // the developer as a memo, or is said fine as it is (pipeline/memos.py kept: only for what it says here, in this outfit)
 const mcWorn = () => { const whole = $("outfitSetup").value; return (whole ? [`${/^spitem/.test(whole) ? "spitem" : "setup"}/${whole}`] : ["outfitV2", "outfitV2Bottom", "outfitShoes", "outfitSocks"].map((id) => $(id).value)).filter((v) => /^[a-z]+\/[a-z]+\d{3}$/.test(v)); };
-const mcSame = (f, k, worn) => k.motion === f.motion && k.frame === f.frame && k.kind === f.kind && k.says === f.message && (["speed", "rest"].includes(k.kind) || k.worn.join() === [...worn].sort().join());
+const mcSame = (f, k, worn) => k.motion === f.motion && k.frame === f.frame && k.kind === f.kind && k.says === f.message && (["speed", "rest", "clasp", "hat"].includes(k.kind) || k.worn.join() === [...worn].sort().join());
 let mcShown = null;  // the last check's {found, worn, kept, says}
 function motionCheckShow() {
   const { found, worn, kept, says } = mcShown, box = $("motionCheckList"), fine = (f) => f.level !== "ok" && kept.some((k) => mcSame(f, k, worn));

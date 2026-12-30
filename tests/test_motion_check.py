@@ -18,8 +18,42 @@ def node(script, *args):
 
 def test_a_motion_broken_on_purpose_is_found_and_a_calm_one_is_not():
     assert node("motion_check_faults.js") == {"calm": [], "jerk": ["speed"], "unrested": ["rest", "rest"], "swapped": ["swap"], "shown": ["hand"], "jumps": [], "raised": [],
+                                               "hands": {"lump": [["clasp", "fix"]], "mended": [], "raised": [["hat", "look"]], "passing": [], "over": [],
+                                                         "auto_curious": [], "auto_awkward": [["hat", "ok"]], "auto_celebrate": [], "auto_sorry": [], "squat": []},
                                                "ankle": [], "ankleBefore": ["march", "dance_combo"],
                                                "shapes": {"knee": [["shape", "ok"]], "mended": [], "broken": [["shape", "fix", 6, 6]]}}
+
+
+def _hat(task):
+    """The layers a hat or a hair is drawn by in front of the body, still."""
+    import os
+    import tempfile
+    slot, item, head_box = task
+    os.environ["AVATAR_CATALOG_DIR"] = str(ROOT / "tests" / "fixtures" / "catalog")
+    sys.path.insert(0, str(ROOT / "pipeline"))
+    import catalog_rig
+    import motions
+    import parts_v2_avatar
+    from catalog_model import Catalog
+    with tempfile.TemporaryDirectory() as tmp:
+        catalog_rig.RIGGED, catalog_rig.WORK, parts_v2_avatar.WORK = Path(tmp) / "rigged", Path(tmp) / "items", Path(tmp) / "v2"
+        idle = next(m for m in (make() for make in motions.ALL) if m.name == "idle")
+        layers = parts_v2_avatar.avatar(Catalog(), {slot: item}, idle, head_box, {})["layers"]
+    return f"{slot}/{item}", [l for l in layers if l["slot"] == slot and l["bone"] == "head" and l["band"] >= 135]
+
+
+def test_no_hat_reaches_past_where_the_check_looks(tmp_path):
+    """MC_HATS (motion_check.js): widen the rows when a new hat is named here."""
+    from concurrent.futures import ProcessPoolExecutor
+    import catalog_rig
+    from catalog_model import Catalog
+    catalog = Catalog()
+    box = catalog_rig.reference_head_box(catalog)
+    with ProcessPoolExecutor(6) as pool:
+        hats = dict(pool.map(_hat, [(slot, i["id"], box) for slot in ("headwear", "headitem", "hair") for i in catalog.slots[slot]["items"]]))
+    assert sum(map(bool, hats.values())) > 80
+    (tmp_path / "hats.json").write_text(json.dumps({k: v for k, v in hats.items() if v}))
+    assert node("hat_reach.js", str(tmp_path / "hats.json")) == []
 
 
 def test_the_motions_shipped_have_nothing_to_mend():
