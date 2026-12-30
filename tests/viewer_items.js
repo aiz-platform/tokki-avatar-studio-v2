@@ -80,8 +80,8 @@ const openTab = require('./open_tab');
     out.hairWorn = await page.evaluate(() => selectedItemId('hair', selection));
     const press = (nav, text) => page.evaluate((nav, text) => [...document.querySelectorAll(`#${nav} button`)].find((b) => b.textContent === text).click(), nav, text);
     const cellOf = (id) => page.evaluateHandle((id) => [...document.querySelectorAll('#grid .cell')].find((c) => c.querySelector('.name')?.textContent === id), id);
-    const opens = () => page.evaluate(() => [...document.querySelectorAll('#grid .cell')].filter((c) => c.querySelector('.cell-open'))
-      .map((c) => `${c.querySelector('.name').textContent}:${c.querySelector('.cell-open').textContent}`));
+    const opens = () => page.evaluate(() => [...document.querySelectorAll('#item-bar:not([hidden]), #grid .cell:has(.cell-open)')]
+      .map((c) => `${c.querySelector('b, .name').textContent}:${c.querySelector('button').textContent}`));
     const filterState = () => page.evaluate(() => [...document.querySelectorAll('#items-filter button')].map((b) =>
       b.textContent + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')));
     // the hair worn has 「움직임」, no other; the filter at the row's right end; an outfit's grid has neither
@@ -89,7 +89,10 @@ const openTab = require('./open_tab');
     await press('items-filter', '움직임 없음');
     out.hairStill = await page.evaluate(() => [...document.querySelectorAll('#grid .name')].map((n) => n.textContent)
       .filter((n) => ['hair017', 'hair005', '없음'].includes(n)));
+    await (await cellOf('hair005')).click();
+    out.stillOpens = await opens();
     await press('items-filter', '전체');
+    await (await cellOf('hair017')).click();
     await press('tabs', '의상');
     out.outfit = { filter: await filterState(), row: await page.evaluate(() => document.querySelector('.slot-items .filter-row').checkVisibility()) };
     await press('tabs', '바디템');
@@ -101,15 +104,15 @@ const openTab = require('./open_tab');
       const real = disableState;
       disableState = () => ({ lockedSlots: new Set(['bditem']), lockedItems: new Map() });
       renderEdit();
-      const cells = [...document.querySelectorAll('#grid .cell.locked')], b = cells[1].querySelector('.cell-open');
-      const got = { all: cells.every((c) => c.querySelector('.cell-open') || c.querySelector('.name').textContent === '없음'),
+      const cells = [...document.querySelectorAll('#grid .cell.locked')], b = cells.find((c) => c.querySelector('.cell-open')).querySelector('.cell-open');
+      const got = { all: cells.every((c) => c.querySelector('.cell-open') || c.classList.contains('selected') || c.querySelector('.name').textContent === '없음'),
                     unseen: getComputedStyle(b).opacity === '0', over: (b.scrollIntoView({ block: 'center' }), (() => {
                       const r = b.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === b; })()) };
       disableState = real; renderEdit();
       return got;
     });
     await page.evaluate(() => { window.__gate = new Promise((r) => { window.__open = r; }); });
-    await (await (await cellOf('backitem004')).$('.cell-open')).click();
+    await page.click('#item-bar button');
     // while its preview is made: the item's still alone, cut to its area, the ring over it
     await page.waitForFunction(() => window.__previews.length > 0);
     out.making = await page.evaluate(() => {
@@ -229,7 +232,7 @@ const openTab = require('./open_tab');
     await page.evaluate((reason) => { manifest.catalog = { name: '0.53.0', from: '0.52.5', added: [], changed: ['hair/hair017'],
       realign: { 'hair/hair017': reason } }; renderEdit(); }, REASON);
     const seenPreviews = await page.evaluate(() => window.__previews.length);
-    await (await (await cellOf('hair017')).$('.cell-open')).click();
+    await page.click('#item-bar button');
     await page.waitForFunction(() => [...document.querySelectorAll('#items-card .plan-item-head > b')].some((b) => b.textContent.startsWith('뒷머리')));
     await page.waitForFunction((n) => window.__previews.length > n, {}, seenPreviews);
     out.hair = await page.evaluate(() => ({

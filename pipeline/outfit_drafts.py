@@ -422,7 +422,7 @@ def memo_file(key):
             raise ValueError("내보낼 메모가 없습니다")
         out = [f"# 카탈로그 옷 메모: {key} (카탈로그 {catalog_store.active_name()})", "",
                "디자이너가 파츠 v2 옷을 포즈에 입혀 보고 남긴 메모다.",
-               f"같은 그림을 보려면 스튜디오의 아이템 → {WHOLE.get(key[:-3], '의상')}에서 {key}을(를) 고르고 「포즈 보기」를 누른다.",
+               f"같은 그림을 보려면 스튜디오의 아이템 → {WHOLE.get(key[:-3], '의상')}에서 {key}을(를) 고르고 「포즈별로 보기」를 누른다.",
                "고친 조각은 `tools/pose_rig_lab/part_overrides.json`에 있다. 설명은 `docs/parts-v2.md`의 「조각 고치기」에 있다."]
         for n in notes:
             out += ["", f"## {n['pose']}", "", f"- 같이 입은 것: {n['with'] or n['worn'] or ('한 벌' if key[:-3] in WHOLE else '샘플')}",

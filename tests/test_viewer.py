@@ -101,9 +101,9 @@ def test_an_items_plan_card_is_used_in_chrome(store, tmp_path):  # noqa: F811
     # (the grid: the filter at the row's right end, 「움직임」 on the item worn; an outfit's grid has neither)
     assert out["hairWorn"] == "hair017", out["hairWorn"]
     assert out["hairList"] == {"badges": {"hair017": "움직임", "hair005": None}, "filter": ["전체*", "움직임 있음", "움직임 없음"],
-                               "opens": ["hair017:움직임"], "right": True}, out["hairList"]
+                               "opens": ["hair017:모션 수정"], "right": True}, out["hairList"]
     assert out["hairStill"] == ["hair005"] and out["outfit"] == {"filter": [], "row": False}, out
-    assert out["bodyOpens"] == ["backitem004:움직임"], out["bodyOpens"]
+    assert out["bodyOpens"] == ["backitem004:모션 수정"] and out["stillOpens"] == ["hair005:모션 추가"], out
     assert out["locked"] == {"all": True, "unseen": True, "over": True}, out["locked"]
     assert out["editor"] == {"panel": True, "list": False, "pressed": "edit", "stage": True, "player": True,
                              "title": "백아이템 · backitem004", "recommend": False, "del": [True, "삭제", True]}, out["editor"]

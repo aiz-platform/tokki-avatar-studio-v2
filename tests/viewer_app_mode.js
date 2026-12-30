@@ -36,9 +36,9 @@ const openTab = require('./open_tab');
     const top = () => [...document.querySelectorAll('#grid .cell')].find((c) => c.querySelector('.name')?.textContent === 'top001');
     await page.waitForFunction(`(${top})()`);
     await page.evaluate(`(${top})().click()`);
-    await page.waitForFunction(`(${top})().querySelector('.cell-open')`);
+    await page.waitForFunction("document.querySelector('#item-bar:not([hidden]) button')");
     const poses = { upload: !!(await page.$('#grid .cell.upload')) };
-    await page.evaluate(`(${top})().querySelector('.cell-open').click()`);
+    await page.evaluate("document.querySelector('#item-bar button').click()");
     const inFrame = async (ready) => {
       await page.waitForFunction((ready) => { try { return document.querySelector('#draft-frame').contentWindow.eval(ready); } catch { return false; } }, { timeout: 30000 }, ready);
       return (await page.$('#draft-frame')).contentFrame();

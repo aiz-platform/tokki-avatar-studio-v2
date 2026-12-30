@@ -109,7 +109,7 @@
     $("draft-state").hidden = !says;
     $("draft-state").querySelector(".need-text").textContent = says || "";
     $("btn-draft-again").hidden = d.state === "making";
-    $("draft-view").replaceChildren(...[["poses", "포즈 보기"], ["moves", [...DRAFT_FEET, "spitem"].includes(d.slot) ? "움직여 보기" : "움직여 보기 · 고치기"]].map(([k, text]) =>
+    $("draft-view").replaceChildren(...[["poses", "포즈별로 보기"], ["moves", [...DRAFT_FEET, "spitem"].includes(d.slot) ? "움직여 보기" : "움직여 보기 · 고치기"]].map(([k, text]) =>
       button(text, k === open.view, () => { open.view = k; open.fix = null; showDraft(); })));
     $("draft-versions").hidden = d.versions.length < 2;
     $("draft-versions").replaceChildren(...d.versions.map((v) => button(`버전 ${v}`, v === d.v, () => { open.v = v; showDraft(); })));

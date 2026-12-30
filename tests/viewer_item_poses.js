@@ -12,8 +12,8 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     const tab = (row, text) => page.evaluate((row, text) => [...document.querySelectorAll(`#${row} button`)].find((b) => b.textContent === text).click(), row, text);
     const cell = (id, act) => page.evaluate((id, act) => {
       const c = [...document.querySelectorAll('#grid .cell')].find((x) => x.querySelector('.name')?.textContent === id);
-      if (act === 'pick') c.click(); else if (act === 'open') c.querySelector('.cell-open').click();
-      return act ? null : { opens: !!c.querySelector('.cell-open'), memo: [...c.querySelectorAll('.cell-facts span')].map((b) => b.textContent).find((t) => t.startsWith('메모')) ?? null };
+      if (act === 'pick') c.click(); else if (act === 'open') document.querySelector('#item-bar button').click();
+      return act ? null : { opens: document.querySelector('#item-bar:not([hidden]) b')?.textContent === id, memo: [...c.querySelectorAll('.cell-facts span')].map((b) => b.textContent).find((t) => t.startsWith('메모')) ?? null };
     }, id, act);
     const posesOf = async () => {
       const f = await (await page.$('#draft-frame')).contentFrame();
@@ -46,7 +46,7 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
       await page.waitForFunction((id) => [...document.querySelectorAll('#grid .cell .name')].some((n) => n.textContent === id), {}, id);
       const got = out[id] = { before: await cell(id), upload: !!(await page.$('#grid .cell.upload')) };
       await cell(id, 'pick');
-      await page.waitForFunction(() => document.querySelector('#grid .cell.selected .cell-open'));
+      await page.waitForFunction(() => document.querySelector('#item-bar:not([hidden]) button'));
       await shot(`${id}-list`);
       await cell(id, 'open');
       let frame = await posesOf();
@@ -80,7 +80,7 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
       await page.waitForFunction((id) => [...document.querySelectorAll('#grid .cell')].find((c) => c.querySelector('.name')?.textContent === id)?.textContent.includes('메모 1'), {}, id);
       got.after = await cell(id);
     }
-    // saved there, drawn so in 포즈 보기 (the page itself was built before). The save is answered here: the server's writes the repository's file
+    // saved there, drawn so in 포즈별로 보기 (the page itself was built before). The save is answered here: the server's writes the repository's file
     let fits = null;
     await page.setRequestInterception(true);
     page.on('request', (r) => {
@@ -89,7 +89,7 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
       r.respond({ contentType: 'application/json', body: JSON.stringify({ saved: fits || {}, canSave: true }) });
     });
     await tab('tabs', '의상'); await tab('subtabs', '상의');
-    await cell('top009', 'pick'); await page.waitForFunction(() => document.querySelector('#grid .cell.selected .cell-open')); await cell('top009', 'open');
+    await cell('top009', 'pick'); await page.waitForFunction(() => document.querySelector('#item-bar:not([hidden]) button')); await cell('top009', 'open');
     const first = () => document.querySelector('#draftView figure svg').innerHTML;
     let f = await posesOf(); await new Promise((ok) => setTimeout(ok, 800)); const before = await f.evaluate(first);
     const view = (i) => page.evaluate((i) => document.querySelectorAll('#draft-view button')[i].click(), i);

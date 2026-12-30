@@ -512,6 +512,12 @@
   /* the picture, over it that it moves on its own (a play mark) and the picked one's button: the cells stay one height */
   .cell .pic { position: relative; }
   .cell .cell-open { position: absolute; left: 5px; right: 5px; bottom: 5px; margin: 0; padding: 4px 2px; font-size: 12px; background: var(--panel); box-shadow: 0 1px 4px rgba(0, 0, 0, .18); }
+  /* the item picked and what it opens, as the 모션 tab's bar under its cards (tools/pose_rig_lab/page.html .export-bar) */
+  .item-bar { position: sticky; bottom: 16px; z-index: 2; display: flex; gap: 10px; align-items: center; box-sizing: border-box; width: max(85%, min(100%, 560px)); margin: 12px auto; padding: 8px 12px;
+              background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 12px; box-shadow: 0 4px 16px rgba(0, 0, 0, .08); }
+  .item-bar[hidden] { display: none; }
+  .item-bar b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+  .item-bar button { padding: 4px 10px; font-size: 13px; }
   .cell-todo { display: inline-block; width: 6px; height: 6px; margin: 0 -10px 0 4px; vertical-align: .1em; border-radius: 50%; background: #e08a00; }  /* (the name stays centred, the dot at the middle of its letters) */
   .cell-moves { position: absolute; right: 4px; top: 4px; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--panel); display: grid; place-items: center; }
   .cell-moves::before { content: ""; margin-left: 1px; border-left: 5px solid #fff; border-block: 3.5px solid transparent; }
@@ -670,6 +676,7 @@
         <div class="slot-items">
           <div class="filter-row"><span class="works" id="item-works" hidden><button type="button" class="dd" id="btn-item-works" aria-expanded="false" aria-controls="item-works-list">작업 내역</button><div class="works-list" id="item-works-list" role="menu" hidden></div></span><nav class="groups" id="groups"></nav><nav class="chips" id="items-filter" aria-label="모션으로 거르기"></nav><nav class="seg" id="shoes-view" aria-label="신발 보기" hidden><button type="button" data-view="catalog" aria-pressed="true" title="카탈로그에서 받은 그림">기본</button><button type="button" data-view="front" aria-pressed="false" title="모션과 리깅에서 신는 정면 그림">정면</button></nav></div>
           <div id="grid"></div>
+          <div class="item-bar" id="item-bar" hidden><b></b><span></span></div>
         </div>
       </div>
     </div>

@@ -5,7 +5,7 @@
 // The items of ITEM_SLOTS are picked in the 아이템 tab's grid (avatar.js renderGrid): those with a motion marked, those
 // to realign (manifest.catalog, api/manifest: its settings may not fit the new drawing: said in the editor too) or with a work not
 // saved under a dot (itemsTodo), filtered by itemsKept (the ones the catalog version in use added too: 신규); the one
-// picked has 「움직임」, which opens the item
+// picked has 「모션 수정」 or 「모션 추가」, which opens the item
 // editor (mode "itemedit", #panel-itemedit) on it: its saved settings as a plan (연출안, POST api/item-motion/item:
 // pipeline/item_plan.py's plan_of_rules), shown as a card like 모션 만들기's: a moving part an item, in sentences, with
 // what it keeps or borrows, where it moves (picked on the preview's boxes: no element names shown), its choices (one

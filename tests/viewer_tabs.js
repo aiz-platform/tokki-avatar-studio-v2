@@ -99,7 +99,7 @@ const openTab = require('./open_tab');
         await page.evaluate((nav, text) => [...document.querySelectorAll(`#${nav} button`)].find((b) => b.textContent === text)?.click(), nav, text);
       }
       await page.evaluate((item) => [...document.querySelectorAll('#grid .cell')].find((c) => c.querySelector('.name').textContent === item).click(), item);
-      await page.click('#grid .cell.selected .cell-open');
+      await page.click('#item-bar button');
       await page.waitForFunction(() => document.querySelector('#btn-itemedit-delete').checkVisibility(), { timeout: 15000 });
       itemsV2[slot] = await page.$eval('#btn-itemedit-delete', (b) => b.disabled);
       await page.click('#itemedit-back');
