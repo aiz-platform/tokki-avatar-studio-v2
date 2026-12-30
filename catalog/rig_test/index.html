@@ -4597,9 +4597,11 @@ if (STUDIO_FACE) for (const [name, sf] of Object.entries(STUDIO_FACE.motions)) {
 // head all the while, coming in over 4 frames, before the hand is at the widest hat. Not 머쓱: its hand is behind the head.
 // (A frame apart from the motion's own changes of order, 춤 이어 추기's hand and 축하's legs: 모션 점검 takes two together for one)
 const RAISED = { wave: ["R", 3, 77], surprise: ["LR", 5, 53], cheer: ["R", 3, 60], disco: ["LR", 0, 98], dance_combo: ["R", 0, DANCE_OUT - 2],
-  hi_step: ["R", 1, 78], auto_celebrate: ["LR", 6, 81], auto_hop: ["LR", 7, 52] };
-for (const [key, [arms, a, b]] of Object.entries(RAISED)) if (MOTIONS[key]) {
-  MOTIONS[key].raised = [...arms].flatMap((sd) => ["upper" + sd, "fore" + sd]);
+  hi_step: ["R", 1, 78], auto_celebrate: ["LR", 6, 81], auto_hop: ["LR", 7, 52],
+  // the hand only at the hat's edge, the elbow under it: the forearm alone ("fore": the upper arm's end stood up over the hat)
+  auto_wink: ["R", 3, 48, "fore"], auto_realize: ["R", 6, 50, "fore"], sway: ["LR", 8, 108, "fore"], st_wave: ["R", 4, 56, "fore"] };
+for (const [key, [arms, a, b, only]] of Object.entries(RAISED)) if (MOTIONS[key]) {
+  MOTIONS[key].raised = [...arms].flatMap((sd) => (only ? [only] : ["upper", "fore"]).map((h) => h + sd));
   MOTIONS[key].tracks.raised = [...(a ? [[0, 0]] : []), [a, 0], [a + 4, 1], [b - 4, 1], [b, 0]];
 }
 // a motion made by words (pipeline/motion_v2.py: channels 0 at rest, each side's + outward) as this page's tracks, a key a
