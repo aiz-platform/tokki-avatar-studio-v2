@@ -96,7 +96,7 @@
     const released = made.released || [];
     $("package-user-motions").textContent = (released.length
       ? `엔진에 넣을 디자이너 모션 ${released.length}개: ${released.map((m) => m.label).join(", ")}`
-      : "엔진에 넣을 디자이너 모션이 없습니다. 모션 탭에서 「릴리즈에 넣기」를 누르세요");
+      : "엔진에 넣을 디자이너 모션이 없습니다. 모션 탭에서 「출시에 넣기」를 누르세요");
     const when = (t) => new Date(t * 1000).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
     const took = (s) => s >= 60 ? `${Math.floor(s / 60)}분 ${s % 60}초` : `${s}초`;
     $("package-result").innerHTML = Object.keys(PACKAGE_PLATFORMS).filter((p) => made.platforms[p]).map((p) => {

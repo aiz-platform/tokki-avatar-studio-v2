@@ -35,9 +35,13 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     out.fine.push(await look());
     await frame.evaluate(() => { showMotionAt('disco', 20); document.getElementById('btnMotionMemo').click(); });
     await frame.waitForFunction(() => document.activeElement.id === 'motionMemoText');
-    await frame.evaluate(() => { document.getElementById('motionMemoText').value = '팔이 너무 빨라요 <b>'; document.getElementById('motionMemoSave').click(); });
-    await frame.waitForFunction(() => /저장/.test(document.getElementById('motionMemoSays').textContent));
-    out.saved = await frame.$eval('#motionMemoSays', (e) => e.textContent);
+    await frame.evaluate(() => { const t = document.getElementById('motionMemoText'); t.value = '팔이 너무 빨라요 <b>'; t.dispatchEvent(new Event('input')); });
+    // (닫기 with words not kept asks first; 등록 closes the window and says so over the bar)
+    out.closing = await frame.evaluate(() => { const w = document.getElementById('motionMemo'), asked = []; window.confirm = (q) => { asked.push(q); return false; };
+      document.getElementById('motionMemoClose').click(); return [asked.length, w.open, document.getElementById('motionMemoShot').src.startsWith('blob:')]; });
+    await frame.evaluate(() => document.getElementById('motionMemoSave').click());
+    await frame.waitForFunction(() => !document.getElementById('motionMemo').open);
+    out.saved = await frame.$eval('#barToast', (e) => e.textContent);
     await frame.evaluate(() => play('st_idle'));
     await page.evaluate(() => document.getElementById('btn-memos').click());
     await page.waitForFunction(() => !document.getElementById('memos').hidden);

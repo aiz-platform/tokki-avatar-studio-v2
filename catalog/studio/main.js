@@ -13,7 +13,7 @@
     motion: "모션을 보고, 말로 부탁해 새로 만들고, 내보냅니다.",
     lab: "여러 옷을 고른 포즈로 한 번에 봅니다.",
     check: "모든 옷과 모션에서 이상한 곳을 찾습니다.",
-    package: "릴리즈로 표시한 모션을 모든 인상과 아이템으로 내보냅니다.",
+    package: "고른 모션을 모든 아이템의 Lottie로 내보냅니다. 직접 만든 모션은 「출시에 넣기」를 누른 것만 나옵니다.",
     rig: "포즈를 바꿔 보며 확인합니다. 관절 규칙을 바꾸면 모든 옷에 적용됩니다.",
   };
   // a designer pose as the screens name it: its own name (동작01) is what the records and memos keep. The 리깅 테스트's page

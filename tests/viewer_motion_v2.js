@@ -99,8 +99,14 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     const cards = () => document.querySelectorAll('[data-m^="m2_"]').length;
     await page.evaluate(`window.cards = ${cards}`);
     out.code = await page.evaluate(() => { play('st_wave'); return [$('btnMadeEdit').hidden, $('btnMadeTrash').hidden]; });
-    // (the bar: 편집 right after 메모; the row of poses has no channels to change)
-    out.bar = await page.evaluate(() => { play('poses'); return [$('btnMotionMemo').nextElementSibling.id, $('btnMadeEdit').hidden]; });
+    // (the bar's order; the row of poses has no channels to change)
+    out.bar = await page.evaluate(() => { play('poses'); return [[...document.querySelectorAll('.export-bar > button, .export-pick > button')].map((b) => b.id), $('btnMadeEdit').hidden]; });
+    // 출시에 넣기 and back: said over the bar
+    out.release = await page.evaluate(async () => { document.querySelector('[data-m^="m2_"]').click(); const says = [];
+      for (const word of ['추가했습니다', '뺐습니다']) { $('btnMadeRelease').click(); for (let i = 0; i < 100 && !$('barToast').textContent.includes(word); i++) await new Promise((r) => setTimeout(r, 50));
+        says.push([$('barToast').textContent.replace(/「.*」/, '「」'), $('barToast').classList.contains('on'), $('btnMadeRelease').textContent, $('exportAll').textContent.includes('「출시에 넣기」')]); }
+      play('st_wave'); says.push([$('exportAll').hidden, $('exportAll').textContent.includes('「출시에 넣기」')]);
+      play('poses'); says.push([$('exportAll').hidden]); return says; });
     out.edit = await page.evaluate(() => { document.querySelector('[data-m^="m2_"]').click(); $('btnMadeEdit').click();
       return { title: $('makeTitle').textContent, save: $('btnMadeSave').textContent, name: $('madeName').value, history: $('makeHistory').querySelector('.ver span').textContent }; });
     await page.evaluate(() => { $('makeRequest').value = '덜'; $('btnMake').click(); });

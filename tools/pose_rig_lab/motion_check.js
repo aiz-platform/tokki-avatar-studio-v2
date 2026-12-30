@@ -357,30 +357,47 @@ function showMotionAt(key, at, memo) {
   play(key); pause(); frame = Math.min(at, motionEnd(cur)); renderFrame();
   if (memo != null) memoOpen(memo);
 }
-let memoAt = null;
-function memoOpen(text = "", worn) {
+let memoAt = null, memoKept = "", memoFirst = "";  // (the memo as kept, and the words the window opened with)
+const memoReady = () => { $("motionMemoSave").disabled = $("motionMemoText").value.trim() === memoKept; };
+function memoOpen(text = "", worn, kept = text) {
   pause(); frame = Math.round(frame); renderFrame();
   memoAt = { motion: picked, label: cur.label, frame, worn };
-  $("motionMemo").hidden = false; $("motionMemoAt").textContent = `${cur.label} ${(frame / 30).toFixed(1)}초`;
-  $("motionMemoText").value = text; $("motionMemoSays").textContent = "";
-  $("motionMemo").scrollIntoView({ block: "nearest" });
+  memoKept = kept; memoFirst = text;
+  $("motionMemoAt").textContent = `${cur.label} · ${(frame / 30).toFixed(1)}초에 멈춘 자리`;
+  $("motionMemoText").value = text; $("motionMemoSays").textContent = ""; memoReady();
+  // (the window is over the preview: the frame it is about, in it)
+  URL.revokeObjectURL($("motionMemoShot").src);
+  $("motionMemoShot").src = URL.createObjectURL(new Blob([`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 280" width="300" height="420">${rigSvg(state)}</svg>`], { type: "image/svg+xml" }));
+  if (!$("motionMemo").open) $("motionMemo").showModal();
+  $("motionMemoText").focus();
 }
 // (what is written there already stays, `says` after it)
 async function memoWrite(says = "", worn) {
-  memoOpen(says, worn);
+  memoOpen(says, worn, "");
   const { motion, frame: f } = memoAt;
   try {
     const mine = (await (await fetch("/api/memos")).json()).find((m) => m.id === `motion/${motion}/${f}`);
-    if (mine && memoAt?.motion === motion && memoAt.frame === f && $("motionMemoText").value === says) $("motionMemoText").value = mine.memo.includes(says) ? mine.memo : `${mine.memo}\n${says}`;
+    if (mine && memoAt?.motion === motion && memoAt.frame === f && $("motionMemoText").value === says) {
+      $("motionMemoText").value = memoFirst = mine.memo.includes(says) ? mine.memo : `${mine.memo}\n${says}`;
+      memoKept = mine.memo; memoReady();
+    }
   } catch { /* (written anew) */ }
-  $("motionMemoText").focus();
 }
+function memoClose() {
+  if ($("motionMemoText").value !== memoFirst && !confirm("등록하지 않은 메모가 있습니다. 닫을까요?")) return;
+  $("motionMemo").close();
+}
+$("motionMemoText").oninput = memoReady;
+$("motionMemoClose").onclick = memoClose;
+$("motionMemo").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); if (!e.isComposing) memoClose(); } });
 $("btnMotionMemo").onclick = () => memoWrite();
 $("motionMemoSave").onclick = async () => {
   const memo = $("motionMemoText").value.trim();
+  $("motionMemoSave").disabled = true;
   try {
     await memoPost("/api/memos", { ...memoAt, worn: memoAt.worn ?? mcWorn(), memo });
     parent.countMemos?.();  // (the studio's 메모 button)
-    $("motionMemoSays").textContent = memo ? "저장했습니다. 상단 「메모 ▾」에 모입니다" : "메모를 지웠습니다";
-  } catch (e) { $("motionMemoSays").textContent = `저장하지 못했습니다: ${e.message}`; }
+    $("motionMemo").close();
+    barToast(memo ? "메모를 등록했습니다. 상단 「메모 ▾」에서 볼 수 있습니다" : "메모를 지웠습니다");
+  } catch (e) { $("motionMemoSays").textContent = `등록하지 못했습니다: ${e.message}`; memoReady(); }
 };
