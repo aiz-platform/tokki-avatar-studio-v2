@@ -1,7 +1,8 @@
 'use strict';
 // Avatar Studio's window: starts the studio server from the app's own Python, shows it, stops it (with every job it
-// started) when the window closes. The plain parts are in lib.js (node --test test/*.test.js).
-const { app, BrowserWindow, Menu, ipcMain, session, shell } = require('electron');
+// started) when the window closes. A packaged app signs in with a company Google account first (the gate decides; the
+// server starts only after it). The plain parts are in lib.js, auth.js and gate.js (node --test test/*.test.js).
+const { app, BrowserWindow, dialog, Menu, ipcMain, net, safeStorage, session, shell } = require('electron');
 const fs = require('fs');
 const http = require('http');
 const os = require('os');
@@ -9,9 +10,16 @@ const path = require('path');
 const { pathToFileURL } = require('url');
 const { spawn } = require('child_process');
 const lib = require('./lib');
+const auth = require('./auth');
+const { createGate } = require('./gate');
 const pageScript = require('./page_script');
 
 const DEV = !app.isPackaged;  // `npm start` runs from the repository's .venv and sources, the .dmg's app from its own copy
+// a packaged app asks for the sign-in unless its build flags (build-flags.json inside the app, written by `build.sh --no-login`)
+// say login is false; no environment variable turns it off. A dev run asks only with AVATAR_APP_LOGIN=1.
+const LOGIN = auth.loginRequired(
+  app.isPackaged, process.env, app.isPackaged ? auth.readBuildFlags(path.join(__dirname, 'build-flags.json')) : null,
+);
 const REPO = path.resolve(__dirname, '..');
 const HOME = os.homedir();
 const PAGES = path.join(__dirname, 'pages');
@@ -66,6 +74,7 @@ let quitting = false;
 let restarting = false;
 let pendingStop = null; // the kill of the server's group that is under way
 let quitStep = 'running';  // 'running' -> 'stopping' (killing the server tree) -> 'stopped' (quit goes on)
+let gate = null;        // the sign-in flow (gate.js): the only way to start the server (startServer), or to restart it (restartServer)
 
 function appendLog(text) {
   try {
@@ -218,6 +227,53 @@ async function restartServer() {
   }
 }
 
+// One line in server.log for what the sign-in did: a result code from gate.js or auth.js, never a token, an email or an error text.
+function logAuth(line) {
+  appendLog(`[auth ${new Date().toISOString()}] ${line}\n`);
+}
+
+// (not awaited: the sign-out comes whether the button was pressed or not)
+function showExpiring() {
+  if (!win || win.isDestroyed()) return;
+  dialog.showMessageBox(win, {
+    type: 'warning',
+    message: '10분 뒤 자동으로 로그아웃됩니다',
+    detail: '로그인하고 하루가 지나면 로그아웃됩니다. 하던 작업을 저장하세요. 로그아웃하면 돌고 있는 작업은 멈춥니다.',
+    buttons: ['확인'],
+  }).catch(() => { /* the window went away */ });
+}
+
+// Google's requests go through Chromium's network stack, which uses the system proxy and the Keychain's trust store; Node's fetch does not.
+const electronFetch = (url, init) => net.fetch(url, init);
+
+// The sign-in flow in front of the studio server. Only a run that asks for the sign-in (LOGIN) has the settings, the saved
+// sign-in and the requests to Google; otherwise `required: false` starts the server as before and never calls the stand-ins.
+function createStartGate() {
+  const show = {
+    starting: () => showPage('starting'),
+    login: (q) => showPage('login', q),
+    expiring: showExpiring,
+    stopped: showStopped,
+  };
+  const now = () => Date.now();
+  if (!LOGIN) {
+    const unused = () => { throw new Error('no sign-in is asked for'); };
+    return createGate({
+      required: false, loadConfig: unused, store: { save: unused, clear: unused }, check: unused, loginWithBrowser: unused,
+      startServer, stopServer, restartServer, show, log: logAuth,
+    });
+  }
+  const store = auth.createStore({ file: path.join(app.getPath('userData'), 'auth.json'), safeStorage });
+  return createGate({
+    required: true,
+    loadConfig: () => auth.loadConfig(path.join(__dirname, 'auth.config.json')),
+    store,
+    check: (config) => auth.startupCheck({ config, store, fetch: electronFetch, now, log: logAuth }),
+    loginWithBrowser: (config) => auth.loginWithBrowser({ config, openBrowser: (url) => shell.openExternal(url), fetch: electronFetch, now }),
+    startServer, stopServer, restartServer, show, now, sessionMs: auth.SESSION_MS, log: logAuth,
+  });
+}
+
 function openOutside(url) {
   if (lib.isOpenableUrl(url)) shell.openExternal(url);
 }
@@ -236,6 +292,7 @@ function createWindow() {
       nodeIntegration: false,
       sandbox: true,
       preload: path.join(__dirname, 'preload.js'),
+      additionalArguments: LOGIN ? ['--avatar-login'] : [],  // (preload.js: the studio's 「로그아웃」)
     },
   });
   win.once('ready-to-show', () => win.show());
@@ -270,6 +327,7 @@ function buildMenu() {
         { role: 'hideOthers' },
         { role: 'unhide' },
         { type: 'separator' },
+        ...(LOGIN ? [{ label: '로그아웃', click: () => { if (gate) gate.logout(); } }, { type: 'separator' }] : []),
         { role: 'quit' },
       ],
     },
@@ -293,7 +351,20 @@ function askWhereToSaveDownloads() {
 ipcMain.on('shell:restart', (event) => {
   const from = (event.senderFrame && event.senderFrame.url) || '';
   if (!from.startsWith(pathToFileURL(path.join(PAGES, 'stopped.html')).href)) return;
-  restartServer();
+  if (gate) gate.restart();
+});
+
+// Only the app's own 「login」 page may ask for the sign-in (「구글로 로그인」).
+ipcMain.on('shell:login', (event) => {
+  if (!lib.isAppPage(event.senderFrame && event.senderFrame.url, PAGES, 'login.html')) return;
+  if (gate) gate.login();
+});
+
+// Only the studio's own page may sign out (「로그아웃」 beside 설정), not a frame inside it.
+ipcMain.on('shell:logout', (event) => {
+  const frame = event.senderFrame;
+  if (!LOGIN || !frame || frame.parent || !lib.isStudioUrl(frame.url, server ? server.port : -1)) return;
+  if (gate) gate.logout();
 });
 
 app.on('window-all-closed', () => app.quit());  // (on a Mac too: the window is the app)
@@ -327,8 +398,10 @@ if (!app.requestSingleInstanceLock()) {
     buildMenu();
     askWhereToSaveDownloads();
     createWindow();
-    return startServer();
-  }).catch((e) => {  // (the window or the menu: startServer reports its own failures)
+    gate = createStartGate();
+    setInterval(() => gate.checkSession(), 60 * 1000);
+    return gate.begin();
+  }).catch((e) => {  // (the window, the menu or the gate's setup: gate.begin reports its own failures)
     appendLog(`[shell] ${e && e.stack ? e.stack : e}\n`);
     showStopped('스튜디오를 켜지 못했습니다');
   });

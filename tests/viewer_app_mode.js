@@ -61,7 +61,19 @@ const openTab = require('./open_tab');
     await frame.waitForFunction(() => document.getElementById('peFlow').textContent);
     poses.flow = await frame.$eval('#peFlow', (b) => b.textContent);
     poses.saved = await frame.evaluate(() => ['fitSaved', 'peSaved'].map((i) => document.getElementById(i).textContent));
-    process.stdout.write(JSON.stringify({ poses, app, modes, groups, tabs, lab, checks, notFound, errors }));
+    // 「로그아웃」: only with the shell that asked for the sign-in (app/preload.js), and only after a yes
+    const logout = { without: await page.$eval('#btn-logout', (b) => b.checkVisibility()) };
+    const signedIn = await browser.newPage();
+    await signedIn.evaluateOnNewDocument(() => { window.logouts = 0; window.avatarShell = { logout: () => { window.logouts += 1; } }; });
+    await signedIn.goto(url, { waitUntil: 'networkidle0' });
+    logout.beside = await signedIn.$eval('#btn-settings', (b) => b.nextElementSibling.id);
+    await signedIn.click('#btn-logout');
+    await signedIn.click('#ask-yes-cancel');
+    logout.cancelled = await signedIn.evaluate(() => window.logouts);
+    await signedIn.click('#btn-logout');
+    await signedIn.click('#ask-yes-ok');
+    logout.yes = await signedIn.evaluate(() => window.logouts);
+    process.stdout.write(JSON.stringify({ logout, poses, app, modes, groups, tabs, lab, checks, notFound, errors }));
   } finally {
     await browser.close();
   }

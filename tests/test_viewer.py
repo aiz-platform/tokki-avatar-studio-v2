@@ -233,6 +233,7 @@ def test_the_app_page_opens_every_tab_and_saves_an_outfits_changes(store, tmp_pa
     kept = json.loads((tmp_path / "data" / "outfit_values.json").read_text())
     assert kept["top_fits"] == {"top/top001": {"length": "tuck"}} and list(kept["part_overrides"]) == ["top/top001"], kept
     assert out["lab"] and out["checks"] == ["move", "outline", "combo", "same"], out
+    assert out["logout"] == {"without": False, "beside": "btn-logout", "cancelled": 0, "yes": 1}, out["logout"]
 
 
 STUDIO_SCRIPTS = [f"studio/{n}.js" for n in ("avatar-core", "avatar", "store", "checks", "jobs", "settings", "ask", "history",
