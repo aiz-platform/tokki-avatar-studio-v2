@@ -25,6 +25,7 @@ import app_paths
 import ai_client
 import expressions
 import face_channels
+import motion_effects
 
 LAYERS = app_paths.ROOT / "catalog" / "motion_layers.json"
 FPS = 30
@@ -75,11 +76,14 @@ for _s in "LR":
 # acting's own channels (face_channels; its head ones are the page's: head, faceTurn, facePitch) and its feelings ("feel_joy": the
 # joy motion's face, by how much). parts_v2_avatar.made_face draws them
 GAZE = ("gaze_x", "gaze_y")  # these go over one of the motions' faces too (its own look aside)
+WIND = "wind"            # and the hair blown, with any face (parts_v2_avatar.blown)
+OVER_FACE = (*GAZE, WIND)
 _FAST = {"blink": 0.5, "blink_L": 0.5, "blink_R": 0.5, "wink": 0.5, **{g: 0.35 for g in GAZE}}
 FEEL = "feel_"
 FACE = {c.name: (c.lo, c.hi, _FAST.get(c.name, 0.35 if c.group in ("입", "기호") else 0.2), f"{c.group}: {c.label}")
         for c in face_channels.CHANNELS if not c.name.startswith("head_")} | \
-    {FEEL + n: (0.0, 1.0, 0.2, f"표정: {e.label}") for n, e in expressions.EXPRESSIONS.items() if n != "neutral"}
+    {FEEL + n: (0.0, 1.0, 0.2, f"표정: {e.label}") for n, e in expressions.EXPRESSIONS.items() if n != "neutral"} | \
+    {WIND: (-1.0, 1.0, 0.12, "바람: 머리카락이 바람에 날림 (- 화면 왼쪽으로, + 오른쪽으로)")}
 
 
 # an outfit that keeps the legs from moving -> (what the designer and the AI call it, the channels it holds: page.html's SKIRT_RULES,
@@ -128,7 +132,8 @@ def _moves():
 
 
 def _schema():
-    return _obj({"label": _TEXT, "frames": {"type": "integer"}, "face": {"type": "string", "enum": ["", *faces()]}, **_moves()})
+    return _obj({"label": _TEXT, "frames": {"type": "integer"}, "face": {"type": "string", "enum": ["", *faces()]}, **_moves(),
+                 "keep": {"type": "array", "items": _TEXT}, "effects": motion_effects.schema()})
 
 
 EXAMPLES = """Waving (60 frames, face "wave"): elbowR (0,0)(12,140)(18,120)(24,150)(30,120)(36,150)(42,120)(48,140)(60,0); \
@@ -169,11 +174,11 @@ The face: "face" plays one of the motions' faces below with its eyes, mouth and 
 to the motion's length; of what is told of each only the face and the effects are played, not its arms or body. Pick by the look \
 of the feeling asked for, not by the name of the act (a proud nod wears a pleased face, not "nod", which has no expression), and \
 none whose effects say something else (Zzz is sleep, not effort). "" is a still face. The motion is at least as long as the \
-face's frames. You cannot draw anything new, or move props, hair or clothes.
+face's frames. You cannot move props or clothes.
 
 Or the face is yours, by the face channels, in "tracks" as the others (0 to 1 unless told, 0 at rest; Korean: what each is):
 {own}
-- With one of the motions' faces in "face" only gaze_x and gaze_y may be given (they take the place of its own look; \
+- With one of the motions' faces in "face" only gaze_x, gaze_y and wind may be given (the look takes the place of its own look; \
 smile, love, celebrate, hop and dizzy hide the pupils, so no look shows in them: for a smile that looks somewhere steer feel_joy or smile). To steer the rest leave \
 "face" "": a feel_ channel is that feeling's whole face (0.6 to 0.9 reads well), the others add to it. Use the few that tell it, not many.
 - gaze_x: the pupils, + to the right of the screen; gaze_y: + down. Where the figure looks or goes, the eyes go first (4 to 6 frames there), \
@@ -181,6 +186,7 @@ the face (faceTurn) follows 2 to 4 frames later and less. They come back the sam
 - A face comes in over 6 to 10 frames, the eyes and the brows first, the mouth 2 to 4 frames later. A mark (mark_) pops: past 1 in 4 frames, then 1, and 0 to go.
 - A blink is 0, 1 within 2 frames, 1 for one, 0 after 3: once as the look or the feeling changes and every 2 to 3 seconds, when "face" is "". None during a wink or eye_smile.
 
+{motion_effects.TEXT}
 How the motions here are made:
 - Frame 0 and the last frame are the rest pose: every channel's first key is 0 at frame 0, its last 0 at the last frame.
 - 60 to 120 frames for one gesture, at most {FRAMES[1]}. In within 8 to 14 frames, hold or repeat, out within 10 to 16.
@@ -268,7 +274,13 @@ def _shown(raw):
             raise ValueError("tracks: 채널마다의 키")
         tracks[channel] = [[f, round(v, 2)] for f, v in keys]
     return {"label": _cut(raw.get("label"), LABEL_MAX), "frames": round(raw["frames"]), "face": face,
-            "over": raw["over"] if raw.get("over") in OVER else "", **_behind(raw), "tracks": tracks}
+            "over": raw["over"] if raw.get("over") in OVER else "", **_behind(raw), "tracks": tracks, **_effects(raw, round(raw["frames"]))}
+
+
+def _effects(raw, frames, fixes=None):
+    """{"effects"} of a motion with some; {} of one with none."""
+    got = motion_effects.clean(raw.get("effects"), frames, fixes)
+    return {"effects": got} if got else {}
 
 
 def _limits(channel, base, like, fit=None):
@@ -316,7 +328,7 @@ def clean_motion(raw, like=None, fit=None):
     for channel, keys in _tracks(raw.get("tracks")):
         if not isinstance(channel, str) or channel not in CHANNELS and channel not in FACE:
             raise ValueError("모르는 채널입니다")
-        if channel in FACE and (fit or face and channel not in GAZE):  # (an outfit's own movement wears the motion's face)
+        if channel in FACE and (fit or face and channel not in OVER_FACE):  # (an outfit's own movement wears the motion's face)
             if not fit and any(abs(v) > 1e-6 for _, v in keys):
                 other.append(FACE[channel][3].split(": ", 1)[1])
             continue
@@ -333,10 +345,11 @@ def clean_motion(raw, like=None, fit=None):
             slow.append(channel)
         if base or any(abs(v) > 1e-6 for _, v in slowed):
             tracks[channel] = [[f, round(v, 3)] for f, v in slowed]
-    if like and not tracks and (frames, face, raw.get("over") or "") == (like["frames"], like["face"], like["over"]) and \
+    effects = {} if fit else _effects(raw, frames, fixes)
+    if like and not tracks and effects.get("effects") == like.get("effects") and (frames, face, raw.get("over") or "") == (like["frames"], like["face"], like["over"]) and \
             _behind(raw).get("behind", "") == like.get("behind", ""):
         raise ValueError("바뀐 곳이 없습니다")
-    if not tracks and not face and not base:
+    if not tracks and not face and not base and not effects:
         raise ValueError("움직이는 곳이 없습니다")
     fits, given = {}, None if fit else raw.get("fits")
     if given and not (isinstance(given, dict) and all(k in FITS and isinstance(v, dict) for k, v in given.items())):
@@ -352,7 +365,7 @@ def clean_motion(raw, like=None, fit=None):
         fixes.append("너무 빠른 움직임을 늦춤: " + ", ".join(slow))
     return {"label": _cut(raw.get("label"), LABEL_MAX) or "새 모션", "about": _cut(raw.get("about")),
             "cannot": _cut(raw.get("cannot")), "frames": frames, "face": face,
-            "over": raw["over"] if raw.get("over") in OVER else "", **_behind(raw), "tracks": tracks, **({"base": base} if base else {}), **({"fits": fits} if fits else {})}, fixes
+            "over": raw["over"] if raw.get("over") in OVER else "", **_behind(raw), "tracks": tracks, **({"base": base} if base else {}), **({"fits": fits} if fits else {}), **effects}, fixes
 
 
 def clean_face(raw):
@@ -369,13 +382,13 @@ def clean_face(raw):
         if not keys or len(keys) > KEYS_MAX:
             raise ValueError("tracks: 채널마다의 키")
         lo, hi = FACE[channel][:2]
-        if not face or channel in GAZE:
+        if not face or channel in OVER_FACE:
             tracks[channel] = sorted({f: max(lo, min(hi, v)) for f, v in keys}.items())
     return {"face": face, "frames": round(raw["frames"]), "tracks": tracks}
 
 
 # ---------------------------------------------------------------- the plan (연출안): told to the designer before the motion is made
-PLAN_ITEMS = {"flow": "흐름", "face": "얼굴", "head": "고개와 시선", "arms": "팔과 손", "body": "몸과 다리"}  # one card each at most
+PLAN_ITEMS = {"flow": "흐름", "face": "얼굴", "head": "고개와 시선", "arms": "팔과 손", "body": "몸과 다리", "effect": "효과"}  # one card each at most
 PLAN_TEXT = 160
 COMMENT_MAX = 300
 PLAN_INTRO = """You write the plan of one motion for a 2D avatar from a Korean designer's words: what the designer reads, picks from, \
@@ -385,7 +398,10 @@ takes out and comments on before the motion is made. You answer only the plan, i
 - "frames": the length (30 a second).
 - "items": one of each kind the motion uses, "flow" always and first. flow: what happens in order, a line of "details" for each \
 stage with its seconds ("0~0.4초: 두 팔을 들어 올립니다"). face: which of the faces below it wears, or the one put \
-together (the eyes, the brows, the mouth, the cheeks, a mark), and what is seen in it. head: where the eyes look, the head and the face turned. arms: the arms and hands. body: the lean, the chest, the legs, a hop.
+together (the eyes, the brows, the mouth, the cheeks, a mark), and what is seen in it. head: where the eyes look, the head and the face turned. arms: the arms and hands. body: the lean, the chest, the legs, a hop. effect: what is drawn round the figure, \
+only when asked for or plainly needed.
+- For effect alone: 2 or 3 "options" that really look different (its shapes, colours, how much of it), or 1 when an attached picture is to be drawn (that first), and in each \
+"effects" how it looks, for the designer to see it before it is made: a draw as it stands at its fullest with "tracks" [], a scatter with its numbers. Few and simple. In every other option "effects" is [].
 - "summary": one sentence; "details": up to 4 lines of what moves, how and when.
 - "options": only where there is a real choice (which face, how high the arms, how large or lively), 2 or 3 of them, the first the one \
 you recommend and the summary tells; else none. Each a short name and one line of what it looks like. None in flow.
@@ -403,7 +419,7 @@ The motion is made afterwards by these rules (told to its maker; plan only what 
 def _plan_schema():
     text, obj = _TEXT, _obj
     item = obj({"kind": {"type": "string", "enum": list(PLAN_ITEMS)}, "summary": text, "details": {"type": "array", "items": text},
-                "options": {"type": "array", "items": obj({"label": text, "about": text})}, "key": {"type": "boolean"}})
+                "options": {"type": "array", "items": obj({"label": text, "about": text, "effects": motion_effects.schema()})}, "key": {"type": "boolean"}})
     return obj({"read": text, "frames": {"type": "integer"}, "items": {"type": "array", "items": item}, "cannot": text})
 
 
@@ -418,9 +434,11 @@ def clean_plan(raw):
             raise ValueError("모르는 연출안 항목입니다")
         if x["kind"] in items or not _cut(x.get("summary")):
             continue
-        options = [{"label": _cut(o.get("label"), 30), "about": _cut(o.get("about"), PLAN_TEXT)} for o in x.get("options", [])[:4]
+        looks = x["kind"] == "effect"  # (an option of it is a picture: one alone is shown too)
+        options = [{"label": _cut(o.get("label"), 30), "about": _cut(o.get("about"), PLAN_TEXT),
+                    **(_effects(o, max(FRAMES[0], min(FRAMES[1], round(raw["frames"])))) if looks else {})} for o in x.get("options", [])[:4]
                    if isinstance(o, dict) and _cut(o.get("label"))]
-        options = options if len(options) > 1 and x["kind"] != "flow" else []
+        options = options if len(options) > (0 if looks else 1) and x["kind"] != "flow" else []
         picked = x.get("picked")
         items[x["kind"]] = {"kind": x["kind"], "summary": _cut(x["summary"], PLAN_TEXT), "details": [d for d in (_cut(d, PLAN_TEXT) for d in x.get("details", [])[:8]) if d],
                             "options": options, "picked": picked if type(picked) is int and 0 <= picked < len(options) else 0,
@@ -454,6 +472,9 @@ def plan_text(plan, over):
         if x["options"]:
             o = x["options"][x["picked"]]
             lines.append(f"    the designer picked: {o['label']} ({o['about']}); it goes before the lines above")
+            if o.get("effects"):
+                lines.append("    the picture of it the designer saw and picked: make exactly these, by their names, with their shapes [] (they are kept as they are): give a draw its pivot and tracks (each, wind_2 too, already stands where it is drawn below: x and y 0 is there), "
+                             "copies of it (name_2) where more are needed, a scatter its numbers fitted to the motion. " + json.dumps(o["effects"], ensure_ascii=False))
         if x["comment"]:
             lines.append(f"    the designer's comment, which goes before all of it: {x['comment']}")
     return "\n".join(lines)
@@ -467,7 +488,15 @@ def fake_plan(request, plan):
     return {"read": f"{request[:60]} (가짜 연결)", "frames": 60, "cannot": "", "items": [
         item("flow", "팔을 들어 흔들고 내립니다.", ["0~0.4초: 팔을 듭니다", "0.4~1.6초: 흔듭니다", "1.6~2초: 내립니다"]),
         item("face", "웃는 얼굴입니다.", [], [{"label": "미소", "about": "살짝 웃습니다"}, {"label": "윙크", "about": "한쪽 눈을 감습니다"}]),
-        item("arms", "화면 오른쪽 팔을 흔듭니다.", ["손이 머리 옆까지 올라갑니다"], key=True)]}
+        item("arms", "화면 오른쪽 팔을 흔듭니다.", ["손이 머리 옆까지 올라갑니다"], key=True),
+        *([item("effect", "색종이가 떨어집니다.", [], [{"label": label, "about": "", "effects": [fake_effect(color)]} for label, color in (("빨강", "#FF4D6D"), ("노랑", "#FFD23F"))])]
+          if "색종이" in request else [])]}
+
+
+def fake_effect(color):
+    return {"name": "bits", "kind": "scatter", "layer": "back", "on": "stage", "shapes": [{"d": "M-3 -2L3 -2L3 2L-3 2Z", "color": color, "width": 0}], "pivot": [], "tracks": [],
+            "scatter": [{"count": 30, "x": 100, "y": 60, "left": -5, "right": 205, "top": -20, "bottom": 150, "start": 8, "over": 8, "gone": 56, "rise": 14, "fall": 2, "drift": 0,
+                         "flutter": 5, "spin": 9, "small": 0.8, "large": 1.2, "front": 0.4}]}
 
 
 def clean_refs(refs):
@@ -570,6 +599,28 @@ def fit_text(fit):
             "read as the same act at a glance.\n\n")
 
 
+def picked_look(plan):
+    """The effects of the picture picked in a 연출안, when nothing was said against it; else None."""
+    x = next((x for x in (plan or {"items": []})["items"] if x["kind"] == "effect" and not x["removed"] and not x["comment"] and x["options"]), None)
+    return x and x["options"][x["picked"]].get("effects")
+
+
+def with_effects(motion, previous, plan):
+    """The answer with the effects it only named ("keep"; none named at all: all there were) as they were, in its own time, and
+    those of the picture picked as they were picked."""
+    was, k = (previous or {}).get("effects") or [], 1
+    if previous and _number(motion.get("frames")) and motion["frames"] > 0:
+        k = max(FRAMES[0], min(FRAMES[1], motion["frames"])) / previous["frames"]
+    keep, new = motion.pop("keep", None), motion.get("effects") if isinstance(motion.get("effects"), list) else []
+    keep = [e["name"] for e in was] if not isinstance(keep, list) else keep
+    look = picked_look(plan)
+    if look:
+        new = motion_effects.as_picked(new, look)
+    named = [e.get("name") for e in new if isinstance(e, dict)]
+    motion["effects"] = [*(e for e in motion_effects.stretched(was, k) if e["name"] in keep and e["name"] not in named), *new]
+    return motion
+
+
 def _call(system, text, schema, refs=None):
     """(the AI's answer, its usage) by the studio's connection (설정). refs: what the designer attached, before the text."""
     import local_settings
@@ -607,7 +658,7 @@ def ask(request, previous=None, base=None, plan=None, refs=None, fit=None, worn=
         motion = fake_motion(request, previous, base)
         if refs:
             motion["about"] += " 참고: " + ", ".join(f"@{x['name']}{'(그림)' if x['image'] else ''}" for x in refs)
-        return {"motion": motion, "usage": ai_client._usage(0, 0, cost=0.0), "mode": mode}
+        return {"motion": with_effects(motion, previous, plan), "usage": ai_client._usage(0, 0, cost=0.0), "mode": mode}
     text = f"The designer asks (Korean):\n{request}"
     if base:
         text = ("One of the studio's own motions, which the designer has on screen (its channels read off it):\n" +
@@ -621,7 +672,11 @@ def ask(request, previous=None, base=None, plan=None, refs=None, fit=None, worn=
     text = (fit_text(fit) if fit else worn_text(worn)) + text
     if plan:
         text += "\n\nThe plan of it the designer agreed to. Make this, all of it and nothing against it:\n" + plan_text(plan, bool(previous))
+    if (previous or {}).get("effects"):
+        text += "\n\n\"keep\": the names of its effects that stay as they are; in \"effects\" only new or changed ones, each whole. One in neither is taken out."
     motion, usage = _call(system_text(), text, _schema(), refs)
+    if isinstance(motion, dict):
+        motion = with_effects(motion, previous, plan)
     return {"motion": motion, "usage": usage, "mode": mode}
 
 
@@ -815,8 +870,8 @@ def _put(path, record):
 
 
 def own_face(motion):
-    """Whether the motion steers its face itself: the engine does not play one yet, so it stays out of the release."""
-    return any(channel in FACE for channel in motion["tracks"])
+    """Whether the motion steers its face itself or has effects: the engine plays neither yet, so it stays out of the release."""
+    return bool(motion.get("effects")) or any(channel in FACE for channel in motion["tracks"])
 
 
 def record_of(r, name):
@@ -903,7 +958,7 @@ def trash(body):
         path = _kept(body.get("name"))
         record = {k: v for k, v in _read(path, path.stem).items() if k != "release"}
         if do == "release" and own_face(record):
-            raise ValueError("시선이나 표정을 직접 만든 모션은 아직 릴리즈에 넣을 수 없습니다. 앱의 엔진이 이 얼굴을 재생하지 못합니다")
+            raise ValueError("시선이나 표정, 효과를 직접 만든 모션은 아직 릴리즈에 넣을 수 없습니다. 앱의 엔진이 재생하지 못합니다")
         _write({**record, "release": True} if do == "release" else record)
     elif do == "restore":
         path = _trashed(body.get("id"))

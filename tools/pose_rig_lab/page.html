@@ -279,6 +279,8 @@
   .plan-chips { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
   .plan-chips button { font-size: 12px; padding: 1px 9px; margin: 0; border-radius: 999px; background: none; }
   .plan-chips button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+  .plan-chips button.effect-pic { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 104px; padding: 4px 4px 6px; border-radius: 8px; white-space: normal; line-height: 1.3; }
+  .plan-chips button.effect-pic img { width: 100%; aspect-ratio: 5 / 7; border-radius: 5px; }
   .plan.past .plan-chips button { cursor: default; }
   .plan .make-acts { border-top: 1px solid var(--line); padding-top: 8px; }
   .plan .make-acts .primary { flex: 1; }
@@ -1725,6 +1727,7 @@ function rigSvg(st) {
     }
     const bodyOn = done.has("torso");
     s += BONE_OF[id] === "head" ? ownedBy("head", dressed(id)) : dressed(id);
+    if (id === "-" && !bodyOnly) s += effectsSvg(st, W, "back");
     if (id === "-") s += ownedBy("back", faceLayer("back")) + worn("torso", false) + (bodyOnly ? liveMark("back") : "") + worn("head", false) + (sp?.loop ? `<g data-v2="special">${loopSvg(sp, "back", st)}</g>` : "");  // (over the backdrop, under the body)
     if (!bodyOn && done.has("torso") && done.has("skirt")) s += ownedBy("tuck", tucked());
     if (v2) s += creased();  // (over the later of the body and that arm)
@@ -1747,6 +1750,7 @@ function rigSvg(st) {
     s += `<g opacity="${f3(Math.min(1, raised.a))}">${["upper", "fore"].flatMap((h) => st.order.filter((id) => (BONE_OF[id] || "").startsWith(h) && raised.bones.includes(BONE_OF[id])).map((id) => h === "upper" ? without(body, without(wingRing(BONE_OF[id].slice(-1)), dressed(id))) : dressed(id))).join("")}</g>`;
   }
   if (st.face && !bodyOnly) s += ownedBy("head", `<g transform="matrix(${W.head.map(f6).join(" ")})">${faceMarks(st.face)}</g>`);
+  if (!bodyOnly) s += effectsSvg(st, W, "front");
   if ($("ghost").checked && shownPose && RIG.originals[shownPose]) s += `<g opacity="0.45">${inner(RIG.originals[shownPose])}</g>`;
   if ($("showBones").checked) s += bonesSvg(W);
   // (the body's own skin: no outfit is that colour. Named body, as the catalog has it: Lottie 내보내기 keeps the names)
@@ -4056,10 +4060,84 @@ function curve(keys, f) {
   return (2 * t3 - 3 * t2 + 1) * v0 + (t3 - 2 * t2 + t) * h * slope(i) + (-2 * t3 + 3 * t2) * v1 + (t3 - t2) * h * slope(i + 1);
 }
 const mirror = (keys) => keys.map(([f, v]) => [f, -v]);
+// 효과 (pipeline/motion_effects.py): what a motion made by words draws round the figure, a "draw" moved by its keys or a "scatter" of
+// bits. All of it is always there, clear while it is not seen: Lottie 내보내기 follows each through the frames.
+const EFFECT_REST = { x: 0, y: 0, rotate: 0, scale: 1, show: 1, from: 0, to: 1 }, EFFECT_IN = 5, EFFECT_OUT = 8, LINE_POINTS = 28;
+const linesOf = new Map();  // a path's d -> its points along it [[x, y, length so far]] a run each
+function lineOf(d) {
+  if (linesOf.has(d)) return linesOf.get(d);
+  const runs = []; let run, start, len = 0;
+  const to = (p) => { const q = run[run.length - 1]; len += Math.hypot(p[0] - q[0], p[1] - q[1]); run.push([...p, len]); };
+  for (const [, c, nums] of d.matchAll(/([MLCQZ])([^MLCQZ]*)/g)) {
+    const v = (nums.match(/-?[\d.]+(?:e-?\d+)?/g) || []).map(Number), pts = []; for (let i = 0; i + 1 < v.length; i += 2) pts.push([v[i], v[i + 1]]);
+    if (c === "M") { start = pts[0]; run = [[...start, len]]; runs.push(run); }
+    else if (c === "Z") to(start);
+    else if (c === "L") to(pts[0]);
+    else { const all = [run[run.length - 1].slice(0, 2), ...pts]; for (let i = 1; i <= 12; i++) { let q = all; while (q.length > 1) q = q.slice(1).map((b, j) => [q[j][0] + (b[0] - q[j][0]) * i / 12, q[j][1] + (b[1] - q[j][1]) * i / 12]); to(q[0]); } }
+  }
+  linesOf.set(d, { runs, len });
+  return linesOf.get(d);
+}
+// the share a..b of a line, as many points at any share
+function partLine(d, a, b) {
+  const { runs, len } = lineOf(d), from = a * len, to = b * len;
+  return runs.map((run) => {
+    const lo = Math.max(from, run[0][2]), hi = Math.min(to, run[run.length - 1][2]);
+    if (hi - lo < 0.01) return "";
+    let i = 0;
+    return "M" + Array.from({ length: LINE_POINTS }, (_, k) => {
+      const s = lo + (hi - lo) * k / (LINE_POINTS - 1);
+      while (i < run.length - 2 && run[i + 1][2] < s) i++;
+      const [p, q] = [run[i], run[i + 1]], u = clampV((s - p[2]) / ((q[2] - p[2]) || 1), 0, 1);
+      return `${f3(p[0] + (q[0] - p[0]) * u)} ${f3(p[1] + (q[1] - p[1]) * u)}`;
+    }).join("L");
+  }).join("");
+}
+const paintOf = (s) => (s.width ? `fill="none" stroke="${s.color}" stroke-width="${s.width}" stroke-linecap="round" stroke-linejoin="round"` : `fill="${s.color}"`);
+// the same chances for a scatter each time it is drawn
+const chances = (name) => { let a = [...name].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261) >>> 0;
+  return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+const BESIDE = [46, 154];  // (a bit in front of the figure falls beside its head)
+// a scatter's bits at frame f: [{ x, y, turn, size, flat, a, front }], each its own place in the area (spread evenly), start, fall and sway
+function bitsAt(e, f) {
+  const s = e.scatter, n = s.count, r = chances(e.name), out = [], places = () => { const v = Array.from({ length: n }, (_, i) => (i + r()) / n); for (let i = n - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [v[i], v[j]] = [v[j], v[i]]; } return v; };
+  const xs = places(), ys = places(), between = (a, b) => a + (b - a) * r();
+  for (let i = 0; i < n; i++) {
+    const t = f - (s.start + s.over * i / n), fall = s.fall * between(0.7, 1.3), drift = s.drift * between(0.8, 1.2), ph = between(0, 6.283), beat = between(18, 32), rise = s.rise * between(0.8, 1.2);
+    const spin = s.spin * between(0.3, 1) * (r() < 0.5 ? -1 : 1), tilt = s.spin ? between(0, 360) : 0, size = between(s.small, s.large), front = r() < s.front, on = Math.max(0, t);
+    let tx = s.left + (s.right - s.left) * xs[i];
+    if (front && s.spin && tx > BESIDE[0] && tx < BESIDE[1]) tx = tx < 100 ? s.left + (BESIDE[0] - s.left) * (tx - BESIDE[0]) / (100 - BESIDE[0]) : BESIDE[1] + (s.right - BESIDE[1]) * (tx - 100) / (BESIDE[1] - 100);
+    const ty = s.top + (s.bottom - s.top) * ys[i], u = rise > 2 ? 1 - Math.exp(-3.5 * on / rise) : 1, late = rise > 2 ? Math.max(0, on - rise * 0.5) : on, down = rise > 2 ? late * late / (late + 8) : late;
+    out.push({ x: (rise > 2 ? s.x + (tx - s.x) * u : tx) + drift * down + s.flutter * Math.min(1, on / 12) * Math.sin(ph + on * 6.283 / beat), y: (rise > 2 ? s.y + (ty - s.y) * u : s.top) + fall * down,
+      turn: tilt + spin * on, size, flat: s.spin ? 0.35 + 0.65 * Math.abs(Math.cos(ph + on * 5 / beat)) : 1, a: t < 0 ? 0 : Math.min(1, t / 2) * clampV((s.gone - (i % 6) - f) / EFFECT_OUT, 0, 1), front });
+  }
+  return out;
+}
+// the effects of a drawing (st.effects: { list, f, n }, or `still`: as a picture of them) on one layer
+function effectsSvg(st, W, layer) {
+  if (!st.effects) return "";
+  const { list, f, n, still } = st.effects, all = still ? 1 : clampV(Math.min(f / EFFECT_IN, (n - f) / EFFECT_OUT), 0, 1), rest = worlds(down);
+  return list.map((e) => {
+    let s = "";
+    if (e.kind === "scatter") {
+      if (layer === "back" || e.scatter.front > 0) bitsAt(e, still ? Math.min(e.scatter.gone - EFFECT_OUT - 6, e.scatter.start + e.scatter.over + e.scatter.rise + 6) : f).forEach((b, i) => {
+        if (b.front !== (layer === "front")) return;
+        s += `<g data-v2="effect-${e.name}-${i}" opacity="${f3(b.a * all)}" transform="translate(${f3(b.x)} ${f3(b.y)}) rotate(${f3(b.turn)}) scale(${f3(b.size)} ${f3(b.size * b.flat)})">${e.shapes.map((p) => `<path d="${p.d}" ${paintOf(p)}/>`).join("")}</g>`;
+      });
+    } else if (e.layer === layer) {
+      const v = Object.fromEntries(Object.entries(EFFECT_REST).map(([ch, r]) => [ch, !still && e.tracks[ch] ? curve(e.tracks[ch], f) : r])), [x, y] = e.pivot, a = clampV(v.from, 0, 1), b = clampV(v.to, 0, 1);
+      const drawn = e.shapes.map((p) => { const d = p.width ? (a > 0 || b < 1 ? partLine(p.d, a, b) : p.d) : p.d; return d && `<path d="${d}" ${paintOf(p)}/>`; }).join("");
+      s = drawn && `<g data-v2="effect-${e.name}" opacity="${f3(clampV(v.show, 0, 1) * all)}" transform="translate(${f3(x + v.x)} ${f3(y + v.y)}) rotate(${f3(v.rotate)}) scale(${f3(Math.max(0.001, v.scale))}) translate(${f3(-x)} ${f3(-y)})">${drawn}</g>`;
+    }
+    const bone = { head: "head", body: "torso" }[e.on];
+    return s && bone ? `<g transform="${mat(mul(W[bone], inv(rest[bone])))}">${s}</g>` : s;
+  }).join("");
+}
 // what a motion's face is asked of the studio by (askAvatar): the motion's it wears, or the one it steers itself
 const faceOf = (m) => m.ownFace || m.studioFace || "";
 function trackState(m, f) {
   const s = clone(down); s.moving = true; s.clock = f / 30;
+  if (m.effects) s.effects = { list: m.effects, f, n: m.frames };
   for (const [ch, keys] of Object.entries(m.tracks)) {
     const v = curve(keys, f);
     if (ch === "rx") s.root.move[0] = v; else if (ch === "ry") s.root.move[1] = v; else if (ch === "ra") s.root.angle = v;
@@ -4553,10 +4631,10 @@ function madeMotion(made) {
     for (const ch of Object.keys(tracks)) if (ch.startsWith("face.") && !["face.turn", "face.pitch"].includes(ch)) delete tracks[ch];
   }
   // (a face steered: over one of the motions' only its look)
-  const faceTracks = Object.fromEntries(Object.entries(own).filter(([ch, keys]) => isFace(ch) && (!studioFace || ch.startsWith("gaze_")) && keys.some(([, v]) => v)));
+  const faceTracks = Object.fromEntries(Object.entries(own).filter(([ch, keys]) => isFace(ch) && (!studioFace || ch.startsWith("gaze_") || ch === "wind") && keys.some(([, v]) => v)));
   const ownFace = Object.keys(faceTracks).length ? JSON.stringify({ face: studioFace || "", frames: n, tracks: faceTracks }) : undefined;
   const fits = made.fits && Object.fromEntries(Object.entries(made.fits).map(([kind, moves]) => [kind, madeMotion({ ...made, ...moves, tracks: { ...moves.tracks, ...faceTracks }, fits: undefined })]));
-  return { group: "made", label: made.label, frames: n, tracks, front, raised, orders: b?.orders?.map(([f, o]) => [f * k, o]), loop: b?.loop, desc: made.about, studioFace, ...(ownFace && { ownFace, faceTracks }), ...(made.behind && { behind: made.behind }), ...(fits && { fits }) };
+  return { group: "made", label: made.label, frames: n, tracks, front, raised, orders: b?.orders?.map(([f, o]) => [f * k, o]), loop: b?.loop, desc: made.about, studioFace, ...(ownFace && { ownFace, faceTracks }), ...(made.effects?.length && { effects: made.effects }), ...(made.behind && { behind: made.behind }), ...(fits && { fits }) };
 }
 // a motion as its channels, for the AI to read: a key where the value turns off the straight line, not one a frame
 function channelsOf(m) {
@@ -4581,7 +4659,7 @@ function channelsOf(m) {
   for (const sd of ["L", "R"]) tell("lift" + sd, sampled((f) => clampV(liftAt(m, sd, f), 0, 1), n, 1));
   tell("hop", hopOf(m));
   Object.assign(tracks, m.faceTracks);
-  return { label: m.label, frames: n, face: m.studioFace || "", over: overOf(m), behind: behindOf(m), tracks };
+  return { label: m.label, frames: n, face: m.studioFace || "", over: overOf(m), behind: behindOf(m), tracks, ...(m.effects && { effects: m.effects }) };
 }
 // the feet kept where they stand and as flat as without the lean (`ra` turns the whole figure, its shoes too): the lean
 // taken off at the hips, each foot under its own place, the body as low as they need
@@ -4766,9 +4844,9 @@ let exporting = false;
 function exportReady() {
   const file = location.protocol === "file:";
   for (const [id, how] of [["btnExport", "Lottie 파일 하나로"], ["btnExportData", "엔진이 재생하는 몸 데이터(JSON)로"]]) {
-    const ahead = id === "btnExportData" && MOTIONS[picked]?.ownFace;  // (the engine plays no face steered yet)
+    const ahead = id === "btnExportData" && (MOTIONS[picked]?.ownFace || MOTIONS[picked]?.effects);  // (the engine plays no face steered and no effect yet)
     $(id).disabled = !picked || exporting || file || !!ahead;
-    $(id).title = ahead ? "시선이나 표정을 직접 만든 모션은 아직 엔진이 재생하지 못합니다" : file ? "스튜디오에서 열어야 내보낼 수 있습니다" : picked ? `지금 입은 옷과 고른 모션을 ${how} 저장합니다` : "모션을 고르면 내보낼 수 있어요";
+    $(id).title = ahead ? "시선이나 표정, 효과를 직접 만든 모션은 아직 엔진이 재생하지 못합니다" : file ? "스튜디오에서 열어야 내보낼 수 있습니다" : picked ? `지금 입은 옷과 고른 모션을 ${how} 저장합니다` : "모션을 고르면 내보낼 수 있어요";
   }
 }
 function motionFrames(m, of = rigSvg) {
@@ -4819,7 +4897,7 @@ $("motionSize").addEventListener("dblclick", () => { $("motionSize").value = "1"
 // motion, or one motion changed. Its versions, the 연출안 being worked on, the request and what is attached are kept by the
 // studio (작업 내역, user_motions/works/), till it is saved or thrown away: they were paid for
 const WORKS_KEY = "pose-rig-lab.motion-works", WORK_KEY = (id) => `pose-rig-lab.motion-work.${id}`, OLD_DRAFT_KEY = "pose-rig-lab.motion-draft", DRAFTS_MAX = 20;
-const PLAN_TITLES = { flow: "흐름", face: "얼굴", head: "고개와 시선", arms: "팔과 손", body: "몸과 다리" };  // (motion_v2.PLAN_ITEMS)
+const PLAN_TITLES = { flow: "흐름", face: "얼굴", head: "고개와 시선", arms: "팔과 손", body: "몸과 다리", effect: "효과" };  // (motion_v2.PLAN_ITEMS)
 const PART_OF = { hop: "몸", shiftX: "몸", lean: "몸", torso: "몸", head: "고개", faceTurn: "고개", facePitch: "고개", arm: "팔", elbow: "팔", leg: "다리", knee: "다리", lift: "다리", foot: "발" };  // (motion_v2.CHANNELS, a side's without L/R)
 // a work: {id, touched, label, base?: the page's own motion changed, name?: the kept one changed, request: the box's words, refs: what is
 //  attached (below), versions: [{motion, fixes, request, n: its number, from: the number of the one it goes on from (0: 원본, null: from
@@ -4840,7 +4918,7 @@ const fromSays = (from) => (from === 0 ? "원본에서 이어서" : from ? `시�
 const madeNow = () => made?.versions[made.at]?.motion || (made?.name && kept2[made.name]) || null;  // (a motion of the page's own as it is: none)
 const liveOf = (w) => w.versions.filter((v) => !v.gone);
 const secsOf = (job) => `${Math.round((Date.now() - job.began) / 1000)}초`;
-const partsOf = (m) => [...new Set(Object.keys(m?.tracks || {}).map((c) => (isFace(c) ? "얼굴" : PART_OF[c.replace(/[LR]$/, "")])).filter(Boolean))].join(" · ");
+const partsOf = (m) => [...new Set(Object.keys(m?.tracks || {}).map((c) => (c === "wind" ? "헤어" : isFace(c) ? "얼굴" : PART_OF[c.replace(/[LR]$/, "")])).filter(Boolean)), ...(m?.effects?.length ? ["효과"] : [])].join(" · ");
 // the versions from the first to the one numbered n, each the one it goes on from
 const pathTo = (n, w = made) => { const out = []; for (let x = n; x != null && x !== 0;) { const d = w.versions.find((v) => v.n === x); if (!d || out.includes(d)) break; out.unshift(d); x = d.from; } return out; };
 async function api(path, body) {
@@ -4973,7 +5051,7 @@ function planHtml(p, { live, past }) {
   const head = `${(p.frames / 30).toFixed(1)}초 · ${p.items.length}개 항목`;
   if (past && !shownPlans.has(past)) return `<div class="plan past folded"><div class="plan-head"><b>연출안</b><span class="note">${head} · ${escText(p.items[0]?.summary || "")}</span><button type="button" data-fold="${past}">펼치기</button></div></div>`;
   const off = going ? " disabled" : "", left = p.items.filter((x) => !x.removed && x.kind !== "flow").length;
-  return `<div class="plan${live ? " live" : " past"}"${live ? ' id="planCard"' : ""}><div class="plan-head"><b>연출안${live && made.card.fit ? ` · ${FIT_NAMES[made.card.fit]}용` : ""}</b><span class="note">${head}</span>${
+  return `<div class="plan${live ? " live" : " past"}" data-plan="${past || ""}"${live ? ' id="planCard"' : ""}><div class="plan-head"><b>연출안${live && made.card.fit ? ` · ${FIT_NAMES[made.card.fit]}용` : ""}</b><span class="note">${head}</span>${
     live ? `<button type="button" data-do="close"${off}>닫기</button>` : `<button type="button" data-fold="${past}">접기</button>`}</div>${
     p.cannot ? `<div class="plan-warn">⚠ 못 하는 것: ${escText(p.cannot)}</div>` : ""}${
     p.items.map((x, i) => `<div class="plan-row${x.removed ? " removed" : ""}" data-i="${i}"><span class="t">${x.key ? '<span class="star" title="AI가 고른 이 요청의 핵심입니다. 먼저 확인해 보세요">★</span>' : ""}${PLAN_TITLES[x.kind]}</span>
@@ -4981,7 +5059,7 @@ function planHtml(p, { live, past }) {
       <span class="tools">${live ? `${x.details.length ? `<button type="button" data-do="more" aria-pressed="${!!x.more}" aria-label="${PLAN_TITLES[x.kind]} 자세히" title="자세히">${x.more ? "▾" : "▸"}</button>` : ""}<button type="button" data-do="comment" aria-pressed="${!!x.open || !!x.comment.trim()}" aria-label="${PLAN_TITLES[x.kind]} 코멘트" title="코멘트"${off}>💬</button>${
         x.kind === "flow" ? "" : `<button type="button" data-do="remove" aria-label="${PLAN_TITLES[x.kind]} ${x.removed ? "되돌리기" : "빼기"}" title="${x.removed ? "되돌리기" : "빼기"}"${off}>${x.removed ? "↺" : "✕"}</button>`}` : ""}</span>
       ${x.removed ? `<div class="more note">${live && !(made.card.was || made.base) ? "이 부분은 움직이지 않습니다" : "이 부분은 원래 모션 그대로 둡니다"}</div>` : `${x.options.length ? `<div class="more plan-chips">${
-        (live ? x.options.map((o, k) => [o, k]) : [[x.options[x.picked], x.picked]]).map(([o, k]) => `<button type="button" data-k="${k}" aria-pressed="${k === x.picked}" title="${escText(o.about)}"${live ? off : " disabled"}>${escText(o.label)}</button>`).join("")}</div>` : ""}${
+        (live ? x.options.map((o, k) => [o, k]) : [[x.options[x.picked], x.picked]]).map(([o, k]) => `<button type="button" data-k="${k}" aria-pressed="${k === x.picked}" title="${escText(o.about)}"${live ? off : " disabled"}${o.effects ? ` class="effect-pic"><img alt="" data-effects="${i}-${k}">` : ">"}${escText(o.label)}</button>`).join("")}</div>` : ""}${
         live && x.more ? `<div class="more"><ul>${x.details.map((d) => `<li>${escText(d)}</li>`).join("")}</ul></div>` : ""}`}${
       live && x.open ? `<div class="more"><textarea rows="2" maxlength="300" aria-label="${PLAN_TITLES[x.kind]} 코멘트" placeholder="이 항목을 어떻게 바꿀지 적습니다"${off}>${escText(x.comment)}</textarea></div>` : ""}</div>`).join("")}${
     live ? `<div class="make-acts"><button type="button" data-do="refine" title="코멘트를 적은 항목만 고쳐 씁니다. 「이대로 만들기」에도 코멘트가 함께 반영됩니다"${canRefine(made.card) ? off : " disabled"}>다시 다듬기</button>
@@ -5248,7 +5326,20 @@ function drawThread(toEnd = false) {
   box.querySelector('[data-do="replan"]')?.addEventListener("click", () => replan(made.versions[made.at]));
   box.querySelector('[data-do="stop"]')?.addEventListener("click", stopGoing);
   wireCard(box); wireFits(box); checkShown();
+  for (const el of box.querySelectorAll(".plan[data-plan]")) drawEffectPics(el, el.dataset.plan ? made.versions.find((x) => x.n === Number(el.dataset.plan)).plan : made.card.plan);
   box.scrollTop = toEnd ? box.scrollHeight : top;
+}
+// the pictures of an 효과's choices, on the avatar as it stands
+async function drawEffectPics(el, plan) {
+  const imgs = [...el.querySelectorAll("img[data-effects]")];
+  if (!imgs.length) return;
+  if (!sampleOn && editSelection && location.protocol !== "file:") await askAvatar("idle");
+  for (const img of imgs) {
+    const [i, k] = img.dataset.effects.split("-"), list = plan.items[i].options[k].effects;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 280" width="300" height="420">${rigSvg({ ...clone(down), effects: { list, still: true } })}</svg>`;
+    img.onload = () => URL.revokeObjectURL(img.src);
+    img.src = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+  }
 }
 // the 연출안 being worked on: each item's choice, details, comment and ✕; 다시 다듬기 asks again with the comments, 이대로 만들기 makes it
 function wireCard(box) {
@@ -5708,7 +5799,7 @@ $("btnMadeTrash").onclick = () => {
 $("btnMadeRelease").onclick = async () => {
   const m = kept2[picked], key = picked;
   if (!m) return;
-  if (!m.release && MOTIONS[key].ownFace) { makeSay("시선이나 표정을 직접 만든 모션은 아직 릴리즈에 넣을 수 없습니다. 앱의 엔진이 이 얼굴을 재생하지 못합니다.", true); return; }
+  if (!m.release && (MOTIONS[key].ownFace || MOTIONS[key].effects)) { makeSay("시선이나 표정, 효과를 직접 만든 모션은 아직 릴리즈에 넣을 수 없습니다. 앱의 엔진이 재생하지 못합니다.", true); return; }
   await trashDo({ do: m.release ? "test" : "release", name: m.name }, m.release ? `「${m.label}」을(를) 릴리즈에서 뺐습니다.` : `「${m.label}」을(를) 릴리즈에 넣었습니다. 다음 엔진 빌드부터 들어갑니다.`);
   if (MOTIONS[key]) play(key);
 };

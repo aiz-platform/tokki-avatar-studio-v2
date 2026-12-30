@@ -143,7 +143,11 @@ def test_nothing_is_taken_when_what_was_here_cannot_be_saved(here, monkeypatch):
 # ---------------------------------------------------------------- motions being made (작업 내역)
 def making(work_id="mb0work01", **more):
     """A motion's work as the page keeps it: two versions, the second from the first, and a 연출안 being worked on."""
-    motion, plan = motion_v2.clean_motion(motion_v2.fake_motion("", None))[0], motion_v2.clean_plan(motion_v2.fake_plan("손 흔들어", None))
+    raw, plan = motion_v2.fake_motion("", None), motion_v2.clean_plan(motion_v2.fake_plan("색종이 뿌리며 손 흔들어", None))
+    line = {**motion_v2.fake_effect("#DCEBF7"), "name": "wind", "kind": "draw", "pivot": [100, 60], "tracks": [{"channel": "to", "keys": [{"f": 0, "v": 0}, {"f": 30, "v": 1}]}]}
+    motion = motion_v2.clean_motion({**raw, "effects": [motion_v2.fake_effect("#FF4D6D"), line],
+                                     "tracks": [*raw["tracks"], {"channel": "wind", "keys": [{"f": 0, "v": 0}, {"f": 30, "v": -1}, {"f": raw["frames"], "v": 0}]}]})[0]
+    assert len(motion["effects"]) == 2 and motion["tracks"]["wind"]
     version = {"motion": motion, "fixes": [], "refs": []}
     return json.loads(json.dumps({
         "id": work_id, "touched": 1790000000000, "label": "", "title": "인사", "request": "더 크게\n천천히", "refs": [], "at": 1, "lastN": 2,
@@ -194,6 +198,7 @@ def test_a_zip_of_a_later_form_is_refused_whole(here):
         with pytest.raises(ValueError, match="업데이트"):
             studio_server.work_import_check({"zip": work_zip(files, format=later)})
     assert states(studio_server.work_import_check({"zip": work_zip(files, format=studio_server.WORK_FORMAT)})) == {"making/mb0work01": "new"}
+    assert states(studio_server.work_import_check({"zip": work_zip(files, format=1)})) == {"making/mb0work01": "new"}  # (an earlier one is read)
 
 
 @pytest.mark.parametrize("more", [

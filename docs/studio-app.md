@@ -145,6 +145,7 @@ xattr -dr com.apple.quarantine "/Applications/Avatar Studio v2.app"
 - 만들던 아바타 모션은 모션 탭의 「작업 내역」에 더해지고, 열어서 이어 만들 수 있다. 파일을 만든 카탈로그 버전이 지금과 같을 때만 들어온다. 같은 작업이 양쪽에서
   달라졌으면 내 것을 바꾸지 않고 사본으로 들어온다(같은 파일을 다시 불러와도 사본은 하나다).
 - 파일의 작업 형식 번호가 이 스튜디오(앱)보다 높으면 「업데이트한 뒤 다시 불러오세요」로 멈추고 아무것도 불러오지 않는다. 번호가 없는 예전 파일은 그대로 불러온다.
+  지금 번호는 2다(2026-12-31: 직접 만든 얼굴과 「효과」가 든 모션. 예전 스튜디오는 효과를 잃는다). 1인 파일도 그대로 읽는다.
   개발자: 예전 스튜디오가 잘못 읽을 만큼 zip의 내용이 바뀔 때만 `studio_server.WORK_FORMAT`을 올린다.
   기존 항목의 이름 · 뜻 · 단위 · 위치를 바꾸면 올리고, 더하기만 하면 그대로 둔다. zip의 구조가 `tests/fixtures/work_zip_shape.json`과 달라지면 `tests/test_work_import.py`가
   바뀐 항목을 보이며 실패한다. 올릴지 정한 뒤 `WORK_SHAPE_ACCEPT=1 .venv/bin/python -m pytest tests/test_work_import.py -k form_of_a_work_zip`으로 기준을 다시 쓴다.

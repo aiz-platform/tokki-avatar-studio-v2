@@ -780,10 +780,12 @@ def group_of(run, last, roles=()):
     with one (lottie-ios takes "v2-body" for "body")."""
     times, first = [x[0] for x in run], run[0][1]
     full = [np.concatenate([c.reshape(-1, 2) for c, _ in x[2]]) for x in run]
-    a = full[0][:, 0] + 1j * full[0][:, 1]
+    reach = [np.abs(f - f.mean(0)).max() for f in full]
+    base = int(np.argmax(reach)) if max(reach) > 2 * reach[0] else 0  # (one that grows, a line being drawn: from its largest, or its rounding grows with it)
+    a = full[base][:, 0] + 1j * full[base][:, 1]
     middle = a.mean()
     spread, laid = (np.abs(a - middle) ** 2).sum(), []
-    for f in full:  # (the turn and size, and the move, that lay the first frame's points on this one's)
+    for f in full:  # (the turn and size, and the move, that lay the base's points on this one's)
         b = f[:, 0] + 1j * f[:, 1]
         z = (np.conj(a - middle) * (b - b.mean())).sum() / spread if spread > 1e-9 else 1  # (a line of no length yet)
         laid.append((z, b.mean(), np.abs(z * (a - middle) + b.mean() - b).max()))
@@ -798,7 +800,7 @@ def group_of(run, last, roles=()):
         tr["p"] = keyed(times, [(x[1].real, x[1].imag) for x in laid], TOL, lambda v: rounded(v * SCALE + OFFSET, 3))
         tr["r"] = keyed(times, turn, math.degrees(TOL / radius), lambda v: rounded(v, 3))
         tr["s"] = keyed(times, size, TOL / radius, lambda v: rounded([v[0] * 100] * 2, 3))
-        items = [{"ty": "sh", "ks": {"a": 0, "k": shape_of(o)(o[0])}} for o in run[0][2]]
+        items = [{"ty": "sh", "ks": {"a": 0, "k": shape_of(o)(o[0])}} for o in run[base][2]]
     else:
         def morphs(outlines):
             return [{"ty": "sh", "ks": keyed(times, [o[k].ravel() for o in outlines], TOL, shape_of(o))}

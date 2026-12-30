@@ -597,7 +597,8 @@ def rig_test_avatar(body):
             raise ValueError("motion: 모르는 모션입니다")
         if rig_test_state["head_box"] is None:
             rig_test_state["head_box"] = catalog_rig.reference_head_box(catalog)
-        got = parts_v2_avatar.avatar(catalog, selection, motion, rig_test_state["head_box"], rig_test_state["rigs"])
+        got = parts_v2_avatar.avatar(catalog, selection, motion, rig_test_state["head_box"], rig_test_state["rigs"],
+                                     parts_v2_avatar.made_wind(made, motion.frames) if made else None)
         if rig_test_kept(catalog.dir, selection, name) == kept:  # (settings saved meanwhile: not known which it was made with)
             keep_rig_test(kept, got)
         return got
@@ -724,7 +725,7 @@ def export_gif(body):
 
 
 # ---------------------------------------------------------------- 작업 내보내기: the designer's work in one zip
-WORK_FORMAT = 1  # what a work zip holds: raised when an older studio or app could no longer read it right (none said: from before there was one)
+WORK_FORMAT = 2  # what a work zip holds: raised when an older studio or app could no longer read it right (none said: from before there was one; 2: a motion's own face and effects)
 WORK_ZIP = re.compile(r"(?:work|memo)-\d{4}-\d{2}-\d{2}_\d{2,3}\.zip")  # work-2026-11-24_01.zip: a day's work exports numbered; memo-...: the memos alone
 
 

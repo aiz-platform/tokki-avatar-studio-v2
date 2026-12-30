@@ -8,6 +8,8 @@ import copy
 import dataclasses
 import re
 
+import numpy as np
+
 import accessories
 import app_paths
 import catalog_rig
@@ -15,9 +17,9 @@ import face_channels
 import hair_motion
 from export_svg import export_svg
 from fragments import EYE_COVER_FADE
-from motion_v2 import FEEL, GAZE
+from motion_v2 import FEEL, GAZE, WIND
 from motions import HEAD_TURN, HELD_ALL, HELD_L, HELD_LR, HELD_R
-from rig_model import BoneMotion, Track, hex_rgb, rgb_hex
+from rig_model import LINEAR, BoneMotion, Track, hex_rgb, rgb_hex
 from smil_bake import bake
 
 HEAD_SLOTS = ("faceexpression", "hair", "headwear", "headitem", "faceitem", "beard", "facedeco")
@@ -84,7 +86,26 @@ def dimmed(slot, item, scene, motion):
     return [round(1 - (1 - low) * share(f), 3) for f in range(motion.frames + 1)]
 
 
-def item_layers(catalog, slot, item, shown, motion, head_box, rigs, colors):
+BLOWN = 3.0        # how far a full wind takes the hair's ends, in the reach it has following the head (hair_motion.REACH)
+BLOWN_BEAT = 14    # frames a flutter takes
+
+
+def blown(rig, owned, motion, settings, wind):
+    """The motion with the hair's ends (hair_motion.with_hair's bones) taken by the wind: wind[f] -1 (to the screen's left) .. 1."""
+    f, w, bones = np.arange(motion.frames + 1), np.asarray(wind, float), dict(motion.bones)
+    for part, which, sp in hair_motion.chains_of(rig, owned, settings):
+        reach, at = hair_motion.REACH[which] * sp["hang"] * BLOWN, {}
+        for share, late in ((0.5, 0), (1.0, 4)):
+            push = np.interp(f - late, f, w) * (0.78 + 0.22 * np.sin(2 * np.pi * (f - late) / BLOWN_BEAT)) * reach * share
+            at[share] = np.stack([push, -0.2 * abs(push)], axis=1)
+            at[share][0] = at[share][-1] = 0
+        for bone, more in ((f"{part['name']}_mid", at[0.5]), (f"{part['name']}_tip", at[1.0] - at[0.5])):
+            was = bones[bone]
+            bones[bone] = dataclasses.replace(was, translate=Track([(int(i), [float(v) for v in was.translate.value(int(i)) + more[i]]) for i in f], [LINEAR] * motion.frames))
+    return dataclasses.replace(motion, bones=bones)
+
+
+def item_layers(catalog, slot, item, shown, motion, head_box, rigs, colors, wind=None):
     """The item's layers [{slot, bone, band, turn, template, values}], a run of its parts of one bone and band each."""
     key = (slot, item)
     if key not in rigs:
@@ -97,7 +118,10 @@ def item_layers(catalog, slot, item, shown, motion, head_box, rigs, colors):
         owned = {n: v for n, v in owned.items() if v[0] == "face"}
     motion, blink = with_own_moves(motion, item)
     if slot == hair_motion.HAIR_SLOT:
-        rig, motion = hair_motion.with_hair(rig, owned, motion, hair_motion.settings_for(item))
+        bare, settings = rig, hair_motion.settings_for(item)
+        rig, motion = hair_motion.with_hair(rig, owned, motion, settings)
+        if wind and rig is not bare:
+            motion = blown(bare, owned, motion, settings, wind)
     # (held in both hands: one piece. The motion sways each hand's half by its own (prop_L, prop_R): a barbell's bar and
     # its plates came apart)
     both = any(HELD.get(rig.opacity_alias.get(n)) == "LR" for n in owned)
@@ -154,7 +178,7 @@ def curve(keys, f):
 def made_face(made, motions):
     """The Motion of a face a motion made by words steers itself (motion_v2.clean_face's): its channels alone, or, over one of
     the motions' faces, that motion with its look replaced (in that motion's own frames: the page plays it stretched)."""
-    tracks, worn = made["tracks"], motions[made["face"]] if made["face"] else None
+    tracks, worn = {ch: keys for ch, keys in made["tracks"].items() if ch != WIND}, motions[made["face"]] if made["face"] else None
     n = worn.frames if worn else made["frames"]
     poses = []
     for f in range(n + 1):
@@ -163,6 +187,8 @@ def made_face(made, motions):
         shut = max(0.0, 1 - 2 * max(pose.get("wink", 0.0), pose.get("eye_smile", 0.0)))
         poses.append({(face_channels.EXPR + ch[len(FEEL):] if ch.startswith(FEEL) else ch): v * shut if ch.startswith(("blink", "squint")) else v
                       for ch, v in pose.items()})
+    if worn and not tracks:
+        return worn
     if worn:
         look = face_channels.GAZE
         at = [[look[0] * p.get("gaze_x", 0.0), look[1] * p.get("gaze_y", 0.0)] for p in poses]
@@ -175,7 +201,13 @@ def made_face(made, motions):
     return motion
 
 
-def avatar(catalog, selection, motion, head_box, rigs):
+def made_wind(made, frames):
+    """How the hair is blown in each frame of the face made_face gives, or None."""
+    keys = made["tracks"].get(WIND)
+    return keys and [curve(keys, f * made["frames"] / frames) for f in range(frames + 1)]
+
+
+def avatar(catalog, selection, motion, head_box, rigs, wind=None):
     """{"frames", "skin": the body's colour, "layers": back to front}. rigs: kept between calls, as live_compose's."""
     shown = {}
     for layer in catalog.layers(selection):
@@ -184,6 +216,6 @@ def avatar(catalog, selection, motion, head_box, rigs):
     layers = []
     for slot, item in catalog.selected_items(selection):
         if (slot == "base" or slot in SLOTS) and (slot, item) in shown:
-            layers += item_layers(catalog, slot, item, shown[slot, item], motion, head_box, rigs, colors)
+            layers += item_layers(catalog, slot, item, shown[slot, item], motion, head_box, rigs, colors, wind)
     layers.sort(key=lambda l: l["band"])
     return {"frames": motion.frames, "skin": colors.get("body"), "layers": layers}
