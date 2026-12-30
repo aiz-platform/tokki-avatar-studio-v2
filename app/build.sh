@@ -107,7 +107,7 @@ PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1 "$PY" -I -B -c \
 #   tools/*.py                 studio_server.py and the tools it imports or runs (check_all, engine_package,
 #                              fetch_catalog, timing_report, ...; all the top-level ones: small, none left out by mistake)
 #   catalog/                   the studio's page and scripts, the settings and the first-load settings
-#   tools/pose_rig_lab/        whole: draft.py (포즈 보기, a 시안 made and checked) uses most of it, and its two scripts that
+#   tools/pose_rig_lab/        whole: draft.py (포즈별로 보기, a 시안 made and checked) uses most of it, and its two scripts that
 #                              draw the page are run by the app itself (page_script.js). Not its made/: it is in the
 #                              page, which the app does not build
 # Left out: catalog/model_contract, catalog/judge_eval (the acting model's data: its tools only), tools/judgment_sim,

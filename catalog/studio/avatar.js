@@ -370,7 +370,7 @@
       adjusted = got; if (mode === "edit") renderEdit();  // (the tab open by now)
     }).catch(() => {});
   }
-  const ACQUISITIONS = { FREE: "무료", EVENT: "이벤트", GACHA_ONLY: "가차", MISSION: "미션" };
+  const ACQUISITIONS = { FREE: "무료", EVENT: "이벤트", GACHA_ONLY: "Gacha 전용", MISSION: "미션" };
   const MEMO_ICON = `<svg class="memo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h9zM14 20v-6h6M8 9h8M8 13h3"/></svg>`;
   // a cell's small line of facts ([text, what it means?, its class?]), cut to one line: all of it said when pointed at
   const cellFacts = (facts) => `<div class="cell-facts" title="${esc(facts.map(([text, why]) => (why ? `${text}: ${why}` : text)).join("\n"))}">` +
@@ -379,7 +379,14 @@
   let shoesFront = {}, shoesView = "catalog";
   fetch("rig_test/shoes_front.json").then((r) => (r.ok ? r.json() : {})).then((got) => { shoesFront = got; if (mode === "edit" && leafKey) renderEdit(); }).catch(() => {});
   document.querySelectorAll("#shoes-view button").forEach((b) => { b.onclick = () => { shoesView = b.dataset.view; renderEdit(); }; });
+  // what the item picked opens (모션 수정 · 모션 추가, 포즈별로 보기), on the bar at the list's bottom: there while its cell is listed
+  function itemBar(id, open) {
+    $("item-bar").hidden = false;
+    $("item-bar").querySelector("b").textContent = itemLabel(id);
+    $("item-bar").querySelector("span").replaceChildren(open);
+  }
   function renderGrid(leaf) {
+    $("item-bar").hidden = true;
     $("shoes-view").hidden = leaf.slotKey !== "shoes" || !Object.keys(shoesFront).length;
     document.querySelectorAll("#shoes-view button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === shoesView)));
     if (V2_SLOTS.includes(leaf.slotKey)) readAdjusted();
@@ -427,7 +434,7 @@
       const motionIcon = said ? `<span class="cell-moves" role="img" aria-label="움직임" title="움직임: ${esc(isHair(slot.key) && manifest?.hairSettings?.[item.id] ? "고침 · " : "")}${esc(said)}"></span>` : "";
       const own = V2_SLOTS.includes(slot.key) ? adjusted[key] : null;
       if (own?.fit.length) facts.push(["조정", "의상 조정 · " + own.fit.join(" · ")]);
-      if (own?.pieces) facts.push(["조각 수정", `조각 ${own.pieces}개를 고친 옷 (포즈 보기 → 움직여 보기 · 고치기)`]);
+      if (own?.pieces) facts.push(["조각 수정", `조각 ${own.pieces}개를 고친 옷 (포즈별로 보기 → 움직여 보기 · 고치기)`]);
       const opens = SERVER && POSE_SLOTS[slot.key] && v2Items.has(key), memos = opens && itemMemos[key];
       if (memos) facts.push([`메모 ${+memos}`, "개발자에게 남긴 메모", "memo"]);
       const todo = moves ? itemsTodo(slot.key, item.id) : "";
@@ -435,14 +442,15 @@
       const locked = isDisabled(locks, slot.key, item.id);
       const c = cell(item.id, `<div class="pic">${visual}${motionIcon}</div><div class="name">${esc(itemLabel(item.id))}${todoDot}</div>${cellFacts(facts)}`, locked);
       if (moves && (current === item.id || locked)) {  // (one locked cannot be worn now but moves all the same: shown as it is pointed at)
-        const open = button("움직임", null, (e) => { e.stopPropagation(); openItemEditor(item.id); });
+        const open = button(!manifest ? "모션" : said ? "모션 수정" : "모션 추가", null, (e) => { e.stopPropagation(); openItemEditor(item.id); });  // (no manifest yet: not known. A locked cell's own: it cannot be picked)
         open.title = said ? `${said}: 고치거나 지웁니다` : "이 아이템이 스스로 움직이게 만듭니다";
-        open.classList.add("cell-open"); c.querySelector(".pic").append(open);
+        if (current === item.id) itemBar(item.id, open);
+        else { open.classList.add("cell-open"); c.querySelector(".pic").append(open); }
       }
       if (opens && current === item.id) {  // (the one picked: in every pose, its memos and its pieces: drafts.js)
-        const open = button("포즈 보기", null, (e) => { e.stopPropagation(); openDraft(item.id, null, "poses"); });
+        const open = button("포즈별로 보기", null, () => openDraft(item.id, null, "poses"));
         open.title = "모든 포즈로 보고 메모를 남깁니다";
-        open.classList.add("cell-open"); c.querySelector(".pic").append(open);
+        itemBar(item.id, open);
       }
       return c;
     };

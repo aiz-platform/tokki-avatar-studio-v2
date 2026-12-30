@@ -1,4 +1,4 @@
-// Avatar Studio: the item editor (mode "itemedit", #panel-itemedit), opened by 「움직임」 on an item in the 아이템 tab's grid.
+// Avatar Studio: the item editor (mode "itemedit", #panel-itemedit), opened by 「모션 수정」 or 「모션 추가」 on an item in the 아이템 tab's grid.
 // One of the studio's scripts (catalog/viewer.html loads them in order): they share one scope, so what one
 // declares at its top level the others use (it is loaded after items.js: the card, the preview, pickItem).
 // Three columns as 모션 만들기's: the preview (the item alone, cut to its area, or on 편집's avatar) with the player and
@@ -16,7 +16,7 @@
   let itemVersions = [], itemVersionShown = 0;
   let itemsExporting = "";  // the export going ("lottie" | "gif"), "" none
 
-  // 「움직임」 (the grid's) and a row of 작업 내역 (history.js, `latest`): the editor opened on that item, its saved settings
+  // 「모션 수정」 · 「모션 추가」 (the grid's) and a row of 작업 내역 (history.js, `latest`): the editor opened on that item, its saved settings
   // as the card (with `latest` the newest version's), the item alone on the preview, the versions kept in 이력. Asked first
   // when the editor is open on another card changed since it came
   async function openItemEditor(id, { latest = false } = {}) {
