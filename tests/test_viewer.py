@@ -133,6 +133,7 @@ def test_an_items_plan_card_is_used_in_chrome(store, tmp_path):  # noqa: F811
     # 다시 맞춰야 함 (a dot, the reason as it is pointed at, and in its editor), filtered by 할 일
     reason = "그림이 바뀌었습니다. 움직임을 확인해 주세요"
     assert out["working"] == ["backitem004:작업 중: 저장하지 않은 움직임 작업이 있습니다(작업 내역)"], out["working"]
+    assert out["barTodo"] == "작업 중: 저장하지 않은 움직임 작업이 있습니다(작업 내역)", out["barTodo"]  # (the dot in words, on the bar)
     assert out["catalogNone"] == {"cells": 0, "filter": ["전체*", "움직임 있음", "움직임 없음"]}, out["catalogNone"]
     listed = out["catalogList"]
     assert listed["news"] == 0 and out["catalogTodo"] == ["backitem004"], listed  # (신규: by the filter only)
