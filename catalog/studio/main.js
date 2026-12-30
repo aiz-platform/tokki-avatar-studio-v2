@@ -113,7 +113,7 @@
     const frame = $(V2_FRAMES[mode]);
     if (!frame.contentWindow || !frame.getAttribute("src")) return;
     const sel = effectiveSelection(selection), worn = (k) => (sel[k] && sel[k] !== slots[k]?.defaultItemId ? sel[k] : null);
-    frame.contentWindow.postMessage({ type: "rig-test:avatar", top: worn("top"), bottom: worn("bottom"), shoes: worn("shoes"), socks: worn("socks"), setup: worn("setup"), selection: sel, moves: itemMovesSaved }, location.origin);
+    frame.contentWindow.postMessage({ type: "rig-test:avatar", top: worn("top"), bottom: worn("bottom"), shoes: worn("shoes"), socks: worn("socks"), setup: worn("setup"), selection: sel, background: resolveAvatar(sel).background || "#ffffff", moves: itemMovesSaved }, location.origin);
   }
   window.addEventListener("message", (e) => {
     if (e.origin === location.origin && e.data?.type === "rig-test:ready" && V2_FRAMES[mode] && e.source === $(V2_FRAMES[mode]).contentWindow) rigTestSend();

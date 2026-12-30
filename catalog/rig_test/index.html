@@ -862,9 +862,14 @@ for (const [b, v] of Object.entries(RIG.bones)) for (const pid of v.parts) BONE_
 for (const [pid, b] of Object.entries(RIG.riders)) BONE_OF[pid] = b;
 const MARKUP = Object.fromEntries(RIG.elements.map((e) => [e.id, e.markup]));
 // the drawing's backdrop (the designer's artboard, unnamed: its own corners rounded wider than the preview's): its colour
-// fills the preview's box too, so the box's rounding shows no white around it
-{ const back = RIG.elements.find((e) => e.id === "-")?.markup.match(/fill="(#[0-9A-Fa-f]{3,8})"/);
-  if (back) document.querySelector(".lab-frame").style.background = back[1]; }
+// fills the preview's box too, so the box's rounding shows no white around it. 편집's avatar on: its 배경 in place of it (colour)
+const OWN_BACK = MARKUP["-"], OWN_BACK_FILL = OWN_BACK?.match(/fill="(#[0-9A-Fa-f]{3,8})"/)?.[1];
+function paintBack(colour) {
+  if (!OWN_BACK_FILL) return;
+  MARKUP["-"] = OWN_BACK.replace(OWN_BACK_FILL, colour || OWN_BACK_FILL);
+  document.querySelector(".lab-frame").style.background = colour || OWN_BACK_FILL;
+}
+paintBack();
 
 // a range's two ends to be typed beside its sliders (data: their data- attribute), and what is typed: half degrees within them, null when blank
 const endsTyped = (data, b, v, max) => ["최소", "최대"].map((t, i) =>
@@ -1064,7 +1069,7 @@ function elbowFillet(W, edges) {
 // 편집's face, hair, hats, glasses, what is on the back and in the hands (POST /api/rig-test/avatar, parts_v2_avatar.py), a
 // motion's at a time: kept while the avatar is the same. Until a motion's has come, the rest one's first frame; none
 // (샘플 의상, a page opened alone, not come yet), the sample's head and 인상 1
-let editSelection = null, editMoves = 0, avatarAsk = new Map();  // motion (faceOf) -> the promise asked; its .got once come, its .error if not
+let editSelection = null, editBack = null, editMoves = 0, avatarAsk = new Map();  // motion (faceOf) -> the promise asked; its .got once come, its .error if not
 function askAvatar(motion) {
   if (avatarAsk.has(motion)) return avatarAsk.get(motion);
   const asked = avatarAsk, p = fetch("/api/rig-test/avatar", { method: "POST", headers: { "Content-Type": "application/json" },
@@ -6243,7 +6248,7 @@ function wornText() {
 }
 let sampleOn = !motionsView && (() => { try { return localStorage.getItem(SAMPLE_KEY) === "1"; } catch { return false; } })();
 $("avatarTarget").querySelectorAll("button").forEach((b) => b.onclick = () => {
-  sampleOn = b.dataset.target === "sample";
+  sampleOn = b.dataset.target === "sample"; paintBack(!sampleOn && editBack);
   try { localStorage.setItem(SAMPLE_KEY, sampleOn ? "1" : "0"); } catch { /* (this page only) */ }
   wearAvatar();
 });
@@ -6257,6 +6262,7 @@ window.addEventListener("message", (e) => {
   const sel = e.data.selection && typeof e.data.selection === "object" ? e.data.selection : null;
   // (moves: how many times the studio saved an item's own moves: what was drawn before is asked again)
   if (JSON.stringify(sel) !== JSON.stringify(editSelection) || (e.data.moves || 0) !== editMoves) {
+    editBack = /^#[0-9A-Fa-f]{3,8}$/.test(e.data.background) ? e.data.background : null; paintBack(!sampleOn && editBack);
     editSelection = sel; editMoves = e.data.moves || 0; avatarAsk = new Map(); avatarNote();
     if (!playing) draw();
     if (motionsView) motionThumbs();

@@ -30,7 +30,13 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
         await new Promise((r) => setTimeout(r, 100)); return avatarAsk !== was; };
       const again = [await tell(0), await tell(1), await tell(1)];
       await askAvatar('idle'); await askAvatar('wave');
-      return { size, again, frames: [0, 30, 60].map(worn), note: avatarNote.textContent || document.getElementById('avatarNote').textContent };
+      // (its 배경 behind it, the sample its own grey; what is no colour is let go)
+      const back = () => [/^<path d="M0 20C[^>]*fill="([^"]*)"/.exec(rigSvg(state))[1], getComputedStyle(document.querySelector('.lab-frame')).backgroundColor], backs = [];
+      for (const background of ['#ab4bff', '"/><script>']) { window.postMessage({ type: 'rig-test:avatar', selection: { ...editSelection, background_palette: background.length === 7 ? 'bg_color002' : 'x' }, background, moves: 1 }, '*');
+        await new Promise((r) => setTimeout(r, 100)); backs.push(back());
+        if (backs.length === 1) for (const t of ['sample', 'edit']) { document.querySelector(`[data-target="${t}"]`).click(); backs.push(back()); } }
+      await askAvatar('idle'); await askAvatar('wave');
+      return { backs, size, again, frames: [0, 30, 60].map(worn), note: avatarNote.textContent || document.getElementById('avatarNote').textContent };
     });
     process.stdout.write(JSON.stringify({ out, errors }));
   } finally { await b.close(); }
