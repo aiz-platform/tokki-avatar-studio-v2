@@ -206,6 +206,7 @@ Apple Silicon 맥에서 한다. 명령과 개발 실행(`npm start`)은 `app/REA
   **빌드하는 맥에만** 필요하다.
 - 빌드할 때마다 인터넷이 필요하다. pip가 매번 PyPI에 묻는다. 저장해 두는 것은 Python 배포본(`app/build/cache/`)뿐이다. Python 배포본은 `app/python.lock`의
   주소 · sha256으로 고정한다.
+./app/build.sh --clear           # 이전 빌드 파일을 보여 주고, y면 지우고 빌드 (아니면 멈춤)
 - Python 패키지는 `app/python-constraints.txt`의 버전으로 설치한다(`requirements.txt`가 끌어오는 패키지까지, 마지막으로 확인한 앱의 버전). pip는 빌드하는 맥의
   pip 설정(`PIP_*` 환경 변수, `pip.conf`)을 읽지 않는다. 버전을 바꾸는 법은 `app/README.md` 「빌드」에 있다.
 - 처음 내보낼 때 맥이 보이는 문서 폴더 권한 문구는 `app/electron-builder.yml`의 `mac.extendInfo`(`NSDocumentsFolderUsageDescription`)다. 빌드가 `Info.plist`에 이 값이
