@@ -75,8 +75,8 @@ FITS = {
 }
 
 OVER = ("", "L", "R", "LR")  # the forearms drawn over the body while folded in
-# the arm poses the converted motions use (tools/pose_rig_lab/studio_motions.py), in these channels
-POSES = """hands clasped at the chest: arm 24, elbow -132, both, over LR
+# the arm poses the converted motions use (tools/pose_rig_lab/studio_motions.py), in these channels (tests/test_motion_v2.py: the same)
+POSES = """hands clasped at the chest, one a little higher, over the other: armL 15, elbowL -113, armR 10, elbowR -127, over LR
 hands together low in front: arm 28, elbow -110, both, over LR
 arms crossed: armL 6, elbowL -118, armR 2, elbowR -128, over LR
 hands up before the chest, shrinking: arm 16, elbow -150, both, over LR

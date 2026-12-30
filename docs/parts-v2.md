@@ -779,7 +779,7 @@
 - **중지**(점선 카드의 「중지」, 입력창의 「■ 중지」, 묻지 않음): `POST /api/motion-v2/cancel {"job"}`(`MOTION_POSTS`의 Origin · JSON 검사를 받음, `motionv2` · `motionv2plan`만)이 대기 중이면 빼고, 돌고 있으면
   `claude -p` 프로세스를 끝내거나 API 스트림을 끊는다(`ai_client.stopper` · `Stopped`). 작업은 「멈춤」(`stopped`)으로 끝나고 대기열은 바로 다음을 받는다. 화면은 만들기 전 그대로(요청 글 · 첨부 · 카드) 돌아가고,
   나중에 온 답은 버린다. 이미 쓴 AI 비용은 돌아오지 않는다.
-- 참고 자세(`POSES`)는 `studio_motions.py`의 팔 자세를 채널 값으로 바꾼 것이다. 그쪽을 고치면 함께 고친다.
+- 참고 자세(`POSES`)는 `studio_motions.py`의 팔 자세를 채널 값으로 바꾼 것이다. 한쪽만 고치면 `tests/test_motion_v2.py`가 그 자세의 이름을 말하며 실패한다(2026-12-27에 고친 두 손 모으기가 이쪽에만 옛 값으로 남아 있었다).
 
 ## 프리뷰 속도
 

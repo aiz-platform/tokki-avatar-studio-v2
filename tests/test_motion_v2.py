@@ -1,6 +1,8 @@
 """파츠 v2 motions made by words (pipeline/motion_v2.py): the answer held to the rig, kept apart from v1's, and the page's
 way through it (the fake connection: no AI)."""
+import ast
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -43,6 +45,25 @@ def test_the_examples_and_the_faces_are_the_rigs_own():
     assert set(motion_v2.faces()) == set(page) and "wave" in page
     text = motion_v2.system_text()
     assert all(f"- {c}:" in text for c in motion_v2.CHANNELS) and motion_v2.POSES in text
+
+
+def test_the_arm_poses_told_to_the_ai_are_those_of_the_converted_motions():
+    """A pose mended there and not here was made wrong again by the AI (the hands clasped on one spot)."""
+    made = {n.targets[0].id: n.value for n in ast.parse((ROOT / "tools" / "pose_rig_lab" / "studio_motions.py").read_text()).body
+            if isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name)}  # (read, not imported: it converts as it is)
+    pose = lambda name: ast.literal_eval(made[name])  # noqa: E731
+    of = [tuple(map(pose, names.split())) for names in ("CLASP_CHEST", "CLASP_LOW", "CROSSED", "DEFEND", "CHIN_L PROP_R", "CHEST_L", "HIPS", "HOORAY", "SCRATCH_R", "IDEA_R", "EXPLAIN_R", "LIMP")]
+    sides = lambda p: {sd: (p["upper" + sd] + 64 if sd == "L" else 64 - p["upper" + sd], p["fore" + sd] * (1 if sd == "L" else -1), "fore" + sd in p.get("front", []))  # noqa: E731
+                       for sd in "LR" if "upper" + sd in p}
+    lines = motion_v2.POSES.splitlines()
+    assert len(lines) == len(of)
+    for line, poses in zip(lines, of):
+        told = line.split(":", 1)[1]
+        for part, pose in zip(told.split(";"), poses, strict=True):  # (a line of two arms: each its own)
+            arms, elbows = ({sd or "both": int(v) for sd, v in re.findall(rf"\b{ch}([LR]?) (-?\d+)", part)} for ch in ("arm", "elbow"))
+            over = "over" in part and "not over" not in part
+            for sd, want in sides(pose).items():
+                assert (arms.get(sd, arms.get("both")), elbows.get(sd, elbows.get("both")), over) == want, line
 
 
 def test_a_motion_is_made_changed_saved_and_kept_apart(server, tmp_path):  # noqa: F811
