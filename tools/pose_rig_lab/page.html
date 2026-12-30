@@ -3300,8 +3300,6 @@ function v2HemClip(W, L, sd, hem) {
   const ring = `<path d="M${x0} ${y0}L${x1} ${y0}L${x1} ${y1}L${x0} ${y1}Z"/>`;
   return cutRingsNow(ring, -1e9, PELVIS_STEP, false).map(({ rings }) => `<path d="${rings.map((r) => "M" + r.map((q) => f(q)).join("L") + "Z").join("")}"/>`).join("");
 }
-// each top's placing per bone (the studio's drawing -> the world at rest), kept for the conversion check (convert_poses.js)
-const V2_PLACE_OF = {};
 const ALONG_ARM = 2.4;  // of the arm's half width: a paint longer than this along the arm runs along it (v2Placed)
 const TORSO_HALF = 10;  // px: about half a top's torso (PAINT_OVER across it)
 const PAINT_OVER = 0.03;  // px each side: a sleeve's paint drawn this much wider than its base
@@ -3488,7 +3486,6 @@ function v2Placed(item, warp = null) {
     const to = Math.max(...ends) - SKIN_CUFF;
     if (to > 4) out["skinTo:" + side] = to;
   }
-  V2_PLACE_OF[item.id] = place;
   return named(item.id, out);
 }
 // 조각 고치기 (parts_edit.js): a piece of a converted outfit replaced by the designer's (points moved, or an SVG put in
