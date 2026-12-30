@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Builds the Mac app (Apple Silicon, macOS 14+): dist/Avatar Studio v2-<YYYYMMDD>-<git short hash>.dmg.
 #
-# usage: ./app/build.sh [--dirty]
+# usage: ./app/build.sh [--dirty] [--clear]
+#
+#   --clear lists what earlier builds left (the .dmg files in dist/, the .app and its parts in app/build/), asks, and on y
+#   deletes them before the build; any other answer stops with nothing deleted. app/build/cache/ and app/build/dev-* stay
 #
 #   1. the working tree has no uncommitted change to a file git keeps (else it stops; --dirty builds it, "-dirty" in the
 #      version); files git does not keep never go in the app, so they do not count
@@ -21,10 +24,12 @@
 set -euo pipefail
 
 DIRTY=0
+CLEAR=0
 for arg in "$@"; do
   case "$arg" in
     --dirty) DIRTY=1 ;;
-    *) echo "usage: $0 [--dirty]" >&2; exit 2 ;;
+    --clear) CLEAR=1 ;;
+    *) echo "usage: $0 [--dirty] [--clear]" >&2; exit 2 ;;
   esac
 done
 
@@ -51,6 +56,25 @@ if [ -n "$changed" ]; then
   echo "$changed"
   [ "$DIRTY" = 1 ] || die "커밋하지 않은 변경이 있습니다. 커밋하거나 --dirty로 빌드하세요"
 fi
+
+if [ "$CLEAR" = 1 ]; then
+  step "이전 빌드 지우기"
+  old=()
+  # ("Avatar Studio"*: the app's name before v2 too)
+  for f in "$DIST/Avatar Studio"*.dmg "$APPDIR/build/electron" "$WORK" "$APPDIR/build/dmg"; do
+    [ -e "$f" ] && old+=("$f")
+  done
+  if [ ${#old[@]} = 0 ]; then
+    echo "이전 빌드 파일이 없습니다"
+  else
+    du -sh "${old[@]}"
+    read -r -p "위 파일을 지우고 빌드할까요? [y/N] " answer || answer=
+    [[ "$answer" == [yY] || "$answer" == [yY][eE][sS] ]] || die "지우지 않고 멈췄습니다"
+    rm -rf "${old[@]}"
+    echo "지웠습니다"
+  fi
+fi
+
 VERSION="$(date +%Y%m%d)-$(git rev-parse --short HEAD)"
 [ -n "$changed" ] && VERSION="$VERSION-dirty"
 echo "$NAME, version $VERSION"

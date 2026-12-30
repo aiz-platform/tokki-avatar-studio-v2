@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Start the Avatar Studio server (tools/studio_server.py).
 #
-#   ./studio.sh                 serve on http://127.0.0.1:8765/viewer.html
+#   ./studio.sh                 serve on http://127.0.0.1:8765/viewer.html, with no acting model unless .env.local names one
+#                               (ACTING_MODEL): that one is loaded, and if it cannot be found the studio says so and
+#                               starts without it
 #   ./studio.sh --port 9000     ...on another port
 #   ./studio.sh --open          ...and open the viewer in the browser
 #   ./studio.sh --model=NAME    ...with that acting model on 8092 (ACTING_URL), the 채팅's and the 액팅's: a file in
@@ -10,7 +12,7 @@
 #                               qwen-acting-v5-Q4_K_M.gguf), else in build/models/, else in $MODEL_PATH/base/models/
 #                               (tokki-models' work, e.g. gemma4-e2b-acting-c3-Q6_K-p4-v66k.gguf, the adapter merged),
 #                               or a path (a value with a "/": that file only, from this repository if relative);
-#                               ".gguf" may be left out. Without --model: ACTING_MODEL, if set
+#                               ".gguf" may be left out. One that is not there stops the start
 #   ./studio.sh --model=NAME --adapter=NAME
 #                               ...with a LoRA adapter put on it (llama-server --lora), looked for as the model is: the
 #                               third acting model is gemma4-e2b-Q6_K-p4-v82k with acting-gemma-c3e2-f16, as the app
@@ -185,8 +187,11 @@ find_gguf() {  # a model or adapter by its name or path -> its file ($MODEL_PATH
 ACTING_GGUF=
 ADAPTER_GGUF=
 if [[ -n "$MODEL" ]]; then
-  ACTING_GGUF=$(find_gguf "$MODEL")
-  if [[ -n "$ADAPTER" ]]; then ADAPTER_GGUF=$(find_gguf "$ADAPTER"); fi
+  if ! ACTING_GGUF=$(find_gguf "$MODEL") || { [[ -n "$ADAPTER" ]] && ! ADAPTER_GGUF=$(find_gguf "$ADAPTER"); }; then
+    [[ $MODEL_SAID == 0 ]] || exit 1
+    echo "[models] ACTING_MODEL is not to be had: the studio starts without the acting model" >&2
+    ACTING_GGUF= ADAPTER_GGUF=
+  fi
 fi
 WRITER_GGUF=
 if [[ $WRITER == 1 && -z "${WRITER_MODEL:-}" ]]; then
@@ -201,7 +206,10 @@ fi
 
 if [[ -n "$ACTING_GGUF$WRITER_GGUF" ]]; then
   LLAMA="${LLAMA_SERVER:-$(command -v llama-server || echo "$MODEL_PATH/llama.cpp/build/bin/llama-server")}"
-  if [[ ! -x "$LLAMA" ]]; then
+  if [[ ! -x "$LLAMA" && $MODEL_SAID == 0 && -z "$WRITER_GGUF" ]]; then
+    echo "[models] no llama-server at $LLAMA: the studio starts without the acting model" >&2
+    ACTING_GGUF= ADAPTER_GGUF=
+  elif [[ ! -x "$LLAMA" ]]; then
     echo "[models] no llama-server at $LLAMA (set LLAMA_SERVER or MODEL_PATH in .env.local, or put it on the PATH; --no-model: without the acting model)" >&2
     exit 1
   fi

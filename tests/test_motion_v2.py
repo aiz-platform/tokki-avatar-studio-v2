@@ -127,6 +127,14 @@ def test_the_page_makes_plays_and_saves_one(server):  # noqa: F811
     assert got["screen"] == [[False, True], [True, False], "새 모션 만들기", True], got
     assert got["emptyGap"][0] < 30 and got["emptyGap"][1:] == [0, [0, True, True, 4, True]], got["emptyGap"]  # (nothing yet: the box right under the title, no hint; 「아직 시안이 없습니다」 after a small dot of its words' colour where the labels begin, in line with it)
     assert got["first"] == [140, 1, False, "작업 내역 1"], got  # (the record: the way to the one picked only)
+    assert got["server"] == [[2], 0], got["server"]
+    # a work as the page makes one, taken in by another studio (작업 불러오기): nothing the page keeps is lost. A new field goes in
+    # motion_v2.clean_work too (and see WORK_FORMAT)
+    work = got["wholeWork"]
+    clean = motion_v2.clean_work(work, work["id"])
+    lost = [set(a) - set(b) for a, b in ((work, clean), (work["card"], clean["card"]), *zip(work["versions"], clean["versions"]))]
+    assert not any(lost), lost
+    assert got["broughtIn"][0][-1] == "받은 작업" and got["broughtIn"][1:] == ["broughtin1", 2, "draft", 1], got["broughtIn"]
     assert got["reloaded"]["about"] and got["reloaded"]["playing"] == "draft" and got["reloaded"]["list"], got  # (not lost with the page: it was paid for)
     assert got["saved"]["first"] == "<b>인사</b>" and got["saved"]["group"] == "내가 만든 모션" and got["saved"]["kept"] == 0, got  # (saved: gone from 작업 내역)
     assert got["saved"]["bold"] == 0 and got["saved"]["playing"].startswith("m2_"), got  # (the name shown as text)

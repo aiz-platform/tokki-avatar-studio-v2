@@ -1107,7 +1107,7 @@
     합친 파일, 줄이기 전 파일, 2차는 tokki-models 의 `shared/models/`에 있고, 없으면 그쪽에서
     `ADAPTER=acting/adapters/gemma-c3 shared/scripts/merged_gguf.sh`로 만든다.
   - 모델과 어댑터 이름은 `$MODEL_PATH/output/`, `build/models/`, `$MODEL_PATH/shared/models/` 순서로 찾고(`.gguf`는 빼도 된다), 경로를 그대로 줘도 된다. 없으면 있는 모델을 보이고 멈춘다. 형식은 파일 이름으로 정한다(`acting-c<n>`이나 어댑터의 `acting-gemma-c<n>`이면 v6).
-  - **기본 모델:** `--model`이 없으면 `ACTING_MODEL`(과 `ACTING_ADAPTER`)이 가리키는 모델을 켠다(비어 있으면 켜지 않는다). `--model`만 주면 어댑터는 얹지 않는다. 모델 없이 실행하려면 `--no-model`.
+  - **기본 모델:** `--model`이 없으면 `ACTING_MODEL`(과 `ACTING_ADAPTER`)이 가리키는 모델을 켠다(비어 있으면 켜지 않는다. 그 파일이나 `llama-server`가 없으면 알리고 모델 없이 시작한다). `--model`로 직접 고른 모델이 없으면 멈춘다. `--model`만 주면 어댑터는 얹지 않는다. 모델 없이 실행하려면 `--no-model`.
   - 8092에 이미 떠 있는 서버가 있으면 그 서버를 그대로 쓰고 형식만 파일 이름으로 정한다. 모델을 바꿀 때는 그 서버를 먼저 끈다.
   - 액팅의 새 대사는 대사 모델이 있어야 한다(`--writer`).
   - 전에는 `--v2`가 v5 모델, v2 모델, 흉내 서버 중 있는 것을 골라 켰다. 옵션 이름(v2)·형식(v4)·모델(v5)의 번호가 달라 헷갈려서 모델을 이름으로 고르게 바꿨다.

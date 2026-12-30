@@ -14,7 +14,7 @@ const WALK = { label: '걷기', about: '', cannot: '', frames: 60, face: '', ove
     const ready = (sel) => page.waitForFunction((s) => document.querySelector(`.fits ${s}`) && !checking, { timeout: 60000 }, sel);
     const versions = (n) => page.waitForFunction((k) => made.versions.length === k && !going, { timeout: 15000 }, n);
     out.first = await page.evaluate(async (m) => {
-      window.asked = []; const was = window.fetch; window.fetch = (u, o) => { if (o?.body && /motion-v2/.test(u)) asked.push([String(u).split('/').pop(), JSON.parse(o.body)]); return was(u, o); };
+      window.asked = []; const was = window.fetch; window.fetch = (u, o) => { if (o?.body && /motion-v2\/(?!works)/.test(u)) asked.push([String(u).split('/').pop(), JSON.parse(o.body)]); return was(u, o); };
       window.rowOf = (kind) => document.querySelector(`.fit-row[data-fit="${kind}"]`);
       window.press = (what, kind) => (kind == null ? document.querySelector('.fits') : rowOf(kind)).querySelector(`[data-do="${what}"]`).click();
       window.wearing = () => [$('outfitSetup').value, $('outfitV2').value, $('outfitV2Bottom').value];

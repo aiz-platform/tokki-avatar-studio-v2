@@ -72,6 +72,7 @@ xattr -dr com.apple.quarantine "/Applications/Avatar Studio v2.app"
 |---|---|
 | `catalogs/` | 불러온 카탈로그 버전마다 폴더 하나. 그 버전의 아이템 움직임 설정 · 모션 조각도 이 안에 있다. 점검 기록(`check_runs/`, 보관한 것은 `check_kept/`)도 여기에 생긴다 |
 | `user_motions/v2/` | 모션 만들기에서 저장한 내 모션(`m2_….json`), 지운 모션은 `.trash/` |
+| `user_motions/works/` | 만들던 아바타 모션(모션 탭의 「작업 내역」, 작업마다 파일 하나) |
 | `sets/` | 저장한 세트 |
 | `build/` | 시안 · 아이템 버전 기록 · 가져온 Lottie · 만든 그림 조각 · AI 사용 기록 · 걸린 시간 기록 |
 | `.env.local` | 모션 만들기 AI 설정(API 키 포함). 앱이 켜질 때 읽는다. 남에게 보내지 않는다 |
@@ -109,15 +110,16 @@ xattr -dr com.apple.quarantine "/Applications/Avatar Studio v2.app"
 
 담기는 것(있는 것만):
 
-- `manifest.json`: 앱 버전, 만든 시각, 지금 카탈로그 버전(폴더 이름과 `version`), zip의 파일 목록
+- `manifest.json`: 앱 버전, 만든 시각, 지금 카탈로그 버전(폴더 이름과 `version`), zip의 파일 목록, 작업 형식 번호(`format`)
 - `catalog/`: 지금 카탈로그 버전의 아이템 움직임 설정(`accessory_parts.json`), 헤어 설정(`hair_motion.json`), 설정을 저장한 아이템 표시(`reviewed.json`)
 - `settings/`: 점검에서 「문제 아님」으로 숨긴 것(`check_ignores.json`)
 - `outfits/outfit_values.json`: 의상 조정(상의 맞춤 · 엉덩이 폭 · 다리 허용 범위)과 조각 수정. 앱은 앱에서 저장한 것만, 저장소 스튜디오는 git 파일의 값 전부
 - `user_motions/v2/`: 내가 만든 모션(휴지통에 있는 것은 빠진다)
+- `user_motions/works/`: 만들던 아바타 모션. 시안, 연출안, 요청 글, 첨부한 그림. 첨부 그림은 최근 작업부터 모두 합쳐 약 12 MB(base64)까지만 담고, 넘으면 그 작업은 그림 없이 이름만 간다
 - `sets/`: 저장한 세트
 - `drafts/`: 올린 SVG 시안. 버전마다 그림, 고친 조각, 메모와 「괜찮음」 표시
 - `memos/`: 옷과 모션에 남긴 메모(`memos.json`)와 읽는 글(`메모.md`: 처리하지 않은 것만. 개발자가 Claude에게 그대로 준다). 「모션 점검」에서 「이대로 괜찮음」을 누른 것은 `kept.json`
-- `history/`: 작업 내역의 시안(모션 시안, 아이템 버전)과 베이스로 가져온 Lottie
+- `history/`: 아이템 탭 작업 내역의 버전
 
 담기지 않는 것: **API 키와 `.env.local`**(AI 설정은 맥마다 다시 한다), 카탈로그와 에셋, 모션 조각(`rigged/`), 휴지통, 점검 기록과 기준 그림(`check_base/`), 관절 허용 범위(git 파일이라 앱에서 바꿀 수 없다).
 
@@ -126,12 +128,18 @@ xattr -dr com.apple.quarantine "/Applications/Avatar Studio v2.app"
 
 - **불러오기 직전에 지금 작업을 자동으로 저장한다**(내보내기와 같은 곳의 `work-….zip`, 이름은 끝난 뒤 알림에 나온다). 저장하지 못하면 불러오지 않는다. 바뀐 것을 되돌리려면 그 파일을 불러온다. 새로 추가된 것은 되돌려도 남는다.
 - 둘 다 있고 내용이 다르면 파일의 내용으로 바뀐다. 여기에만 있는 것은 그대로 남는다.
+- 만들던 아바타 모션은 모션 탭의 「작업 내역」에 더해지고, 열어서 이어 만들 수 있다. 파일을 만든 카탈로그 버전이 지금과 같을 때만 들어온다. 같은 작업이 양쪽에서
+  달라졌으면 내 것을 바꾸지 않고 사본으로 들어온다(같은 파일을 다시 불러와도 사본은 하나다).
+- 파일의 작업 형식 번호가 이 스튜디오(앱)보다 높으면 「업데이트한 뒤 다시 불러오세요」로 멈추고 아무것도 불러오지 않는다. 번호가 없는 예전 파일은 그대로 불러온다.
+  개발자: 예전 스튜디오가 잘못 읽을 만큼 zip의 내용이 바뀔 때만 `studio_server.WORK_FORMAT`을 올린다.
+  기존 항목의 이름 · 뜻 · 단위 · 위치를 바꾸면 올리고, 더하기만 하면 그대로 둔다. zip의 구조가 `tests/fixtures/work_zip_shape.json`과 달라지면 `tests/test_work_import.py`가
+  바뀐 항목을 보이며 실패한다. 올릴지 정한 뒤 `WORK_SHAPE_ACCEPT=1 .venv/bin/python -m pytest tests/test_work_import.py -k form_of_a_work_zip`으로 기준을 다시 쓴다.
 - 바뀐 내 모션과 SVG 시안은 휴지통에도 남는다. 모션의 릴리즈 표시도 파일을 따른다.
 - 내 모션이나 세트의 파일이 깨져 읽을 수 없으면 그대로 두고, 불러온 것을 사본(새 이름의 모션, `세트id-2`)으로 넣는다.
 - 아이템 움직임 설정(악세사리·바디템·헤어)은 파일을 만든 카탈로그 버전이 지금 쓰는 버전과 같을 때만 들어온다. 다르면 창에 안내가 뜨고 빠진다.
   상단 「카탈로그 ▾」에서 그 버전으로 바꾼 뒤 다시 불러온다. 이 카탈로그에 없는 아이템, 읽을 수 없는 모션·세트·시안도 빠진다.
 - 아이템 움직임 설정이 들어오면 그 아이템을 다시 생성한다. SVG 시안은 조각을 다시 만들고 점검한다(확정한 버전, 없으면 마지막 버전. 다른 버전은 열어서 「다시 점검」).
-- 작업 내역의 시안은 원래 만든 때로 들어온다. 새 것을 만들 때 최근 50개만 남는 것은 전과 같다.
+- 아이템 작업 내역의 버전은 원래 만든 때로 들어온다. 새 것을 만들 때 최근 50개만 남는 것은 전과 같다.
 - 작업 파일이 아니거나 안의 파일이 JSON이 아니면 아무것도 불러오지 않는다. 32 MB까지다.
 
 **메모.** 디자이너는 아이템의 「포즈별로 보기」와 모션(파츠 v2)의 「메모」에서 개발자에게 전할 말을 남긴다. 모션의 메모는 멈춘 프레임과 입은 옷이 함께 남는다. 상단 「메모 ▾」의 「메모 보기」에 모두 모이고(단추의 숫자는 처리하지 않은 메모), 「열기」는 그 포즈나 프레임을 연다.
@@ -198,6 +206,7 @@ Apple Silicon 맥에서 한다. 명령과 개발 실행(`npm start`)은 `app/REA
 (cd app && npm install)          # 처음 한 번
 ./app/build.sh                   # → dist/Avatar Studio v2-<YYYYMMDD>-<git 짧은 해시>.dmg
 ./app/build.sh --dirty           # 커밋하지 않은 변경이 있어도 빌드, 버전 끝에 -dirty
+./app/build.sh --clear           # 이전 빌드 파일을 보여 주고, y면 지우고 빌드 (아니면 멈춤)
 ./app/verify.sh "app/build/electron/mac-arm64/Avatar Studio v2.app"   # 만든 앱 확인 (build.sh가 마지막에 돌린다)
 (cd app && npm test)             # lib.js 시험 (node:test)
 ```
@@ -251,6 +260,7 @@ Apple Silicon 맥에서 한다. 명령과 개발 실행(`npm start`)은 `app/REA
 | `catalog/hair_motion.json` | `catalog/hair_motion.json` | 위와 같다(엔진 기준 파일은 아니다) |
 | `catalog/reviewed.json` | 없음(카탈로그 버전 폴더에만 있다) | 어떤 아이템의 설정을 저장했는지 보는 용도 |
 | `outfits/outfit_values.json` | `tools/pose_rig_lab/`의 `top_fits.json` · `hip_widths.json` · `item_rules.json` · `part_overrides.json` | 저장소 스튜디오에서 「작업 불러오기…」를 하면 이 파일들에 들어간다. `git diff`로 보고 `tools/pose_rig_lab/build.py --page-only`로 페이지를 다시 만든 뒤 점검한다 |
+| `user_motions/works/<id>.json` | `user_motions/works/<id>.json`(git 제외, 맥마다) | 「작업 불러오기…」로 들인다. 모션 탭의 「작업 내역」에 나온다 |
 | `user_motions/v2/<이름>.json` | `user_motions/v2/<이름>.json`(git 제외, 맥마다) | 「작업 불러오기…」로 들인다. 모션 탭의 「내가 만든 모션」에 나온다 |
 | `sets/<id>.json` | `sets/<id>.json`(git이 추적함) | 필요한 세트만 복사한다 |
 | `settings/check_ignores.json` · `drafts/` · `history/` | `catalog/check_ignores.json` · 없음 · 없음 | 「작업 불러오기…」로 들인다 |

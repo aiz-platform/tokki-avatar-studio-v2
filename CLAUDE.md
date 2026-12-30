@@ -50,6 +50,9 @@
   - 맥 앱(`app/`): 빌드 `./app/build.sh`(커밋하지 않은 변경이 있으면 멈춤, `--dirty`로 허용), 확인 `./app/verify.sh`, 셸 시험 `cd app && npm test`. 앱의 Python 패키지 버전은 `app/python-constraints.txt`로 고정한다(`requirements.txt`를 바꾸면 함께 고친다, `app/README.md`). 설치·사용·빌드 설명은 `docs/studio-app.md`.
   - git worktree(`catalogs/`가 없음)에서는 도구(`tools/face_sheet.py`, `output_hashes.py` 등)에
     `AVATAR_CATALOG_DIR=tests/fixtures/catalog`를 준다. 안 주면 「카탈로그를 먼저 불러오세요」로 멈춘다.
+- 작업 zip(「작업 내보내기 · 불러오기」)의 호환은 앱 버전이 아니라 `studio_server.WORK_FORMAT`으로 본다. 예전 스튜디오나 앱이 새 파일을 잘못 읽거나 내용을 잃게 바꿀 때만
+  (기존 항목의 이름 · 뜻 · 단위 · 위치) 1 올리고, 예전 번호의 파일도 읽히게 한다. 더하기만 했으면 올리지 않는다. 구조가 바뀌면 `tests/test_work_import.py`의
+  `test_the_form_of_a_work_zip_changes_only_on_purpose`가 실패한다: 올릴지 정해 사용자에게 알린 뒤에만 `WORK_SHAPE_ACCEPT=1`로 기준을 다시 쓴다. 이름은 그대로이고 뜻이나 단위만 바뀐 것은 시험이 모르니 직접 챙긴다.
 - 맥 앱(`docs/studio-app.md`): 저장소 뿌리(`ROOT`) 아래에 쓰는 코드는 `pipeline/app_paths.py`의 `data_path`를 거친다. 앱은 자기 묶음(`ROOT`) 안에 쓰지 않고 `AVATAR_DATA_DIR` 아래에만 쓴다.
   리깅 테스트 페이지를 그리는 점검 스크립트는 `app_paths.page_script`로 부른다(앱에서는 앱의 Electron이 돌린다). 그 밖에 Node나 Chrome이 필요한 기능은 앱 모드(`AVATAR_APP=1`)에서 숨기고 엔드포인트를 `studio_server.APP_LEFT_OUT`에 더한다.
 - 커밋은 아이템 하나 또는 감정 하나(같은 원인이면 묶음)에 하나. 제목은 바뀐 움직임을 영어 문장으로

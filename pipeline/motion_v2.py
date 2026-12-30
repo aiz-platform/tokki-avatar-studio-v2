@@ -10,6 +10,7 @@ drawn over the body.
 Kept as user_motions/v2/<name>.json: neither the tests nor the
 test bundle reads them; the engine package takes the ones marked 릴리즈 (released). The studio server asks it as a job of the AI's queue (studio_server.run_motion_v2).
 """
+import hashlib
 import json
 import os
 import re
@@ -35,6 +36,9 @@ REFS_MAX = 5             # what a request is given to look at: pictures, Lotties
 REF_NAME = re.compile(r"(이미지|로티|링크)[1-9][0-9]{0,2}")  # (the request says @이미지1)
 NAME = re.compile(r"m2_[0-9a-f]{8}")
 BASE = re.compile(r"(?!m2_)[a-z][a-z0-9_]{0,39}")  # a motion of the page's own (MOTIONS of page.html), changed
+WORK_ID = re.compile(r"[0-9a-z]{8,20}")  # a work being made (newId of page.html; a copy brought in: 12 of its hash)
+WORK_VERSIONS_MAX = 200  # of a work brought in (the page keeps 20, and the words of those thrown away)
+WORK_PICTURES_MAX = 12 << 20  # the attached pictures of all works in a work zip, base64 (a zip over 32 MB could not be brought in)
 TRASH_ID = re.compile(r"m2_[0-9a-f]{8}-\d{8}T\d{12}", re.ASCII)
 EFFORT = "medium"
 MAX_TOKENS = 20000
@@ -726,12 +730,16 @@ def _new_name():
 
 
 def _write(record):
-    folder().mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=folder(), suffix=".tmp")
+    _put(folder() / f"{record['name']}.json", record)
+
+
+def _put(path, record):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
     try:
         with os.fdopen(fd, "w") as f:
             json.dump(record, f, ensure_ascii=False, indent=1)
-        os.replace(tmp, folder() / f"{record['name']}.json")
+        os.replace(tmp, path)
     except BaseException:
         os.unlink(tmp)
         raise
@@ -833,3 +841,152 @@ def trash(body):
     else:
         raise ValueError("do: trash, release, test, restore, purge 중 하나")
     return {"motions": saved(), "trash": trashed()}
+
+
+# ---------------------------------------------------------------- the works being made (작업 내역): user_motions/works/<id>.json, as the page keeps them
+def works_folder():
+    return USER_MOTIONS_DIR / "works"
+
+
+def _work(work_id):
+    """The work of that id as it is kept; None when there is none, {} when its file does not read."""
+    try:
+        got = json.loads((works_folder() / f"{work_id}.json").read_text())
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError):
+        return {}
+    return got if isinstance(got, dict) and got.get("id") == work_id and isinstance(got.get("versions"), list) else {}
+
+
+def _touched(work):
+    return work["touched"] if _number(work.get("touched")) else 0
+
+
+def works():
+    """GET /api/motion-v2/works: the works kept, the one touched last first; a file that does not read is skipped with a line on stderr."""
+    out = []
+    for path in works_folder().glob("*.json"):
+        if not WORK_ID.fullmatch(path.stem) or path.is_symlink():
+            continue
+        if got := _work(path.stem):
+            out.append(got)
+        else:
+            print(f"[motion_v2] works/{path.name}을(를) 건너뜁니다", file=sys.stderr, flush=True)
+    return sorted(out, key=_touched, reverse=True)
+
+
+def keep_work(body):
+    """POST /api/motion-v2/works {"do": "keep", "work"} | {"do": "drop", "id"} -> {}: a work of the page's own kept as it is (an older
+    one than is kept is let go: a browser may have had it left), or gone for good."""
+    body = body if isinstance(body, dict) else {}
+    work = body.get("work") if body.get("do") == "keep" else {"id": body.get("id"), "versions": []} if body.get("do") == "drop" else None
+    if not isinstance(work, dict) or not isinstance(work.get("id"), str) or not WORK_ID.fullmatch(work["id"]) or not isinstance(work.get("versions"), list):
+        raise ValueError("작업을 읽지 못했습니다")
+    if body["do"] == "drop":
+        (works_folder() / f"{work['id']}.json").unlink(missing_ok=True)
+    elif _touched(_work(work["id"]) or {}) <= _touched(work):
+        _put(works_folder() / f"{work['id']}.json", work)
+    return {}
+
+
+def clean_work(raw, work_id):
+    """A work of another studio (a work zip's) held to its form: its motions by clean_motion, its 연출안 by clean_plan, what is attached by
+    clean_refs; only the fields the page keeps. ValueError (Korean) when it is none."""
+    if not isinstance(raw, dict) or raw.get("id") != work_id or not isinstance(raw.get("versions"), list) or len(raw["versions"]) > WORK_VERSIONS_MAX:
+        raise ValueError("작업 형식이 아닙니다")
+    if isinstance(raw.get("before"), dict):  # (sent out while the AI was at it: as it was before that ask, as fitWork of page.html)
+        raw = {**raw, "card": raw["before"].get("card"), "request": raw["before"].get("request")}
+    words = lambda v, most=REQUEST_MAX: v[:most] if isinstance(v, str) else ""  # noqa: E731
+    fit = lambda x: {"fit": x["fit"]} if isinstance(x.get("fit"), str) and x["fit"] in FITS else {}  # noqa: E731
+    among = lambda v, known: [k for k in v if isinstance(k, str) and k in known] if isinstance(v, list) else []  # noqa: E731
+
+    def number(v, least=0):
+        if type(v) is not int or not least <= v < 1_000_000:
+            raise ValueError("시안의 번호를 읽지 못했습니다")
+        return v
+
+    versions, last = [], 0
+    for i, v in enumerate(raw["versions"]):
+        if not isinstance(v, dict):
+            raise ValueError("시안을 읽지 못했습니다")
+        n, came = number(v.get("n", i + 1), last + 1), v.get("from")
+        if came is not None and number(came) >= n:  # (one goes on from an earlier one: no ring)
+            raise ValueError("시안의 번호를 읽지 못했습니다")
+        last = n
+        refs = [{"name": r["name"], "title": words(r.get("title"), 200)} for r in v.get("refs") or [] if isinstance(r, dict)
+                and isinstance(r.get("name"), str) and REF_NAME.fullmatch(r["name"])] if isinstance(v.get("refs") or [], list) else []
+        got = {"n": n, "from": came, "request": words(v.get("request")), "refs": refs[:REFS_MAX], **fit(v)}
+        if v.get("gone") is True:
+            got["gone"] = True
+        else:
+            fixes = v.get("fixes") if isinstance(v.get("fixes"), list) else []
+            got |= {"motion": clean_motion(v.get("motion"))[0], "fixes": [_cut(f) for f in fixes[:20] if isinstance(f, str)]}
+        if v.get("plan"):
+            got["plan"] = clean_plan(v["plan"])
+        if v.get("mended") is True:
+            got["mended"] = True
+        for key, known in (("oldFits", FITS), ("left", (*FITS, "", "others"))):
+            if key in v:
+                got[key] = among(v[key], known)
+        versions.append(got)
+    clean_refs(raw.get("refs"))
+    at = raw.get("at")
+    out = {"id": work_id, "touched": max(0, min(_touched(raw), 1e14)), "label": _cut(raw.get("label"), LABEL_MAX), "title": _cut(raw.get("title"), LABEL_MAX),
+           "request": words(raw.get("request")), "versions": versions, "at": at if type(at) is int and -1 <= at < len(versions) else len(versions) - 1,
+           "refs": [{k: words(r[k], None if k == "data" else 600) for k in ("name", "title", "text", "mediaType", "data") if k in r} for r in raw.get("refs") or []],
+           "lastN": max(last, number(raw.get("lastN", 0))), "asked": raw.get("asked") is True}
+    for key, form in (("name", NAME), ("base", BASE)):
+        if raw.get(key):
+            if not isinstance(raw[key], str) or not form.fullmatch(raw[key]):
+                raise ValueError("모르는 원본 모션입니다")
+            out[key] = raw[key]
+    if card := raw.get("card"):
+        if not isinstance(card, dict):
+            raise ValueError("연출안이 아닙니다")
+        came = card.get("from")
+        out["card"] = {"plan": clean_plan(card.get("plan")), "request": words(card.get("request")), "was": clean_motion(card["was"])[0] if card.get("was") else None,
+                       "from": None if came is None else number(came), "refs": words(card.get("refs"), 200), **fit(card)}
+    if not versions and not card and not out["request"].strip():
+        raise ValueError("비어 있는 작업입니다")
+    return out
+
+
+def _mark(work):
+    """What a work is, whenever it was opened last and whichever version is on show."""
+    return hashlib.sha256(json.dumps({k: v for k, v in work.items() if k not in ("id", "touched", "at")}, sort_keys=True).encode()).hexdigest()
+
+
+def work_against(work):
+    """How another studio's work (clean_work's) stands against mine -> (state, the id it is kept under): "new", "same", or "copy" (I have
+    another of that id: neither is lost). A copy's id is its content's, so the same file brought in twice is one copy."""
+    mine = _work(work["id"])
+    if mine is None:
+        return "new", work["id"]
+    try:
+        if mine and _mark(clean_work(mine, work["id"])) == _mark(work):
+            return "same", work["id"]
+    except ValueError:  # (mine does not read: left as it is)
+        pass
+    copy = _mark(work)[:12]
+    return "copy" if _work(copy) is None else "same", copy
+
+
+def take_work(work, work_id, name=None):
+    """작업 불러오기: another studio's work kept under work_id; `name`: what the kept motion it changes came in as."""
+    _put(works_folder() / f"{work_id}.json", {**work, "id": work_id, **({"name": name} if name else {})})
+
+
+def works_for_zip():
+    """{name in a work zip: its bytes} of the works. The pictures attached to the ones touched last go along up to WORK_PICTURES_MAX;
+    past that a work goes without them (their names stay)."""
+    out, room = {}, WORK_PICTURES_MAX
+    for work in works():
+        refs = [r for r in work.get("refs") or [] if isinstance(r, dict)] if isinstance(work.get("refs") or [], list) else []
+        size = sum(len(r["data"]) for r in refs if isinstance(r.get("data"), str))
+        if size > room:
+            work = {**work, "refs": [{k: v for k, v in r.items() if k not in ("data", "mediaType")} for r in refs]}
+        else:
+            room -= size
+        out[f"user_motions/works/{work['id']}.json"] = json.dumps(work, ensure_ascii=False).encode()
+    return out
