@@ -26,6 +26,7 @@ npm test           # lib.js · auth.js · gate.js의 시험 (node:test)
 ./app/build.sh            # → dist/Avatar Studio v2-<YYYYMMDD>-<git 짧은 해시>.dmg (커밋하지 않은 변경이 있으면 멈춤)
 ./app/build.sh --dirty    # 변경이 있어도 빌드, 버전 끝에 -dirty
 ./app/build.sh --no-login # 구글 로그인을 묻지 않는 앱(회사 안 시험용), 버전 끝에 -nologin
+./app/build.sh --clear    # 이전 빌드(dist/의 .dmg, app/build/의 electron · package · dmg)를 보여 주고, y면 지우고 빌드 (아니면 멈춤)
 ./app/verify.sh "app/build/electron/mac-arm64/Avatar Studio v2.app"   # 서명 · 패키지 · 서버 · 들어가면 안 되는 것 · 로그인 파일 · 크기 (build.sh가 마지막에 돌림)
 ```
 

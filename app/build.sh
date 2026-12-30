@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Builds the Mac app (Apple Silicon, macOS 14+): dist/Avatar Studio v2-<YYYYMMDD>-<git short hash>.dmg.
 #
-# usage: ./app/build.sh [--dirty] [--no-login]
+# usage: ./app/build.sh [--dirty] [--no-login] [--clear]
+#
+#   --clear lists what earlier builds left (the .dmg files in dist/, the .app and its parts in app/build/), asks, and on y
+#   deletes them before the build; any other answer stops with nothing deleted. app/build/cache/ and app/build/dev-* stay
 #
 #   --no-login  the app asks for no Google sign-in (for tests inside the company: anyone who gets that .dmg can use it).
 #               Its version ends in -nologin (the window's About, the .dmg's name), app/auth.config.json is neither needed
@@ -32,11 +35,13 @@ set -euo pipefail
 
 DIRTY=0
 LOGIN=1
+CLEAR=0
 for arg in "$@"; do
   case "$arg" in
     --dirty) DIRTY=1 ;;
     --no-login) LOGIN=0 ;;
-    *) echo "usage: $0 [--dirty] [--no-login]" >&2; exit 2 ;;
+    --clear) CLEAR=1 ;;
+    *) echo "usage: $0 [--dirty] [--no-login] [--clear]" >&2; exit 2 ;;
   esac
 done
 
@@ -71,6 +76,25 @@ if [ -n "$changed" ]; then
   echo "$changed"
   [ "$DIRTY" = 1 ] || die "커밋하지 않은 변경이 있습니다. 커밋하거나 --dirty로 빌드하세요"
 fi
+
+if [ "$CLEAR" = 1 ]; then
+  step "이전 빌드 지우기"
+  old=()
+  # ("Avatar Studio"*: the app's name before v2 too)
+  for f in "$DIST/Avatar Studio"*.dmg "$APPDIR/build/electron" "$WORK" "$APPDIR/build/dmg"; do
+    [ -e "$f" ] && old+=("$f")
+  done
+  if [ ${#old[@]} = 0 ]; then
+    echo "이전 빌드 파일이 없습니다"
+  else
+    du -sh "${old[@]}"
+    read -r -p "위 파일을 지우고 빌드할까요? [y/N] " answer || answer=
+    [[ "$answer" == [yY] || "$answer" == [yY][eE][sS] ]] || die "지우지 않고 멈췄습니다"
+    rm -rf "${old[@]}"
+    echo "지웠습니다"
+  fi
+fi
+
 VERSION="$(date +%Y%m%d)-$(git rev-parse --short HEAD)"
 [ -n "$changed" ] && VERSION="$VERSION-dirty"
 # (a build without the sign-in says so in its version, the window's About and the .dmg's name: it must not pass for the company's)
