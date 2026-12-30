@@ -25,11 +25,12 @@ const PAGE = path.join(__dirname, '..', 'catalog', 'rig_test', 'index.html');
     out.hands = await page.evaluate(async () => {
       const got = {}, up = (v, from = 0, on = 14, off = 46, to = 60) => [[0, 0], ...(from ? [[from, 0]] : []), [on, v], [off, v], [to, 0], ...(to < 60 ? [[60, 0]] : [])];
       const two = (a, b, over = '', ...at) => madeMotion({ label: 'x', frames: 60, face: '', over, tracks: { armL: up(a[0], ...at), elbowL: up(a[1], ...at), armR: up(b[0], ...at), elbowR: up(b[1], ...at) } });
-      const cheer = two([46, 55], [46, 55]);
-      const made = { lump: two([24, -132], [24, -132], 'LR'), mended: two([15, -113], [10, -127], 'LR'), raised: cheer, passing: two([46, 55], [46, 55], '', 26, 29, 31, 34),
+      const cheer = two([46, 55], [46, 55]), shaking = two([16, -150], [16, -150], 'LR');  // (무서움 as it was: its hands shook, and were on one spot all the same)
+      for (const [b, s] of [['foreL', 1], ['foreR', -1]]) shaking.tracks[b] = shaking.tracks[b].map(([f, v]) => [f, f > 14 && f < 46 ? v + s * 2 * Math.sin(Math.PI * f / 2) : v]);
+      const made = { lump: two([24, -132], [24, -132], 'LR'), mended: two([15, -113], [10, -127], 'LR'), shaking: shaking, raised: cheer, passing: two([46, 55], [46, 55], '', 26, 29, 31, 34),
         over: { ...cheer, raised: ['upperL', 'foreL', 'upperR', 'foreR'], tracks: { ...cheer.tracks, raised: [[0, 0], [4, 0], [8, 1], [52, 1], [56, 0]] } } };
       for (const [k, m] of Object.entries(made)) { MOTIONS['hands_' + k] = m; got[k] = mcMoves('hands_' + k).filter((f) => ['clasp', 'hat'].includes(f.kind)).map((f) => [f.kind, f.level]); }
-      for (const k of ['auto_curious', 'auto_awkward', 'auto_celebrate', 'auto_sorry', 'squat']) got[k] = mcMoves(k).filter((f) => ['clasp', 'hat'].includes(f.kind)).map((f) => [f.kind, f.level]);
+      for (const k of ['auto_curious', 'auto_awkward', 'auto_celebrate', 'auto_sorry', 'auto_scared', 'squat']) got[k] = mcMoves(k).filter((f) => ['clasp', 'hat'].includes(f.kind)).map((f) => [f.kind, f.level]);
       return got;
     });
     // instants where an outfit's drawing changed at once (-> how wide, in units: under 1.5 nothing shows)

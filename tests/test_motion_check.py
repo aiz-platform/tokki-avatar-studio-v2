@@ -18,8 +18,8 @@ def node(script, *args):
 
 def test_a_motion_broken_on_purpose_is_found_and_a_calm_one_is_not():
     assert node("motion_check_faults.js") == {"calm": [], "jerk": ["speed"], "unrested": ["rest", "rest"], "swapped": ["swap"], "shown": ["hand"], "jumps": [], "raised": [],
-                                               "hands": {"lump": [["clasp", "fix"]], "mended": [], "raised": [["hat", "look"]], "passing": [], "over": [],
-                                                         "auto_curious": [], "auto_awkward": [["hat", "ok"]], "auto_celebrate": [], "auto_sorry": [], "squat": []},
+                                               "hands": {"lump": [["clasp", "fix"]], "mended": [], "shaking": [["clasp", "fix"]], "raised": [["hat", "look"]], "passing": [], "over": [],
+                                                         "auto_curious": [], "auto_awkward": [["hat", "ok"]], "auto_celebrate": [], "auto_sorry": [], "auto_scared": [], "squat": []},
                                                "ankle": [], "ankleBefore": ["march", "dance_combo"],
                                                "shapes": {"knee": [["shape", "ok"]], "mended": [], "broken": [["shape", "fix", 6, 6]]}}
 

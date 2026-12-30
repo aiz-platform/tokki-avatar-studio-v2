@@ -79,7 +79,7 @@ OVER = ("", "L", "R", "LR")  # the forearms drawn over the body while folded in
 POSES = """hands clasped at the chest, one a little higher, over the other: armL 15, elbowL -113, armR 10, elbowR -127, over LR
 hands together low in front: arm 28, elbow -110, both, over LR
 arms crossed: armL 6, elbowL -118, armR 2, elbowR -128, over LR
-hands up before the chest, shrinking: arm 16, elbow -150, both, over LR
+hands up before the chest, one higher than the other, shrinking: armL 16, elbowL -136, armR 12, elbowR -154, over LR
 a hand at the chin: arm 0, elbow -160, that side over; the other arm propping it across the belly: arm 8, elbow -100, over
 a hand on the chest: arm 8, elbow -122, over
 hands on the hips: arm 29, elbow -98, not over

@@ -10,8 +10,9 @@ const MC = {
   TILT: 4.7, LIFT: 3,   // degrees a planted foot tilts; lab a foot is off the floor by when it is lifted
   ANKLE: [1, 6],        // lab: a shoe begins this much higher or lower on its leg than in most frames (mended 2); more is the other foot passing
   SHAPE: 2.5, ALIKE: 4,  // lab: an outfit's drawing changing at once (mended 2.5-11.5; under it nothing is seen); degrees between poses taken for one
-  CLASP: 5.3,           // lab: two hands held in front nearer than this look one lump: mended ones 1.7-5.1, accepted ones 5.5 (the squats, 박수)
-  HELD: 8,              // frames in a row, of the two below: less is a hand passing by
+  CLASP: 5.3,           // lab: two hands held in front nearer than this look one lump: mended ones 1.7-5.1, accepted ones 5.5 (박수)
+  TOGETHER: 12,         // frames in a row of it, shaking or still: the squats' hands meet for 9, mended ones stayed 34 and more
+  HELD: 8,              // frames in a row a hand is where a hat hides it: less is one passing by
   SEEN: 40,             // 0-1020: a pixel's change seen (a hand coming in over a cloth near its colour)
   SCALE: 2,
 };
@@ -78,9 +79,8 @@ function mcHands(key, states, Ws) {
   // the longest run of frames `is` holds in -> [how many, the middle one]
   const longest = (is) => { let n = 0, best = [0]; for (let f = 1; f < hands.length; f++) { n = is(f) ? n + 1 : 0; if (n > best[0]) best = [n, f - (n >> 1)]; } return best; };
   const apart = (f) => [hands[f][0][0] - hands[f][1][0], hands[f][0][1] - hands[f][1][1]];
-  const [n, f] = longest((f) => { const a = apart(f), b = apart(f - 1);
-    return Math.hypot(...a) < MC.CLASP && Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.5 && (over(states[f], "foreL") || over(states[f], "foreR") || at(states[f], "foreL") > at(states[f], "torso")); });
-  if (n >= MC.HELD) { const d = Math.hypot(...apart(f)); out.push(["clasp", "fix", f, d, `모은 두 손이 ${d.toFixed(1)}밖에 떨어지지 않아 한 덩어리로 보입니다: 한 손을 조금 높게 두세요`, hands[f][0]]); }
+  const [n, f] = longest((f) => Math.hypot(...apart(f)) < MC.CLASP && (over(states[f], "foreL") || over(states[f], "foreR") || at(states[f], "foreL") > at(states[f], "torso")));
+  if (n >= MC.TOGETHER) { const d = Math.hypot(...apart(f)); out.push(["clasp", "fix", f, d, `모은 두 손이 ${d.toFixed(1)}밖에 떨어지지 않아 한 덩어리로 보입니다: 한 손을 조금 높게 두세요`, hands[f][0]]); }
   let hid = [0];
   ["L", "R"].forEach((sd, i) => {
     const [n, f] = longest((f) => !over(states[f], "fore" + sd) && mcInHat(apply(mul(toHead, inv(Ws[f].head)), hands[f][i])));
