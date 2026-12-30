@@ -1,0 +1,175 @@
+{
+ "files": {
+  "catalog/accessory_parts.json": [
+   "backitem004.flap_L.ids[] str",
+   "backitem004.flap_L.side str",
+   "backitem004.flap_R.ids[] str",
+   "backitem004.flap_R.side str"
+  ],
+  "catalog/hair_motion.json": [
+   "hair001.back.follow str",
+   "hair001.back.wind NoneType",
+   "hair001.front.follow str",
+   "hair001.front.wind NoneType"
+  ],
+  "catalog/reviewed.json": [
+   "items[] str"
+  ],
+  "drafts/top901/draft.json": [
+   "name str",
+   "slot str"
+  ],
+  "drafts/top901/v1/drawing.svg": "text",
+  "drafts/top901/v1/notes.json": [
+   "[].done bool",
+   "[].memo str",
+   "[].ok bool",
+   "[].pose str",
+   "[].says []",
+   "[].with str",
+   "[].worn str"
+  ],
+  "drafts/top901/v1/parts.json": [
+   "top/top901.0.from str",
+   "top/top901.0.paths[].d str",
+   "top/top901.0.paths[].fill str"
+  ],
+  "history/items/<id>.json": [
+   "catalogVersion str",
+   "created number",
+   "from NoneType",
+   "id str",
+   "item str",
+   "kind str",
+   "plan.items []",
+   "request str",
+   "slot str"
+  ],
+  "manifest.json": [
+   "app str",
+   "catalog.name str",
+   "catalog.version str",
+   "files[] str",
+   "format number",
+   "made str"
+  ],
+  "memos/kept.json": [
+   "[].frame number",
+   "[].kind str",
+   "[].motion str",
+   "[].says str",
+   "[].worn []"
+  ],
+  "memos/memos.json": [
+   "[].answer str",
+   "[].done bool",
+   "[].id str",
+   "[].kind str",
+   "[].label str",
+   "[].memo str",
+   "[].place number",
+   "[].target str",
+   "[].worn[] str"
+  ],
+  "memos/메모.md": "text",
+  "outfits/outfit_values.json": [
+   "top_fits.top/top001.length str"
+  ],
+  "sets/couple.json": [
+   "catalogVersion str",
+   "createdAt number",
+   "id str",
+   "name str",
+   "selection.hair str"
+  ],
+  "settings/check_ignores.json": [
+   "move|top001|disco|swap|3.at number",
+   "move|top001|disco|swap|3.case str",
+   "move|top001|disco|swap|3.message str",
+   "move|top001|disco|swap|3.note str"
+  ],
+  "user_motions/v2/m2_0000000a.json": [
+   "about str",
+   "cannot str",
+   "created str",
+   "face str",
+   "frames number",
+   "label str",
+   "name str",
+   "over str",
+   "request str",
+   "tracks.elbowR[][] number",
+   "tracks.head[][] number"
+  ],
+  "user_motions/works/mb0work01.json": [
+   "at number",
+   "card.from number",
+   "card.plan.cannot str",
+   "card.plan.frames number",
+   "card.plan.items[].comment str",
+   "card.plan.items[].details []",
+   "card.plan.items[].details[] str",
+   "card.plan.items[].key bool",
+   "card.plan.items[].kind str",
+   "card.plan.items[].options []",
+   "card.plan.items[].options[].about str",
+   "card.plan.items[].options[].label str",
+   "card.plan.items[].picked number",
+   "card.plan.items[].removed bool",
+   "card.plan.items[].revised bool",
+   "card.plan.items[].summary str",
+   "card.plan.read str",
+   "card.refs str",
+   "card.request str",
+   "card.was.about str",
+   "card.was.cannot str",
+   "card.was.face str",
+   "card.was.frames number",
+   "card.was.label str",
+   "card.was.over str",
+   "card.was.tracks.elbowR[][] number",
+   "card.was.tracks.head[][] number",
+   "id str",
+   "label str",
+   "lastN number",
+   "refs[].data str",
+   "refs[].mediaType str",
+   "refs[].name str",
+   "refs[].text str",
+   "refs[].title str",
+   "request str",
+   "title str",
+   "touched number",
+   "versions[].fixes []",
+   "versions[].from NoneType",
+   "versions[].from number",
+   "versions[].motion.about str",
+   "versions[].motion.cannot str",
+   "versions[].motion.face str",
+   "versions[].motion.frames number",
+   "versions[].motion.label str",
+   "versions[].motion.over str",
+   "versions[].motion.tracks.elbowR[][] number",
+   "versions[].motion.tracks.head[][] number",
+   "versions[].n number",
+   "versions[].plan.cannot str",
+   "versions[].plan.frames number",
+   "versions[].plan.items[].comment str",
+   "versions[].plan.items[].details []",
+   "versions[].plan.items[].details[] str",
+   "versions[].plan.items[].key bool",
+   "versions[].plan.items[].kind str",
+   "versions[].plan.items[].options []",
+   "versions[].plan.items[].options[].about str",
+   "versions[].plan.items[].options[].label str",
+   "versions[].plan.items[].picked number",
+   "versions[].plan.items[].removed bool",
+   "versions[].plan.items[].revised bool",
+   "versions[].plan.items[].summary str",
+   "versions[].plan.read str",
+   "versions[].refs []",
+   "versions[].request str"
+  ]
+ },
+ "format": 1
+}

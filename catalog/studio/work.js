@@ -16,7 +16,7 @@
 
   const WORK_ZIP_MAX = 32 << 20;  // studio_server.WORK_IMPORT_ZIP_MAX
   const WORK_GROUP_TITLES = { accessory: "악세사리·바디템 움직임 설정", hair: "헤어 움직임 설정", outfit: "의상 조정 · 조각 수정",
-                              motion: "내가 만든 모션", set: "세트", draft: "올린 SVG 시안", memo: "메모",
+                              motion: "내가 만든 모션", making: "만들던 모션", set: "세트", draft: "올린 SVG 시안", memo: "메모",
                               kept: "모션 점검에서 괜찮다고 한 것", ignore: "문제 아님으로 숨긴 점검", history: "작업 내역" };
   const WORK_STATE_WORDS = { new: "새로 추가", differs: "파일의 내용으로 바뀜", same: "같아서 그대로", copy: "사본으로 추가", skip: "불러올 수 없음" };
   let workImport = null;  // {zip: base64, plan} of the zip being asked about (the dialog open)
@@ -166,10 +166,20 @@
 
   // ---------------------------------------------------------------- 작업 내보내기
   $("btn-export-work").onclick = () => { workMenuShut(); workExport({}, "작업을"); };
+  // motions being made that are still in this browser only (the 모션 tab's page keeps them on the server, WORK_KEY of
+  // tools/pose_rig_lab/page.html, but has not been opened since): given to the server first, so that the zip has them
+  async function sendMotionWorks() {
+    for (const key of Object.keys(localStorage).filter((k) => k.startsWith("pose-rig-lab.motion-work."))) {
+      let work;
+      try { work = JSON.parse(localStorage.getItem(key)); } catch { continue; }  // (not one: nothing to give)
+      await fetchJson("api/motion-v2/works", workPost({ do: "keep", work }));
+    }
+  }
   async function workExport(body, what) {
     if (workBusy) return;
     workBusy = true;
     try {
+      if (!body.only) await sendMotionWorks();
       const { path } = await fetchJson("api/export/work", workPost(body));
       try {
         await fetchJson("api/export/reveal", workPost({ path }));
@@ -229,9 +239,11 @@
     $("work-import-meta").textContent = `${name} · 만든 때 ${made}` + (plan.manifest.app ? ` · ${plan.manifest.app}` : "");
     const body = $("work-import-body");
     body.replaceChildren();
-    if (!plan.catalog.same && plan.entries.some((e) => e.group === "accessory" || e.group === "hair")) {
+    const has = (...groups) => plan.entries.some((e) => groups.includes(e.group));
+    if (!plan.catalog.same && has("accessory", "hair", "making")) {
+      const left = [has("accessory", "hair") && "아이템 움직임 설정", has("making") && "만들던 모션"].filter(Boolean).join("과 ");
       body.append(workEl("div", "warn work-import-warn",
-        `카탈로그 버전이 달라 아이템 움직임 설정은 불러오지 않습니다 (파일 ${plan.catalog.zip || "모름"}, 지금 ` +
+        `카탈로그 버전이 달라 ${left}은 불러오지 않습니다 (파일 ${plan.catalog.zip || "모름"}, 지금 ` +
         `${plan.catalog.current || "모름"}). 상단 「카탈로그 ▾」에서 파일과 같은 버전으로 바꾼 뒤 다시 불러오면 들어옵니다.`));
     }
     for (const [group, title] of Object.entries(WORK_GROUP_TITLES)) {
@@ -297,7 +309,7 @@
   };
   // 「불러왔습니다: 모션 2 · 세트 1. 이전 작업은 work-….zip에 저장했습니다」
   function workImportedText(got) {
-    const words = { accessory: "악세사리·바디템 설정", hair: "헤어 설정", outfit: "의상 조정", motion: "모션", set: "세트", draft: "SVG 시안",
+    const words = { accessory: "악세사리·바디템 설정", hair: "헤어 설정", outfit: "의상 조정", motion: "모션", making: "만들던 모션", set: "세트", draft: "SVG 시안",
                     memo: "메모", kept: "괜찮다고 한 점검 결과", ignore: "숨긴 점검", history: "작업 내역" };
     const said = Object.entries(got.added).filter(([, n]) => n).map(([g, n]) => `${words[g]} ${n}`);
     if (!said.length) return "이미 모두 같습니다";
@@ -309,7 +321,7 @@
     try { await refreshManifest(); } catch { /* the lists show it next time */ }
     if (got.added.memo || got.added.draft) readDrafts();
     if (got.added.memo) openMemos(got.added.memo);
-    if (got.added.motion) $("motionv2-frame").contentWindow?.refreshMade?.();  // (the 파츠 v2 list, when it was opened)
+    if (got.added.motion || got.added.making) $("motionv2-frame").contentWindow?.refreshMade?.();  // (the 파츠 v2 list, when it was opened)
     if (mode === "edit") renderEdit();
     if (got.added.history) loadWorks();
     if (got.job) pollJob(got.job.id);  // (the items whose settings came in, made again: its progress and its end toasted)

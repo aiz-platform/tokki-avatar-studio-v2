@@ -4773,8 +4773,8 @@ async function exportMotion(path, body) {
 $("motionSize").addEventListener("dblclick", () => { $("motionSize").value = "1"; $("motionSize").dispatchEvent(new Event("input")); });
 // 말로 모션 만들기 and 편집 (모션's view), on a screen of their own (#maker): the request asked as a job of the studio's AI
 // (POST /api/motion-v2/create, /plan), each answer a version of the work it was asked in. A work is one maker's screen: a new
-// motion, or one motion changed. Its versions, the 연출안 being worked on, the request and what is attached are kept in this
-// browser, a work under a key of its own (작업 내역), till it is saved or thrown away: they were paid for
+// motion, or one motion changed. Its versions, the 연출안 being worked on, the request and what is attached are kept by the
+// studio (작업 내역, user_motions/works/), till it is saved or thrown away: they were paid for
 const WORKS_KEY = "pose-rig-lab.motion-works", WORK_KEY = (id) => `pose-rig-lab.motion-work.${id}`, OLD_DRAFT_KEY = "pose-rig-lab.motion-draft", DRAFTS_MAX = 20;
 const PLAN_TITLES = { flow: "흐름", face: "얼굴", head: "고개와 시선", arms: "팔과 손", body: "몸과 다리" };  // (motion_v2.PLAN_ITEMS)
 const PART_OF = { hop: "몸", shiftX: "몸", lean: "몸", torso: "몸", head: "고개", faceTurn: "고개", facePitch: "고개", arm: "팔", elbow: "팔", leg: "다리", knee: "다리", lift: "다리", foot: "발" };  // (motion_v2.CHANNELS, a side's without L/R)
@@ -4806,7 +4806,14 @@ async function api(path, body) {
   if (!res.ok) throw new Error(got.error || res.status);
   return got;
 }
-// ---- the works kept: a work under its own key, the list under another; the pictures of the oldest works go first when there is no room
+// ---- the works kept: by the studio (POST /api/motion-v2/works), each first in this browser till the studio has it (the page may be closed right after)
+const workTexts = new Map();  // (id -> the work as JSON, as last kept)
+let sending = Promise.resolve();  // (one after another, so that a work kept and then thrown away stays away)
+function sendWorks(body, still = () => true) {
+  const sent = sending.then(() => still() && api("/api/motion-v2/works", body));
+  sending = sent.catch(() => {});
+  return sent;
+}
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const newWork = (fields = {}) => ({ id: newId(), label: "", request: "", refs: [], versions: [], at: -1, ...fields });
 const hasAny = (w) => !!(w && (w.versions.length || w.card || going?.work === w || (w.asked && w.request.trim())));  // (asked, nothing had yet: its words stay when that ask fails or is stopped)
@@ -4815,35 +4822,25 @@ function workRow(w) {
   return { id: w.id, touched: w.touched, edit: isEdit(w), name: w.name || "", base: w.base || "", title: isEdit(w) ? `「${w.label}」 편집` : w.title || last?.motion.label || "새 모션",
            drafts: live.length, last: last ? `시안 ${last.n}` : "", bare: !live.length && !w.card };
 }
-function readWorks() { try { const list = JSON.parse(localStorage.getItem(WORKS_KEY)); return Array.isArray(list) ? list.filter((x) => x && typeof x.id === "string") : []; } catch { return []; } }
-function writeWorks() { try { localStorage.setItem(WORKS_KEY, JSON.stringify(works)); } catch { /* (the list is small: room was made for the works) */ } }
-function thinOldest(except) {
-  for (const row of [...works].reverse()) {
-    if (row.id === except) continue;
-    try {
-      const w = JSON.parse(localStorage.getItem(WORK_KEY(row.id)));
-      if (w?.refs?.length) { w.refs = []; localStorage.setItem(WORK_KEY(row.id), JSON.stringify(w)); return true; }  // (their names stay in its versions)
-    } catch { /* the next */ }
-  }
-  return false;
-}
 function keepWork(w = made, touch = true) {
   if (!w) return;
   if (!hasAny(w)) { if (works.some((x) => x.id === w.id)) dropWork(w.id); return; }
   if (touch || !w.touched) w.touched = Date.now();
   works = [workRow(w), ...works.filter((x) => x.id !== w.id)];
-  for (const text = JSON.stringify(w); ;) {
-    try { localStorage.setItem(WORK_KEY(w.id), text); break; } catch {
-      if (thinOldest(w.id)) continue;
-      try { localStorage.setItem(WORK_KEY(w.id), JSON.stringify({ ...w, refs: [] })); } catch { makeSay("저장 공간이 부족합니다. 작업 내역에서 오래된 작업을 지워 주세요", true); }
-      break;
-    }
-  }
-  writeWorks(); drawWorks();
+  const text = JSON.stringify(w), key = WORK_KEY(w.id);
+  workTexts.set(w.id, text);
+  let here = true;
+  try { localStorage.setItem(key, text); } catch { here = false; }  // (no room: the studio has it in a moment)
+  sendWorks({ do: "keep", work: w }, () => workTexts.get(w.id) === text)  // (kept again since: that one goes)
+    .then((sent) => { if (sent && (!here || localStorage.getItem(key) === text)) localStorage.removeItem(key); })
+    .catch((e) => makeSay(`작업을 스튜디오에 저장하지 못했습니다${here ? "(이 브라우저에는 남아 있습니다)" : ""}: ${e.message}`, true));
+  drawWorks();
 }
 function dropWork(id) {
+  workTexts.delete(id);
   try { localStorage.removeItem(WORK_KEY(id)); } catch { /* (none kept) */ }
-  works = works.filter((x) => x.id !== id); writeWorks(); drawWorks();
+  sendWorks({ do: "drop", id }).catch((e) => makeSay(`작업을 삭제하지 못했습니다: ${e.message}`, true));
+  works = works.filter((x) => x.id !== id); drawWorks();
 }
 // a work as it was kept, made fit to the page as it is now -> it, or an Error (its motion gone, a version that does not play)
 function fitWork(w) {
@@ -4860,7 +4857,7 @@ function fitWork(w) {
 function readWork(id) {
   if (going?.work.id === id) return going.work;  // (the one being made into: that very one)
   if (made?.id === id) return made;
-  try { return fitWork(JSON.parse(localStorage.getItem(WORK_KEY(id)))); } catch { return null; }
+  try { return fitWork(JSON.parse(workTexts.get(id))); } catch { return null; }
 }
 // ---- the versions: one thrown away goes, or stays as its words when others go on from it; such a one goes when none goes on from it any more
 function dropVersion(w, d) {
@@ -5686,11 +5683,29 @@ async function drawTrash(list) {
 $("btnTrash").onclick = () => { const open = $("trashList").hidden; $("trashList").hidden = !open; $("btnTrash").setAttribute("aria-expanded", String(open)); };
 function listMotions() { reachCache = null; $("motionBtns").innerHTML = ""; drawMotionBtns(); if (motionsView) motionThumbs(); }
 // 작업 불러오기 brought motions in: the studio around this page says so (catalog/studio/work.js)
-async function refreshMade() { try { putMade(await api("/api/motion-v2")); drawTrash(); } catch { /* the list as it was */ } }
-// the works kept in this browser, made fit to the page as it is: one that cannot be opened is let go; the one work kept before there
-// were many (OLD_DRAFT_KEY) becomes one of them
-function loadWorks() {
-  works = readWorks();
+async function refreshMade() { try { putMade(await api("/api/motion-v2")); drawTrash(); } catch { /* the list as it was */ } await loadWorks(); }
+// the works the studio keeps that are not listed yet, and those left in this browser (from before the studio kept them, or not sent in
+// time), made fit to the page as it is: one that cannot be opened is not listed, its file stays; the one work kept before there were many
+// (OLD_DRAFT_KEY) becomes one of them
+async function loadWorks() {
+  await sending;
+  let kept = [], left = [];
+  try { kept = await api("/api/motion-v2/works"); } catch (e) { makeSay(`작업 내역을 불러오지 못했습니다: ${e.message}`, true); }
+  try {
+    for (const key of Object.keys(localStorage)) if (key.startsWith(WORK_KEY(""))) {
+      try { left.push(JSON.parse(localStorage.getItem(key))); } catch { /* (none) */ }
+    }
+    localStorage.removeItem(WORKS_KEY);
+  } catch { /* (no storage) */ }
+  const at = new Map(kept.map((w) => [w.id, w.touched || 0]));
+  left = left.filter((w) => typeof w?.id === "string" && (w.touched || 0) >= (at.get(w.id) ?? 0));
+  for (const w of [...kept, ...left]) if (!works.some((x) => x.id === w.id)) workTexts.set(w.id, JSON.stringify(w));
+  for (const id of [...workTexts.keys()]) {
+    if (works.some((x) => x.id === id)) continue;
+    const w = readWork(id);
+    if (!w || !hasAny(w)) continue;
+    if (left.some((x) => x.id === id)) keepWork(w, false); else works.push(workRow(w));
+  }
   try {
     const was = JSON.parse(localStorage.getItem(OLD_DRAFT_KEY));
     if (was) {
@@ -5699,11 +5714,7 @@ function loadWorks() {
     }
   } catch { /* (one that does not play: let go) */ }
   try { localStorage.removeItem(OLD_DRAFT_KEY); } catch { /* (none) */ }
-  for (const row of [...works]) {
-    const w = readWork(row.id);
-    if (!w || !hasAny(w)) dropWork(row.id); else keepWork(w, false);  // (its row as the work is now: a motion it changed gone, …)
-  }
-  works.sort((a, b) => b.touched - a.touched); writeWorks();
+  works.sort((a, b) => b.touched - a.touched); drawWorks();
 }
 async function loadMade() {
   if (location.protocol === "file:") { $("makeBox").hidden = true; return; }
@@ -5713,7 +5724,7 @@ async function loadMade() {
     if (motionsView) drawTrash();
   } catch { /* (another server's page: the ones built in) */ }
   if (!motionsView) return;
-  loadWorks(); drawMade();
+  await loadWorks(); drawMade();
 }
 drawPoseBtns(); drawMotionBtns(); toSliders(); draw(); drawPlayer();
 drawFace();

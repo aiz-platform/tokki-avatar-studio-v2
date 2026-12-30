@@ -75,7 +75,7 @@ def test_the_work_export_holds_the_settings_motions_and_sets(work):
         assert manifest["app"] == APP and manifest["files"] == EVERYTHING
         assert manifest["catalog"] == {"name": "v1", "version": "0.52.5"}
         assert datetime.datetime.fromisoformat(manifest["made"]).tzinfo is not None
-        assert set(manifest) == {"app", "made", "catalog", "files"}
+        assert set(manifest) == {"app", "made", "catalog", "files", "format"} and manifest["format"] == studio_server.WORK_FORMAT
         for name, text in SETTINGS.items():
             assert z.read(f"catalog/{name}").decode() == text
         for name, text in MOTIONS.items():
@@ -113,6 +113,16 @@ def test_trashed_motions_stay_out(work):
     with opened(work, studio_server.export_work(DAY)) as z:
         assert [n for n in z.namelist() if n.startswith("user_motions/")] == ["user_motions/v2/m2_0000000b.json",
                                                                               "user_motions/v2/m2_0000000d.json"]
+
+
+def test_the_pictures_of_the_works_past_the_room_stay_home(work, monkeypatch):
+    monkeypatch.setattr(motion_v2, "WORK_PICTURES_MAX", 10)
+    for i, work_id in enumerate(("older001", "newer001")):
+        motion_v2.keep_work({"do": "keep", "work": {"id": work_id, "touched": i, "versions": [], "refs": [
+            {"name": "이미지1", "title": "a.png", "mediaType": "image/png", "data": "AAAAAAAA"}]}})
+    with opened(work, studio_server.export_work(DAY)) as z:
+        refs = {i: json.loads(z.read(f"user_motions/works/{i}.json"))["refs"][0] for i in ("older001", "newer001")}
+    assert "data" in refs["newer001"] and refs["older001"] == {"name": "이미지1", "title": "a.png"}
 
 
 def test_two_exports_a_day_take_two_numbers(work):

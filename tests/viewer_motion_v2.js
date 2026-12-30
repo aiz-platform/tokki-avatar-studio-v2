@@ -21,15 +21,24 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     await page.evaluate(() => { $('makeState').textContent = ''; $('makeRequest').value = '덜'; $('btnMake').click(); });
     await said('시안을 재생');
     out.draft = await page.evaluate(() => ({ playing, group: !!document.querySelector('[data-m="draft"]'), face: MOTIONS.draft.studioFace,
-      kept: !!localStorage.getItem(WORK_KEY(made.id)), again: Math.max(...madeNow().tracks.elbowR.map((k) => k[1])) === 100,
+      kept: workTexts.has(made.id), again: Math.max(...madeNow().tracks.elbowR.map((k) => k[1])) === 100,
       history: [...document.querySelectorAll('#makeHistory .trow')].map((r) => [r.querySelector('.ver span').textContent, r.querySelector('.ver').getAttribute('aria-pressed'), r.style.paddingLeft]),
       box: $('makeRequest').value, thread: [...document.querySelectorAll('#makeThread .ask')].map((e) => e.textContent) }));
     out.first = await page.evaluate(() => { document.querySelector('#makeHistory .ver').click(); const v = Math.max(...madeNow().tracks.elbowR.map((k) => k[1]));
       const thread = document.querySelectorAll('#makeThread .ask').length;
       document.querySelectorAll('#makeHistory .ver')[1].click(); $('btnMakeBack').click(); return [v, thread, !!$('maker').offsetHeight, $('btnWorks').textContent]; });
     const openWork = () => page.evaluate(() => { $('btnWorks').click(); document.querySelector('#worksList .work').click(); });
+    // (the studio has it, this browser no more: another port, as the app's each time it is started, lists it too)
+    out.server = await page.evaluate(async () => { await sending; await new Promise((ok) => setTimeout(ok, 50));
+      return [(await api('/api/motion-v2/works')).map((w) => w.versions.length), Object.keys(localStorage).filter((k) => k.startsWith('pose-rig-lab.')).length]; });
     await page.reload();
     await page.waitForFunction(() => works.length && $('btnWorks').offsetHeight, { timeout: 30000 });
+    // (one brought in while the page is open: listed with no reload, and opened to go on with)
+    out.broughtIn = await page.evaluate(async () => { const w = { ...JSON.parse([...workTexts.values()][0]), id: 'broughtin1', title: '받은 작업', touched: 1 };
+      await api('/api/motion-v2/works', { do: 'keep', work: w }); await refreshMade();
+      $('btnWorks').click(); const rows = [...document.querySelectorAll('#worksList .work b')].map((b) => b.textContent);
+      document.querySelector('#worksList .work[data-id="broughtin1"]').click(); const got = [rows, made.id, liveOf(made).length, playing]; dropMade(); closeMaker(); await sending;
+      return [...got, (await api('/api/motion-v2/works')).length]; });
     await openWork();
     out.reloaded = await page.evaluate(() => ({ about: document.querySelector('#makeThread .ver-card.on .says')?.textContent, playing, list: $('worksList').hidden }));
     await page.evaluate(() => { $('madeName').value = '<b>인사</b>'; $('btnMadeSave').click(); });
@@ -269,7 +278,7 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     // stopped and asked again at once: the first ask's end leaves what the second is to be put back to
     out.stopAgain = await page.evaluate(async () => { const real = window.fetch; let n = 0; window.fetch = async (u, o) => { if (/create/.test(u)) { const k = n++; await new Promise((ok) => setTimeout(ok, k ? 1500 : 300)); return new Response(JSON.stringify({ error: 'x' }), { status: 500 }); } return real(u, o); };
       $('btnNewMotion').click(); $('makeRequest').value = '하나'; $('btnMake').click(); $('btnStop').click(); $('makeRequest').value = '둘'; $('btnMake').click();
-      await new Promise((ok) => setTimeout(ok, 800)); const got = JSON.parse(localStorage.getItem(WORK_KEY(made.id)))?.before?.request;
+      await new Promise((ok) => setTimeout(ok, 800)); const got = JSON.parse(workTexts.get(made.id) || null)?.before?.request;
       while (going) await new Promise((ok) => setTimeout(ok, 50)); window.fetch = real; dropMade(); closeMaker(); return got; });
     // 연출안 고치기 of a version made with something attached (sent with it, so in the box no more): refined by a comment, the rest as it was left
     await page.evaluate(() => { $('btnNewMotion').click(); made.refs.push({ name: '이미지1', title: 'a.png', text: '그림' }); $('makeState').textContent = ''; $('makeRequest').value = '이렇게 @이미지1'; $('btnPlan').click(); });
@@ -280,7 +289,9 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
       document.querySelector('#planCard .plan-row[data-i="1"] .plan-chips button[data-k="1"]').click(); document.querySelector('#planCard .plan-row[data-i="2"] [data-do="comment"]').click();
       const t = document.querySelector('#planCard .plan-row[data-i="2"] textarea'); t.value = '더 높이'; t.dispatchEvent(new Event('input')); $('planCard').querySelector('[data-do="refine"]').click(); const asked = !!going;
       while (going) await new Promise((ok) => setTimeout(ok, 50));
+      window.wholeWork = JSON.parse(JSON.stringify(made));
       return [idle, asked, $('planCard')?.querySelector('.plan-chips button[aria-pressed="true"]')?.textContent, made.card?.plan.items[2].revised === true]; });
+    out.wholeWork = await page.evaluate(() => wholeWork);
     console.log(JSON.stringify(out));
   } finally { await browser.close(); }
 })().catch((e) => { console.error(e); process.exit(1); });
