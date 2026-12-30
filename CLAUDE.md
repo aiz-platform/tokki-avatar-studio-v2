@@ -31,11 +31,9 @@
     화면에 쓰는 이름(2026-12-28): 한 벌 옷은 「셋업」(문서와 코드의 일체형), 만든 모션과 연출안은 「시안 1」, 아이템 쪽은 「움직임」, 자세 목록은 「포즈」, 디자이너 포즈 동작01~06은
     「한 다리 들기」 같은 이름(`POSE_LABEL`: `main.js`와 `tools/pose_rig_lab/page.html`, 같아야 한다). 기록 · 메모 · 코드에는 원래 이름(동작01)이 남는다.
     화면의 모양(2026-12-28): 화면을 바꾸는 탭은 `.seg`(회색 바탕에 흰 칸), 거르기·고르기는 `.chips`(옅은 파랑, 글자는 검정) 두 가지만 쓴다. 글자 크기는 11·12·13·14·16·20px만 쓴다. 얼굴 이름은 `itemLabel`(「인상 1-01」)로 보인다.
-  - 스튜디오 **점검 탭**: 항목은 「점검 항목」 드롭다운에 나오고 처음에는 모두 골라져 있다(화면 이름은 `checks.js`의 `CHECK_GROUPS`: 모션 움직임 · 옷 외곽선 · 옷 사이 틈 · 레퍼런스와 비교, 아래와 로그 · 체크리스트는 원래 이름).
-    모션(v2 옷 × v2 모션, `tools/pose_rig_lab/motion_check.py`: 모션 탭의 「모션 점검」과 같은 코드라 앱에서도 결과가 같다. 기준은 `docs/parts-v2.md` 「모션 점검」), 외곽선(v2 옷 × 리깅 테스트 포즈, `tools/pose_rig_lab/outline_check.py`)·조합(상의·신발 × 하의 전체, 일체형 한 벌씩 × 포즈: 허리·신발 틈과 옆으로 나온 조각, `tools/pose_rig_lab/combo_check.py`)과 확인된 그림(「기준으로 저장」한 그림 `check_base/`와 달라진 옷)을 한 번에(`tools/check_all.py`, 바뀌지 않은 옷은 지난 결과를 쓴다: 전체는 페이지의 규칙을 바꾼 뒤 약 30분, 바뀐 것이 없으면 약 4분. 빠른 점검은 약 5분, 약 2분이고 모션은 모든 옷을 본다: `docs/parts-v2.md` 「모션 점검」). 대상만 다른 같은 문제는 하나로 묶어 보인다. 기록마다 새로 생긴 문제를 표시하고, 문제 아님으로 숨긴 것은
-    `catalog/check_ignores.json`에 남는다. 평소에는 대표 점검(v2 옷을 모양·길이마다 무지 하나와 무늬 하나, 자주 고친 옷만: `tools/pose_rig_lab/item_types.py`, `docs/parts-v2.md` 「대표 점검」), 공통 규칙을 바꿨거나 끝낼 때 전체 점검.
-    점검할 때마다 `catalogs/<버전>/check_runs/<날짜-시각>/`에 기록이 남고, 「기록」 메뉴에서 예전 것을 골라 불러온다. 남겨 둘 기록은
-    「보관」을 눌러 이름을 붙이면 `catalogs/<버전>/check_kept/<날짜-시각>/`에 복사된다(`build`를 지워도 남는다).
+  - 스튜디오 **점검 탭**(`tools/check_all.py`): 평소에는 대표 점검, 공통 규칙을 바꿨거나 끝낼 때 전체 점검을 한다.
+    항목 · 기준 · 걸리는 시간 · 기록은 `docs/parts-v2.md`의 「점검 탭」부터 「조합 점검」까지에 있다.
+    항목의 화면 이름은 `checks.js`의 `CHECK_GROUPS`, 문제 아님으로 숨긴 것은 `catalog/check_ignores.json`에 있다.
   - **점검 체크리스트** `docs/check-checklist.md`: 점검에서 나온 문제를 고치면 `catalog/check_fixed.json`에 경우(묶음·대상·모션·종류)·원인·
     고친 곳·다시 안 생기게 한 장치를 적고 `tools/check_all.py --checklist`로 문서를 다시 만든다. 같은 경우가 다시 나오면 점검 결과에
     「전에 고친 문제가 다시 생김」, 숨긴 것이 다시 나오면 「이전에 숨김」으로 나온다.
@@ -50,11 +48,11 @@
   - 맥 앱(`app/`): 빌드 `./app/build.sh`(커밋하지 않은 변경이 있으면 멈춤, `--dirty`로 허용), 확인 `./app/verify.sh`, 셸 시험 `cd app && npm test`. 앱의 Python 패키지 버전은 `app/python-constraints.txt`로 고정한다(`requirements.txt`를 바꾸면 함께 고친다, `app/README.md`). 설치·사용·빌드 설명은 `docs/studio-app.md`.
   - git worktree(`catalogs/`가 없음)에서는 도구(`tools/face_sheet.py`, `output_hashes.py` 등)에
     `AVATAR_CATALOG_DIR=tests/fixtures/catalog`를 준다. 안 주면 「카탈로그를 먼저 불러오세요」로 멈춘다.
+- 맥 앱(`docs/studio-app.md`): 저장소 뿌리(`ROOT`) 아래에 쓰는 코드는 `pipeline/app_paths.py`의 `data_path`를 거친다. 앱은 자기 묶음(`ROOT`) 안에 쓰지 않고 `AVATAR_DATA_DIR` 아래에만 쓴다.
+  리깅 테스트 페이지를 그리는 점검 스크립트는 `app_paths.page_script`로 부른다(앱에서는 앱의 Electron이 돌린다). 그 밖에 Node나 Chrome이 필요한 기능은 앱 모드(`AVATAR_APP=1`)에서 숨기고 엔드포인트를 `studio_server.APP_LEFT_OUT`에 더한다.
 - 작업 zip(「작업 내보내기 · 불러오기」)의 호환은 앱 버전이 아니라 `studio_server.WORK_FORMAT`으로 본다. 예전 스튜디오나 앱이 새 파일을 잘못 읽거나 내용을 잃게 바꿀 때만
   (기존 항목의 이름 · 뜻 · 단위 · 위치) 1 올리고, 예전 번호의 파일도 읽히게 한다. 더하기만 했으면 올리지 않는다. 구조가 바뀌면 `tests/test_work_import.py`의
   `test_the_form_of_a_work_zip_changes_only_on_purpose`가 실패한다: 올릴지 정해 사용자에게 알린 뒤에만 `WORK_SHAPE_ACCEPT=1`로 기준을 다시 쓴다. 이름은 그대로이고 뜻이나 단위만 바뀐 것은 시험이 모르니 직접 챙긴다.
-- 맥 앱(`docs/studio-app.md`): 저장소 뿌리(`ROOT`) 아래에 쓰는 코드는 `pipeline/app_paths.py`의 `data_path`를 거친다. 앱은 자기 묶음(`ROOT`) 안에 쓰지 않고 `AVATAR_DATA_DIR` 아래에만 쓴다.
-  리깅 테스트 페이지를 그리는 점검 스크립트는 `app_paths.page_script`로 부른다(앱에서는 앱의 Electron이 돌린다). 그 밖에 Node나 Chrome이 필요한 기능은 앱 모드(`AVATAR_APP=1`)에서 숨기고 엔드포인트를 `studio_server.APP_LEFT_OUT`에 더한다.
 - 커밋은 아이템 하나 또는 감정 하나(같은 원인이면 묶음)에 하나. 제목은 바뀐 움직임을 영어 문장으로
   쓴다(`Accessories: the octopus hat's nose sniffs`, `Sulky: stare at the middle of the screen, ...`).
 
@@ -106,7 +104,8 @@ git 파일을 고치면 시험과 앞으로의 첫 불러오기가 바뀌고, �
 팔·다리를 어디서 얼마나 굽히는지는 `pipeline/joint_rules.py` 한 곳에 있다. 각도를 직접 돌려 보며 정한 방식(가중치로 휨)이고, 엔진·모션·연기 계산이
 이 값을 읽는다. 파츠 v2 옷의 관절 범위는 따로다(리깅 테스트 「관절 허용 범위」, `tools/pose_rig_lab/joint_rules_v2.json`, 기본 자세에서 돌린 양). 각도를 다른 파일에 따로 적지 않는다.
 
-- 어깨는 고정이다. 숨쉬기 정도(2.5°)만 흔들린다. 자세는 팔꿈치·엉덩이·무릎으로 만든다.
+- 코드 모션과 연기에서 어깨는 고정이다. 숨쉬기 정도(2.5°)만 흔들리고, 자세는 팔꿈치·엉덩이·무릎으로 만든다.
+  파츠 v2의 포즈와 모션은 위팔도 돈다(`docs/parts-v2.md` 「관절 허용 범위」).
 - 팔꿈치는 양쪽 모두 바깥으로 들거나 몸 앞으로 접는다. 접으면 그 팔의 앞 사본을 켠다(오른팔 +, 왼팔 − 방향).
 - 다리는 옆으로 벌리기·모으기와 무릎 굽히기만 된다. 치마·코트·로브 밑에서는 다리가 옷 옆으로 나오지 않는 각도까지만(`leg_limits`).
 - 앞뒤 순서는 몸 < 다리(왼 < 오른) < 왼팔 < 오른팔. 쉬는 자세의 그림은 바꾸지 않고, 모션에서 필요할 때만 올린다.
