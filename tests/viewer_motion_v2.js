@@ -32,7 +32,7 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     await page.waitForFunction(() => works.length && $('btnWorks').offsetHeight, { timeout: 30000 });
     await openWork();
     out.reloaded = await page.evaluate(() => ({ about: document.querySelector('#makeThread .ver-card.on .says')?.textContent, playing, list: $('worksList').hidden }));
-    await page.evaluate(() => { $('madeName').value = '<b>인사</b>'; $('btnMadeSave').click(); if ($('saveAsk').open) $('btnSaveAnyway').click(); });
+    await page.evaluate(() => { $('madeName').value = '<b>인사</b>'; $('btnMadeSave').click(); });
     await said('저장했습니다');
     out.saved = await page.evaluate(() => { const b = document.querySelector('#motionBtns button[data-m]');
       return { first: b.querySelector('b').textContent, bold: b.querySelectorAll('b b').length, group: document.querySelector('.motion-group').textContent,
@@ -96,7 +96,7 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
       return { title: $('makeTitle').textContent, save: $('btnMadeSave').textContent, name: $('madeName').value, history: $('makeHistory').querySelector('.ver span').textContent }; });
     await page.evaluate(() => { $('makeRequest').value = '덜'; $('btnMake').click(); });
     await said('시안을 재생');
-    await page.evaluate(() => { $('makeState').textContent = ''; $('btnMadeSave').click(); if ($('saveAsk').open) $('btnSaveAnyway').click(); });
+    await page.evaluate(() => { $('makeState').textContent = ''; $('btnMadeSave').click(); });
     await said('저장했습니다');
     await page.waitForFunction(() => $('btnTrash').textContent === '휴지통 1');
     out.over = await page.evaluate(() => ({ cards: cards(), trash: $('btnTrash').textContent, less: Math.max(...Object.values(kept2)[0].tracks.elbowR.map((k) => k[1])) === 100 }));
@@ -127,7 +127,7 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     await said('시안을 재생');
     await page.evaluate(() => { window.askedWith = made.base; document.querySelector('#makeHistory .ver').click(); });
     out.ownOrigin = await page.evaluate(() => [picked, $('btnMadeSave').disabled]);
-    await page.evaluate(() => { document.querySelectorAll('#makeHistory .ver')[1].click(); $('makeState').textContent = ''; $('btnMadeSave').click(); if ($('saveAsk').open) $('btnSaveAnyway').click(); });
+    await page.evaluate(() => { document.querySelectorAll('#makeHistory .ver')[1].click(); $('makeState').textContent = ''; $('btnMadeSave').click(); });
     await said('저장했습니다');
     out.ownSaved = await page.evaluate(() => { const r = Object.values(kept2).find((x) => x.base); return [r.base, r.label, Object.keys(r.tracks).sort(), !!MOTIONS.auto_celebrate, picked === r.name, cards()]; });
     // 연출안: read, a choice picked, a comment answered by 다시 다듬기 (what has none stays as left), an item out, made as it stands

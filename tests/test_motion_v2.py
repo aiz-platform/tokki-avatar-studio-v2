@@ -296,10 +296,11 @@ def test_the_page_makes_one_for_a_skirt(server):  # noqa: F811
     for kind, (name, _, held, _) in motion_v2.FITS.items():
         assert got["ranges"]["names"][kind] == name
         assert {channel.get(b[:-1], b[:-1]) + b[-1] if b != "torso" else b: r for b, r in got["ranges"][kind].items()} == {c: list(r) for c, r in held.items() if not c.startswith("lift")}, "motion_v2.FITS and the page's ranges"
-    assert "%만 보입니다" in got["before"]["says"][0] and "%만 보입니다" in got["before"]["says"][1], got["before"]
-    assert got["card"] == {"title": "연출안 · 치마 · 코트용", "fit": "skirt", "versions": 0}, got["card"]
+    assert "%만 보여" in got["before"]["says"][0] and "%만 보여" in got["before"]["says"][1], got["before"]
+    assert got["mended"] == {"n": 1, "kinds": ["skirt"], "wearing": ["", "top/top003", ""]}, got["mended"]
+    assert got["card"] == {"title": "연출안 · 치마 · 코트용", "fit": "skirt", "basis": True}, got["card"]  # (the skirt on: its movement is what is changed)
     made = got["made"]
-    assert made["n"] == 1 and made["kinds"] == ["skirt"] and made["own"] == [] and made["over"] == ["elbowR", "head"], made  # (the motion itself as it was)
+    assert made["n"] == 2 and made["kinds"] == ["skirt"] and made["own"] == [] and made["over"] == ["elbowR", "head"], made  # (the motion itself as it was)
     assert made["fit"] == "skirt" and made["wearing"][2] and made["row"] == "전용 움직임이 있습니다" and made["badge"] == "치마 · 코트용", made
     assert got["skirtHand"] == 80 != got["before"]["hand"][0], got
     assert got["back"]["wearing"] == ["", "top/top003", ""] and got["back"]["hand"] == got["before"]["hand"][0], got  # (in trousers: the motion's own)
@@ -315,17 +316,61 @@ def test_a_version_is_seen_in_the_outfits(server):  # noqa: F811
     assert done.returncode == 0, done.stderr
     got = json.loads(done.stdout)
     assert got["errors"] == [], got
-    assert got["first"] == [True, "의상 점검이 아직 끝나지 않았습니다.\n" + got["first"][1].split("\n", 1)[1], False, 1], got["first"]
-    assert got["found"]["sum"] == "2벌 중 1벌에서 볼 것이 있습니다" and "기웁니다" in got["found"]["skirt"] and got["found"]["others"].startswith("✓") and "문제를 찾지 못했습니다" in got["found"]["others"], got["found"]
+    assert got["first"]["none"] and got["first"]["button"] == "점검하기" and got["first"]["asked"] == 0, got["first"]  # (never by itself)
+    assert got["first"]["basis"].startswith("지금 의상 기준: 상의 "), got["first"]
+    assert got["stopped"] == [True, None, ["outfits", "cancel"]], got["stopped"]
+    found = got["found"]
+    assert found["sum"].startswith("고치면 좋은 것") and "기웁니다" in found["skirt"] and "문제를 찾지 못했습니다" in found["others"], found
+    assert found["own"].startswith("✓\n이 모션") and found["tips"] == 2 and not found["again"] and found["items"] == "", found
+    assert found["told"][0] == "tips" and any("기웁니다" in x for p in found["told"][1]["problems"] for x in p["found"]), found["told"]
     look = got["look"]
-    assert look["at"][0][2] == "bottom/bottom014" and look["at"][1] is None and look["at"][2] == got["found"]["marks"][0] and look["at"][3], look
+    assert look["at"][0][2] == "bottom/bottom014" and look["at"][1] is None and look["at"][2] == found["marks"][0] and look["at"][3], look
     assert look["n"][0] == 1 and look["n"][1] == 200 and look["n"][2] == look["at"][0], look  # (its picture made, what is worn as it was)
     assert look["back"] == ["", "top/top003", ""] and look["playing"] == "draft", look
-    assert "점검에서 찾은 것: 발바닥이" in got["told"], got["told"]
-    assert got["fitted"]["own"].startswith("전용 움직임이 있습니다") and not got["fitted"]["old"], got["fitted"]
+    mended = got["mended"]
+    assert mended["kept"] == ["<b>더 작게</b>", True] and mended["bold"] == 0, mended
+    assert mended["sent"][0] == "fix" and [(p["kind"], p["label"], p["comment"]) for p in mended["sent"][1]["picks"]] == [("skirt", "팔을 크게", "<b>더 작게</b>")], mended
+    assert mended["sent"][1]["note"] == "천천히" and mended["request"] == "치마 · 코트: 팔을 크게 · <b>더 작게</b>\n천천히", mended
+    assert mended["fits"] == ["skirt"] and mended["same"] and mended["left"] == ["long"], mended
+    assert mended["button"] == "다시 점검하기" and mended["own"].startswith("전용 움직임이 있습니다"), mended
+    assert got["back"] and mended["busy"], got
     assert got["old"][0] == "고치기 전 움직임" and "고치기 전 것입니다" in got["old"][1], got["old"]
     assert got["left"] == ["stopped", None], got["left"]
-    assert got["failed"][0].startswith("의상을 점검하지 못했습니다: <b>안 됨</b>") and got["failed"][1:] == [0, True], got["failed"]
+    assert got["failed"][0] == ["점검하지 못했습니다: <b>안 됨</b>", 0] and got["failed"][1] == ["추천을 받지 못했습니다: <b>안 됨</b>", 0], got["failed"]
+
+
+def test_what_was_found_is_mended_in_one_ask(monkeypatch):
+    import local_settings
+    motion = motion_v2.clean_motion({"label": "걷기", "frames": 60, "tracks": {"legL": [[0, 0], [30, 30], [60, 0]]}})[0]
+    asked = []
+
+    def call(system, text, schema, refs=None):
+        asked.append(text)
+        if "tips" in schema["properties"]:
+            return {"tips": [{"kind": k, "options": [{"label": f"{k}{n}", "about": "<b>"} for n in range(3)]} for k in ("skirt", "others", "long")]}, {}
+        keys = lambda v: [{"f": 0, "v": 0}, {"f": 30, "v": v}, {"f": 60, "v": 0}]  # noqa: E731
+        return {"parts": [{"kind": k, "about": k, "cannot": "", "over": "", "tracks": [{"channel": "legL", "keys": keys(20)}]} for k in ("main", "skirt")]}, {}
+    monkeypatch.setattr(motion_v2, "_call", call)
+    monkeypatch.setattr(local_settings, "mode", lambda: "api")
+    problems = [{"kind": "skirt", "found": ["발바닥이 기웁니다"]}, {"kind": "others", "found": []}]
+    got = motion_v2.ask_tips(**motion_v2.clean_tips_request({"previous": motion, "problems": problems}))
+    assert {k: len(v) for k, v in got["tips"].items()} == {"skirt": 2, "others": 2} and "발바닥이 기웁니다" in asked[0]
+    picks = [{**problems[0], "label": "뛰기", "about": "", "comment": "작게"}, {**problems[1], "comment": "천천히"}]
+    got = motion_v2.ask_fix(**motion_v2.clean_fix_request({"previous": motion, "picks": picks, "note": "모두"}))
+    assert got["parts"]["main"]["tracks"]["legL"][1] == [30, 20.0] and got["parts"]["skirt"]["tracks"]["legL"][1] == [30, 5.0]  # (held as the skirt holds it)
+    assert len(asked) == 2 and all(x in asked[1] for x in ("뛰기", "작게", "천천히", "모두"))
+    with pytest.raises(ValueError):  # (a part left out)
+        motion_v2.ask_fix(**motion_v2.clean_fix_request({"previous": motion, "picks": [{"kind": "long", "found": [], "comment": "a"}]}))
+    for bad in ([], [{"kind": "hat", "found": [], "comment": "a"}], [{"kind": "skirt", "found": []}], [picks[0], picks[0]], [{"kind": ["skirt"], "found": []}]):
+        with pytest.raises(ValueError):
+            motion_v2.clean_fix_request({"previous": motion, "picks": bad})
+
+
+def test_the_ai_is_told_of_the_outfit_that_is_on():
+    body = {"request": "걷기", "worn": "skirt"}
+    assert motion_v2.clean_request(body)["worn"] == "skirt" and "a skirt or a coat" in motion_v2.worn_text("skirt") and motion_v2.worn_text(None) == ""
+    with pytest.raises(ValueError):
+        motion_v2.clean_request({**body, "worn": "hat"})
 
 
 def test_the_outfits_it_is_seen_in_stand_for_all():

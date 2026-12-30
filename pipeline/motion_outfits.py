@@ -1,6 +1,6 @@
-"""의상 대응 of the motion maker (파츠 v2): a motion being made, seen in the outfits that stand for all of them (대표 점검's,
+"""점검하기 of the motion maker (파츠 v2): a motion being made, seen in the outfits that stand for all of them (대표 점검's,
 tools/pose_rig_lab/item_types.py) by 모션 점검's own code (motion_check.js), in Chromes of their own beside the studio's page.
-What it looks at and what it does not: docs/parts-v2.md 「의상 대응」."""
+What it looks at and what it does not: docs/parts-v2.md 「점검하기」."""
 import json
 import subprocess
 import sys

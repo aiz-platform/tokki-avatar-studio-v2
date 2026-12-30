@@ -95,16 +95,22 @@ def faces():
     return {name: (m["label"], m["frames"]) for name, m in json.loads(LAYERS.read_text())["motions"].items()}
 
 
-def _schema():
-    text = {"type": "string"}
+def _obj(props):
+    return {"type": "object", "additionalProperties": False, "required": list(props), "properties": props}
 
-    def obj(props):
-        return {"type": "object", "additionalProperties": False, "required": list(props), "properties": props}
-    key = obj({"f": {"type": "integer"}, "v": {"type": "number"}})
-    track = obj({"channel": {"type": "string", "enum": list(CHANNELS)}, "keys": {"type": "array", "items": key}})
-    return obj({"label": text, "about": text, "cannot": text, "frames": {"type": "integer"},
-                "face": {"type": "string", "enum": ["", *faces()]}, "over": {"type": "string", "enum": list(OVER)},
-                "tracks": {"type": "array", "items": track}})
+
+_TEXT = {"type": "string"}
+
+
+def _moves():
+    """What a motion, and a part of one mended, both answer."""
+    key = _obj({"f": {"type": "integer"}, "v": {"type": "number"}})
+    track = _obj({"channel": {"type": "string", "enum": list(CHANNELS)}, "keys": {"type": "array", "items": key}})
+    return {"about": _TEXT, "cannot": _TEXT, "over": {"type": "string", "enum": list(OVER)}, "tracks": {"type": "array", "items": track}}
+
+
+def _schema():
+    return _obj({"label": _TEXT, "frames": {"type": "integer"}, "face": {"type": "string", "enum": ["", *faces()]}, **_moves()})
 
 
 EXAMPLES = """Waving (60 frames, face "wave"): elbowR (0,0)(12,140)(18,120)(24,150)(30,120)(36,150)(42,120)(48,140)(60,0); \
@@ -326,10 +332,7 @@ The motion is made afterwards by these rules (told to its maker; plan only what 
 
 
 def _plan_schema():
-    text = {"type": "string"}
-
-    def obj(props):
-        return {"type": "object", "additionalProperties": False, "required": list(props), "properties": props}
+    text, obj = _TEXT, _obj
     item = obj({"kind": {"type": "string", "enum": list(PLAN_ITEMS)}, "summary": text, "details": {"type": "array", "items": text},
                 "options": {"type": "array", "items": obj({"label": text, "about": text})}, "key": {"type": "boolean"}})
     return obj({"read": text, "frames": {"type": "integer"}, "items": {"type": "array", "items": item}, "cannot": text})
@@ -440,28 +443,33 @@ def clean_request(body):
     changed (previous: what is on show, whole, as its channels), "plan"?: the 연출안 made as the designer left it}
     checked; POST /api/motion-v2/plan the same, "plan" the one to refine, "planRequest" the words it was asked with and
     "refsChanged": other references than it was asked with. "refs"?: what to look at (clean_refs). "fit"?: a kind of FITS, `previous`
-    made again for that outfit."""
+    made again for that outfit. "worn"?: a kind of FITS, the avatar has one on."""
     if not isinstance(body, dict) or not isinstance(body.get("request"), str) or not body["request"].strip():
         raise ValueError("어떤 모션인지 적어 주세요")
     if len(body["request"]) > REQUEST_MAX:
         raise ValueError(f"요청은 {REQUEST_MAX}자까지 쓸 수 있습니다")
-    previous = body.get("previous")
-    base = body.get("base")
+    base, previous = _on_show(body)
+    fit, worn = body.get("fit"), body.get("worn")
+    if any(k is not None and not (isinstance(k, str) and k in FITS) for k in (fit, worn)):
+        raise ValueError("모르는 옷 종류입니다")
+    if fit and not previous:
+        raise ValueError("모션 데이터가 아닙니다")
+    plan = clean_plan(body["plan"]) if body.get("plan") is not None else None
+    return {"request": body["request"].strip(), "base": base, "plan": plan, "planRequest": str(body.get("planRequest") or "").strip()[:REQUEST_MAX],
+            "refs": clean_refs(body.get("refs")), "refsChanged": body.get("refsChanged") is True,
+            "previous": previous, "fit": fit, "worn": worn}
+
+
+def _on_show(body, base=None):
+    """(the page's own motion changed or None, what is on show as the AI is told it or None) of a request's "base" and "previous"."""
+    base, previous = body.get("base", base), body.get("previous")
     if base is not None and not (isinstance(base, str) and BASE.fullmatch(base)):
         raise ValueError("모르는 원본 모션입니다")
     if base is not None and not previous:
         raise ValueError("모션 데이터가 아닙니다")
-    fit = body.get("fit")
-    if fit is not None and not (isinstance(fit, str) and fit in FITS):
-        raise ValueError("모르는 옷 종류입니다")
-    if fit and not previous:
-        raise ValueError("모션 데이터가 아닙니다")
     if isinstance(previous, dict):
         previous = {k: v for k, v in previous.items() if k != "fits"}
-    plan = clean_plan(body["plan"]) if body.get("plan") is not None else None
-    return {"request": body["request"].strip(), "base": base, "plan": plan, "planRequest": str(body.get("planRequest") or "").strip()[:REQUEST_MAX],
-            "refs": clean_refs(body.get("refs")), "refsChanged": body.get("refsChanged") is True,
-            "previous": _shown(previous) if base else clean_motion(previous)[0] if previous else None, "fit": fit}
+    return base, _shown(previous) if base else clean_motion(previous)[0] if previous else None
 
 
 def fake_motion(request, previous, base=None):
@@ -472,11 +480,21 @@ def fake_motion(request, previous, base=None):
                        {"channel": "head", "keys": [{"f": 0, "v": 0}, {"f": 12, "v": -4}, {"f": 48, "v": -4}, {"f": 60, "v": 0}]}]}
 
 
+def _held(kind):
+    _, _, ranges, more = FITS[kind]
+    return ("Such an outfit holds the legs: " + ", ".join(f"{c} {lo:g} to {hi:g}" for c, (lo, hi) in ranges.items()) +
+            f"; anything past it is cut off. {more} ")
+
+
+def worn_text(kind):
+    """What is told of the outfit the avatar has on, when it holds the legs and the motion itself is made."""
+    return (f"The avatar has on {FITS[kind][1]}, and the designer judges the motion in it. {_held(kind)}Make the motion read in it: what the legs "
+            "would tell is told with what still moves (shiftX, lean, a small hop, the arms and the shoulders).\n\n") if kind else ""
+
+
 def fit_text(fit):
     """What is told of an outfit that holds the legs, before the designer's words."""
-    _, name, ranges, more = FITS[fit]
-    return (f"The motion is finished; now its version for {name} is made, played in its place when the avatar wears one. Such an outfit holds "
-            f"the legs: " + ", ".join(f"{c} {lo:g} to {hi:g}" for c, (lo, hi) in ranges.items()) + f"; anything past it is cut off. {more} The length, the face and the "
+    return (f"The motion is finished; now its version for {FITS[fit][1]} is made, played in its place when the avatar wears one. {_held(fit)}The length, the face and the "
             "beat stay as they are. Find what the legs told in the motion (the steps, the weight, the bend, the bounce) and tell it at the same frames with "
             "what still moves: the weight and the steps with shiftX, lean and a small hop (2 to 4) a step, a deep bend with the head, the arms and the lean, "
             "the shoulders and the arms swinging wider in the same beat. What the arms, the head and the face told already stays. The figure should "
@@ -491,7 +509,7 @@ def _call(system, text, schema, refs=None):
     return ask_ai(system, [*ref_blocks(refs), {"type": "text", "text": text}], local_settings.model(), EFFORT, schema, *((MAX_TOKENS,) if mode == "api" else ()))
 
 
-def ask_plan(request, previous=None, base=None, plan=None, planRequest="", refs=None, refsChanged=False, fit=None):
+def ask_plan(request, previous=None, base=None, plan=None, planRequest="", refs=None, refsChanged=False, fit=None, worn=None):
     """{"plan" (cleaned; refined when `plan` is given), "usage", "mode"}; ai_client.MotionAIError, ValueError as ask."""
     import local_settings
     mode, same = local_settings.mode(), plan and planRequest == request and not refsChanged
@@ -500,8 +518,9 @@ def ask_plan(request, previous=None, base=None, plan=None, planRequest="", refs=
     else:
         text = f"The designer asks (Korean):\n{request}"
         if previous:
-            text = (fit_text(fit) if fit else "") + ("It changes a motion the designer has on screen: plan the changed motion, an item only for what changes (and the flow). As its data:\n" +
+            text = ("It changes a motion the designer has on screen: plan the changed motion, an item only for what changes (and the flow). As its data:\n" +
                     json.dumps(previous, ensure_ascii=False) + "\n\n" + text)
+        text = (fit_text(fit) if fit else worn_text(worn)) + text
         if plan:
             text += ("\n\nThe plan so far, as the designer left it. Rewrite it" + (" to their comments; an item with none stays as it is" if same else
                      ": the references attached were changed since" if planRequest == request else
@@ -511,7 +530,7 @@ def ask_plan(request, previous=None, base=None, plan=None, planRequest="", refs=
     return {"plan": refined(plan, new) if same else new, "usage": usage, "mode": mode}
 
 
-def ask(request, previous=None, base=None, plan=None, refs=None, fit=None):
+def ask(request, previous=None, base=None, plan=None, refs=None, fit=None, worn=None):
     """{"motion" (as answered: clean_motion it), "usage", "mode"}; ai_client.MotionAIError (Korean) when it cannot ask."""
     import local_settings
     mode = local_settings.mode()
@@ -530,12 +549,140 @@ def ask(request, previous=None, base=None, plan=None, refs=None, fit=None):
     elif previous:
         text = ("The motion made so far, which the designer has on screen:\n" + json.dumps(previous, ensure_ascii=False) +
                 "\n\nChange it as they ask now and answer the whole motion; what they do not mention stays as it is.\n\n" + text)
-    if fit:
-        text = fit_text(fit) + text
+    text = (fit_text(fit) if fit else worn_text(worn)) + text
     if plan:
         text += "\n\nThe plan of it the designer agreed to. Make this, all of it and nothing against it:\n" + plan_text(plan, bool(previous))
     motion, usage = _call(system_text(), text, _schema(), refs)
     return {"motion": motion, "usage": usage, "mode": mode}
+
+
+# ---- 점검하기 (docs/parts-v2.md 「점검하기」): what the check found told to the AI, ways to mend it answered (tips), those picked made (fix)
+# where a problem is, as the page groups the outfits -> how the AI is told of it
+FOUND_IN = {"all": "every outfit: the motion itself", "others": "some of the outfits that leave the legs free", **{k: v[1] for k, v in FITS.items()}}
+FOUND_MAX = 8            # said of a kind
+TIPS_INTRO = """The designer had a finished motion checked in many outfits. For each kind of outfit with a problem write two ways to mend it, the \
+better one first, really different from each other, each within what this rig can do (told below). For a kind that holds the legs a version of its own \
+is made, so tell what moves in place of the legs; for the others the motion itself is changed, as little as mends it, and stays the same act. \
+"label": what is done, plain Korean, at most 20 characters. "about": one short plain Korean sentence, how it will look; no channel names, no \
+numbers of the data. Answer every kind told, and no other.
+
+"""
+
+
+def _found(raw):
+    """One kind of outfit with a problem, of the page's: {"kind", "found": [what the check said]}."""
+    if not isinstance(raw, dict) or not isinstance(raw.get("kind"), str) or raw["kind"] not in FOUND_IN or not isinstance(raw.get("found"), list):
+        raise ValueError("점검 결과가 아닙니다")
+    return {"kind": raw["kind"], "found": [s for s in map(_cut, raw["found"][:FOUND_MAX]) if s]}
+
+
+def _each(raw, clean):
+    if not isinstance(raw, list) or not raw or len(raw) > len(FOUND_IN):
+        raise ValueError("점검 결과가 아닙니다")
+    out = [clean(x) for x in raw]
+    if len({x["kind"] for x in out}) < len(out):
+        raise ValueError("점검 결과가 아닙니다")
+    return out
+
+
+def clean_tips_request(body):
+    """POST /api/motion-v2/tips {"base"?, "previous": the motion on show, "problems": [_found's]} checked."""
+    body = body if isinstance(body, dict) else {}
+    base, previous = _on_show(body)
+    if not previous:
+        raise ValueError("모션 데이터가 아닙니다")
+    return {"base": base, "previous": previous, "problems": _each(body.get("problems"), _found)}
+
+
+def clean_tips(raw, kinds):
+    """{kind: [{"label", "about"}]} of the answer, two at most; ValueError (Korean) when there is none for a kind asked."""
+    out = {}
+    for t in raw.get("tips") if isinstance(raw, dict) and isinstance(raw.get("tips"), list) else []:
+        if isinstance(t, dict) and t.get("kind") in kinds and isinstance(t.get("options"), list):
+            out[t["kind"]] = [{"label": _cut(o.get("label"), 40), "about": _cut(o.get("about"), PLAN_TEXT)} for o in t["options"]
+                              if isinstance(o, dict) and _cut(o.get("label"))][:2]
+    if any(not out.get(k) for k in kinds):
+        raise ValueError("빠진 추천이 있습니다")
+    return out
+
+
+def _told(x):
+    return f"- {x['kind']} ({FOUND_IN[x['kind']]}): " + (" / ".join(x["found"]) or "the designer wants it changed")
+
+
+def ask_tips(previous, problems, base=None):
+    """{"tips" (cleaned), "usage", "mode"}; ai_client.MotionAIError, ValueError as ask."""
+    import local_settings
+    mode, kinds = local_settings.mode(), [x["kind"] for x in problems]
+    if mode == "fake":
+        got, usage = {"tips": [{"kind": k, "options": [{"label": "몸을 옆으로 옮기기", "about": "걸음마다 몸을 옮깁니다(가짜 연결)."},
+                                                       {"label": "팔을 크게", "about": "팔을 더 크게 흔듭니다(가짜 연결)."}]} for k in kinds]}, ai_client._usage(0, 0, cost=0.0)
+    else:
+        text = ("The motion as its data:\n" + json.dumps(previous, ensure_ascii=False) + "\n\nWhat the check found, by kind of outfit (Korean; \"프레임\" is a frame):\n" +
+                "\n".join(map(_told, problems)) + "".join(f"\n\n{k}: {_held(k)}" for k in kinds if k in FITS))
+        option = _obj({"label": _TEXT, "about": _TEXT})
+        schema = _obj({"tips": {"type": "array", "items": _obj({"kind": {"type": "string", "enum": kinds}, "options": {"type": "array", "items": option}})}})
+        got, usage = _call(TIPS_INTRO + system_text(), text, schema)
+    return {"tips": clean_tips(got, kinds), "usage": usage, "mode": mode}
+
+
+def clean_fix_request(body):
+    """POST /api/motion-v2/fix {"base"?, "previous", "picks": [{"kind", "found", "label"?, "about"?: the tip picked, "comment"?, "previous"?: that
+    outfit's own version so far}], "note"?} checked."""
+    body = body if isinstance(body, dict) else {}
+    base, previous = _on_show(body)
+    if not previous:
+        raise ValueError("모션 데이터가 아닙니다")
+
+    def pick(raw):
+        out = {**_found(raw), "label": _cut(raw.get("label"), 40), "about": _cut(raw.get("about"), PLAN_TEXT), "comment": _cut(raw.get("comment"), COMMENT_MAX)}
+        if not (out["label"] or out["comment"]):
+            raise ValueError("추천을 고르거나 코멘트를 적어 주세요")
+        return {**out, "previous": _on_show(raw, base)[1] if raw["kind"] in FITS and raw.get("previous") else None}
+    return {"base": base, "previous": previous, "picks": _each(body.get("picks"), pick), "note": _cut(body.get("note"), COMMENT_MAX)}
+
+
+def _part(kind):
+    return kind if kind in FITS else "main"
+
+
+def ask_fix(previous, picks, base=None, note=""):
+    """{"parts": {"main" | a kind of FITS: {"tracks", "over", "about", "cannot"}} (cleaned), "fixes", "usage", "mode"}: what was picked made in one
+    ask, the motion's length and face as they are; ai_client.MotionAIError, ValueError as ask."""
+    import local_settings
+    mode, wanted = local_settings.mode(), list(dict.fromkeys(_part(p["kind"]) for p in picks))
+    if mode == "fake":
+        moves = fake_motion("", previous, base)
+        got, usage = {"parts": [{**moves, "kind": k} for k in wanted]}, ai_client._usage(0, 0, cost=0.0)
+    else:
+        text = ("A finished motion was checked in many outfits, and the designer picked how to mend it. The motion:\n" + json.dumps(previous, ensure_ascii=False) +
+                "\n\nAnswer one part for each of: " + ", ".join(wanted) + ". \"main\" is the motion itself; another is its version for that kind of outfit. "
+                "Every part keeps the length, the face and the beat, and its first and last frames are the rest pose. " +
+                ("In \"tracks\" answer only the channels you change, each whole; a channel left out stays exactly as it is, and 0 at the first and the last frame stops one."
+                 if base else "Answer each part's channels whole: what you leave out does not move.") + "\n")
+        for part in wanted:
+            text += "\n" + (fit_text(part) if part in FITS else "main: change as little as mends it; it stays the same act.\n")
+            for p in picks:
+                if _part(p["kind"]) != part:
+                    continue
+                text += _told(p) + (f"\n    the way the designer picked: {p['label']} ({p['about']})" if p["label"] else "")
+                text += (f"\n    the designer's comment, which goes before all of it: {p['comment']}" if p["comment"] else "")
+                text += ("\n    its version so far, to go on from:\n" + json.dumps(p["previous"], ensure_ascii=False) if p["previous"] else "") + "\n"
+        text += f"\nThe designer says of all of it: {note}" if note else ""
+        got, usage = _call(system_text(), text, _obj({"parts": {"type": "array", "items": _obj({"kind": {"type": "string", "enum": wanted}, **_moves()})}}))
+    given, parts, fixes = {}, {}, []
+    for x in got.get("parts") if isinstance(got, dict) and isinstance(got.get("parts"), list) else []:
+        if isinstance(x, dict) and isinstance(x.get("kind"), str):
+            given.setdefault(x["kind"], x)
+    for part in wanted:
+        if part not in given:
+            raise ValueError("고르신 것 가운데 빠진 것이 있습니다")
+        like = next((p["previous"] for p in picks if p["kind"] == part and p["previous"]), previous)
+        same = {k: previous[k] for k in ("label", "frames", "face")}
+        motion, changed = clean_motion({**given[part], **same, "base": base}, like if base else None, part if part in FITS else None)
+        parts[part] = {k: motion[k] for k in ("tracks", "over", "about", "cannot")}
+        fixes += [f"{FITS[part][0]}용: {c}" if part in FITS else c for c in changed]
+    return {"parts": parts, "fixes": fixes, "usage": usage, "mode": mode}
 
 
 # ---------------------------------------------------------------- kept

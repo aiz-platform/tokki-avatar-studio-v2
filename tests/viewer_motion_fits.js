@@ -19,11 +19,15 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     });
     out.ranges = await page.evaluate(() => ({ skirt: SKIRT_RULES, long: { ...LONG_RULES, ...LONG_LEAN }, names: FIT_NAMES }));
     // one of the page's own: how much of its legs is left, and a movement for a skirt over it
-    out.before = await page.evaluate(() => { play('squat'); $('btnMadeEdit').click();
-      return { says: ['skirt', 'long'].map((k) => rowOf(k).querySelector('.note').textContent), hand: [24, 48].map((f) => elbow(MOTIONS.squat, f)) }; });
-    await page.evaluate(() => press('skirt', 'fit'));
+    await page.evaluate(() => { play('squat'); $('btnMadeEdit').click(); document.querySelector('.fits [data-do="check"]').click(); });
+    await page.waitForFunction(() => document.querySelector('.fits .tip') && !checking, { timeout: 60000 });
+    out.before = await page.evaluate(() => { return { says: ['skirt', 'long'].map((k) => rowOf(k).querySelector('ul').textContent), hand: [24, 48].map((f) => elbow(MOTIONS.squat, f)) }; });
+    await page.evaluate(() => { document.querySelectorAll('.fit-row:not([data-fit="skirt"]) [data-do="leave"]').forEach((b) => press(b.closest('.fit-row').dataset.fit, 'leave')); document.querySelector('.fits [data-do="mend"]').click(); });
+    await said('시안을 재생');
+    out.mended = await page.evaluate(() => ({ n: made.versions[made.at].n, kinds: Object.keys(madeNow().fits), wearing: wearing() }));
+    await page.evaluate(() => { press('skirt', 'look'); $('makeRequest').value = '팔을 더'; $('btnPlan').click(); });
     await said('연출안을 확인');
-    out.card = await page.evaluate(() => ({ title: document.querySelector('#planCard .plan-head b').textContent, fit: made.card.fit, versions: made.versions.length }));
+    out.card = await page.evaluate(() => ({ title: document.querySelector('#planCard .plan-head b').textContent, fit: made.card.fit, basis: /치마 · 코트용 움직임을 고칩니다/.test($('makeBasis').textContent) }));
     await page.evaluate(() => document.querySelector('#planCard [data-do="make"]').click());
     await said('시안을 재생');
     const state = () => page.evaluate(() => { const m = madeNow(); return { n: made.versions[made.at].n, kinds: Object.keys(m.fits || {}), own: Object.keys(m.tracks), over: Object.keys(m.fits?.skirt?.tracks || {}), wearing: wearing(), fit: fitWorn(), row: rowOf('skirt').querySelector('.note').textContent.slice(0, 12), badge: document.querySelector('#makeThread .ver-card.on .plan-badge')?.textContent }; });
@@ -32,19 +36,19 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     await page.evaluate(() => document.querySelector('[data-do="unlook"]').click());
     out.back = await page.evaluate(() => ({ wearing: wearing(), hand: elbow(MOTIONS.draft, 24), same: rigSvg(motionAt(MOTIONS.draft, 24)).length > 0 }));
     // a long one: the skirt's until it has its own
-    await page.evaluate(() => press('long', 'look'));
+    await page.evaluate(() => { fitBack ||= wornNow(); lookIn('long'); });
     out.long = await page.evaluate(() => ({ wearing: wearing(), fit: fitWorn(), hand: elbow(MOTIONS.draft, 24) }));
     // the motion changed later: the skirt's stays, said so; then taken out
-    await page.evaluate(() => { $('makeRequest').value = '덜'; $('btnMake').click(); });
+    await page.evaluate(() => { lookIn(''); $('makeRequest').value = '덜'; $('btnMake').click(); });
     await said('시안을 재생');
     out.later = { ...(await state()), fixes: await page.evaluate(() => made.versions[made.at].fixes.at(-1)) };
-    await page.evaluate(() => { $('btnMadeSave').click(); if ($('saveAsk').open) $('btnSaveAnyway').click(); });
+    await page.evaluate(() => { $('btnMadeSave').click(); });
     await said('저장했습니다');
     await page.reload();
     await page.waitForFunction(() => document.querySelector('[data-m^="m2_"]'), { timeout: 30000 });
     out.saved = await page.evaluate(() => { const [name] = Object.keys(kept2); return { fits: Object.keys(kept2[name].fits), plays: Object.keys(MOTIONS[name].fits), setup: $('outfitSetup').value }; });
     out.unfit = await page.evaluate(() => { document.querySelector('[data-m^="m2_"]').click(); $('btnMadeEdit').click(); const rowOf = (kind) => document.querySelector(`#makeThread .fit-row[data-fit="${kind}"]`); rowOf('skirt').querySelector('[data-do="unfit"]').click();
-      return [made.versions.length, !madeNow().fits, !rowOf('skirt').querySelector('[data-do="unfit"]'), !!kept2[made.name].fits]; });
+      return [made.versions.length, !madeNow().fits, !rowOf('skirt'), !!kept2[made.name].fits]; });
     process.stdout.write(JSON.stringify(out));
   } finally { await browser.close(); }
 })().catch((e) => { console.error(e); process.exit(1); });
