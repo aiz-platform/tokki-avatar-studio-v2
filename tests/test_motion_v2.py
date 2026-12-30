@@ -270,7 +270,7 @@ def test_the_walk_the_ai_is_shown_is_within_the_rig():
     told = motion_v2.EXAMPLES.split("turned): ")[1]
     tracks = {c: [(int(f), float(v)) for f, v in re.findall(r"\((\d+),([-\d.]+)\)", keys)] for c, keys in re.findall(r"(\w+) ((?:\([-\d.,]+\))+)", told)}
     got, fixes = motion_v2.clean_motion(raw(tracks, frames=84))
-    assert fixes == [] and len(got["tracks"]) == 13 and min(v for _, v in got["tracks"]["kneeL"]) < -30  # (the back foot kicked up outward)
+    assert fixes == [] and len(got["tracks"]) == 15 and min(v for _, v in got["tracks"]["kneeL"]) < -30  # (the back foot kicked up outward)
 
 
 def test_a_v2_job_is_stopped_and_the_queue_goes_on(server, monkeypatch):  # noqa: F811
@@ -423,3 +423,82 @@ def test_the_outfits_it_is_seen_in_stand_for_all():
 def test_what_is_no_motion_is_not_seen_in_them(server):  # noqa: F811
     for bad in ([], {}, {"motion": 3}, {"motion": {"frames": 60, "tracks": {"tail": [[0, 0]]}}}):
         server.post("/api/motion-v2/outfits", bad, expect=400)
+
+
+LOOK = [(0, 0), (8, -1), (28, -1), (36, 1), (52, 1), (60, 0)]
+
+
+def test_a_face_the_motion_steers_itself_is_held_to_its_channels():
+    got, fixes = motion_v2.clean_motion(raw({"gaze_x": [(0, 0), (2, -3), (50, 1)], "feel_joy": [(20, 0.8), (40, 0.8)]}))
+    assert got["tracks"]["gaze_x"][1] == [2, -0.7] and got["tracks"]["feel_joy"][-1] == [60, 0] and len(fixes) == 2, (got, fixes)
+    assert motion_v2.clean_motion(got) == (got, [])
+    # over one of the motions' faces only the look; an outfit's own movement has none of it
+    move = {"tracks": raw({"shiftX": [(30, 4)], "gaze_x": LOOK})["tracks"], "over": ""}
+    worn, fixes = motion_v2.clean_motion({**raw({"gaze_x": LOOK, "blush": [(30, 1)], "head": [(30, 3)]}, face="smile"), "fits": {"skirt": move}})
+    assert set(worn["tracks"]) == {"gaze_x", "head"} and any("홍조" in f for f in fixes) and set(worn["fits"]["skirt"]["tracks"]) == {"shiftX"}, (worn, fixes)
+    text = motion_v2.system_text()
+    assert all(re.search(rf"\b{c} ", text) for c in motion_v2.FACE) and not any(c.startswith("head_") for c in motion_v2.FACE)
+    assert not set(motion_v2.FACE) & set(motion_v2.CHANNELS)
+    enum = motion_v2._schema()["properties"]["tracks"]["items"]["properties"]["channel"]["enum"]
+    assert set(enum) == set(motion_v2.FACE) | set(motion_v2.CHANNELS)
+
+
+def test_mending_a_motion_keeps_the_face_it_steers(monkeypatch):
+    monkeypatch.setenv("MOTION_AI", "fake")
+    was = motion_v2.clean_motion(raw({"gaze_x": LOOK, "head": [(30, 3)]}))[0]
+    pick = {"label": "", "about": "", "comment": "", "previous": None, "problems": [], "title": ""}
+    parts = motion_v2.ask_fix(was, [{**pick, "kind": "main"}, {**pick, "kind": "skirt"}])["parts"]
+    assert parts["main"]["tracks"]["gaze_x"] == was["tracks"]["gaze_x"] and "elbowR" in parts["main"]["tracks"]
+    assert "gaze_x" not in parts["skirt"]["tracks"]
+
+
+@pytest.mark.parametrize("bad", [None, {}, {"frames": 60, "tracks": {"head": [[0, 0]]}}, {"frames": 60, "face": "../x", "tracks": {}}, {"frames": 9999, "tracks": {}},
+                                 {"frames": 60, "tracks": {"gaze_x": []}}, {"frames": 60, "tracks": {"gaze_x": [[f, 0] for f in range(99)]}}])
+def test_a_face_asked_to_be_drawn_is_checked(bad):
+    with pytest.raises(ValueError):
+        motion_v2.clean_face(bad)
+
+
+def test_a_steered_face_is_drawn_and_rests_at_both_ends():
+    import catalog_rig
+    import parts_v2_avatar
+    motions = catalog_rig.all_motions()
+    made = lambda face="", n=60, **tracks: parts_v2_avatar.made_face(motion_v2.clean_face({"face": face, "frames": n, "tracks": {k: [list(p) for p in v] for k, v in tracks.items()}}), motions)  # noqa: E731
+    pupils = lambda m, f: [round(float(v), 2) for v in m.bones["pupils"].translate.value(f)]  # noqa: E731
+    own = made(gaze_x=LOOK, blink=[(0, 0), (30, 1), (60, 0)], wink=[(0, 0), (30, 1), (60, 0)])
+    assert [pupils(own, f)[0] for f in (0, 18, 44, 60)] == [0, -5, 5, 0] and own.frames == 60
+    assert "closed" not in own.morphs["lids"]  # (shut by the wink: not blinked as well)
+    assert made(gaze_x=LOOK).face_span is None and own.face_span == (0, 60)
+    sulky = made(feel_sulky=[(0, 0), (30, 1), (60, 0)])  # (its turn of the head: the page's, the face alone slid in its outline)
+    assert not {"head", "features", "nose", "ears", "back_hair"} & set(sulky.bones) and "pupils" in sulky.bones
+    over = made("smile", 120, gaze_x=[(f * 2, v) for f, v in LOOK])  # (in the smile's own frames: the page plays it stretched)
+    assert over.frames == motions["smile"].frames and [pupils(over, f)[0] for f in (0, 18, 44, 60)] == [0, -5, 5, 0]
+    assert over.morphs is motions["smile"].morphs and motions["smile"].bones.get("pupils") is not over.bones["pupils"]  # (the motion's own is not touched)
+
+
+def test_a_steered_face_stays_out_of_the_release(server):  # noqa: F811
+    post = lambda path, body: _raw(server, "POST", path, json.dumps(body).encode(), {"Content-Type": "application/json"})  # noqa: E731
+    kept = post("/api/motion-v2/save", {"motion": raw({"gaze_x": LOOK, "head": [(30, 3)]}), "label": "보기", "request": ""})[1]
+    status, said = post("/api/motion-v2/trash", {"do": "release", "name": kept["name"]})
+    assert status == 400 and "릴리즈" in said["error"] and motion_v2.released() == []
+    assert "release" not in motion_v2.record_of({**kept, "release": True}, kept["name"])
+
+
+def test_the_page_plays_a_steered_face(server):  # noqa: F811
+    selection = {"faceexpression": "faceexpression001-01", "hair": "hair001", "top": "top001", "bottom": "bottom001"}
+    done = subprocess.run(["node", str(ROOT / "tests" / "viewer_made_face.js"), f"{server.base}/rig_test/index.html?view=motions", json.dumps(selection)],
+                          capture_output=True, text=True, cwd=ROOT, timeout=120)
+    assert done.returncode == 0, done.stderr
+    got = json.loads(done.stdout)
+    assert got["errors"] == [], got
+    for k in ("none", "worn", "long"):
+        assert got[k] == {"apart": 3, "plain": True, "told": True}, (k, got[k])
+    import io
+    import numpy as np
+    import resvg_py
+    from PIL import Image
+    png = lambda s: np.asarray(Image.open(io.BytesIO(bytes(resvg_py.svg_to_bytes(svg_string=f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 280" width="400" height="560">{s}</svg>'))))).astype(int)  # noqa: E731
+    for k, svgs in got["still"].items():  # (without the steering, with it: the same at the first and the last frame, not while it looks aside)
+        off = [int((np.abs(png(a) - png(b)).max(2) > 8).sum()) for a, b in svgs]
+        assert max(off[:2]) <= 5 and off[2] > 50, (k, off)  # (a few: the edges' rounding)
+    assert got["fit"] is True and got["only"] == ["gaze_x"] and got["base"] == ["celebrate", True, "얼굴 · 다리"], got

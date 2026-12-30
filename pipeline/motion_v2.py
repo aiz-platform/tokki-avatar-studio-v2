@@ -23,6 +23,8 @@ from pathlib import Path
 
 import app_paths
 import ai_client
+import expressions
+import face_channels
 
 LAYERS = app_paths.ROOT / "catalog" / "motion_layers.json"
 FPS = 30
@@ -69,6 +71,17 @@ for _s in "LR":
     }
 
 
+# the face put together by the motion itself, in the same tracks: channel -> (lowest, highest, the most a frame, what it is). The
+# acting's own channels (face_channels; its head ones are the page's: head, faceTurn, facePitch) and its feelings ("feel_joy": the
+# joy motion's face, by how much). parts_v2_avatar.made_face draws them
+GAZE = ("gaze_x", "gaze_y")  # these go over one of the motions' faces too (its own look aside)
+_FAST = {"blink": 0.5, "blink_L": 0.5, "blink_R": 0.5, "wink": 0.5, **{g: 0.35 for g in GAZE}}
+FEEL = "feel_"
+FACE = {c.name: (c.lo, c.hi, _FAST.get(c.name, 0.35 if c.group in ("입", "기호") else 0.2), f"{c.group}: {c.label}")
+        for c in face_channels.CHANNELS if not c.name.startswith("head_")} | \
+    {FEEL + n: (0.0, 1.0, 0.2, f"표정: {e.label}") for n, e in expressions.EXPRESSIONS.items() if n != "neutral"}
+
+
 # an outfit that keeps the legs from moving -> (what the designer and the AI call it, the channels it holds: page.html's SKIRT_RULES,
 # LONG_RULES and LONG_LEAN, tests/test_motion_v2.py keeps them the same). A motion may carry its own movement for each ("fits")
 FITS = {
@@ -110,7 +123,7 @@ _TEXT = {"type": "string"}
 def _moves():
     """What a motion, and a part of one mended, both answer."""
     key = _obj({"f": {"type": "integer"}, "v": {"type": "number"}})
-    track = _obj({"channel": {"type": "string", "enum": list(CHANNELS)}, "keys": {"type": "array", "items": key}})
+    track = _obj({"channel": {"type": "string", "enum": [*CHANNELS, *FACE]}, "keys": {"type": "array", "items": key}})
     return {"about": _TEXT, "cannot": _TEXT, "over": {"type": "string", "enum": list(OVER)}, "behind": {"type": "string", "enum": list(OVER)}, "tracks": {"type": "array", "items": track}}
 
 
@@ -130,11 +143,16 @@ kneeR (0,0)(10,-4)(19,8)(28,2)(38,-4)(47,8)(56,2)(66,-4)(75,8)(84,0); legL (0,0)
 kneeL (0,0)(10,2)(19,-36)(28,8)(38,2)(47,-36)(56,8)(66,2)(75,-24)(84,0); armR (0,0)(10,38)(19,26)(28,3)(38,38)(47,26)(56,3)(66,38)(75,18)(84,0); \
 elbowR (0,0)(10,28)(19,10)(28,0)(38,28)(47,10)(56,0)(66,28)(75,8)(84,0); armL (0,0)(10,40)(19,30)(28,3)(38,40)(47,30)(56,3)(66,40)(75,18)(84,0); \
 elbowL (0,0)(10,-14)(19,-20)(28,0)(38,-14)(47,-20)(56,0)(66,-14)(75,-10)(84,0); shiftX (0,0)(10,2)(19,6)(28,3)(38,2)(47,6)(56,3)(66,2)(75,4)(84,0); \
-lean (0,0)(10,1)(19,2.5)(28,1)(38,1)(47,2.5)(56,1)(66,1)(75,1.5)(84,0); faceTurn (0,0)(10,0.25)(72,0.25)(84,0); footL (0,0)(8,1)(76,1)(84,0); footR (0,0)(8,1)(76,1)(84,0)."""
+lean (0,0)(10,1)(19,2.5)(28,1)(38,1)(47,2.5)(56,1)(66,1)(75,1.5)(84,0); faceTurn (0,0)(4,0)(12,0.25)(72,0.25)(84,0); gaze_x (0,0)(6,0.9)(70,0.9)(78,0); blink (0,0)(1,0)(3,1)(4,1)(7,0)(84,0); footL (0,0)(8,1)(76,1)(84,0); footR (0,0)(8,1)(76,1)(84,0)."""
 
 
 def system_text():
     lines = "\n".join(f"- {k}: {lo:g} to {hi:g}. {about}" for k, (lo, hi, _, about) in CHANNELS.items())
+    groups = {}
+    for k, (lo, hi, _, about) in FACE.items():
+        group, label = about.split(": ", 1)
+        groups.setdefault(group, []).append(f"{k} {label}" + ("" if (lo, hi) == (0, 1) else f" ({lo:g} to {hi:g})"))
+    own = "\n".join(f"- {g}: " + ", ".join(v) for g, v in groups.items())
     about = {n: ai_client._about(m["about"], 110) for n, m in json.loads(LAYERS.read_text())["motions"].items()}
     wear = "\n".join(f"- {n} ({label}, {frames}): {about[n]}" for n, (label, frames) in faces().items())
     return f"""You make short motions for a 2D avatar, seen from the front, from a Korean designer's words. You answer data \
@@ -151,7 +169,17 @@ The face: "face" plays one of the motions' faces below with its eyes, mouth and 
 to the motion's length; of what is told of each only the face and the effects are played, not its arms or body. Pick by the look \
 of the feeling asked for, not by the name of the act (a proud nod wears a pleased face, not "nod", which has no expression), and \
 none whose effects say something else (Zzz is sleep, not effort). "" is a still face. The motion is at least as long as the \
-face's frames. You cannot draw anything new, change a mouth or an eye, or move props, hair or clothes.
+face's frames. You cannot draw anything new, or move props, hair or clothes.
+
+Or the face is yours, by the face channels, in "tracks" as the others (0 to 1 unless told, 0 at rest; Korean: what each is):
+{own}
+- With one of the motions' faces in "face" only gaze_x and gaze_y may be given (they take the place of its own look; \
+smile, love, celebrate, hop and dizzy hide the pupils, so no look shows in them: for a smile that looks somewhere steer feel_joy or smile). To steer the rest leave \
+"face" "": a feel_ channel is that feeling's whole face (0.6 to 0.9 reads well), the others add to it. Use the few that tell it, not many.
+- gaze_x: the pupils, + to the right of the screen; gaze_y: + down. Where the figure looks or goes, the eyes go first (4 to 6 frames there), \
+the face (faceTurn) follows 2 to 4 frames later and less. They come back the same way. Give the gaze whenever the figure looks, walks or turns to a side.
+- A face comes in over 6 to 10 frames, the eyes and the brows first, the mouth 2 to 4 frames later. A mark (mark_) pops: past 1 in 4 frames, then 1, and 0 to go.
+- A blink is 0, 1 within 2 frames, 1 for one, 0 after 3: once as the look or the feeling changes and every 2 to 3 seconds, when "face" is "". None during a wink or eye_smile.
 
 How the motions here are made:
 - Frame 0 and the last frame are the rest pose: every channel's first key is 0 at frame 0, its last 0 at the last frame.
@@ -234,7 +262,7 @@ def _shown(raw):
     if not isinstance(face, str) or (face and face not in faces()):
         raise ValueError("모르는 얼굴입니다")
     for channel, keys in _tracks(raw.get("tracks")):
-        if not isinstance(channel, str) or channel not in CHANNELS:
+        if not isinstance(channel, str) or channel not in CHANNELS and channel not in FACE:
             raise ValueError("모르는 채널입니다")
         if len(keys) > KEYS_MAX or any(abs(v) > 400 for _, v in keys):
             raise ValueError("tracks: 채널마다의 키")
@@ -246,7 +274,9 @@ def _shown(raw):
 def _limits(channel, base, like, fit=None):
     """(lowest, highest, the most a frame) of a channel. A motion of the page's own goes past the ranges here and there: what is
     laid over one may go as far and as fast as it does (`like`, as shown); with no `like` at hand (kept), twice the range."""
-    lo, hi, most, _ = CHANNELS[channel]
+    lo, hi, most, _ = CHANNELS.get(channel) or FACE[channel]
+    if channel in FACE:
+        return lo, hi, most
     if fit and channel in FITS[fit][2]:
         return *FITS[fit][2][channel], most
     if not base:
@@ -282,10 +312,14 @@ def clean_motion(raw, like=None, fit=None):
         frames = known[face][1]
     if frames != round(raw["frames"]):
         fixes.append(f"길이를 {frames}프레임으로 맞춤")
-    tracks, cut, slow = {}, [], []
+    tracks, cut, slow, other = {}, [], [], []
     for channel, keys in _tracks(raw.get("tracks")):
-        if not isinstance(channel, str) or channel not in CHANNELS:
+        if not isinstance(channel, str) or channel not in CHANNELS and channel not in FACE:
             raise ValueError("모르는 채널입니다")
+        if channel in FACE and (fit or face and channel not in GAZE):  # (an outfit's own movement wears the motion's face)
+            if not fit and any(abs(v) > 1e-6 for _, v in keys):
+                other.append(FACE[channel][3].split(": ", 1)[1])
+            continue
         lo, hi, most = _limits(channel, base, like, fit)
         at = {f: max(lo, min(hi, v)) for f, v in keys if 0 <= f <= frames}
         if any(not lo - 1e-9 <= v <= hi + 1e-9 for _, v in keys):
@@ -312,11 +346,32 @@ def clean_motion(raw, like=None, fit=None):
         fits[kind] = {k: got[k] for k in PART if k in got}
     if cut:
         fixes.append("움직일 수 있는 범위로 줄임: " + ", ".join(cut))
+    if other:
+        fixes.append(f"「{known[face][0]}」 표정과 함께 쓸 수 없어 뺌: " + ", ".join(other))
     if slow:
         fixes.append("너무 빠른 움직임을 늦춤: " + ", ".join(slow))
     return {"label": _cut(raw.get("label"), LABEL_MAX) or "새 모션", "about": _cut(raw.get("about")),
             "cannot": _cut(raw.get("cannot")), "frames": frames, "face": face,
             "over": raw["over"] if raw.get("over") in OVER else "", **_behind(raw), "tracks": tracks, **({"base": base} if base else {}), **({"fits": fits} if fits else {})}, fixes
+
+
+def clean_face(raw):
+    """What POST /api/rig-test/avatar is given for a face a motion steers itself: {"face": one of the motions' or "", "frames": the motion's,
+    "tracks": its FACE channels}, checked; ValueError (Korean)."""
+    if not isinstance(raw, dict) or not _number(raw.get("frames")) or not 1 <= raw["frames"] <= FRAMES[1]:
+        raise ValueError("모션 데이터가 아닙니다")
+    face, tracks = raw.get("face") or "", {}
+    if not isinstance(face, str) or (face and face not in faces()):
+        raise ValueError("모르는 얼굴입니다")
+    for channel, keys in _tracks(raw.get("tracks")):
+        if not isinstance(channel, str) or channel not in FACE:
+            raise ValueError("모르는 채널입니다")
+        if not keys or len(keys) > KEYS_MAX:
+            raise ValueError("tracks: 채널마다의 키")
+        lo, hi = FACE[channel][:2]
+        if not face or channel in GAZE:
+            tracks[channel] = sorted({f: max(lo, min(hi, v)) for f, v in keys}.items())
+    return {"face": face, "frames": round(raw["frames"]), "tracks": tracks}
 
 
 # ---------------------------------------------------------------- the plan (연출안): told to the designer before the motion is made
@@ -329,8 +384,8 @@ takes out and comments on before the motion is made. You answer only the plan, i
 - "read": how you read the request, one or two sentences.
 - "frames": the length (30 a second).
 - "items": one of each kind the motion uses, "flow" always and first. flow: what happens in order, a line of "details" for each \
-stage with its seconds ("0~0.4초: 두 팔을 들어 올립니다"). face: which of the faces below it wears and what is seen in it. head: the head \
-and the face turned. arms: the arms and hands. body: the lean, the chest, the legs, a hop.
+stage with its seconds ("0~0.4초: 두 팔을 들어 올립니다"). face: which of the faces below it wears, or the one put \
+together (the eyes, the brows, the mouth, the cheeks, a mark), and what is seen in it. head: where the eyes look, the head and the face turned. arms: the arms and hands. body: the lean, the chest, the legs, a hop.
 - "summary": one sentence; "details": up to 4 lines of what moves, how and when.
 - "options": only where there is a real choice (which face, how high the arms, how large or lively), 2 or 3 of them, the first the one \
 you recommend and the summary tells; else none. Each a short name and one line of what it looks like. None in flow.
@@ -693,7 +748,11 @@ def ask_fix(previous, picks, base=None, note=""):
             raise ValueError("고르신 것 가운데 빠진 것이 있습니다")
         like = next((p["previous"] for p in picks if p["kind"] == part and p["previous"]), previous)
         same = {k: previous[k] for k in ("label", "frames", "face")}
-        motion, changed = clean_motion({**given[part], **same, "base": base}, like if base else None, part if part in FITS else None)
+        # (the face as it is, one steered too: a part answered without it left it blank)
+        moves = [{"channel": c, "keys": [{"f": f, "v": v} for f, v in keys]} for c, keys in _tracks(given[part].get("tracks")) if c not in FACE]
+        if part == "main" and not base:
+            moves += [{"channel": c, "keys": [{"f": f, "v": v} for f, v in keys]} for c, keys in previous["tracks"].items() if c in FACE]
+        motion, changed = clean_motion({**given[part], **same, "tracks": moves, "base": base}, like if base else None, part if part in FITS else None)
         parts[part] = {k: motion[k] for k in PART if k in motion}
         fixes += [f"{FITS[part][0]}용: {c}" if part in FITS else c for c in changed]
     return {"parts": parts, "fixes": fixes, "usage": usage, "mode": mode}
@@ -755,12 +814,17 @@ def _put(path, record):
         raise
 
 
+def own_face(motion):
+    """Whether the motion steers its face itself: the engine does not play one yet, so it stays out of the release."""
+    return any(channel in FACE for channel in motion["tracks"])
+
+
 def record_of(r, name):
     """The record of a file's JSON (this studio's or a work zip's) held to the rig; ValueError (Korean) when it is none of `name`."""
     if not isinstance(r, dict) or not NAME.fullmatch(name) or r.get("name") != name:
         raise ValueError("파일 이름과 모션 이름이 맞지 않습니다")
     return {**clean_motion(r)[0], "name": name, "request": str(r.get("request", ""))[:REQUEST_MAX], "created": str(r.get("created", ""))[:40],
-            **({"release": True} if r.get("release") is True else {})}
+            **({"release": True} if r.get("release") is True and not own_face(r) else {})}
 
 
 def _read(path, name):
@@ -838,6 +902,8 @@ def trash(body):
     elif do in ("release", "test"):
         path = _kept(body.get("name"))
         record = {k: v for k, v in _read(path, path.stem).items() if k != "release"}
+        if do == "release" and own_face(record):
+            raise ValueError("시선이나 표정을 직접 만든 모션은 아직 릴리즈에 넣을 수 없습니다. 앱의 엔진이 이 얼굴을 재생하지 못합니다")
         _write({**record, "release": True} if do == "release" else record)
     elif do == "restore":
         path = _trashed(body.get("id"))

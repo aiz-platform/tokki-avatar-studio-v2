@@ -11,11 +11,13 @@ import re
 import accessories
 import app_paths
 import catalog_rig
+import face_channels
 import hair_motion
 from export_svg import export_svg
 from fragments import EYE_COVER_FADE
-from motions import HELD_ALL, HELD_L, HELD_LR, HELD_R
-from rig_model import hex_rgb, rgb_hex
+from motion_v2 import FEEL, GAZE
+from motions import HEAD_TURN, HELD_ALL, HELD_L, HELD_LR, HELD_R
+from rig_model import BoneMotion, Track, hex_rgb, rgb_hex
 from smil_bake import bake
 
 HEAD_SLOTS = ("faceexpression", "hair", "headwear", "headitem", "faceitem", "beard", "facedeco")
@@ -127,6 +129,50 @@ def item_layers(catalog, slot, item, shown, motion, head_box, rigs, colors):
                     "turn": slot in TURNING, "held": held,
                     "template": template, "values": compact(values)})
     return out
+
+
+def curve(keys, f):
+    """A channel's value at frame f: the page's `curve` (page.html), which moves the body by the same keys."""
+    if f <= keys[0][0]:
+        return keys[0][1]
+    if f >= keys[-1][0]:
+        return keys[-1][1]
+    i = next(i for i in range(len(keys) - 1) if keys[i + 1][0] >= f)
+
+    def slope(j):
+        if j <= 0 or j >= len(keys) - 1:
+            return 0.0
+        (fa, va), (_, vb), (fc, vc) = keys[j - 1:j + 2]
+        return 0.0 if (vb - va) * (vc - vb) <= 0 else (vc - va) / (fc - fa)
+    (f0, v0), (f1, v1) = keys[i], keys[i + 1]
+    h = f1 - f0
+    t = (f - f0) / h
+    return ((2 * t ** 3 - 3 * t ** 2 + 1) * v0 + (t ** 3 - 2 * t ** 2 + t) * h * slope(i) + (3 * t ** 2 - 2 * t ** 3) * v1 +
+            (t ** 3 - t ** 2) * h * slope(i + 1))
+
+
+def made_face(made, motions):
+    """The Motion of a face a motion made by words steers itself (motion_v2.clean_face's): its channels alone, or, over one of
+    the motions' faces, that motion with its look replaced (in that motion's own frames: the page plays it stretched)."""
+    tracks, worn = made["tracks"], motions[made["face"]] if made["face"] else None
+    n = worn.frames if worn else made["frames"]
+    poses = []
+    for f in range(n + 1):
+        pose = {ch: curve(keys, f * made["frames"] / n) for ch, keys in tracks.items()}
+        # (an eye shut by a wink or a smile is not blinked or narrowed as well)
+        shut = max(0.0, 1 - 2 * max(pose.get("wink", 0.0), pose.get("eye_smile", 0.0)))
+        poses.append({(face_channels.EXPR + ch[len(FEEL):] if ch.startswith(FEEL) else ch): v * shut if ch.startswith(("blink", "squint")) else v
+                      for ch, v in pose.items()})
+    if worn:
+        look = face_channels.GAZE
+        at = [[look[0] * p.get("gaze_x", 0.0), look[1] * p.get("gaze_y", 0.0)] for p in poses]
+        was = worn.bones.get("pupils") or BoneMotion()
+        return dataclasses.replace(worn, bones={**worn.bones, "pupils": dataclasses.replace(was, translate=Track.sampled(lambda f: at[f], n, 1))})
+    motion = face_channels.pose_motion(poses, "made")
+    motion.bones = {b: m for b, m in motion.bones.items() if b not in HEAD_TURN}  # (a feeling's turn or bow of the head: the head is the page's)
+    moved = [f for ch, keys in tracks.items() if ch not in GAZE for (a, v), (b, w) in zip(keys, keys[1:]) if v or w for f in (a, b)]
+    motion.face_span = (min(moved), max(moved)) if moved else None  # (glasses over the eyes clear while the face says something: not for a look)
+    return motion
 
 
 def avatar(catalog, selection, motion, head_box, rigs):

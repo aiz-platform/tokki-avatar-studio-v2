@@ -93,7 +93,7 @@ API (JSON)
                               리깅 테스트's motion on the v2 outfits worn there, output/<YYYY-MM-DD_NN>/v2_<motion>.json
                               (export_rig_test; some seconds, up to 512 MB of body; the app has it too)
   POST /api/rig-test/export-data {"motion", "data"} -> as /api/export/lottie: the motion as data (v2_<motion>_data.json)
-  POST /api/rig-test/avatar   {"selection", "motion"} -> {"frames", "skin", "layers"}: the face, hair, hats, glasses and
+  POST /api/rig-test/avatar   {"selection", "motion": a name, or {"face", "frames", "tracks"} steered} -> {"frames", "skin", "layers"}: the face, hair, hats, glasses and
                               what is on the back and in the hands of 편집's avatar, by that motion, for the page to lay
                               on its bones (parts_v2_avatar; under a second)
   GET  /api/outfit-drafts     [시안: the tops, bottoms, shoes and socks uploaded as SVG (pipeline/outfit_drafts.py saved)]
@@ -572,10 +572,13 @@ def keep_rig_test(path, got):
 
 
 def rig_test_avatar(body):
-    """POST /api/rig-test/avatar {"selection", "motion"} -> parts_v2_avatar.avatar, from build/rig_test_kept once made."""
+    """POST /api/rig-test/avatar {"selection", "motion": a motion's name, or a face steered (motion_v2.clean_face)} -> parts_v2_avatar.avatar, from build/rig_test_kept once made."""
     if not isinstance(body, dict):
         raise ValueError("요청은 JSON 객체여야 합니다")
     selection, name = clean_draft_selection(body.get("selection")), body.get("motion")
+    made = motion_v2.clean_face(name) if isinstance(name, dict) else None  # (a face a motion made by words steers itself)
+    if made:
+        name = json.dumps(made, sort_keys=True)
     if not isinstance(name, str):
         raise ValueError("motion: 모르는 모션입니다")
     import parts_v2_avatar
@@ -588,7 +591,8 @@ def rig_test_avatar(body):
             return got
         except (OSError, ValueError):  # (none yet, or cut short: made anew)
             pass
-        motion = catalog_rig.all_motions().get(name)  # (after: some 0.1 s, most of what a kept one took)
+        motions = catalog_rig.all_motions()  # (after: some 0.1 s, most of what a kept one took)
+        motion = parts_v2_avatar.made_face(made, motions) if made else motions.get(name)
         if motion is None:
             raise ValueError("motion: 모르는 모션입니다")
         if rig_test_state["head_box"] is None:
