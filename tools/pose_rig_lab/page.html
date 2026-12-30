@@ -2135,6 +2135,12 @@ const down = withAngles(base, { upperL: -REST_ARM, upperR: REST_ARM }, { order: 
 // (DRAFT: a designer's outfit not in the catalog, or with "catalog" one of its own to look at, put in by draft.py page_with; none in the page as built)
 const DRAFT = /*DRAFT*/null;
 const PARTS_V2 = /*PARTS_V2*/null;
+// the inner wear and a bare foot: in the studio's 모션 and 리깅 tabs alone, for an avatar with nothing else on there (the grid, the checks and
+// the exports for the engine list the page's outfits: these are none)
+const INNER_V2 = /*INNER_V2*/null;
+const wearsInner = parent !== window && location.protocol !== "file:" && !DRAFT && new URLSearchParams(location.search).get("view") !== "grid";
+if (wearsInner) PARTS_V2.push(...INNER_V2);
+const isInner = (id) => /_inner$/.test(id);
 if (DRAFT) PARTS_V2.unshift(...DRAFT.items.filter((it) => /^(top|bottom)\//.test(it.id)));
 const SAMPLE_SHIRT = ["Union", "Intersect", "Union_2", "Intersect_2", "Intersect_3", "Ellipse 1398", "Subtract"];
 const inv = (m) => { const det = m[0] * m[3] - m[1] * m[2];
@@ -3489,6 +3495,12 @@ if (DRAFT) Object.assign(NECKS_V2, DRAFT.necks);  // (a 시안's own: draft.py p
 const BELLIES_V2 = /*BELLIES_V2*/null;  // {"top/<setup>": markup}: a suit's round belly, whole on the torso
 const SOCKS_V2 = /*SOCKS_V2*/null;  // the socks drawn anew likewise (socks_v2/)
 for (const it of DRAFT?.items || []) if (/^(shoes|socks)\//.test(it.id)) (it.id.startsWith("shoes/") ? SHOES_V2 : SOCKS_V2)[it.id] = it;  // (a 시안 of shoes or socks)
+// a foot with nothing on: the shape of these socks in the skin's colour (the user's choice, 2026-12-30), drawn as a sock alone
+function addBareFoot() {
+  const bareOf = (svg) => svg.replace(/ data-color="[^"]*"/g, "").replace(/ fill="#[0-9A-F]+"/gi, ' fill="#F39F8D" data-color="body"'), it = SOCKS_V2["socks/setup010"];
+  SOCKS_V2["socks/none"] = { L: bareOf(it.L), R: bareOf(it.R), boot: 226, fill: "#F39F8D" };
+}
+if (wearsInner) addBareFoot();
 const SOCK_OVER = 0.8, SOCK_UNDER = 1.5, SOCK_SKIN = 4, SOCK_SHIN = [5, 17], SOCK_EASE = 4, SOCK_SIDE = [6, 0.6], SKIN_FILL = /fill="#F39F8D"/g;  // px: a long sock's leg drawn this much wider than the bare one, both sides together; and from this much over the hem, under the trousers; the skin on under its top, a slit there in 양반다리; turning to the shin's own line this far under the knee; a short sock's sides eased to the leg's over this much, and moved in and out by these at most (in the fold the leg's side runs on up the thigh, and pulled the sock with it)
 const SOCK_IN = 229;  // px: a sock under a shoe goes down to here, inside the shoe's opening
 const SHOE_SIDE = { Intersect_5: "L", "Rectangle 43457_2": "L", Intersect_4: "R", "Rectangle 43457": "R" };  // the sample's shoes and soles
@@ -3875,7 +3887,7 @@ const draftWorn = (other = "") => /^(setup|spitem)$/.test(DRAFT.slot) ? setupWor
   : { top: "", bottom: "", shoes: DRAFT.slot === "socks" ? "none" : "", socks: "", ...(/^(top|bottom)\//.test(other) ? { [other.split("/")[0]]: other } : {}), [DRAFT.slot]: DRAFT.id };
 if ($("outfitV2")) {
   // (a one-piece outfit's own top, bottom, shoes and socks are in their pickers, hidden: 셋업 puts them on)
-  const nameOf = (id) => (id === DRAFT?.id ? DRAFT.name.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`) : id.replace(/^\w+\//, ""));
+  const nameOf = (id) => (isInner(id) ? "이너" : id === "socks/none" ? "맨발" : id === DRAFT?.id ? DRAFT.name.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`) : id.replace(/^\w+\//, ""));
   const pick = (id) => `<option value="${id}"${isSetup(id) ? " hidden" : ""}>${nameOf(id)}</option>`;
   $("outfitV2").innerHTML = `<option value="">샘플 셔츠</option>` + (PARTS_V2 || []).filter((it) => !it.kind).map((it) => pick(it.id)).join("");
   $("outfitSetup").innerHTML = `<option value="">셋업 없음</option>` + (PARTS_V2 || []).filter((it) => !it.kind && isSetup(it.id)).map((it) => `<option>${it.id.replace("top/", "")}</option>`).join("") + Object.keys(SPITEMS_V2 || {}).map((id) => `<option>${id}</option>`).join("");
@@ -5595,14 +5607,15 @@ function wearAvatar() {
   if (!on && !editAvatar) { $("avatarNote").hidden = true; return; }
   let top = "", bottom = "", shoes = "", socks = "";
   if (!on) {
+    if (wearsInner && !editAvatar.shoes) { shoes = "none"; socks = "socks/none"; }
     if (editAvatar.shoes && (SHOES_V2 || {})["shoes/" + editAvatar.shoes]) shoes = "shoes/" + editAvatar.shoes;
     if (editAvatar.socks && (SOCKS_V2 || {})["socks/" + editAvatar.socks]) { socks = "socks/" + editAvatar.socks; if (!editAvatar.shoes) shoes = "none"; }
     if (editAvatar.setup && V2_PLACED["top/" + editAvatar.setup]) ({ top, bottom, shoes, socks } = setupWorn(editAvatar.setup));
     else if (editAvatar.setup) notes.push(`세트 ${editAvatar.setup}는 아직 v2가 없어 샘플 의상으로 봅니다.`);
     else {
-      const t = editAvatar.top && "top/" + editAvatar.top, b = editAvatar.bottom && "bottom/" + editAvatar.bottom;
-      if (t && V2_PLACED[t]) top = t; else notes.push(t ? `상의 ${editAvatar.top}는 아직 v2가 없어 샘플 셔츠로 봅니다.` : "입은 상의가 없어 샘플 셔츠로 봅니다.");
-      if (b && LEGS_PLACED[b]) bottom = b; else notes.push(b ? `하의 ${editAvatar.bottom}는 아직 v2가 없어 샘플 바지로 봅니다.` : "입은 하의가 없어 샘플 바지로 봅니다.");
+      const t = "top/" + (editAvatar.top || "top_inner"), b = "bottom/" + (editAvatar.bottom || "bottom_inner");
+      if (t && V2_PLACED[t]) top = t; else notes.push(`상의 ${t.slice(4)}는 아직 v2가 없어 샘플 셔츠로 봅니다.`);
+      if (b && LEGS_PLACED[b]) bottom = b; else notes.push(`하의 ${b.slice(7)}는 아직 v2가 없어 샘플 바지로 봅니다.`);
     }
   }
   const sp = !on && (SPITEMS_V2 || {})[editAvatar.spitem] ? editAvatar.spitem : "";  // (over the whole body: nothing else is seen)
@@ -5628,8 +5641,8 @@ function markAdjusted() {
 // what the top's fit did
 function wornText() {
   if (!$("wornNow")) return;
-  const t = $("outfitV2").value, b = $("outfitV2Bottom").value;
-  $("wornNow").textContent = `상의 ${t ? t.replace(/^top\//, "") + " (v2)" : "샘플 셔츠"} · 하의 ${b ? b.replace(/^bottom\//, "") + " (v2)" : "샘플 바지"}. ` +
+  const t = $("outfitV2").value, b = $("outfitV2Bottom").value, says = (id, sample) => !id ? sample : isInner(id) ? "이너" : id.replace(/^\w+\//, "") + " (v2)";
+  $("wornNow").textContent = `상의 ${says(t, "샘플 셔츠")} · 하의 ${says(b, "샘플 바지")}. ` +
     (DRAFT ? "같이 입을 옷은 위에서 바꿉니다(이 화면에서만)." : "옷은 위의 「상의」·「하의」에서 바꿉니다(이 화면에서만). 「지금 아바타」를 누르면 아이템 탭에서 입은 옷으로 돌아갑니다.");
   // (here, not on the pickers' input: the studio's 편집 wears an outfit with no such event)
   const w = topWarp(), f = fitOf(t), on = f.width === "bottom" || f.length;

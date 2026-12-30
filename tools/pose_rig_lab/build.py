@@ -34,6 +34,7 @@ FACE = HERE / "made" / "studio_motions.json"  # the studio's motions as last exp
 PARTS_V2 = HERE / "made" / "parts_v2.json"     # the outfits converted to parts v2 (parts_v2.py --convert), one a line
 COLOUR_NAMES = HERE / "colour_names.json"  # the fill of each item an app recolours, where its pieces do not carry the name (page.html: named)
 HIP_WIDTHS = HERE / "hip_widths.json"  # each bottom's 엉덩이 폭 as chosen on the page (the studio's PUT /api/rig-test/hips)
+INNER_V2 = HERE / "made" / "inner_v2.json"     # the inner wear converted (INNER), worn in the studio's 모션 and 리깅 tabs alone: no outfit to check or release
 V2_LIST = ROOT / "catalog" / "rig_test" / "v2_items.json"  # the outfits converted, for the studio's 편집 (상의 · 하의: v1 / v2)
 SPITEMS_V2 = HERE / "spitems_v2"  # each special item covering the body (body, feet, tail), its catalog drawing
 SHOES_V2 = HERE / "shoes_v2"  # each shoe drawn from the front as the sample's (shoes_L, shoes_R; data-boot: its top, a boot's; data-over: over long trousers too)
@@ -52,6 +53,7 @@ V2_ITEMS = [f"top/top{i:03d}" for i in range(1, 38)] + [f"bottom/bottom{i:03d}" 
 V2_ADDED = HERE / "v2_added.json"  # those drawn since, put in by the studio's 시안 → 반영 (studio_server.adopt_draft)
 if V2_ADDED.exists():
     V2_ITEMS += json.loads(V2_ADDED.read_text())
+INNER = ["top/top_inner", "bottom/bottom_inner"]
 V2_SETUPS = [f"{slot}/{f.stem}" for f in sorted(SETUPS_V2.glob("*.svg")) for slot in ("top", "bottom")]  # (each one-piece outfit in two at the waist)
 
 
@@ -175,7 +177,7 @@ def studio_motions():
 
 def outfits_v2(only=()):
     """The outfits converted, from the catalog in use. only: these alone (top/top038, bottom/setup001), the others as they are."""
-    keys = [*V2_ITEMS, *V2_SETUPS]
+    keys = [*V2_ITEMS, *V2_SETUPS, *INNER]
     if unknown := [k for k in only if k not in keys]:
         sys.exit(f"v2로 바꾸는 옷이 아닙니다: {', '.join(unknown)}. V2_ITEMS나 setups_v2/에 먼저 더하세요.")
     keys = only or keys
@@ -187,7 +189,9 @@ def outfits_v2(only=()):
     missing = [k for k in keys if (f"setup/{k.split('/')[1]}" if "/setup" in k else k) not in there]
     if missing:
         sys.exit(f"지금 카탈로그에 v2로 바꿀 옷이 없습니다: {', '.join(missing[:5])}. 0.54 이상의 카탈로그를 불러온 뒤 다시 실행하세요.")
-    subprocess.run([sys.executable, str(HERE / "parts_v2.py"), str(PARTS_V2), *(["--into"] if only else []), *keys], cwd=ROOT, check=True)
+    for made, mine in ((PARTS_V2, [k for k in keys if k not in INNER]), (INNER_V2, [k for k in keys if k in INNER])):
+        if mine:
+            subprocess.run([sys.executable, str(HERE / "parts_v2.py"), str(made), *(["--into"] if only else []), *mine], cwd=ROOT, check=True)
 
 
 def one_line(made):
@@ -205,6 +209,7 @@ def main():
     OUT.write_text(page.replace("/*RIG*/null", json.dumps(rig, ensure_ascii=False))
                    .replace("/*STUDIO_FACE*/null", one_line(FACE))
                    .replace("/*PARTS_V2*/null", one_line(PARTS_V2))
+                   .replace("/*INNER_V2*/null", one_line(INNER_V2))
                    .replace("/*COLOUR_NAMES*/null", COLOUR_NAMES.read_text().strip())
                    .replace("/*HIP_WIDTHS*/null", HIP_WIDTHS.read_text())
                    .replace("/*PART_OVERRIDES*/null", PART_OVERRIDES.read_text() if PART_OVERRIDES.exists() else "{}")
@@ -212,7 +217,7 @@ def main():
                    .replace("/*ITEM_RULES*/null", ITEM_RULES.read_text() if ITEM_RULES.exists() else "{}")
                    .replace("/*SHOES_V2*/null", json.dumps(shoes_v2()))
                    .replace("/*SOCKS_V2*/null", json.dumps(socks_v2()))
-                   .replace("/*NECKS_V2*/null", json.dumps(necks_v2()))
+                   .replace("/*NECKS_V2*/null", json.dumps({**necks_v2(), **necks_v2(json.loads(INNER_V2.read_text()))}))
                    .replace("/*BELLIES_V2*/null", json.dumps(bellies_v2()))
                    .replace("/*SPITEMS_V2*/null", json.dumps(spitems_v2()))
                    .replace("/*TOP_FITS*/null", TOP_FITS.read_text() if TOP_FITS.exists() else "{}")

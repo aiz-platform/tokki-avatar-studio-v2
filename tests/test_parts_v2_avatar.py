@@ -68,6 +68,26 @@ def test_the_page_asks_with_a_selection_and_a_known_motion(server):  # noqa: F81
     assert code == 200 and said["layers"], said
 
 
+def test_an_avatar_drawn_once_is_kept_till_what_it_is_made_of_changes(tmp_path, monkeypatch):
+    monkeypatch.setattr(studio_server, "RIG_TEST_KEPT", tmp_path / "kept")
+    monkeypatch.setattr(studio_server, "RIG_TEST_KEPT_MAX", 2)
+    drawn, draw = [], parts_v2_avatar.avatar
+    monkeypatch.setattr(parts_v2_avatar, "avatar", lambda *a: drawn.append(a[2].name) or draw(*a))
+    def ask(selection, motion="idle"):
+        monkeypatch.setitem(studio_server.rig_test_state, "rigs", {})  # (as the studio started anew)
+        return json.loads(json.dumps(studio_server.rig_test_avatar({"selection": selection, "motion": motion})))
+    first = ask({"headitem": "headitem001"})
+    assert ask({"headitem": "headitem001"}) == first and drawn == ["idle"]
+    settings = tmp_path / "accessory_parts.json"
+    settings.write_text("{}")
+    monkeypatch.setattr(studio_server.accessories, "ACCESSORY_PARTS", settings)
+    ask({"headitem": "headitem001"})
+    assert len(drawn) == 2
+    next((tmp_path / "kept").glob("*.json")).write_text("{")  # (cut short: made anew, or the other of the two)
+    ask({"headitem": "headitem001"}), ask({}), ask({}, "wave")
+    assert len(list((tmp_path / "kept").glob("*.json"))) == 2
+
+
 def test_the_page_draws_it_over_the_backdrop_and_hides_a_barbell_as_the_arms_move(server):  # noqa: F811
     done = subprocess.run(["node", str(ROOT / "tests" / "viewer_rig_test_avatar.js"), f"{server.base}/rig_test/index.html"],
                           check=True, capture_output=True, text=True, cwd=ROOT)

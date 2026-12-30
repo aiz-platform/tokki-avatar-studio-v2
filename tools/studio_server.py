@@ -533,22 +533,61 @@ def write_lottie(motion, lottie, folder=None):
 
 
 rig_test_state, rig_test_lock = {"rigs": {}, "head_box": None}, threading.Lock()
+RIG_TEST_KEPT = Path(os.environ.get("AVATAR_RIG_TEST_KEPT_DIR") or app_paths.data_path("build", "rig_test_kept"))
+RIG_TEST_KEPT_MAX = 600  # an avatar in a motion each, some 150 KB: ten avatars in every motion (the least used go first)
+# (the code this server runs, not what is saved while it does)
+RIG_TEST_CODE = hashlib.sha256(b"".join(p.read_bytes() for p in sorted((ROOT / "pipeline").glob("*.py")))).hexdigest()
+
+
+def rig_test_kept(folder, selection, motion):
+    """The file an avatar's drawing in a motion is kept in: named by all it is made of (the code, the catalog, the items'
+    and the hair's moves, the fixes), so one made before any of it changed is not found."""
+    made_of = [folder / "catalog.json", folder / "art.json", accessories.ACCESSORY_PARTS, hair_motion.HAIR_MOTION,
+               *(ROOT / "catalog" / f"{n}.json" for n in ("fixes", "joint_rules", "special_limbs")), ROOT / "rig_overrides.json"]
+    parts = [RIG_TEST_CODE, str(folder), *(hashlib.sha256(p.read_bytes()).hexdigest() if p.exists() else "" for p in made_of),
+             json.dumps(selection, sort_keys=True), motion]
+    return RIG_TEST_KEPT / f"{hashlib.sha256(json.dumps(parts).encode()).hexdigest()[:32]}.json"
+
+
+def keep_rig_test(path, got):
+    """Kept for the next time the studio starts; a disk that is full or not to be written only costs the drawing again."""
+    try:
+        RIG_TEST_KEPT.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(got, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, path)
+        for old in sorted(RIG_TEST_KEPT.glob("*.json"), key=lambda p: p.stat().st_mtime)[:-RIG_TEST_KEPT_MAX]:
+            old.unlink()
+    except OSError:
+        pass
 
 
 def rig_test_avatar(body):
-    """POST /api/rig-test/avatar {"selection", "motion"} -> parts_v2_avatar.avatar."""
+    """POST /api/rig-test/avatar {"selection", "motion"} -> parts_v2_avatar.avatar, from build/rig_test_kept once made."""
     if not isinstance(body, dict):
         raise ValueError("요청은 JSON 객체여야 합니다")
     selection, name = clean_draft_selection(body.get("selection")), body.get("motion")
-    motion = catalog_rig.all_motions().get(name) if isinstance(name, str) else None
-    if motion is None:
+    if not isinstance(name, str):
         raise ValueError("motion: 모르는 모션입니다")
     import parts_v2_avatar
     catalog = Catalog()
     with rig_test_lock:
+        kept = rig_test_kept(catalog.dir, selection, name)
+        try:
+            got = json.loads(kept.read_text(encoding="utf-8"))
+            os.utime(kept)
+            return got
+        except (OSError, ValueError):  # (none yet, or cut short: made anew)
+            pass
+        motion = catalog_rig.all_motions().get(name)  # (after: some 0.1 s, most of what a kept one took)
+        if motion is None:
+            raise ValueError("motion: 모르는 모션입니다")
         if rig_test_state["head_box"] is None:
             rig_test_state["head_box"] = catalog_rig.reference_head_box(catalog)
-        return parts_v2_avatar.avatar(catalog, selection, motion, rig_test_state["head_box"], rig_test_state["rigs"])
+        got = parts_v2_avatar.avatar(catalog, selection, motion, rig_test_state["head_box"], rig_test_state["rigs"])
+        if rig_test_kept(catalog.dir, selection, name) == kept:  # (settings saved meanwhile: not known which it was made with)
+            keep_rig_test(kept, got)
+        return got
 
 
 def export_rig_test(body):
@@ -1103,7 +1142,10 @@ def work_import_apply(body):
                 config = accessories.load(accessories.ACCESSORY_PARTS)
                 for e in picked("accessory"):
                     config[e["name"]] = work["accessory"][e["name"]]
-                write_accessory_parts(config)
+                with rig_test_lock:  # (as item_motion_save)
+                    write_accessory_parts(config)
+                    for e in picked("accessory"):
+                        rig_test_state["rigs"].pop((e["slot"], e["name"]), None)
             for e in picked("hair"):
                 hair_motion.save_settings(e["name"], work["hair"][e["name"]])
             for e in picked("accessory") + picked("hair"):
@@ -2360,10 +2402,10 @@ def item_motion_save(body):
             config[item] = rules
         else:
             config.pop(item, None)
-        write_accessory_parts(config)
+        with rig_test_lock:  # (both at once: the rig before, drawn with the settings after, would be kept as theirs)
+            write_accessory_parts(config)
+            rig_test_state["rigs"].pop((slot, item), None)  # (파츠 v2's: rigged with the settings before; a hair's are read a call)
         mark_item_reviewed(f"{slot}/{item}")  # (settings saved, or taken out: looked at in this version)
-    with rig_test_lock:
-        rig_test_state["rigs"].pop((slot, item), None)  # (파츠 v2's: rigged with the settings before; a hair's are read a call)
     job = new_job([(slot, item)], None, True, f"아이템 움직임 저장: {item}")
     draft_id = keep_item_draft(item, slot, plan, request=request.strip(), kind="save", from_id=from_id) \
         if plan is not None else None

@@ -6,7 +6,7 @@
 // pieces faint behind it (group "ref"), so the designer's file comes back on the same place.
 (() => {
   const OWN = DRAFT?.catalog ? null : DRAFT;  // (a 시안's pieces are kept with it; a catalog's outfit's as ever)
-  const EDIT_ITEMS = (PARTS_V2 || []).filter((it) => !it.id.includes("#") && (!DRAFT || it.id.split("/")[1] === DRAFT.id.split("/")[1])).map((it) => it.id);  // (the page of one outfit edits it alone)
+  const EDIT_ITEMS = (PARTS_V2 || []).filter((it) => !it.id.includes("#") && !isInner(it.id) && (!DRAFT || it.id.split("/")[1] === DRAFT.id.split("/")[1])).map((it) => it.id);  // (the page of one outfit edits it alone)
   if (!EDIT_ITEMS.length) return;
   const BONE_ORDER = ["torso", "upperL", "foreL", "upperR", "foreR", "pelvis", "thighL", "calfL", "thighR", "calfR", "head"];
   // which way a bone's pieces go when apart (분리해서 보기), page units per step

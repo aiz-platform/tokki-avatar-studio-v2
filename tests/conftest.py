@@ -33,6 +33,9 @@ os.environ["AVATAR_ITEM_DRAFTS_DIR"] = _NO_ITEM_DRAFTS.name
 # nor the 시안 and the memos kept on this Mac (outfit_drafts/): a work zip holds the memos
 _NO_DRAFTS = tempfile.TemporaryDirectory(prefix="avatar_outfit_drafts_")
 os.environ["AVATAR_OUTFIT_DRAFTS_DIR"] = _NO_DRAFTS.name
+# nor the avatars' drawings the studio keeps for its next start (build/rig_test_kept)
+_NO_KEPT = tempfile.TemporaryDirectory(prefix="avatar_rig_test_kept_")
+os.environ["AVATAR_RIG_TEST_KEPT_DIR"] = _NO_KEPT.name
 
 
 @pytest.fixture(scope="session")

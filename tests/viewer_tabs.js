@@ -79,7 +79,7 @@ const openTab = require('./open_tab');
     const motionV2 = { ...(await shown()), note: await page.$eval('#tab-note', (e) => e.textContent), first, drawn, ...(await mf.evaluate(() => ({
       cards: document.querySelectorAll('#motionBtns button').length, motions: Object.keys(eval('MOTIONS')).length,
       playing: eval('playing'), frame: eval('frame'), pressed: [...document.querySelectorAll('#motionBtns button[aria-pressed="true"]')].map((b) => b.dataset.m),
-      sample: eval('sampleOn'), name: document.querySelector('#motionName').textContent, info: document.querySelector('#motionInfo').textContent, card: document.querySelector('#motionBtns button[data-m="st_wave"]').textContent, note2: document.querySelector('#avatarNote').textContent, canExport: !document.querySelector('#btnExport').disabled,
+      sample: eval('sampleOn'), name: document.querySelector('#motionName').textContent, info: document.querySelector('#motionInfo').textContent, card: document.querySelector('#motionBtns button[data-m="st_wave"]').textContent, note2: document.querySelector('#avatarNote').textContent, worn: ['outfitV2', 'outfitV2Bottom', 'outfitShoes', 'outfitSocks'].map((id) => document.getElementById(id).value), canExport: !document.querySelector('#btnExport').disabled,
       hidden: ['.rig-target', '.lab-nav'].every((s) => getComputedStyle(document.querySelector(s)).display === 'none') }))) };
     // the page as tall as the window below its top, to the window's bottom edge (the studio's page not scrolled); again
     // when the window changes
