@@ -50,6 +50,7 @@ tokki-models의 `output/`에 Git LFS로 모여 있다(`output/README.md`). tokki
 ```
 
 매번 켜려면 `.env.local`에 `ACTING_MODEL=gemma4-e2b-Q6_K-p4-v82k`와 `ACTING_ADAPTER=acting-gemma-c3e2-f16`을 적는다.
+적지 않으면 모델 없이 시작한다. 적은 파일이 없을 때도 알리고 모델 없이 시작한다.
 어댑터를 합친 파일(`gemma4-e2b-acting-c3-Q6_K-p4-v66k.gguf`, 판정이 같다), 줄이기 전 파일, 2차는 tokki-models 의 `base/models/`에
 있고(`MODEL_PATH`) `--model=` 하나로 켠다. 예전 모델 v5(`qwen-acting-v5-Q4_K_M.gguf`, 1.3 GB)는 2026-11-30 에 tokki-models 에서
 지웠다(그 저장소의 git 이력에 있다). 녹화 답 테스트(`RecordedTests.swift`의 v5)는 그 파일이 없으면 건너뛴다. 대사 모델(`--writer`)은 `WRITER_MODEL`에 GGUF 경로를 적어야 켜진다.
