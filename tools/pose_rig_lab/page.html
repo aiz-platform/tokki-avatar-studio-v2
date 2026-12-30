@@ -4457,17 +4457,40 @@ if (STUDIO_FACE) for (const [name, sf] of Object.entries(STUDIO_FACE.motions)) {
     desc: `스튜디오 ${name}(${sf.frames}f): 얼굴은 인상 1 그대로, 몸은 스튜디오 값을 이 리그로 옮김.` +
       (sf.added.length ? ` 더한 것: ${sf.added.join(", ")}.` : "") };
 }
-// the arms up beside the head, from the frame their hand comes up past the chest to the one it goes back down: over the
-// head all the while, coming in over 4 frames, before the hand is at the widest hat. Not 머쓱: its hand is behind the head.
-// (A frame apart from the motion's own changes of order, 춤 이어 추기's hand and 축하's legs: 모션 점검 takes two together for one)
-const RAISED = { wave: ["R", 3, 77], surprise: ["LR", 5, 53], cheer: ["R", 3, 60], disco: ["LR", 0, 98], dance_combo: ["R", 0, DANCE_OUT - 2],
-  hi_step: ["R", 1, 78], auto_celebrate: ["LR", 6, 81], auto_hop: ["LR", 7, 52],
-  // the hand only at the hat's edge, the elbow under it: the forearm alone ("fore": the upper arm's end stood up over the hat)
-  auto_wink: ["R", 3, 48, "fore"], auto_realize: ["R", 6, 50, "fore"], sway: ["LR", 8, 108, "fore"], st_wave: ["R", 4, 56, "fore"] };
-for (const [key, [arms, a, b, only]] of Object.entries(RAISED)) if (MOTIONS[key]) {
-  MOTIONS[key].raised = [...arms].flatMap((sd) => (only ? [only] : ["upper", "fore"]).map((h) => h + sd));
-  MOTIONS[key].tracks.raised = [...(a ? [[0, 0]] : []), [a, 0], [a + 4, 1], [b - 4, 1], [b, 0]];
+// a forearm up beside the head, from the frame its hand comes up past the chest to the one it goes back down: over the head
+// all the while, coming in over 4 frames, before the hand is at the widest hat. The upper arm stays under: over a wide hat its
+// end was cut off at the shoulder. `low`: an elbow that came up behind the hat is held under it (lowerArms). Not 머쓱: its
+// hand is behind the head. (A frame apart from the motion's own changes of order, 춤 이어 추기's hand and 축하's legs: 모션 점검
+// takes two together for one)
+const RAISED = { wave: ["R", 3, 77, "low"], surprise: ["LR", 5, 53, "low"], cheer: ["R", 3, 60], disco: ["LR", 0, 98, "low"], dance_combo: ["R", 0, DANCE_OUT - 2, "low"],
+  hi_step: ["R", 1, 78], auto_celebrate: ["LR", 6, 81], auto_hop: ["LR", 7, 52], auto_wink: ["R", 3, 48], auto_realize: ["R", 6, 50], sway: ["LR", 8, 108], st_wave: ["R", 4, 56] };
+const ARM_HIGH = 46;  // degrees out from hanging: a little higher and the elbow is behind a wide hat
+// an upper arm past ARM_HIGH lowered to it, its elbow bent as much more: the forearm points where it did
+function lowerArms(tracks, n) {
+  for (const [sd, s] of [["L", 1], ["R", -1]]) {
+    const up = tracks["upper" + sd], fore = tracks["fore" + sd] || [[0, 0]];
+    const past = (f) => Math.max(0, s * curve(up, f) + REST_ARM - ARM_HIGH);
+    if (!up || !sampled(past, n, 1).some(([, v]) => v)) continue;
+    tracks["upper" + sd] = sampled((f) => curve(up, f) - s * past(f), n, 1);
+    tracks["fore" + sd] = sampled((f) => s * clampV(s * curve(fore, f) + past(f), -160, 160), n, 1);
+  }
 }
+const raisedKeys = (a, b) => [...(a ? [[0, 0]] : []), [a, 0], [a + 4, 1], [b - 4, 1], [b, 0]];
+for (const [key, [arms, a, b, low]] of Object.entries(RAISED)) if (MOTIONS[key]) {
+  MOTIONS[key].raised = [...arms].map((sd) => "fore" + sd);
+  MOTIONS[key].tracks.raised = raisedKeys(a, b);
+  if (low) lowerArms(MOTIONS[key].tracks, MOTIONS[key].frames);
+}
+// the frames each hand is where a wide hat hides it (motion_check.js mcInHat), not folded in over the body: {L, R}
+function handsInHat(m) {
+  const { raised, ...tracks } = m.tracks, out = { L: [], R: [] }, toHead = worlds(down, true).head;
+  for (let f = 0; f <= Math.round(m.frames); f++) {
+    const st = trackState({ ...m, tracks }, f), W = worlds(st, true), H = mul(toHead, inv(W.head));
+    for (const sd of ["L", "R"]) if (!(st.front?.a >= 0.5 && st.front.bones.includes("fore" + sd)) && mcInHat(apply(H, mcHand(W, sd)))) out[sd].push(f);
+  }
+  return out;
+}
+const behindOf = (m) => { const at = handsInHat(m); return ["L", "R"].filter((sd) => at[sd].length && !m.raised?.includes("fore" + sd)).join(""); };
 // a motion made by words (pipeline/motion_v2.py: channels 0 at rest, each side's + outward) as this page's tracks, a key a
 // frame. The body sits as low as its feet need to stay on the floor (`hop` px off it); a forearm in `over` is drawn over
 // the body while folded in
@@ -4501,6 +4524,9 @@ function madeMotion(made) {
     const hop = own.hop || (b ? stretch(hopOf(b)) : [[0, 0]]), low = lowest({ frames: n, tracks });
     tracks.ry = sampled((f) => FLOOR_Y - low[f] - curve(hop, f), n, 1);
   }
+  // (`behind`: the hands that go behind the head on purpose. One kept from before it was told is drawn as it was)
+  const armed = ["armL", "armR", "elbowL", "elbowR"].some((ch) => own[ch]), hats = made.behind !== undefined && (!b || armed || made.behind !== behindOf(b));
+  if (hats && (!b || armed)) lowerArms(tracks, n);
   const over = made.over || "";
   let front = b?.front;
   if (!b || over !== overOf(b) || own.elbowL || own.elbowR) {
@@ -4509,15 +4535,20 @@ function madeMotion(made) {
     if (front.length) tracks.front = sampled((f) => clampV(Math.max(...front.map((bone) => (bone === "foreL" ? -1 : 1) * curve(tracks[bone], f))) / 30, 0, 1), n, 1);
     else front = undefined;
   }
-  const raised = b?.raised?.filter((bone) => { const e = own["elbow" + bone.slice(-1)]; return !e || e.some(([, v]) => v > 30); });
-  if (!raised?.length) delete tracks.raised;
+  let raised = b?.raised?.filter((bone) => { const e = own["elbow" + bone.slice(-1)]; return !e || e.some(([, v]) => v > 30); });
+  if (hats) {
+    const at = handsInHat({ frames: n, tracks, front, orders: undefined }), up = ["L", "R"].filter((sd) => at[sd].length > 2 && !made.behind.includes(sd)), all = up.flatMap((sd) => at[sd]);
+    raised = up.map((sd) => "fore" + sd);
+    if (up.length) tracks.raised = raisedKeys(Math.max(0, Math.min(...all) - 5), Math.min(n, Math.max(...all) + 5));
+  }
+  if (!raised?.length) { raised = undefined; delete tracks.raised; }
   let studioFace = b?.studioFace;
   if ((made.face || "") !== (studioFace || "")) {
     studioFace = made.face && STUDIO_FACE?.motions[made.face] ? made.face : undefined;
     for (const ch of Object.keys(tracks)) if (ch.startsWith("face.") && !["face.turn", "face.pitch"].includes(ch)) delete tracks[ch];
   }
   const fits = made.fits && Object.fromEntries(Object.entries(made.fits).map(([kind, own]) => [kind, madeMotion({ ...made, ...own, fits: undefined })]));
-  return { group: "made", label: made.label, frames: n, tracks, front, raised, orders: b?.orders?.map(([f, o]) => [f * k, o]), loop: b?.loop, desc: made.about, studioFace, ...(fits && { fits }) };
+  return { group: "made", label: made.label, frames: n, tracks, front, raised, orders: b?.orders?.map(([f, o]) => [f * k, o]), loop: b?.loop, desc: made.about, studioFace, ...(made.behind && { behind: made.behind }), ...(fits && { fits }) };
 }
 // a motion as its channels, for the AI to read: a key where the value turns off the straight line, not one a frame
 function channelsOf(m) {
@@ -4541,7 +4572,7 @@ function channelsOf(m) {
   for (const [ch, [t, s, rest]] of Object.entries(CHANNEL_TRACK)) if (m.tracks[t]) tell(ch, sampled((f) => s * (curve(m.tracks[t], f) - rest), n, 1));
   for (const sd of ["L", "R"]) tell("lift" + sd, sampled((f) => clampV(liftAt(m, sd, f), 0, 1), n, 1));
   tell("hop", hopOf(m));
-  return { label: m.label, frames: n, face: m.studioFace || "", over: overOf(m), tracks };
+  return { label: m.label, frames: n, face: m.studioFace || "", over: overOf(m), behind: behindOf(m), tracks };
 }
 // the feet kept where they stand and as flat as without the lean (`ra` turns the whole figure, its shoes too): the lean
 // taken off at the hips, each foot under its own place, the body as low as they need
@@ -4978,7 +5009,7 @@ function legsLeft(m, kind) {
 const outfitChecks = new Map();  // (checkKey -> {state: "going" | "done" | "failed", done, total, rows: [{item, fit, found}], error, and by a row's kind:
                                  //  tips: [{label, about}], pick, says, off: left as it is; note: said of all; tipping, tipsError})
 let checking = null, looksOpen = "";  // (the check or the ask for tips going: {c, key, run: {stopped, asked}})
-const checkKey = (m) => JSON.stringify([m.base || "", m.frames, m.face, m.over, m.tracks, m.fits || null, itemRulesSaved]);
+const checkKey = (m) => JSON.stringify([m.base || "", m.frames, m.face, m.over, m.behind, m.tracks, m.fits || null, itemRulesSaved]);
 const shownMotion = () => mainOf(madeNow());
 function stopCheck() {
   if (!checking) return;
@@ -5413,8 +5444,8 @@ async function make(card) {
   if (!card) { to.request = ""; $("makeRequest").value = ""; }
   await askAI("/api/motion-v2/create", body, job, ({ motion, fixes }) => {
     if (fit) {  // (the motion as it was, with this in it)
-      const main = mainOf(was, to), { tracks, over, about, cannot } = motion;
-      motion = { ...main, fits: { ...main.fits, [fit]: { tracks: { ...(base && (main.fits?.[fit] || main).tracks), ...tracks }, over, about, cannot } } };
+      const main = mainOf(was, to), { tracks, over, behind, about, cannot } = motion;
+      motion = { ...main, fits: { ...main.fits, [fit]: { tracks: { ...(base && (main.fits?.[fit] || main).tracks), ...tracks }, over, behind, about, cannot } } };
     } else if (base && was) {  // (the channels changed before, stretched with the rest, under the ones changed now)
       const k = motion.frames / was.frames;
       motion.tracks = { ...Object.fromEntries(Object.entries(was.tracks).map(([ch, keys]) => [ch, keys.map(([f, v]) => [Math.round(f * k), v])])), ...motion.tracks };

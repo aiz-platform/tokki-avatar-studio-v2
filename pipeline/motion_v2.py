@@ -78,7 +78,8 @@ FITS = {
              **{f"lift{s}": (0, 0) for s in "LR"}, "torso": (-4, 4)}, "The legs all but stand and are hidden; only the shoes show."),
 }
 
-OVER = ("", "L", "R", "LR")  # the forearms drawn over the body while folded in
+OVER = ("", "L", "R", "LR")  # the forearms drawn over the body while folded in; the hands behind the head
+PART = ("tracks", "over", "behind", "about", "cannot")  # what a version for a kind of outfit, or a part mended, has of its own
 # the arm poses the converted motions use (tools/pose_rig_lab/studio_motions.py), in these channels (tests/test_motion_v2.py: the same)
 POSES = """hands clasped at the chest, one a little higher, over the other: armL 15, elbowL -113, armR 10, elbowR -127, over LR
 hands together low in front: arm 28, elbow -110, both, over LR
@@ -110,7 +111,7 @@ def _moves():
     """What a motion, and a part of one mended, both answer."""
     key = _obj({"f": {"type": "integer"}, "v": {"type": "number"}})
     track = _obj({"channel": {"type": "string", "enum": list(CHANNELS)}, "keys": {"type": "array", "items": key}})
-    return {"about": _TEXT, "cannot": _TEXT, "over": {"type": "string", "enum": list(OVER)}, "tracks": {"type": "array", "items": track}}
+    return {"about": _TEXT, "cannot": _TEXT, "over": {"type": "string", "enum": list(OVER)}, "behind": {"type": "string", "enum": list(OVER)}, "tracks": {"type": "array", "items": track}}
 
 
 def _schema():
@@ -162,6 +163,9 @@ facePitch from -0.15 to 0.5, faceTurn -0.45 to 0.45, 10 to 14 frames a beat.
 - Repeat a beat evenly (6 to 10 frames a swing). Do not shake many parts at once out of step.
 - The hands reach the chin at most: nothing goes over the face or above the head, nor behind the back.
 - "over": which forearms are drawn over the body while folded in (L, R, LR or ""). Without it a folded arm lies behind the clothes.
+- "behind": which hands go behind the head on purpose (scratching the back of the head): L, R, LR or "". Every other hand up beside the head is \
+drawn over it, over a hat and long hair too.
+- An upper arm past 46 is lowered to it and its elbow bent as much more, as a wide hat would hide the elbow: a hand goes higher by the elbow.
 - A walk is strides, not knees lifted in place (that is marching): both legs wide with the arms out, the weight on the front foot while the back foot \
 kicks up behind, the feet together with the arms down, the next stride. The figure stays about where it is (shiftX): say so in "cannot" when it was to travel.
 - The feet turn (footL, footR) when the figure goes to a side, both the way it goes; otherwise leave them out, the shoes are seen from the front.
@@ -217,6 +221,11 @@ def _slowed(keys, most):
     return keys
 
 
+def _behind(raw):
+    """{"behind"} of a motion that tells it; {} of one kept from before it was told, which the page draws as it was."""
+    return {"behind": raw["behind"] if raw["behind"] in OVER else ""} if isinstance(raw.get("behind"), str) else {}
+
+
 def _shown(raw):
     """The page's own motion as its channels, told to the AI (channelsOf of page.html): as it is, past the ranges or not."""
     if not isinstance(raw, dict) or not _number(raw.get("frames")) or not FRAMES[0] <= raw["frames"] <= FRAMES[1]:
@@ -231,7 +240,7 @@ def _shown(raw):
             raise ValueError("tracks: 채널마다의 키")
         tracks[channel] = [[f, round(v, 2)] for f, v in keys]
     return {"label": _cut(raw.get("label"), LABEL_MAX), "frames": round(raw["frames"]), "face": face,
-            "over": raw["over"] if raw.get("over") in OVER else "", "tracks": tracks}
+            "over": raw["over"] if raw.get("over") in OVER else "", **_behind(raw), "tracks": tracks}
 
 
 def _limits(channel, base, like, fit=None):
@@ -256,7 +265,7 @@ def clean_motion(raw, like=None, fit=None):
     ValueError (Korean) when it is no motion: no object, a channel or a face unknown, nothing that moves.
 
     With "base" (a motion of the page's own, 편집) the tracks are what is laid over it, a still channel too (it stops what
-    moved); `like`: that motion as shown to the AI. "fits": {a kind of FITS: {"tracks", "over", "about", "cannot"}}, what moves instead
+    moved); `like`: that motion as shown to the AI. "fits": {a kind of FITS: {"tracks", "over", "behind", "about", "cannot"}}, what moves instead
     in such an outfit, as long as the motion and with its face; `fit`: this is one, its channels held as that outfit holds them."""
     if not isinstance(raw, dict) or not _number(raw.get("frames")):
         raise ValueError("모션 데이터가 아닙니다")
@@ -290,7 +299,8 @@ def clean_motion(raw, like=None, fit=None):
             slow.append(channel)
         if base or any(abs(v) > 1e-6 for _, v in slowed):
             tracks[channel] = [[f, round(v, 3)] for f, v in slowed]
-    if like and not tracks and (frames, face, raw.get("over") or "") == (like["frames"], like["face"], like["over"]):
+    if like and not tracks and (frames, face, raw.get("over") or "") == (like["frames"], like["face"], like["over"]) and \
+            _behind(raw).get("behind", "") == like.get("behind", ""):
         raise ValueError("바뀐 곳이 없습니다")
     if not tracks and not face and not base:
         raise ValueError("움직이는 곳이 없습니다")
@@ -299,14 +309,14 @@ def clean_motion(raw, like=None, fit=None):
         raise ValueError("모르는 옷 종류의 움직임입니다")
     for kind, own in (given or {}).items():
         got = clean_motion({**own, "frames": frames, "face": face, "base": base}, fit=kind)[0]
-        fits[kind] = {k: got[k] for k in ("tracks", "over", "about", "cannot")}
+        fits[kind] = {k: got[k] for k in PART if k in got}
     if cut:
         fixes.append("움직일 수 있는 범위로 줄임: " + ", ".join(cut))
     if slow:
         fixes.append("너무 빠른 움직임을 늦춤: " + ", ".join(slow))
     return {"label": _cut(raw.get("label"), LABEL_MAX) or "새 모션", "about": _cut(raw.get("about")),
             "cannot": _cut(raw.get("cannot")), "frames": frames, "face": face,
-            "over": raw["over"] if raw.get("over") in OVER else "", "tracks": tracks, **({"base": base} if base else {}), **({"fits": fits} if fits else {})}, fixes
+            "over": raw["over"] if raw.get("over") in OVER else "", **_behind(raw), "tracks": tracks, **({"base": base} if base else {}), **({"fits": fits} if fits else {})}, fixes
 
 
 # ---------------------------------------------------------------- the plan (연출안): told to the designer before the motion is made
@@ -480,7 +490,7 @@ def fake_motion(request, previous, base=None):
     """The fake connection's answer (tests, no AI): a wave, one turned further when there is one to go on from."""
     up = 100 if previous else 140
     return {"label": "손 흔들기 시안", "about": "오른쪽 팔을 들어 흔듭니다(가짜 연결).", "cannot": "", "frames": previous["frames"] if base else 60,
-            "face": previous["face"] if base else "smile", "over": previous["over"] if base else "", "tracks": [{"channel": "elbowR", "keys": [{"f": f, "v": v} for f, v in ((0, 0), (12, up), (24, up - 20), (36, up), (48, up), (60, 0))]},
+            "face": previous["face"] if base else "smile", "over": previous["over"] if base else "", "behind": "", "tracks": [{"channel": "elbowR", "keys": [{"f": f, "v": v} for f, v in ((0, 0), (12, up), (24, up - 20), (36, up), (48, up), (60, 0))]},
                        {"channel": "head", "keys": [{"f": 0, "v": 0}, {"f": 12, "v": -4}, {"f": 48, "v": -4}, {"f": 60, "v": 0}]}]}
 
 
@@ -548,7 +558,7 @@ def ask(request, previous=None, base=None, plan=None, refs=None, fit=None, worn=
         text = ("One of the studio's own motions, which the designer has on screen (its channels read off it):\n" +
                 json.dumps(previous, ensure_ascii=False) + "\n\nChange it as they ask. In \"tracks\" answer only the channels you change, each "
                 "whole, with keys to the last frame; a channel left out stays exactly as it is, so leave out all that they do not mention. To stop "
-                "a channel answer it with 0 at the first and the last frame. \"face\" and \"over\": as they are unless asked. Another \"frames\" "
+                "a channel answer it with 0 at the first and the last frame. \"face\", \"over\" and \"behind\": as they are unless asked. Another \"frames\" "
                 "stretches all that you leave out (quicker: fewer). Values may go as far as this motion's own do.\n\n" + text)
     elif previous:
         text = ("The motion made so far, which the designer has on screen:\n" + json.dumps(previous, ensure_ascii=False) +
@@ -651,7 +661,7 @@ def _part(kind):
 
 
 def ask_fix(previous, picks, base=None, note=""):
-    """{"parts": {"main" | a kind of FITS: {"tracks", "over", "about", "cannot"}} (cleaned), "fixes", "usage", "mode"}: what was picked made in one
+    """{"parts": {"main" | a kind of FITS: {"tracks", "over", "behind", "about", "cannot"}} (cleaned), "fixes", "usage", "mode"}: what was picked made in one
     ask, the motion's length and face as they are; ai_client.MotionAIError, ValueError as ask."""
     import local_settings
     mode, wanted = local_settings.mode(), list(dict.fromkeys(_part(p["kind"]) for p in picks))
@@ -684,7 +694,7 @@ def ask_fix(previous, picks, base=None, note=""):
         like = next((p["previous"] for p in picks if p["kind"] == part and p["previous"]), previous)
         same = {k: previous[k] for k in ("label", "frames", "face")}
         motion, changed = clean_motion({**given[part], **same, "base": base}, like if base else None, part if part in FITS else None)
-        parts[part] = {k: motion[k] for k in ("tracks", "over", "about", "cannot")}
+        parts[part] = {k: motion[k] for k in PART if k in motion}
         fixes += [f"{FITS[part][0]}용: {c}" if part in FITS else c for c in changed]
     return {"parts": parts, "fixes": fixes, "usage": usage, "mode": mode}
 

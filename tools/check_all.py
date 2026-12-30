@@ -54,6 +54,7 @@ OUTLINE_KINDS = {"꺾임": "kink", "턱": "step", "틈": "gap", "조각": "speck
 ALL_KINDS = {"pop": "깜빡임", "jump": "급변", "rest": "시작·끝 자세",
              "waist_gap": "허리 틈", "shoe_gap": "신발 틈", "top_out": "상의 조각", "bottom_out": "하의 조각", "shoe_out": "신발 조각", "skin_out": "살 조각", "belly_out": "배 위 하의", "arm_out": "팔 비침", "side_step": "옆선 턱",
              "speed": "관절이 튐", "swap": "앞뒤가 튐", "hand": "숨은 손이 보임", "foot": "발이 들뜸", "ankle": "발목 길이가 바뀜", "shape": "모양이 튐", "clasp": "두 손이 겹침", "hat": "손이 모자 뒤로 감",  # (motion_check.js's; its "rest" as above)
+             "hat_wide": "모자가 기준보다 넓음", "hat_low": "모자가 팔꿈치를 가림",  # (hat_check.py's)
              "changed": "기준과 다름", "nobase": "기준 없음", **{k: v for v, k in OUTLINE_KINDS.items()}}  # (as the 점검 tab names them)
 OUTLINE_SAME = 2.0  # lab units (the asset's 200 x 280): an outfit's finding this near another pose's is the same one
 OUTLINE_CELL = 2.0  # lab: where an outline finding is, in cells this big (a fix may move it a little)
@@ -461,7 +462,22 @@ def run_move(run, quick, workers, progress):
                 for f in fs:
                     png = f.pop("png")
                     run.add({"group": "move", "target": item, "mode": "move", **f}, png)
-    return len(todo)
+    return len(todo) + (0 if run.summary.get("items") else run_hats(run, workers, progress))
+
+
+def run_hats(run, workers, progress):
+    """The hats and the hair of the catalog in use by a raised hand (tools/pose_rig_lab/hat_check.py): a new one is measured here."""
+    sys.path.insert(0, str(ROOT / "tools" / "pose_rig_lab"))
+    import hat_check
+    hats = hat_check.items()
+    progress(1, 1, f"모자 · 헤어 {len(hats)}개 × 든 팔")
+    try:
+        for f in hat_check.check(hats, workers):
+            run.add({"group": "move", "target": f["item"], "kind": f["kind"], "mode": "move", "level": "look", "motion": "auto_celebrate", "label": "축하 · 만세",
+                     "frame": 40, "value": f["value"], "message": f["message"]}, f["png"])
+    except Exception as e:  # noqa: BLE001
+        run.summary["failed"].append({"group": "move", "target": "모자 · 헤어", "error": str(e)[:300]})
+    return len(hats)
 
 
 COMBO_WORDS = {"waist_gap": "상의 밑단과 하의 사이로 바탕이 보임", "shoe_gap": "신발과 바지·다리 사이로 바탕이 보임",

@@ -47,6 +47,18 @@ def test_the_examples_and_the_faces_are_the_rigs_own():
     assert all(f"- {c}:" in text for c in motion_v2.CHANNELS) and motion_v2.POSES in text
 
 
+def test_a_hand_behind_the_head_is_kept_as_told_and_not_made_up_for_an_older_motion():
+    move = {"tracks": [{"channel": "elbowR", "keys": [{"f": 0, "v": 0}, {"f": 20, "v": 120}, {"f": 60, "v": 0}]}]}
+    raw = {"label": "x", "frames": 60, "face": "", "over": "", **move}
+    assert "behind" not in motion_v2.clean_motion(raw)[0]
+    assert motion_v2.clean_motion({**raw, "behind": "R"})[0]["behind"] == "R"
+    assert motion_v2.clean_motion({**raw, "behind": "<b>"})[0]["behind"] == ""
+    fitted = motion_v2.clean_motion({**raw, "behind": "", "fits": {"skirt": {**move, "over": "", "behind": "L"}}})[0]
+    assert fitted["behind"] == "" and fitted["fits"]["skirt"]["behind"] == "L"
+    assert motion_v2.clean_motion(fitted)[0] == fitted
+    assert "behind" in motion_v2._schema()["required"] and '"behind"' in motion_v2.system_text()
+
+
 def test_the_arm_poses_told_to_the_ai_are_those_of_the_converted_motions():
     """A pose mended there and not here was made wrong again by the AI (the hands clasped on one spot)."""
     made = {n.targets[0].id: n.value for n in ast.parse((ROOT / "tools" / "pose_rig_lab" / "studio_motions.py").read_text()).body

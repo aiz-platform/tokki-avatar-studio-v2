@@ -44,17 +44,35 @@ const PAGE = path.join(__dirname, '..', 'catalog', 'rig_test', 'index.html');
       }
       return wide;
     });
-    // an arm raised over the head (RAISED): drawn last, gone at both ends, and nothing of the body changed by it
+    // a motion made by words: the forearm of a hand up by the head is over it, its upper arm no higher than ARM_HIGH and the forearm pointing where
+    // it did; not a hand told to go behind the head, nor one kept from before that was told -> [over the head, found, held under, points the same]
+    out.made = await page.evaluate(() => {
+      const got = {}, up = (v) => [[0, 0], [14, v], [46, v], [60, 0]];
+      const make = (own, more) => ({ label: 'x', frames: 60, face: '', over: '', tracks: Object.fromEntries(Object.entries(own).map(([k, v]) => [k, up(v)])), ...more });
+      const both = { armL: 70, elbowL: 70, armR: 70, elbowR: 70 };
+      for (const [k, own, more] of [['high', both, { behind: '' }], ['straight', { armR: 80, elbowR: 20 }, { behind: '' }], ['behind', { armR: 50, elbowR: 122 }, { behind: 'R' }], ['kept', both, {}],
+        ['over', { armR: 0, elbowR: -160 }, { over: 'R', behind: '' }], ['based', { armR: 60, elbowR: 60 }, { base: 'idle', behind: '' }]]) {
+        const m = MOTIONS['made_' + k] = madeMotion(make(own, more)), st = motionAt(m, 30).angles, dir = (sd) => normAng(st['upper' + sd] + st['fore' + sd]);
+        const asked = (sd) => (sd === 'L' ? 1 : -1) * ((own['arm' + sd] || 0) + (own['elbow' + sd] || 0) - REST_ARM);
+        got[k] = [m.raised || null, mcMoves('made_' + k).filter((f) => f.kind === 'hat').map((f) => [f.kind, f.level]), ['L', 'R'].every((sd) => (sd === 'L' ? 1 : -1) * st['upper' + sd] + REST_ARM <= ARM_HIGH + 0.01),
+          ['L', 'R'].every((sd) => !own['arm' + sd] || Math.abs(normAng(dir(sd) - asked(sd))) < 0.01)];
+      }
+      return got;
+    });
+    // a forearm raised over the head (RAISED): drawn last, gone at both ends, its upper arm not there, and nothing of the body changed by it
     out.raised = await page.evaluate(async () => {
-      const bad = [];
+      const bad = [], was = avatarAt;
+      avatarAt = () => ({ frames: 0, skin: null, f: 0, layers: [{ slot: 'headwear', item: 'x', bone: 'head', band: 700, turn: false, held: null, template: '<path d="M0 0H9V9Z"/>', values: [] }] });
       for (const w of ['setup002', 'setup018']) for (const [key, [arms, a, b]] of Object.entries(RAISED)) {
         wear(setupWorn(w));
-        const m = MOTIONS[key], st = motionAt(m, Math.round((a + b) / 2)), s = rigSvg(st), last = s.lastIndexOf('data-v2="head"') < 0 ? 0 : s.lastIndexOf('data-v2="head"');
-        if (![...arms].every((sd) => s.lastIndexOf(`data-v2="upper${sd}"`) > last && s.lastIndexOf(`data-v2="fore${sd}"`) > last)) bad.push([w, key, 'behind']);
+        const m = MOTIONS[key], st = motionAt(m, Math.round((a + b) / 2)), s = rigSvg(st), last = s.lastIndexOf('data-worn="headwear"');
+        if (last < 0) bad.push([w, key, 'no hat']);
+        if (![...arms].every((sd) => s.lastIndexOf(`data-v2="upper${sd}"`) < last && s.lastIndexOf(`data-v2="fore${sd}"`) > last)) bad.push([w, key, 'behind']);
         if ([0, motionEnd(m)].some((f) => motionAt(m, f).raised.a > 0)) bad.push([w, key, 'ends']);
         const { side } = mcSquare(await mcPixels(mcBody(st)), await mcPixels(mcBody({ ...st, raised: null })));
         if (side >= 1.5) bad.push([w, key, side]);
       }
+      avatarAt = was;
       return bad;
     });
     // 모양이 튐: a square coming on in the middle of a frame, and another in the same frame; a knee kept as it is; a mended outfit

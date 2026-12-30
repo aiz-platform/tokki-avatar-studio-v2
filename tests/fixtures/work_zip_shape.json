@@ -90,6 +90,7 @@
   ],
   "user_motions/v2/m2_0000000a.json": [
    "about str",
+   "behind str",
    "cannot str",
    "created str",
    "face str",
@@ -122,6 +123,7 @@
    "card.refs str",
    "card.request str",
    "card.was.about str",
+   "card.was.behind str",
    "card.was.cannot str",
    "card.was.face str",
    "card.was.frames number",
@@ -144,6 +146,7 @@
    "versions[].from NoneType",
    "versions[].from number",
    "versions[].motion.about str",
+   "versions[].motion.behind str",
    "versions[].motion.cannot str",
    "versions[].motion.face str",
    "versions[].motion.frames number",

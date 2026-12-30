@@ -66,10 +66,10 @@ const mcFar = (a, b) => Math.max(...a.map((p, i) => Math.hypot(p[0] - b[i][0], p
 const mcOrder = (st) => (st.order || []).join() + (st.front?.a > 0.001 ? "+" + st.front.a.toFixed(3) : "");
 const mcRaised = (st) => (st.raised?.a ?? 0).toFixed(3);
 const mcDraws = (st) => worlds(ruled(st), $("useOffsets").checked);
-// where the hats and the hair reach, the head at rest: [y, from x, to x] every 6 lab, the widest of all of them (tests/test_motion_check.py
-// draws them from the catalog and names one that reaches further). Under 150 only long hair hangs
-const MC_HATS = [[12, 86, 158], [18, 53, 162], [24, 43, 169], [30, 35, 169], [36, 34, 168], [42, 34, 168], [48, 30, 168], [54, 30, 168], [60, 30, 169], [66, 29, 169], [72, 27, 168], [78, 26, 168],
-  [84, 26, 168], [90, 27, 168], [96, 27, 171], [102, 30, 170], [108, 30, 170], [114, 28, 171], [120, 28, 172], [126, 27, 172], [132, 27, 172], [138, 28, 171], [144, 30, 168], [150, 30, 168]];
+// where the hats and the hair reach, the head at rest: [y, from x, to x] every 6 lab, the widest of all of them (hat_check.py
+// draws them from the catalog in use and names one that reaches further). Under 150 only long hair hangs
+const MC_HATS = [[12, 86, 158], [18, 53, 162], [24, 43, 169], [30, 35, 169], [36, 34, 168], [42, 34, 168], [48, 30, 168], [54, 30, 175], [60, 30, 176], [66, 29, 176], [72, 27, 175], [78, 26, 172],
+  [84, 26, 173], [90, 26, 173], [96, 26, 173], [102, 26, 173], [108, 26, 172], [114, 27, 172], [120, 28, 172], [126, 27, 172], [132, 27, 172], [138, 28, 171], [144, 30, 168], [150, 30, 168]];
 const mcInHat = ([x, y]) => { const r = MC_HATS.find(([at]) => Math.abs(y - at) <= 3); return !!r && x > r[1] && x < r[2]; };
 // the hands, whatever is worn: the two held on one spot in front; one held where a wide hat hides it, its arm not drawn over the head
 function mcHands(key, states, Ws) {
@@ -87,7 +87,7 @@ function mcHands(key, states, Ws) {
     if (n > hid[0]) hid = [n, f, sd, hands[f][i]];
   });
   if (hid[0] >= MC.HELD) {
-    const kept = MC_KEPT[key]?.hat;
+    const kept = MC_KEPT[key]?.hat || (m.behind?.includes(hid[2]) && "일부러 머리 뒤로 보내는 손");
     out.push(["hat", kept ? "ok" : "look", hid[1], hid[0], `${hid[2] === "L" ? "왼손" : "오른손"}이 머리 뒤에 있어 큰 모자를 쓰면 ${hid[0]}프레임 동안 가려집니다${kept ? `: ${kept}` : ""}`, hid[3]]);
   }
   return out;
