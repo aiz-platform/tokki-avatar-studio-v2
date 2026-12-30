@@ -4989,7 +4989,7 @@ function drawMotionBtns() {
   // (every item's files are the 출시 tab's: a motion made here is put there first, the page's own are there, REST_GROUPS never)
   const group = picked ? motionGroupOf(picked, MOTIONS[picked]) : "";
   $("exportAll").hidden = !group || REST_GROUPS.includes(group);
-  $("exportAll").textContent = `모든 아이템 조합에 쓸 파일이 필요하면 ${group === "내가 만든 모션" && !kept2[picked]?.release ? `${motionsView ? "" : "모션 탭에서 "}「출시에 넣기」를 누른 뒤 「출시」 탭에서` : "「출시」 탭에서 이 모션을 골라"} 내보내세요.`;
+  $("exportAll").textContent = MOTIONS[picked]?.ownFace || MOTIONS[picked]?.effects ? "시선이나 표정, 효과를 직접 만든 모션은 아직 출시에 넣을 수 없습니다." : `모든 아이템 조합에 쓸 파일이 필요하면 ${group === "내가 만든 모션" && !kept2[picked]?.release ? `${motionsView ? "" : "모션 탭에서 "}「출시에 넣기」를 누른 뒤 「출시」 탭에서` : "「출시」 탭에서 이 모션을 골라"} 내보내세요.`;
   $("btnMadeEdit").hidden = !motionsView || !picked || picked === "draft" || !MOTIONS[picked].tracks || location.protocol === "file:";  // (동작 이어 보기: poses, no channels)
   $("motionSize").disabled = !picked;
   $("motionSize").title = picked ? "두 번 누르면 1배로" : "모션을 고르면 조절할 수 있어요";

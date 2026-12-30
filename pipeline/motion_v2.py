@@ -958,7 +958,7 @@ def trash(body):
         path = _kept(body.get("name"))
         record = {k: v for k, v in _read(path, path.stem).items() if k != "release"}
         if do == "release" and own_face(record):
-            raise ValueError("시선이나 표정, 효과를 직접 만든 모션은 아직 릴리즈에 넣을 수 없습니다. 앱의 엔진이 재생하지 못합니다")
+            raise ValueError("시선이나 표정, 효과를 직접 만든 모션은 아직 출시에 넣을 수 없습니다. 앱의 엔진이 재생하지 못합니다")
         _write({**record, "release": True} if do == "release" else record)
     elif do == "restore":
         path = _trashed(body.get("id"))
