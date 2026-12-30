@@ -11,7 +11,7 @@ const os = require('os');
 const path = require('path');
 
 const FLAG = '--page-script';
-const SCRIPTS = ['outline_poses.js', 'combo_poses.js', 'motion_check_run.js', 'hat_check_run.js', 'item_frames.js'];
+const SCRIPTS = ['outline_poses.js', 'combo_poses.js', 'motion_check_run.js', 'hat_check_run.js', 'item_frames.js', 'v2_kit.js'];
 
 /** [the script's name, its arguments] when the app was started to run one, else null. */
 function asked(argv) {

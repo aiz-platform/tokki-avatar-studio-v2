@@ -9,7 +9,7 @@
   const PACKAGE_PLATFORMS = { ios: "iOS", android: "Android" };
   const megabytes = (bytes) => bytes >= 1e6 ? (bytes / 1e6).toFixed(1) + " MB" : Math.max(1, Math.round(bytes / 1e3)) + " KB";
   // 엔진 빌드 is shown only when the server was started for it (window.AVATAR_ENGINE_BUILD, app-mode.js: ./studio.sh
-  // --engine-build or AVATAR_ENGINE_BUILD=1 in .env.local; never in the app); else the tab is 아이템별 Lottie 내보내기 alone
+  // --engine-build or AVATAR_ENGINE_BUILD=1 in .env.local; never in the app); else the tab is 모든 아이템으로 내보내기 alone
   const ENGINE_BUILD = window.AVATAR_ENGINE_BUILD === true;
   // the files the engine is compared with in its tests: said while they are older than their sources, or not made on this Mac
   async function renderEngineReferences() {
@@ -22,63 +22,90 @@
       : "기준 파일(<code>engine/fixtures/out/sources.json</code>)이 이 맥에 없습니다."}
       개발자가 터미널에서 <code>engine/scripts/fixtures.sh</code> → <code>cd engine &amp;&amp; cargo test</code>로 다시 만들어 엔진과 어긋나지 않았는지 봅니다(기준 파일은 git에서 빠져 있어 맥마다 만듭니다).`;
   }
-  // 아이템별 Lottie: the motions picked, of every top, bottom and pair of shoes (a job: POST api/item-lottie)
-  const itemLottiePicked = new Set();
+  // 모든 아이템으로 내보내기: the motions picked, a card each as on the 모션 tab, of every item: as Lotties or as the engine's
+  // data (a job: POST api/item-lottie, kind lottie or data). 운동 · 춤 and 시험 샘플 are for the 리깅 테스트 and the checks
+  const RELEASE_GROUPS = ["내가 만든 모션", "동작", "감정"];
+  const RELEASE_SAYS = { itemlottie: "Lottie", itemdata: "데이터" };  // (the job's action -> what it makes)
+  const itemLottiePicked = new Map();  // name -> label
+  const motionPictures = new Map();  // name -> the picture the 모션 tab's page drew of it, on the avatar 편집 has on
   let itemLottieGoing = false;
+  window.addEventListener("message", (e) => {
+    if (e.origin !== location.origin || e.data?.type !== "rig-test:picture" || e.source !== $("motionv2-frame").contentWindow) return;
+    const { motion, picture } = e.data, was = motionPictures.get(motion);
+    motionPictures.set(motion, URL.createObjectURL(picture));
+    showMotionPicture(document.querySelector(`#item-lottie-motions button[data-motion="${CSS.escape(motion)}"]`));
+    if (was) URL.revokeObjectURL(was);
+  });
+  function showMotionPicture(card) {
+    const src = card && motionPictures.get(card.dataset.motion);
+    if (src) card.querySelector("span").innerHTML = `<img alt="" src="${src}">`;
+  }
+  function releasePick(open) { $("release-list").hidden = !open; $("btn-release-pick").setAttribute("aria-expanded", String(open)); }
   function updateItemLottie() {
-    const n = itemLottiePicked.size;
-    $("item-lottie-count").textContent = n ? `모션 ${n}개 선택` : "내보낼 모션을 고르세요";
-    $("btn-item-lottie").disabled = !n || itemLottieGoing;
-    if (!itemLottieGoing) $("btn-item-lottie").textContent = "내보내기";
+    const names = [...itemLottiePicked.values()], n = names.length;
+    $("item-lottie-count").textContent = !n ? "내보낼 모션을 고르세요" : n === 1 ? names[0] : `모션 ${n}개 · ${names.join(", ")}`;
+    $("btn-release-pick").disabled = !n || itemLottieGoing;
+    if ($("btn-release-pick").disabled) releasePick(false);
+    if (!itemLottieGoing) $("btn-release-pick").textContent = "내보내기 ▾";
   }
   async function renderItemLottie() {
     const box = $("item-lottie-motions");
     if (!box.firstChild) box.textContent = "모션 목록을 읽는 중…";
     let motions;
-    try { motions = (await fetchJson("api/item-lottie")).filter((m) => m.group !== "시험 샘플"); } catch (e) { box.textContent = e.message; return; }
-    for (const name of itemLottiePicked) if (!motions.some((m) => m.name === name)) itemLottiePicked.delete(name);
-    box.innerHTML = ["내가 만든 모션", "동작", "감정", "운동 · 춤"].map((group) => {
+    try { motions = (await fetchJson("api/item-lottie")).filter((m) => RELEASE_GROUPS.includes(m.group)); } catch (e) { box.textContent = e.message; return; }
+    for (const name of itemLottiePicked.keys()) if (!motions.some((m) => m.name === name)) itemLottiePicked.delete(name);
+    box.innerHTML = RELEASE_GROUPS.map((group) => {
       const list = motions.filter((m) => m.group === group);
-      return list.length ? `<div class="check-line"><span class="check-label">${group}</span><div class="chips">${list.map((m) =>
-        `<button type="button" data-motion="${esc(m.name)}" aria-pressed="${itemLottiePicked.has(m.name)}">${esc(m.label)}</button>`).join("")}</div></div>` : "";
+      return list.length ? `<h4 class="motion-group">${group}</h4><div class="release-tiles">${list.map((m) =>
+        `<button type="button" data-motion="${esc(m.name)}" title="${esc(m.label)}" aria-pressed="${itemLottiePicked.has(m.name)}"><span></span><b>${esc(m.label)}</b></button>`).join("")}</div>` : "";
     }).join("");
-    box.querySelectorAll("button").forEach((b) => b.onclick = () => {
-      const name = b.dataset.motion, on = !itemLottiePicked.has(name);
-      on ? itemLottiePicked.add(name) : itemLottiePicked.delete(name);
-      b.setAttribute("aria-pressed", String(on));
-      updateItemLottie();
+    box.querySelectorAll("button").forEach((b) => {
+      showMotionPicture(b);
+      b.onclick = () => {
+        const name = b.dataset.motion, on = !itemLottiePicked.has(name);
+        on ? itemLottiePicked.set(name, b.title) : itemLottiePicked.delete(name);
+        b.setAttribute("aria-pressed", String(on));
+        updateItemLottie();
+      };
     });
     updateItemLottie();
   }
   async function followItemLottie(job) {
+    const what = RELEASE_SAYS[job.action];
     itemLottieGoing = true;
     updateItemLottie();
     try {
       while (job.state !== "done") {
         if (job.state === "failed") throw new Error((job.message || "").replace(/^실패: /, ""));
-        $("btn-item-lottie").textContent = `내보내는 중 · ${job.message || "대기 중"}`;
+        $("btn-release-pick").textContent = `${what} 내보내는 중 · ${job.message || "대기 중"}`;
         await new Promise((r) => setTimeout(r, 1000));
         job = await fetchJson(`api/jobs/${job.id}`);
       }
-      noteSaved(`아이템 ${job.result.items}개의 Lottie를 모션 ${job.result.motions}개로 내보냈습니다`, job.result.folder);
+      noteSaved(`아이템 ${job.result.items}개의 ${what}를 모션 ${job.result.motions}개로 내보냈습니다`, job.result.folder);
     } catch (e) {
-      noteBox("item-lottie-note", `아이템별 Lottie를 내보내지 못했습니다: ${e.message}`);
+      noteBox("item-lottie-note", `${what}를 내보내지 못했습니다: ${e.message}`);
     } finally {
       itemLottieGoing = false;
       updateItemLottie();
     }
   }
-  $("btn-item-lottie").onclick = async () => {
-    const names = [...itemLottiePicked];
-    if (!confirm(`모션 ${names.length}개를 아이템별 Lottie로 내보낼까요?\n모션 하나에 몇 분 걸립니다. 그동안 다른 생성과 점검은 기다립니다.`)) return;
+  $("btn-release-pick").onclick = () => releasePick($("release-list").hidden);
+  document.addEventListener("click", (e) => { if (!e.target.closest(".release-pick")) releasePick(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("release-list").hidden) { releasePick(false); $("btn-release-pick").focus(); } });
+  async function exportItems(kind) {
+    const motions = [...itemLottiePicked.keys()];
+    releasePick(false);
+    if (kind === "lottie" && !confirm(`모션 ${motions.length}개를 모든 아이템의 Lottie로 내보낼까요?\n모션 하나에 몇 분 걸립니다. 그동안 다른 생성과 점검은 기다립니다.`)) return;
     noteBox("item-lottie-note", "");
     try {
-      followItemLottie(await fetchJson("api/item-lottie", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ motions: names }) }));
-    } catch (e) { noteBox("item-lottie-note", `아이템별 Lottie를 내보내지 못했습니다: ${e.message}`); }
-  };
+      followItemLottie(await fetchJson("api/item-lottie", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ motions, kind }) }));
+    } catch (e) { noteBox("item-lottie-note", `내보내지 못했습니다: ${e.message}`); }
+  }
+  $("btn-item-lottie").onclick = () => exportItems("lottie");
+  $("btn-item-data").onclick = () => exportItems("data");
   async function followGoingItemLottie() {  // (one going when the page is opened again)
     if (itemLottieGoing) return;
-    const going = (await fetchJson("api/jobs").catch(() => [])).find((j) => j.action === "itemlottie" && (j.state === "queued" || j.state === "running"));
+    const going = (await fetchJson("api/jobs").catch(() => [])).find((j) => RELEASE_SAYS[j.action] && (j.state === "queued" || j.state === "running"));
     if (going && !itemLottieGoing) followItemLottie(going);
   }
   async function renderPackageTab() {

@@ -1,8 +1,9 @@
 // Parts v2 as the engine bends them itself (engine/core/src/v2, docs/parts-v2.md 「엔진이 직접 그리기」): <out>/kit.json (the
 // skeleton, its motions, the body's own skin) and <out>/items/<id>.json, an item each: a top, a bottom, shoes, socks, a
 // one-piece outfit (all of its own) or an item over the whole body. Read off the built page (catalog/rig_test/index.html).
-// usage: node tools/pose_rig_lab/v2_kit.js <out folder> [<a JSON file: the designer's motions put in too, records of pipeline/motion_v2.py>]
-const puppeteer = require('../node_modules/puppeteer-core'), fs = require('fs'), path = require('path');
+// usage: node tools/pose_rig_lab/v2_kit.js <out folder> [<a JSON file: the designer's motions put in too, records of pipeline/motion_v2.py>] [<the motions' names, a JSON list: these alone>]
+// (the 출시 tab's 엔진 데이터 too, in the Mac app as well: app/page_script.js. AVATAR_RIG_PAGE: another page)
+const puppeteer = require('puppeteer-core'), fs = require('fs'), path = require('path');
 
 // (in the page)
 function told(made = []) {
@@ -51,14 +52,15 @@ function told(made = []) {
 }
 
 module.exports = { told };
-if (require.main === module) (async () => {
-  const [out, made] = process.argv.slice(2);
+if (process.argv[1] === __filename) (async () => {
+  const [out, made, only] = process.argv.slice(2);
   if (!out) throw new Error('usage: node tools/pose_rig_lab/v2_kit.js <out folder>');
   const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new' });
   try {
     const p = await b.newPage();
-    await p.goto('file://' + path.resolve(__dirname, '../../catalog/rig_test/index.html'));
+    await p.goto('file://' + (process.env.AVATAR_RIG_PAGE || path.resolve(__dirname, '../../catalog/rig_test/index.html')));
     const { kit, items } = await p.evaluate(told, made ? JSON.parse(fs.readFileSync(made)) : []);
+    if (only) kit.motions = Object.fromEntries(JSON.parse(only).map((name) => { if (!kit.motions[name]) throw new Error(`없는 모션입니다: ${name}`); return [name, kit.motions[name]]; }));
     const write = (file, v) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify(v)); };
     write(path.join(out, 'kit.json'), kit);
     for (const [id, it] of Object.entries(items)) write(path.join(out, 'items', `${id}.json`), it);

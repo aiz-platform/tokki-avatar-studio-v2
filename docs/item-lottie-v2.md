@@ -2,11 +2,12 @@
 
 모션 하나를 상의 · 하의 · 신발 · 양말 · 셋업 · 스페셜마다 따로 Lottie로 만든다. 앱은 입은 옷의 파일을 겹쳐 재생한다(2026-12-29 사용자 결정: v2에도 필요하다).
 코드는 `tools/pose_rig_lab/item_lottie.py`(만들기) · `item_frames.js`(페이지의 그림 읽기), 보기 페이지는 `catalog/item_lottie/index.html`,
-화면은 「출시」 메뉴의 「아이템별 Lottie 내보내기」(`package.js`), 서버는 `GET · POST /api/item-lottie`.
+화면은 「출시」 메뉴의 「모든 아이템으로 내보내기」(`package.js`), 서버는 `GET · POST /api/item-lottie`.
 
 ## 1. 쓰는 법
 
-1. 「출시」에서 모션을 고르고 「내보내기」를 누른다. 직접 만든 모션은 모션 탭에서 「출시에 넣기」를 누른 것만 나온다. 「시험 샘플」 모션은 나오지 않는다.
+1. 「출시」에서 모션 카드를 고르고(여러 개 됨) 「내보내기 ▾」 → 「Lottie 파일」을 누른다. 직접 만든 모션은 모션 탭에서 「출시에 넣기」를 누른 것만 나온다. 「운동 · 춤」과 「시험 샘플」 중 쓸 만한 일곱(스쿼트 · 점프 스쿼트 · 사이드 런지 · 무릎 들기 춤 · 으쓱 · 제자리 걷기 · 흔들흔들: `page.html`의 `MORE_ACTIONS`)은 「동작」에 있다(2026-12-31 사용자 결정). 나머지는 리깅 테스트와 점검에 쓰는 모션이라 모션 탭과 출시 탭에 나오지 않는다(`page.html`의 `REST_GROUPS`, `package.js`의 `RELEASE_GROUPS`).
+   카드의 그림은 모션 탭의 페이지가 그려 보낸다(`rig-test:picture`). 「엔진 데이터 (JSON)」는 `docs/parts-v2.md` 「엔진이 직접 그리기」에 있다.
 2. 끝나면 `output/<날짜_번호>/item-lottie/`가 생긴다. `index.html`을 열어 옷과 모션을 바꿔 가며 본다. `release.json`은 맨 나중에 쓰므로, 이 파일이 없는 폴더는 중간에 멈춘 것이다.
 
 터미널: `.venv/bin/python tools/pose_rig_lab/item_lottie.py --motions squat --out <새 폴더>`. `--items`로 옷을 줄이고, `--check 80`으로 조합 80가지를 겹쳐서 페이지의 그림과 비교한다(다른 조합은 `off`로 나온다).

@@ -77,7 +77,7 @@ const openTab = require('./open_tab');
     await mf.$eval('#motionBtns button[data-m="st_wave"]', (b) => b.click());
     await new Promise((r) => setTimeout(r, 400));
     const motionV2 = { ...(await shown()), note: await page.$eval('#tab-note', (e) => e.textContent), first, drawn, ...(await mf.evaluate(() => ({
-      cards: document.querySelectorAll('#motionBtns button').length, motions: Object.keys(eval('MOTIONS')).length,
+      cards: document.querySelectorAll('#motionBtns button').length, motions: eval('Object.entries(MOTIONS).filter(([k, m]) => !REST_GROUPS.includes(motionGroupOf(k, m)))').length,
       playing: eval('playing'), frame: eval('frame'), pressed: [...document.querySelectorAll('#motionBtns button[aria-pressed="true"]')].map((b) => b.dataset.m),
       sample: eval('sampleOn'), name: document.querySelector('#motionName').textContent, info: document.querySelector('#motionInfo').textContent, card: document.querySelector('#motionBtns button[data-m="st_wave"]').textContent, note2: document.querySelector('#avatarNote').textContent, worn: ['outfitV2', 'outfitV2Bottom', 'outfitShoes', 'outfitSocks'].map((id) => document.getElementById(id).value), canExport: !document.querySelector('#btnExport').disabled,
       hidden: ['.rig-target', '.lab-nav'].every((s) => getComputedStyle(document.querySelector(s)).display === 'none') }))) };

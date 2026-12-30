@@ -155,6 +155,7 @@ def test_the_page_makes_plays_and_saves_one(server):  # noqa: F811
     assert got["worn"] == [[k, True, True, 0, True] for k in ("squat", "jump_squat", "lunge", "disco", "dance_combo", "hi_step", "knee_dance")], got
     assert got["face"] == [30, 60], got  # (a 60-frame face over 120 frames: as long as the motion)
     assert got["code"] == [False, True] and got["bar"] == [["btnMadeEdit", "btnMotionMemo", "btnExportPick", "btnMadeRelease", "btnMadeTrash"], True], got
+    assert got["groups"] == ["내가 만든 모션", "동작", "감정"], got["groups"]
     assert got["release"] == [["「」 모션을 출시 탭에 추가했습니다", True, "출시에서 빼기", False], ["「」 모션을 출시 탭에서 뺐습니다", True, "출시에 넣기", True], [False, False], [True]], got["release"]
     assert got["edit"] == {"title": "「<b>인사</b>」 편집", "save": "이 모션에 저장", "name": "<b>인사</b>", "history": "원본"}, got
     assert got["same"] == {"n": 61, "bad": [], "told": True}, got["same"]

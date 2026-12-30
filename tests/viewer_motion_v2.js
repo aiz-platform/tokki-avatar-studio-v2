@@ -101,6 +101,8 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     out.code = await page.evaluate(() => { play('st_wave'); return [$('btnMadeEdit').hidden, $('btnMadeTrash').hidden]; });
     // (the bar's order; the row of poses has no channels to change)
     out.bar = await page.evaluate(() => { play('poses'); return [[...document.querySelectorAll('.export-bar > button, .export-pick > button')].map((b) => b.id), $('btnMadeEdit').hidden]; });
+    // (운동 · 춤 and 시험 샘플 are the 리깅 테스트's: no card, no base)
+    out.groups = await page.evaluate(() => [...document.querySelectorAll('#motionBtns .motion-group')].map((e) => e.textContent));
     // 출시에 넣기 and back: said over the bar
     out.release = await page.evaluate(async () => { document.querySelector('[data-m^="m2_"]').click(); const says = [];
       for (const word of ['추가했습니다', '뺐습니다']) { $('btnMadeRelease').click(); for (let i = 0; i < 100 && !$('barToast').textContent.includes(word); i++) await new Promise((r) => setTimeout(r, 50));

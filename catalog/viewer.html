@@ -263,6 +263,29 @@
   /* 패키지 tab (tools/engine_package.py): what was made, a platform a box */
   .release-section { margin-bottom: 22px; }
   .release-section > h3 { margin: 0 0 6px; font-size: 16px; }
+  /* 출시's motions as the 모션 tab's cards and its bar (tools/pose_rig_lab/page.html) */
+  .release-section .motion-group { margin: 14px 0 6px; font-size: 13px; color: var(--muted); }
+  .release-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .release-tiles button { min-width: 0; padding: 6px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--panel); text-align: center; }
+  .release-tiles button:hover { border-color: var(--accent); }
+  .release-tiles button[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+  .release-tiles span { display: block; aspect-ratio: 200 / 280; border-radius: 8px; overflow: hidden; background: var(--chip); }
+  .release-tiles img { display: block; width: 100%; height: 100%; }
+  .release-tiles b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; margin-top: 4px; }
+  .release-bar { position: sticky; bottom: 16px; z-index: 5; display: flex; gap: 10px; align-items: center; box-sizing: border-box; width: max(70%, min(100%, 560px)); margin: 16px auto; padding: 8px 12px;
+                 background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 12px; box-shadow: 0 4px 16px rgba(0, 0, 0, .08); }
+  .release-bar > b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+  body:has(#panel-package:not([hidden])) .notes { bottom: 84px; }  /* (over the bar, not on its button) */
+  .release-pick { position: relative; flex: none; }
+  #release-list { position: absolute; right: 0; bottom: calc(100% + 8px); width: 330px; box-sizing: border-box; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, .16); }
+  #release-list[hidden] { display: none; }
+  #release-list button { display: block; width: 100%; padding: 8px 10px; border: 0; background: none; text-align: left; font-size: 13px; }
+  #release-list button:is(:hover, :focus-visible) { background: var(--accent-soft); }
+  #release-list small { display: block; font-size: 12px; color: var(--muted); }
+  #release-list > small { padding: 6px 10px; }
+  #release-list > .export-what { padding: 8px 10px; margin-bottom: 4px; border-radius: 8px; background: var(--accent-soft); }
+  #release-list strong { display: block; font-size: 13px; color: var(--fg); }
+  #release-list > small:last-child { margin-top: 4px; border-top: 1px solid var(--line); }
   .package-result { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
   .package-platform { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
   .package-platform h3 { margin: 0 0 4px; font-size: 14px; }
@@ -782,12 +805,15 @@
       <div class="warn need-note" id="package-fail" hidden><span class="need-text"></span></div>
       <!-- 아이템별 Lottie (package.js renderItemLottie): the motions picked, of every item it has (item_lottie.items_of) -->
       <section class="release-section" id="release-items">
-        <h3>아이템별 Lottie 내보내기</h3>
-        <div class="note info">고른 모션을 모든 상의 · 하의 · 신발 · 양말 · 셋업 · 스페셜과 얼굴 · 표정 · 헤어 · 모자 · 머리 장식 · 안경 · 수염 · 얼굴 장식 · 바디템 · 든 것의 Lottie로 하나씩 내보냅니다. 앱은 입은 옷의 파일을 겹쳐서 재생합니다.
-          직접 만든 모션은 모션 탭에서 「출시에 넣기」를 누른 것만 나옵니다.</div>
+        <h3>모든 아이템으로 내보내기</h3>
+        <div class="note info">앱에 넣을 모션을 고르세요. 여러 개 고를 수 있습니다. 직접 만든 모션은 모션 탭에서 「출시에 넣기」를 누른 것만 나옵니다.</div>
         <div id="item-lottie-motions"></div>
-        <div class="edit-bar"><span class="pick-count" id="item-lottie-count"></span><span class="spacer"></span>
-          <button type="button" class="primary" id="btn-item-lottie" disabled>내보내기</button></div>
+        <div class="release-bar"><b id="item-lottie-count"></b>
+          <span class="release-pick"><button type="button" id="btn-release-pick" aria-expanded="false" aria-controls="release-list" disabled>내보내기 ▾</button>
+            <span id="release-list" hidden><small class="export-what"><strong>모든 조합이 가능한 Lottie 또는 데이터 파일을 저장합니다</strong>옷과 아이템이 하나씩 따로 들어 있어, 앱에서 자유롭게 갈아입힐 수 있습니다.</small>
+              <button type="button" id="btn-item-lottie">Lottie 파일<small>모든 옷과 아이템 · 모션 하나에 몇 분</small></button>
+              <button type="button" id="btn-item-data">엔진 데이터 (JSON)<small>앱 엔진용 · 모든 옷만 (얼굴 · 헤어 · 모자 · 악세사리 없음)</small></button>
+              <small>지금 보이는 아바타 하나만 필요하면 「모션」 탭에서 내보내세요.</small></span></span></div>
         <div class="warn" id="item-lottie-note" hidden><span class="need-text"></span></div>
       </section>
       <!-- 엔진 빌드 (package.js: tools/engine_package.py): the engine for iOS and Android with the whole catalog's data -->

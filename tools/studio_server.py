@@ -234,7 +234,8 @@ API (JSON)
   POST /api/item-lottie       {"motions": [name, ...]} -> a job (action "itemlottie", the general queue): the motions of
                               every v2 top, bottom and pair of shoes as Lotties of their own (tools/pose_rig_lab/
                               item_lottie.py) in a new output/<YYYY-MM-DD_NN>/item-lottie; its "result" {"path", "folder",
-                              "items", "motions"}. 409 while one is going
+                              "items", "motions"}. 409 while one is going. With "kind": "data" (action "itemdata") what the
+                              engine draws them of: every v2 outfit's pieces and these motions (v2_kit.js), in .../item-data
   POST /api/item-motion/item  {"item"} -> what the 악세사리 · 바디템 tabs edit the item's own secondary motion with: its
                               saved settings as a plan among them (item_motion_info)
   POST /api/item-motion/preview {"item", "plan" or "rules", "selection", "alone"?} -> {"lottie", ..., "box"}: the item
@@ -3423,7 +3424,7 @@ def worker(source=None):
             job_stops.pop(job_id, None)
             continue
         action = {"itemplan": "아이템 연출안", "partcheck": "조각 검사", "motionv2": "v2 모션 만들기", "motionv2plan": "v2 모션 연출안", "catalog": "카탈로그 불러오기",
-                  "itemlottie": "아이템별 Lottie 내보내기", "outfitdraft": "시안 점검", "motionoutfits": "의상 대응", "motionv2tips": "점검 추천", "motionv2fix": "추천으로 고치기"}.get(job["action"], "생성")
+                  **dict(RELEASE_KINDS.values()), "outfitdraft": "시안 점검", "motionoutfits": "의상 대응", "motionv2tips": "점검 추천", "motionv2fix": "추천으로 고치기"}.get(job["action"], "생성")
         print(f"[job {job_id}] {action} 시작: {job['label']} ({len(job['items'])}개 아이템)", flush=True)
 
         def progress(done, total, message):
@@ -3491,6 +3492,11 @@ def worker(source=None):
                 job["result"] = run_item_lottie(job, progress)
                 job.update(state="done", finished=time.time(), message="완료")
                 print(f"[job {job_id}] 아이템별 Lottie 내보내기 완료 ({time.time() - job['started']:.1f}s)", flush=True)
+                continue
+            if job["action"] == "itemdata":
+                job["result"] = run_item_data(job)
+                job.update(state="done", finished=time.time(), message="완료")
+                print(f"[job {job_id}] 아이템별 데이터 내보내기 완료 ({time.time() - job['started']:.1f}s)", flush=True)
                 continue
             failures = run_generate(job, progress)
             job["failures"] = failures
@@ -3751,7 +3757,8 @@ def clean_release(body):
 
 
 DATA_PROGRESS = re.compile(r"^\s+(\d+)/(\d+) (\S+)")
-ITEM_LOTTIE_DIR = "item-lottie"
+ITEM_LOTTIE_DIR, ITEM_DATA_DIR = "item-lottie", "item-data"
+RELEASE_KINDS = {"lottie": ("itemlottie", "아이템별 Lottie 내보내기"), "data": ("itemdata", "아이템별 데이터 내보내기")}  # kind -> (the job's action, its name)
 
 
 @contextlib.contextmanager
@@ -3779,12 +3786,16 @@ def item_lottie_motions():
 def start_item_lottie(body):
     """POST /api/item-lottie -> (the job's summary, 202). 409 while one is queued or running."""
     names = clean_release(body)
+    kind = body.get("kind", "lottie")
+    if not isinstance(kind, str) or kind not in RELEASE_KINDS:
+        raise ValueError("kind: lottie나 data여야 합니다")
+    action, label = RELEASE_KINDS[kind]
     with release_lock:
         with lock:
-            going = any(j["action"] == "itemlottie" and j["state"] in ("queued", "running") for j in jobs.values())
+            going = any(j["action"] in ("itemlottie", "itemdata") and j["state"] in ("queued", "running") for j in jobs.values())
         if going:
-            return {"error": "이미 아이템별 Lottie를 내보내고 있습니다. 끝난 뒤에 다시 해 주세요."}, HTTPStatus.CONFLICT
-        job = new_job([], names, False, f"아이템별 Lottie 내보내기: {len(names)}개 모션", "itemlottie")
+            return {"error": "이미 내보내고 있습니다. 끝난 뒤에 다시 해 주세요."}, HTTPStatus.CONFLICT
+        job = new_job([], names, False, f"{label}: {len(names)}개 모션", action)
     return summary(job), HTTPStatus.ACCEPTED
 
 
@@ -3800,6 +3811,23 @@ def run_item_lottie(job, progress):
             elif line.startswith("{"):
                 made = json.loads(line)
     return {"path": f"{OUTPUT_DIR.name}/{folder}/{ITEM_LOTTIE_DIR}", "folder": f"{OUTPUT_DIR.name}/{folder}", **made}
+
+
+def run_item_data(job):
+    """-> {"path", "folder", "items", "motions"}: kit.json (the skeleton and the motions asked for), items/ and index.json."""
+    folder = export_folder()
+    out = OUTPUT_DIR / folder / ITEM_DATA_DIR
+    page = own_rig_page() if app_paths.in_app_data() else RIG_TEST_PAGE
+    with tempfile.TemporaryDirectory() as tmp:
+        made = Path(tmp) / "made.json"
+        made.write_text(json.dumps(motion_v2.released(), ensure_ascii=False))
+        done = subprocess.run([*app_paths.page_script("v2_kit.js"), str(out), str(made), json.dumps(job["motions"])], cwd=str(ROOT),
+                              env={**os.environ, "AVATAR_RIG_PAGE": str(page)}, capture_output=True, text=True)
+    if done.returncode:
+        said = done.stderr.strip().splitlines()
+        raise RuntimeError(next((line for line in said if "Error:" in line), said[-1] if said else f"exit {done.returncode}"))
+    return {"path": f"{OUTPUT_DIR.name}/{folder}/{ITEM_DATA_DIR}", "folder": f"{OUTPUT_DIR.name}/{folder}",
+            "items": len(json.loads((out / "index.json").read_text())), "motions": len(job["motions"])}
 
 
 def served_inside(base, rel):

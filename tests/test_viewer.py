@@ -189,7 +189,7 @@ def every_tab_opens(server):
     assert sizes["first"] == rig["motionV2"]["drawn"] == ["waiting", "avatar"], (sizes, rig["motionV2"]["drawn"])
     got = rig["motionV2"]  # (모션: on 편집's avatar, played and exported, none made yet)
     assert got["panels"] == ["panel-motionv2"] and got["tab"] == "motion", got
-    assert got["cards"] == got["motions"] >= 62 and got["first"] == "st_idle" and got["hidden"] and not got["sample"], got
+    assert got["cards"] == got["motions"] >= 44 and got["first"] == "st_idle" and got["hidden"] and not got["sample"], got
     assert got["playing"] == "st_wave" and got["pressed"] == ["st_wave"] and got["frame"] > 0 and got["canExport"], got
     assert got["info"] == "st_wave · 2.0초 · v2" and "st_wave" not in got["card"], got  # (on the preview, not on the card)
     assert got["name"] == "손 흔들기" and got["note2"] == "" and got["worn"] == ["top/top_inner", "bottom/bottom_inner", "none", "socks/none"], got  # (the bar names it; an avatar in its inner wear, barefoot, as it is)

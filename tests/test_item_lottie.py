@@ -178,14 +178,22 @@ def test_a_release_put_together_draws_what_the_page_draws(tmp_path):
 
 
 @pytest.mark.skipif(not CHROME.exists() or not shutil.which("node"), reason="needs Chrome and node")
-def test_the_release_tab_saves_it(tmp_path):
+@pytest.mark.parametrize("kind", ["lottie", "data"])
+def test_the_release_tab_saves_it(tmp_path, kind):
     env = {"AVATAR_OUTPUT_DIR": str(tmp_path / "output"), "AVATAR_USER_MOTIONS_DIR": str(tmp_path / "motions"),
            "AVATAR_RELEASE_ITEMS": "top/top001,bottom/bottom001,shoes/shoes001"}
     for url in run_server(tmp_path / "rigged", env):
-        ran = subprocess.run(["node", str(Path(__file__).with_name("viewer_item_lottie.js")), url, "st_wave"], capture_output=True, text=True)
+        ran = subprocess.run(["node", str(Path(__file__).with_name("viewer_item_lottie.js")), url, "st_wave", kind], capture_output=True, text=True)
     assert ran.returncode == 0, ran.stderr
     said = json.loads(ran.stdout)
-    assert said == {"groups": ["동작", "감정", "운동 · 춤"], "before": {"text": "내보내기", "disabled": True}, "after": {"text": "내보내기", "disabled": False},
-                    "note": "아이템 3개의 Lottie를 모션 1개로 내보냈습니다", "errors": []}
+    note = said.pop("note")
+    assert said == {"groups": ["동작", "감정"], "picture": True, "before": {"text": "내보내기 ▾", "disabled": True}, "after": {"text": "내보내기 ▾", "disabled": False}, "errors": []}
+    if kind == "data":  # (what the engine reads: every outfit, this motion alone)
+        kit, = (tmp_path / "output").glob("*/item-data/kit.json")
+        items = json.loads((kit.parent / "index.json").read_text())
+        assert note == f"아이템 {len(items)}개의 데이터를 모션 1개로 내보냈습니다" and "top/top001" in items
+        assert list(json.loads(kit.read_text())["motions"]) == ["st_wave"] and all((kit.parent / "items" / f"{i}.json").exists() for i in items)
+        return
+    assert note == "아이템 3개의 Lottie를 모션 1개로 내보냈습니다"
     made, = (tmp_path / "output").glob("*/item-lottie/release.json")
     assert [i["item"] for i in json.loads(made.read_text())["items"]] == ["sample", "top001", "bottom001", "shoes001", "none"]

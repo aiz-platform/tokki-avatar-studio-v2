@@ -315,7 +315,7 @@
   }
 
   function renderPreview() {
-    if ((mode === "rigtest" || mode === "motionv2") && typeof rigTestSend === "function") rigTestSend();  // (main.js: the 리깅 테스트 told the outfit)
+    if (["rigtest", "motionv2", "package"].includes(mode) && typeof rigTestSend === "function") rigTestSend();  // (main.js: the 리깅 테스트 told the outfit)
     if (mode === "itemedit") { renderItemsPreview(); return; }
     const r = drawAvatar($("frame"), selection, { animate: motion, emoji: showEmoji });
     showPartMotions(r);  // the items that move on their own play (async, once their fragments load)

@@ -13,7 +13,7 @@
     motion: "모션을 보고, 말로 부탁해 새로 만들고, 내보냅니다.",
     lab: "여러 옷을 고른 포즈로 한 번에 봅니다.",
     check: "모든 옷과 모션에서 이상한 곳을 찾습니다.",
-    package: "고른 모션을 모든 아이템의 Lottie로 내보냅니다. 직접 만든 모션은 「출시에 넣기」를 누른 것만 나옵니다.",
+    package: "고른 모션을 모든 아이템의 Lottie나 엔진 데이터로 내보냅니다.",
     rig: "포즈를 바꿔 보며 확인합니다. 관절 규칙을 바꾸면 모든 옷에 적용됩니다.",
   };
   // a designer pose as the screens name it: its own name (동작01) is what the records and memos keep. The 리깅 테스트's page
@@ -73,7 +73,7 @@
     // 리깅 테스트: the pose rig lab (tools/pose_rig_lab, built into catalog/rig_test/index.html), a page of its own beside
     // this one (also from a file: it needs no server); loaded the first time the tab is opened (5 MB)
     if (mode === "rigtest" && !$("rigtest-frame").getAttribute("src")) $("rigtest-frame").src = "rig_test/index.html";
-    if (mode === "motionv2" && !$("motionv2-frame").getAttribute("src")) $("motionv2-frame").src = "rig_test/index.html?view=motions";
+    if (["motionv2", "package"].includes(mode) && !$("motionv2-frame").getAttribute("src")) $("motionv2-frame").src = "rig_test/index.html?view=motions";
     document.querySelector("main.layout").classList.toggle("fill", mode === "motionv2");
     fitMotionV2Frame();
     if (mode === "edit") loadWorks();  // 작업 내역 read anew (history.js: the item editor keeps versions meanwhile)
@@ -107,15 +107,16 @@
   // the 리깅 테스트 and 모션 (the one on show): told the top, bottom and set 편집 has on (a slot's default, the inner wear, as none), when it
   // says it is ready and each time the avatar changes; it puts on their v2 conversions where it has them. The whole
   // selection too: its face, hair and accessories (POST /api/rig-test/avatar)
-  const V2_FRAMES = ["rigtest", "motionv2"];
+  // (출시's cards have the pictures the 모션 tab's page draws: package.js)
+  const V2_FRAMES = { rigtest: "rigtest-frame", motionv2: "motionv2-frame", package: "motionv2-frame" };
   function rigTestSend() {
-    const frame = $(`${mode}-frame`);
+    const frame = $(V2_FRAMES[mode]);
     if (!frame.contentWindow || !frame.getAttribute("src")) return;
     const sel = effectiveSelection(selection), worn = (k) => (sel[k] && sel[k] !== slots[k]?.defaultItemId ? sel[k] : null);
     frame.contentWindow.postMessage({ type: "rig-test:avatar", top: worn("top"), bottom: worn("bottom"), shoes: worn("shoes"), socks: worn("socks"), setup: worn("setup"), selection: sel, moves: itemMovesSaved }, location.origin);
   }
   window.addEventListener("message", (e) => {
-    if (e.origin === location.origin && e.data?.type === "rig-test:ready" && V2_FRAMES.includes(mode) && e.source === $(`${mode}-frame`).contentWindow) rigTestSend();
+    if (e.origin === location.origin && e.data?.type === "rig-test:ready" && V2_FRAMES[mode] && e.source === $(V2_FRAMES[mode]).contentWindow) rigTestSend();
   });
   window.addEventListener("message", (e) => {
     if (e.origin !== location.origin || e.source !== $("lab-frame").contentWindow) return;

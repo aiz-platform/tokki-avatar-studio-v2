@@ -569,9 +569,9 @@
           <button type="button" id="btnMadeEdit" title="이 모션을 말로 고칩니다. 기본 모션은 그대로 두고 새 모션으로 저장합니다" hidden>편집</button>
           <button type="button" id="btnMotionMemo" title="지금 멈춘 자리에 개발자에게 전할 말을 남깁니다. 상단 「메모 ▾」에 모입니다" hidden>메모</button>
           <span class="export-pick"><button type="button" id="btnExportPick" aria-expanded="false" aria-controls="exportList" disabled>내보내기 ▾</button>
-            <span id="exportList" hidden><small class="export-what"><strong>지금 입은 조합 그대로만 내보냅니다</strong>옷이나 아이템을 바꾸면 다시 내보내야 합니다.</small>
-              <button type="button" id="btnExport" disabled>Lottie 파일<small>얼굴 · 헤어 · 옷을 모두 합친 아바타 전체, 파일 하나</small></button>
-              <button type="button" id="btnExportData" disabled>엔진 데이터 (JSON)<small>앱 엔진이 재생하는 몸과 옷의 움직임. 얼굴 · 헤어 · 모자는 들어 있지 않습니다</small></button>
+            <span id="exportList" hidden><small class="export-what"><strong>지금 보이는 아바타 하나를 저장합니다</strong>옷을 바꾸면 다시 내보내야 합니다.</small>
+              <button type="button" id="btnExport" disabled>Lottie 파일<small>얼굴 · 헤어 · 옷이 모두 합쳐진 파일 하나</small></button>
+              <button type="button" id="btnExportData" disabled>엔진 데이터 (JSON)<small>앱 엔진용 · 몸과 옷만 (얼굴 · 헤어 · 모자 없음)</small></button>
               <small id="exportAll" hidden></small></span></span>
           <button type="button" id="btnMadeRelease" hidden></button>
           <button type="button" id="btnMadeTrash" hidden>삭제</button>
@@ -4948,7 +4948,11 @@ $("btnRigReset").onclick = () => setPose(POSE_NAMES[0], false);
 // 모션's list, as 파츠 v1's: one tile each, in groups. The studio's motions in its two kinds (동작 · 감정, as the motion tab:
 // catalog_rig's labels), the designer's poses put to use (운동 · 춤), the first tries (시험 샘플: 동작 이어 보기 among them)
 const STUDIO_ACTIONS = ["idle", "wave", "talk", "nod", "shake", "look_around", "listen", "ponder", "sway"];
+// (of the two last kinds, those good enough to use: 동작 too, after the studio's. 2026-12-31, the user's pick)
+const MORE_ACTIONS = ["squat", "jump_squat", "lunge", "knee_dance", "shrug", "march", "sway"];
+const motionsInOrder = () => Object.entries(MOTIONS).sort(([a], [b]) => MORE_ACTIONS.indexOf(a) - MORE_ACTIONS.indexOf(b));
 function motionGroupOf(key, m) {
+  if (MORE_ACTIONS.includes(key)) return "동작";
   if (m.group === "made") return key === "draft" ? "" : "내가 만든 모션";
   if (m.group === "pose") return "운동 · 춤";
   if (m.group === "studio") return STUDIO_ACTIONS.includes(key.replace(/^(st|auto)_/, "")) ? "동작" : "감정";
@@ -4956,9 +4960,10 @@ function motionGroupOf(key, m) {
 }
 const escText = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const motionsView = new URLSearchParams(location.search).get("view") === "motions";
+const REST_GROUPS = ["운동 · 춤", "시험 샘플"];  // (for the 리깅 테스트 and the checks: not on the studio's 모션 and 출시 tabs)
 function drawMotionBtns() {
   if (!$("motionBtns").firstChild) {
-    const groups = ["내가 만든 모션", "동작", "감정", "운동 · 춤", "시험 샘플"], entries = Object.entries(MOTIONS);
+    const groups = ["내가 만든 모션", "동작", "감정", ...(motionsView ? [] : REST_GROUPS)], entries = motionsInOrder();
     const face = (k, m) => motionsView ? `<img alt=""><b>${escText(m.label)}</b>` : escText(m.label);
     $("motionBtns").innerHTML = groups.map((g) => {
       const list = entries.filter(([k, m]) => motionGroupOf(k, m) === g);
@@ -4981,9 +4986,9 @@ function drawMotionBtns() {
   $("btnMadeTrash").hidden = $("btnMadeRelease").hidden = !motionsView || !picked?.startsWith("m2_");
   $("btnMadeRelease").textContent = kept2[picked]?.release ? "출시에서 빼기" : "출시에 넣기";
   $("btnMadeRelease").title = "출시에 넣은 모션만 「출시」 탭에서 모든 아이템으로 내보낼 수 있고 앱의 엔진 데이터에 들어갑니다. 고쳐서 저장하면 다시 빠집니다";
-  // (every item's files are the 출시 tab's: a motion made here is put there first, the page's own are there, the samples never)
+  // (every item's files are the 출시 tab's: a motion made here is put there first, the page's own are there, REST_GROUPS never)
   const group = picked ? motionGroupOf(picked, MOTIONS[picked]) : "";
-  $("exportAll").hidden = !group || group === "시험 샘플";
+  $("exportAll").hidden = !group || REST_GROUPS.includes(group);
   $("exportAll").textContent = `모든 아이템 조합에 쓸 파일이 필요하면 ${group === "내가 만든 모션" && !kept2[picked]?.release ? `${motionsView ? "" : "모션 탭에서 "}「출시에 넣기」를 누른 뒤 「출시」 탭에서` : "「출시」 탭에서 이 모션을 골라"} 내보내세요.`;
   $("btnMadeEdit").hidden = !motionsView || !picked || picked === "draft" || !MOTIONS[picked].tracks || location.protocol === "file:";  // (동작 이어 보기: poses, no channels)
   $("motionSize").disabled = !picked;
@@ -5002,7 +5007,9 @@ async function motionThumbs() {
     if (run !== thumbRun) return;
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 280" width="300" height="420">${rigSvg(motionAt(m, Math.floor(motionEnd(m) / 2)))}</svg>`;
     URL.revokeObjectURL(img.src);
-    img.src = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+    const picture = new Blob([svg], { type: "image/svg+xml" });
+    img.src = URL.createObjectURL(picture);
+    if (parent !== window) parent.postMessage({ type: "rig-test:picture", motion: b.dataset.m, picture }, location.origin === "null" ? "*" : location.origin);  // (the 출시 tab's cards)
     await new Promise((r) => setTimeout(r, 0));
   }
 }
@@ -5210,7 +5217,7 @@ function basisText() {
   $("makeBasis").textContent = `지금 의상 기준: ${$("outfitSetup").value ? name("outfitSetup") : `상의 ${name("outfitV2")} · 하의 ${name("outfitV2Bottom")}`}${fit ? ` · ${FIT_NAMES[fit]}용 움직임을 고칩니다` : ""}`;
 }
 function drawBases() {
-  const groups = Map.groupBy(Object.entries(MOTIONS).filter(([k, m]) => m.tracks && k !== "draft"), ([k, m]) => motionGroupOf(k, m));
+  const groups = Map.groupBy(motionsInOrder().filter(([k, m]) => m.tracks && k !== "draft" && (!REST_GROUPS.includes(motionGroupOf(k, m)) || k === made.base)), ([k, m]) => motionGroupOf(k, m));
   $("makeBase").innerHTML = `<option value="">없음 (처음부터 만들기)</option>` + [...groups].map(([g, list]) => `<optgroup label="${g}">${
     list.map(([k, m]) => `<option value="${k}">${escText(m.label)}</option>`).join("")}</optgroup>`).join("");
   $("makeBase").value = made.name || made.base || "";
