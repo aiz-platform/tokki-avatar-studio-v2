@@ -40,7 +40,7 @@ fn both(a: &Area, b: &Area) -> Area {
 fn less(a: &Area, b: &Area) -> Area { if a.is_empty() || b.is_empty() { a.clone() } else { put(a, b, OverlayRule::Difference) } }
 /// Wider by so much, or thinner: a line along its edge, corners mitred, added or taken off. The line is made here, a band a
 /// smooth run of sides and a wedge a corner: the library's own leaves hairs beside short sides, which come out wide in the next.
-fn grow(a: &Area, by: f64) -> Area {
+pub fn grow(a: &Area, by: f64) -> Area {
     let r = by.abs();
     let (mut kept, mut edge) = (Area::new(), Area::new());
     for ring in a {
@@ -98,9 +98,11 @@ fn grow(a: &Area, by: f64) -> Area {
 }
 
 /// A path's subpaths as points, and whether each is closed.
-fn lines(d: &[Seg], m: &M) -> Vec<(Vec<P>, bool)> {
+fn lines(d: &[Seg], m: &M) -> Vec<(Vec<P>, bool)> { lines_by(d, m, FINE) }
+/// ... a curve off by no more than `fine`.
+pub fn lines_by(d: &[Seg], m: &M, fine: f64) -> Vec<(Vec<P>, bool)> {
     let mut out: Vec<(Vec<P>, bool)> = Vec::new();
-    let steps = |far: f64, k: f64| (k * far / FINE).sqrt().ceil().clamp(1.0, 64.0) as usize;
+    let steps = |far: f64, k: f64| (k * far / fine).sqrt().ceil().clamp(1.0, 64.0) as usize;
     for s in d {
         let s = s.map(&mut |p| ap(m, p));
         if let Seg::M(p) = s { out.push((vec![p], false)); continue }
@@ -134,19 +136,24 @@ pub enum Outline { Drawn(Arc<Vec<Seg>>, M, bool), Flat(Area) }
 pub struct Leaf { pub shape: Outline, pub fill: Arc<str>, pub alpha: f64, pub line: Option<f64>, what: Option<Arc<str>> }
 /// The name of a mark: where something carried is drawn (draw.rs `item`).
 pub const ITEM: &str = "item:";
+/// A paint's colour (None: the body's own skin).
+pub fn rgb(fill: &str) -> Option<[f32; 3]> {
+    if fill.eq_ignore_ascii_case(SKIN) { return None }
+    let h: Vec<u32> = match fill { "white" => vec![15; 3], "black" => vec![0; 3], f => f.trim_start_matches('#').chars().filter_map(|c| c.to_digit(16)).collect() };
+    Some(match h[..] { [r, g, b] => [r * 17, g * 17, b * 17], [a, b, c, d, e, f] => [a * 16 + b, c * 16 + d, e * 16 + f], _ => [0; 3] }.map(|v| v as f32 / 255.0))
+}
 impl Leaf {
     /// a mark's place and whether it is over that bone's parts
     pub fn item(&self) -> Option<(usize, bool)> { self.what.as_deref()?.strip_prefix(ITEM)?.parse::<usize>().ok().map(|n| (n / 2, n % 2 == 1)) }
     /// its colour (None: the body's own skin)
-    pub fn rgb(&self) -> Option<[f32; 3]> {
-        if self.fill.eq_ignore_ascii_case(SKIN) { return None }
-        let h: Vec<u32> = match &*self.fill { "white" => vec![15; 3], "black" => vec![0; 3], f => f.trim_start_matches('#').chars().filter_map(|c| c.to_digit(16)).collect() };
-        Some(match h[..] { [r, g, b] => [r * 17, g * 17, b * 17], [a, b, c, d, e, f] => [a * 16 + b, c * 16 + d, e * 16 + f], _ => [0; 3] }.map(|v| v as f32 / 255.0))
-    }
+    pub fn rgb(&self) -> Option<[f32; 3]> { rgb(&self.fill) }
+    /// whether it is the outfit's (a bone's pieces), not the body's own or a mark
+    #[cfg(any(test, feature = "check"))]
+    pub fn of_outfit(&self) -> bool { self.what().is_some_and(|w| !w.starts_with(ITEM) && !w.starts_with("live:")) }
     pub fn evenodd(&self) -> bool { matches!(self.shape, Outline::Drawn(_, _, true)) }
-    #[cfg(test)]
+    #[cfg(any(test, feature = "check"))]
     pub fn what(&self) -> Option<&str> { self.what.as_deref() }
-    fn area(&self) -> Area {
+    pub fn area(&self) -> Area {
         match (&self.shape, self.line) { (Outline::Flat(a), _) => a.clone(), (Outline::Drawn(d, m, _), Some(w)) => stroked(d, m, w), (Outline::Drawn(d, m, e), None) => area(d, m, *e) }
     }
 }

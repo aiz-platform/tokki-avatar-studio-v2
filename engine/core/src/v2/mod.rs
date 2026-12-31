@@ -2,6 +2,8 @@
 //! skin: one file for all) and an item's drawing (a file each), as tools/pose_rig_lab/v2_kit.js writes them. The studio's
 //! page (tools/pose_rig_lab/page.html) draws by this too: docs/parts-v2.md 「엔진이 직접 그리기」.
 mod bend;
+#[cfg(any(test, feature = "check"))]
+pub mod check;
 mod draw;
 mod effects;
 mod flat;

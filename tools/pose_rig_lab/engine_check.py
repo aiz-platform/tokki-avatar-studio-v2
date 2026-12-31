@@ -1,0 +1,103 @@
+"""The outline and the jumps of the clothes looked for by the engine itself (engine/core/src/v2/check.rs), in every frame of every
+motion: beside the 점검 탭's own (outline_check.py, motion_check.js mcShapes), not in its place yet. docs/parts-v2.md 「Rust 점검」.
+
+usage: engine_check.py [outfit ...] [--motions nod ...] [--against <a run's summary.json, or its folder>] [--threads 10]
+  -> what it found: build/engine_check/found.json. --against: which of that run's findings it found too, and which not
+"""
+import argparse
+import collections
+import json
+import math
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+OUT = ROOT / "build" / "engine_check"
+OUTLINE = {"kink": "꺾임", "facet": "각진 곡선", "step": "턱", "gap": "틈", "speck": "조각"}  # check_all.py's name of each
+JUMP = {"shape": "튐", "swap": "튐"}
+NEAR = 1.5  # lab: a finding this near is the same one
+NEAR_JUMP = 8.0  # ... and a jump, told by the middle of a wide patch
+SEEN = {"꺾임": ("off", 0.75), "틈": ("size", 0.5), "조각": ("size", 0.5), "튐": ("size", 2.5)}  # to be seen (pipeline/outfit_drafts.py BIG)
+
+
+def look(items=(), motions=(), threads=None):
+    """What the engine's check found: {"outfits", "poses", "frames", "outlines", "found": [line of check.rs Line]}, names of the motions."""
+    OUT.mkdir(parents=True, exist_ok=True)
+    asked, found = OUT / "asked.json", OUT / "found.json"
+    subprocess.run(["node", str(Path(__file__).with_name("engine_check.js")), str(asked), *items], cwd=ROOT / "tools", check=True)
+    names = json.loads(asked.read_text())["names"]
+    if unknown := [m for m in motions if m not in names]:
+        raise SystemExit(f"없는 모션입니다: {', '.join(unknown)}")
+    subprocess.run(["cargo", "run", "-q", "--release", "-p", "avatar-engine", "--features", "check", "--bin", "v2_check", "--", str(asked), str(found),
+                    str(threads or max(1, min(10, (os.cpu_count() or 4) - 4))), *motions], cwd=ROOT / "engine", check=True)
+    return json.loads(found.read_text()), names
+
+
+def told_by(summary):
+    """The outline's and the jumps' findings of a run of check_all.py, each outfit's and pose's apart."""
+    for issue in summary["issues"]:
+        for one in [issue, *(issue.get("also") or [])]:
+            one = {**issue, **one}
+            kind = OUTLINE.get(one["kind"]) if one["group"] == "outline" else JUMP.get(one["kind"]) if one["group"] == "move" else None
+            if kind:
+                yield {"id": one["target"], "kind": kind, "where": one.get("pose") if one["group"] == "outline" else one["motion"],
+                       "at": one["at"], "frame": one.get("frame"), "message": one["message"]}
+
+
+def against(found, theirs, items=None):
+    """(findings of theirs found too, not found, found in the poses here alone)."""
+    mine = collections.defaultdict(list)
+    for f in found:
+        mine[f["id"], f["kind"], f.get("pose") or f["motion"]].append(f)
+    both, lost, used = [], [], set()
+    for t in theirs:
+        if items and t["id"] not in items:
+            continue
+        near = [f for f in mine[t["id"], t["kind"], t["where"]] if math.dist(f["at"], t["at"]) < (NEAR_JUMP if t["kind"] == "튐" else NEAR)]
+        (both if near else lost).append(t)
+        used.update(id(f) for f in near)
+    return both, lost, [f for f in found if f.get("pose") and id(f) not in used]
+
+
+def seen(f):
+    key, least = SEEN.get(f["kind"], (None, 0))
+    return bool(key) and (f.get(key) or 0) >= least
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("items", nargs="*")
+    ap.add_argument("--motions", nargs="+", default=[])
+    ap.add_argument("--against", type=Path)
+    ap.add_argument("--threads", type=int)
+    args = ap.parse_args()
+    began = time.time()
+    told, names = look(args.items, args.motions, args.threads)
+    found = told["found"]
+    print(f"{told['outfits']}벌 · 포즈 {told['poses']}장 · 모션 {told['frames']:,}프레임(외곽선은 서로 다른 자세 {told['outlines']:,}장) · {time.time() - began:.0f}초")
+    for kind, n in collections.Counter(("포즈" if f.get("pose") else "모션", f["kind"]) for f in found).most_common():
+        print(f"  {' '.join(kind)} {n}")
+    jumps = [f for f in found if f["kind"] == "튐"]
+    for f in sorted((f for f in jumps if not f.get("kept")), key=lambda f: -f["size"]):
+        print(f"튐 {f['id']} · {names[f['motion']]} {f['frame']}프레임 · 폭 {f['size']:.1f} · {f['times']}번")
+    if kept := [f for f in jumps if f.get("kept")]:
+        most = {}
+        for f in sorted(kept, key=lambda f: f["size"]):
+            most[f["id"], f["kept"]] = f["size"]
+        for why in sorted({why for _, why in most}):
+            print(f"그대로 두기로 한 튐({why}): " + ", ".join(f"{i} 폭 {size:.1f}" for (i, w), size in reversed(most.items()) if w == why))
+    if args.against:
+        path = args.against / "summary.json" if args.against.is_dir() else args.against
+        checked = {f"{i}" for i in args.items} or None
+        both, lost, more = against(found, told_by(json.loads(path.read_text())), checked)
+        by = lambda all_: ", ".join(f"{k} {n}" for k, n in collections.Counter(f["kind"] for f in all_).most_common()) or "없음"
+        print(f"지금 점검과 같은 것 {len(both)}: {by(both)}\n지금 점검에만 있는 것 {len(lost)}: {by(lost)}\n포즈에서 새로 나온 것 {len(more)}: {by(more)} (눈에 보일 크기 {sum(map(seen, more))})")
+        (OUT / "against.json").write_text(json.dumps({"lost": lost, "more": more}, ensure_ascii=False, indent=1), encoding="utf-8")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

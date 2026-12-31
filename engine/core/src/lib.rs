@@ -39,6 +39,8 @@ pub use draw::{Frame, Line, Shape};
 pub use engine::{AvatarEngine, Side, MAX_BLEND, MAX_ROUNDS};
 pub use pose::Pose;
 pub use v2::{Effects as V2Effects, Kit as V2Kit, Page as V2Page, V2_FORMAT};
+#[cfg(feature = "check")]
+pub use v2::check::run as v2_check;
 pub use worn::{WornBody, BODY_FORMAT};
 
 #[derive(Debug, thiserror::Error)]
