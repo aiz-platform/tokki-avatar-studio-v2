@@ -378,7 +378,7 @@ mod test {
     fn the_text_of_a_frame_is_the_frame() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures/out/worn/v2");
         let file = |id: &str| std::fs::read(dir.join(format!("items/{id}.json"))).unwrap();
-        let mut page = Page::new(&std::fs::read(dir.join("kit.json")).expect("no fixtures: run engine/scripts/fixtures.sh")).unwrap();
+        let mut page = super::Page::new(&std::fs::read(dir.join("kit.json")).expect("no fixtures: run engine/scripts/fixtures.sh")).unwrap();
         for ids in [&["top/top001", "bottom/bottom001", "shoes/shoes001"][..], &["top/top020", "bottom/bottom013", "socks/socks001"], &["setup017"], &["setup036"]] {
             page.wear(&ids.iter().map(|id| file(id)).collect::<Vec<_>>().iter().map(|f| &f[..]).collect::<Vec<_>>()).unwrap();
             for (motion, frame) in [("lunge", 20.0), ("squat", 17.0), ("auto_think", 40.0), ("shy", 30.0)] {
