@@ -5,7 +5,7 @@ use crate::worn::{compose, Worn};
 use crate::geom::{apply, inv, mul, rotate, scale, translate, Mat, IDENTITY};
 use std::borrow::Cow;
 use std::collections::HashMap;
-use tiny_skia::{Color, FillRule, GradientStop, LineCap, LineJoin, LinearGradient, Paint, PathBuilder, PixmapMut, Point, RadialGradient, SpreadMode, Stroke, Transform};
+use tiny_skia::{BlendMode, Color, FillRule, GradientStop, LineCap, LineJoin, LinearGradient, Paint, PathBuilder, Pixmap, PixmapMut, PixmapPaint, Point, RadialGradient, SpreadMode, Stroke, Transform};
 
 fn worlds(scene: &Scene, c: &Controls) -> Vec<HashMap<String, Mat>> {
     scene.items.iter().enumerate().map(|(i, it)| {
@@ -89,6 +89,9 @@ pub struct Shape<'a> {
     pub shade: Option<Shade>,
     /// the line's color and alpha (not yet clamped) and how it is drawn
     pub stroke: Option<([f32; 3], f32, Line)>,
+    /// light (an FX layer's alone): the shapes of a run of these add up to one picture, brighter where they overlap, and that is laid over
+    /// what is drawn. (Added to the background itself they would be white on a bright one)
+    pub lit: bool,
 }
 
 /// A frame to draw: the background (None: transparent) and the shapes back to front.
@@ -107,6 +110,7 @@ impl Frame<'_> {
             fill: s.fill,
             shade: s.shade,
             stroke: s.stroke,
+            lit: s.lit,
         }).collect();
         Frame { background: self.background, shapes }
     }
@@ -210,7 +214,7 @@ pub(crate) fn frame<'a>(scene: &'a Scene, c: &Controls, width: f32, height: f32,
                 (rgb, alpha * p.fill_opacity, p.evenodd)
             });
             let stroke = p.stroke.map(|rgb| (rgb, alpha * p.stroke_opacity, Line { width: p.stroke_width, cap: p.line_cap.clone(), join: p.line_join.clone() }));
-            let shape = Shape { subs, transform, fill, shade: None, stroke };
+            let shape = Shape { subs, transform, fill, shade: None, stroke, lit: false };
             match place { Some(p) => live.push((from_back, p, shape)), None => shapes.push(shape) }
         }
     }
@@ -233,9 +237,37 @@ pub fn raster(f: &Frame, pixmap: &mut PixmapMut) {
         Some(bg) => pixmap.fill(color(bg, 1.0)),
         None => pixmap.fill(Color::TRANSPARENT),
     }
-    for shape in &f.shapes {
+    for run in f.shapes.chunk_by(|a, b| a.lit == b.lit) {
+        if !run[0].lit { paint(run, pixmap, [0, 0], BlendMode::SourceOver); continue }
+        let Some([x, y, w, h]) = bounds(run, pixmap.width(), pixmap.height()) else { continue };
+        let Some(mut light) = Pixmap::new(w, h) else { continue };
+        paint(run, &mut light.as_mut(), [x, y], BlendMode::Plus);
+        pixmap.draw_pixmap(x as i32, y as i32, light.as_ref(), &PixmapPaint::default(), Transform::identity(), None);
+    }
+}
+
+/// The pixels shapes may touch (their handles' too) on a canvas: x, y, across, down. None: none of it.
+pub(crate) fn bounds(shapes: &[Shape], width: u32, height: u32) -> Option<[u32; 4]> {
+    let (mut lo, mut hi) = ([f32::MAX; 2], [f32::MIN; 2]);
+    for s in shapes {
+        let t = s.transform;
+        // (a line's half, its corners as far out as they may go)
+        let out = 1.0 + s.stroke.as_ref().map_or(0.0, |l| l.2.width * 5.0 * t[0].hypot(t[1]).max(t[2].hypot(t[3])));
+        for p in s.subs.iter().flat_map(|q| q.0.iter()) {
+            for i in 0..3 {
+                for (k, v) in crate::geom::apply(&t, p[i * 2], p[i * 2 + 1]).into_iter().enumerate() { lo[k] = lo[k].min(v - out); hi[k] = hi[k].max(v + out) }
+            }
+        }
+    }
+    let [x, y] = [lo[0].max(0.0) as u32, lo[1].max(0.0) as u32];
+    let [right, bottom] = [(hi[0].max(0.0).ceil() as u32).min(width), (hi[1].max(0.0).ceil() as u32).min(height)];
+    (x < right && y < bottom).then(|| [x, y, right - x, bottom - y])
+}
+
+fn paint(shapes: &[Shape], pixmap: &mut PixmapMut, off: [u32; 2], blend: BlendMode) {
+    for shape in shapes {
         let t = shape.transform;
-        let transform = Transform::from_row(t[0], t[1], t[2], t[3], t[4], t[5]);
+        let transform = Transform::from_row(t[0], t[1], t[2], t[3], t[4] - off[0] as f32, t[5] - off[1] as f32);
         let mut pb = PathBuilder::new();
         for (sp, closed) in &shape.subs {
             if sp.is_empty() {
@@ -253,7 +285,7 @@ pub fn raster(f: &Frame, pixmap: &mut PixmapMut) {
         }
         let Some(path) = pb.finish() else { continue };
         if let Some((rgb, alpha, evenodd)) = shape.fill {
-            let mut paint = Paint::default();
+            let mut paint = Paint { blend_mode: blend, ..Paint::default() };
             match shape.shade.as_ref().map(|s| s.shader(alpha)) {
                 None => paint.set_color(color(rgb, alpha)),
                 Some(Some(s)) => paint.shader = s,
@@ -263,7 +295,7 @@ pub fn raster(f: &Frame, pixmap: &mut PixmapMut) {
             pixmap.fill_path(&path, &paint, if evenodd { FillRule::EvenOdd } else { FillRule::Winding }, transform, None);
         }
         if let Some((rgb, alpha, line)) = &shape.stroke {
-            let mut paint = Paint::default();
+            let mut paint = Paint { blend_mode: blend, ..Paint::default() };
             paint.set_color(color(*rgb, *alpha));
             paint.anti_alias = true;
             let stroke = Stroke { width: line.width, line_cap: cap(&line.cap), line_join: join(&line.join), miter_limit: 10.0, ..Stroke::default() };

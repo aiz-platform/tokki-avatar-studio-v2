@@ -80,6 +80,27 @@ fn a_layer_is_shown_once_and_two_at_most() {
     assert!(engine.set_fx(vec![l(), l(), l()], 0.0).is_err() && engine.set_fx(vec![l()], f64::NAN).is_err());
 }
 
+/// Two shapes of light over each other are brighter there and as they are elsewhere, on any background; on a slow device they lie as others do.
+#[test]
+fn light_adds_up_unless_told_not_to() {
+    let square = |x: i32, lit: bool| { let c = |x: i32, y: i32| vec![x, y, x, y, x, y]; let mut k = vec![100]; for (dx, dy) in [(0, 0), (200, 0), (200, 200), (0, 200)] { k.extend(c(x + dx, 100 + dy)) }
+        serde_json::json!({"p": 0, "k": [k, vec![0; 25]], "lit": lit}) };
+    let fx = |lit: bool| { let v = serde_json::json!({"format": "avatar-fx", "version": 1, "fps": 30.0, "frames": 60, "step": 60, "paints": ["#804020"], "shapes": [square(100, lit), square(200, lit)]});
+        Arc::new(Fx::from_json(v.to_string().as_bytes()).unwrap()) };
+    let mut engine = dressed(&[]);
+    let mut drawn = |lit: bool, simple: bool| {
+        engine.seek(0.01);
+        engine.set_simple_fx(simple);
+        engine.set_fx(vec![(fx(lit), FxPlace::Front)], 0.0).unwrap();
+        engine.render(SIZE[0], SIZE[1]).to_vec()
+    };
+    let (plain, lit, simple) = (drawn(false, false), drawn(true, false), drawn(true, true));
+    let count = |rgba: &[u8], c: [u8; 3]| rgba.chunks(4).filter(|p| (0..3).all(|i| p[i].abs_diff(c[i]) < 3)).count();
+    let (one, two) = ([128, 64, 32], [255, 128, 64]);
+    assert!(plain == simple && count(&plain, two) == 0, "simple is not as plain shapes are");
+    assert!(count(&lit, two) > 1000 && count(&lit, one).abs_diff(count(&plain, one) - count(&lit, two)) < 200, "{} {} {}", count(&lit, two), count(&lit, one), count(&plain, one));
+}
+
 #[cfg(feature = "gpu")]
 #[test]
 fn the_gpu_paints_a_layer_as_the_cpu_does() {

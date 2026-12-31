@@ -8,7 +8,7 @@
 //! - a line thinner than a pixel is drawn a pixel wide and fainter by as much (as tiny-skia draws a hairline);
 //! - colors blend as they are written (no sRGB decoding), premultiplied, as tiny-skia blends them.
 //! A device without Metal or Vulkan, or one failing on the way, gives an error: the app draws on the CPU then.
-use crate::draw::{Frame, Line, Shade, Shape};
+use crate::draw::{bounds, Frame, Line, Shade, Shape};
 use crate::geom::{apply, inv};
 use lyon_tessellation::geom::point;
 use lyon_tessellation::path::Path;
@@ -53,6 +53,9 @@ struct Stops { colors: array<vec4<f32>, 4>, at: vec4<f32> };
     let a = c.a * i.color.z;
     return vec4<f32>(c.rgb * a, a);
 }
+// light drawn before, laid over what is there: pixel for pixel
+@group(0) @binding(0) var light: texture_2d<f32>;
+@fragment fn laid(i: Out) -> @location(0) vec4<f32> { return textureLoad(light, vec2<i32>(i.pos.xy), 0); }
 ";
 
 #[derive(Debug, thiserror::Error)]
@@ -85,11 +88,12 @@ pub struct Gpu {
     device: wgpu::Device,
     queue: wgpu::Queue,
     shader: wgpu::ShaderModule,
-    /// the plain colors' and the gradients'
-    layouts: [wgpu::PipelineLayout; 2],
+    /// the plain colors', the gradients' and the laid light's
+    layouts: [wgpu::PipelineLayout; 3],
     stops: wgpu::BindGroupLayout,
-    /// of a format, the one for plain colors and the one for gradients
-    pipelines: Mutex<Vec<(wgpu::TextureFormat, [wgpu::RenderPipeline; 2])>>,
+    light: wgpu::BindGroupLayout,
+    /// of a format, by `Draw::kind`
+    pipelines: Mutex<Vec<(wgpu::TextureFormat, [wgpu::RenderPipeline; 5])>>,
     /// set by the device's error and loss callbacks: a failed GPU draws nothing more
     failure: Arc<Mutex<Option<String>>>,
     failed: Arc<AtomicBool>,
@@ -135,8 +139,17 @@ impl Gpu {
                 count: None,
             }],
         });
-        let layouts = [&[][..], &[Some(&stops)][..]].map(|groups| device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("avatar"), bind_group_layouts: groups, immediate_size: 0 }));
-        let gpu = Gpu { instance, adapter, device, queue, shader, layouts, stops, pipelines: Mutex::new(Vec::new()), failure, failed };
+        let light = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("avatar light"),
+            entries: &[wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture { sample_type: wgpu::TextureSampleType::Float { filterable: false }, view_dimension: wgpu::TextureViewDimension::D2, multisampled: false },
+                count: None,
+            }],
+        });
+        let layouts = [&[][..], &[Some(&stops)][..], &[Some(&light)][..]].map(|groups| device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("avatar"), bind_group_layouts: groups, immediate_size: 0 }));
+        let gpu = Gpu { instance, adapter, device, queue, shader, layouts, stops, light, pipelines: Mutex::new(Vec::new()), failure, failed };
         // the layers' format made ready now (its shaders compiled): else the first frame waits for it (about 0.2 s)
         gpu.pipeline(wgpu::TextureFormat::Bgra8Unorm);
         gpu.check()?;
@@ -178,7 +191,7 @@ impl Gpu {
         Ok(())
     }
 
-    fn pipeline(&self, format: wgpu::TextureFormat) -> [wgpu::RenderPipeline; 2] {
+    fn pipeline(&self, format: wgpu::TextureFormat) -> [wgpu::RenderPipeline; 5] {
         let mut all = self.pipelines.lock().unwrap_or_else(|p| p.into_inner());
         if let Some((_, p)) = all.iter().find(|(f, _)| *f == format) {
             return p.clone();
@@ -193,7 +206,11 @@ impl Gpu {
         };
         let stencil = wgpu::StencilState { front: face, back: face, read_mask: 0xff, write_mask: 0xff };
         let attributes = wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x4];
-        let p = [("fs", &self.layouts[0]), ("shaded", &self.layouts[1])].map(|(paint, layout)| self.device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        let over = wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING;
+        let add = wgpu::BlendComponent { src_factor: wgpu::BlendFactor::One, dst_factor: wgpu::BlendFactor::One, operation: wgpu::BlendOperation::Add };
+        let add = wgpu::BlendState { color: add, alpha: add };
+        let [plain, shaded, laid] = &self.layouts;
+        let p = [("fs", plain, over), ("shaded", shaded, over), ("fs", plain, add), ("shaded", shaded, add), ("laid", laid, over)].map(|(paint, layout, blend)| self.device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("avatar"),
             layout: Some(layout),
             vertex: wgpu::VertexState {
@@ -215,7 +232,7 @@ impl Gpu {
                 compilation_options: Default::default(),
                 targets: &[Some(wgpu::ColorTargetState {
                     format,
-                    blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+                    blend: Some(blend),
                     write_mask: wgpu::ColorWrites::ALL,
                 })],
             }),
@@ -426,8 +443,23 @@ fn alpha_mode(modes: &[wgpu::CompositeAlphaMode], transparent: bool) -> Result<w
 /// One draw: a shape's fill or its line, the triangles `indices` of the frame's buffers.
 struct Draw {
     indices: std::ops::Range<u32>,
-    /// which of the frame's gradients it is painted with (none: a plain color)
-    shade: Option<u32>,
+    paint: Paint,
+}
+
+#[derive(Clone, Copy)]
+enum Paint {
+    Plain,
+    /// which of the frame's gradients
+    Shade(u32),
+    /// which of the frame's runs of light (`Drawer::lights`), drawn before
+    Light(usize),
+}
+
+impl Draw {
+    /// the pipeline it takes, `lit`: adding up
+    fn kind(&self, lit: bool) -> usize {
+        match self.paint { Paint::Plain => 2 * lit as usize, Paint::Shade(_) => 1 + 2 * lit as usize, Paint::Light(_) => 4 }
+    }
 }
 
 /// What a surface keeps from frame to frame: the triangles' buffers (grown, not made anew) and the multisampled
@@ -440,16 +472,18 @@ struct Drawer {
     shades: Vec<u8>,
     stops: Option<wgpu::Buffer>,
     targets: Option<(wgpu::TextureFormat, u32, u32, wgpu::TextureView, wgpu::TextureView)>,
+    /// of that size too: a picture for each run of light, and its binding
+    lights: Vec<(wgpu::TextureView, wgpu::BindGroup)>,
 }
 
 impl Default for Drawer {
-    fn default() -> Drawer { Drawer { geometry: VertexBuffers::new(), vertices: None, indices: None, shades: vec![], stops: None, targets: None } }
+    fn default() -> Drawer { Drawer { geometry: VertexBuffers::new(), vertices: None, indices: None, shades: vec![], stops: None, targets: None, lights: vec![] } }
 }
 
 impl Drawer {
     fn encode(&mut self, gpu: &Gpu, encoder: &mut wgpu::CommandEncoder, frame: &Frame, target: &wgpu::TextureView,
               format: wgpu::TextureFormat, width: u32, height: u32) {
-        let draws = self.tessellate(frame, width as f32, height as f32);
+        let (draws, lit) = self.tessellate(frame, width as f32, height as f32);
         let vertices = upload(gpu, &mut self.vertices, as_bytes(&self.geometry.vertices), wgpu::BufferUsages::VERTEX);
         let indices = upload(gpu, &mut self.indices, as_bytes(&self.geometry.indices), wgpu::BufferUsages::INDEX);
         if self.targets.as_ref().map_or(true, |t| (t.0, t.1, t.2) != (format, width, height)) {
@@ -465,7 +499,26 @@ impl Drawer {
                     view_formats: &[],
                 }).create_view(&Default::default())
             };
+            self.lights.clear();
             self.targets = Some((format, width, height, make(format, "avatar color"), make(STENCIL, "avatar stencil")));
+        }
+        while self.lights.len() < lit.len() {
+            let view = gpu.device.create_texture(&wgpu::TextureDescriptor {
+                label: Some("avatar light"),
+                size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format,
+                usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+                view_formats: &[],
+            }).create_view(&Default::default());
+            let bind = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("avatar light"),
+                layout: &gpu.light,
+                entries: &[wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&view) }],
+            });
+            self.lights.push((view, bind));
         }
         let (_, _, _, color, stencil) = self.targets.as_ref().unwrap();
         let pipelines = gpu.pipeline(format);
@@ -481,6 +534,9 @@ impl Drawer {
             Some(bg) => wgpu::Color { r: unit(bg[0]) as f64, g: unit(bg[1]) as f64, b: unit(bg[2]) as f64, a: 1.0 },
             None => wgpu::Color::TRANSPARENT,
         };
+        // each run of light on its own first, then the frame with them in it
+        let pictures = lit.iter().zip(&self.lights).map(|(d, (view, _))| (d, view, wgpu::Color::TRANSPARENT, true)).chain([(&draws, target, clear, false)]);
+        for (draws, target, clear, lit) in pictures {
         let chunks: Vec<&[Draw]> = if draws.is_empty() { vec![&[]] } else { draws.chunks(DRAWS_PER_PASS).collect() };
         let last = chunks.len() - 1;
         for (i, chunk) in chunks.into_iter().enumerate() {
@@ -509,30 +565,36 @@ impl Drawer {
             }
             pass.set_vertex_buffer(0, vertices.slice(..));
             pass.set_index_buffer(indices.slice(..), wgpu::IndexFormat::Uint32);
-            let mut shaded = None;
+            let mut kind = None;
             for (k, d) in chunk.iter().enumerate() {
-                if shaded != Some(d.shade.is_some()) {
-                    shaded = Some(d.shade.is_some());
-                    pass.set_pipeline(&pipelines[d.shade.is_some() as usize]);
+                if kind != Some(d.kind(lit)) {
+                    kind = Some(d.kind(lit));
+                    pass.set_pipeline(&pipelines[d.kind(lit)]);
                 }
-                if let Some(n) = d.shade {
-                    pass.set_bind_group(0, stops.as_ref(), &[n * STOPS_APART as u32]);
+                match d.paint {
+                    Paint::Plain => {}
+                    Paint::Shade(n) => pass.set_bind_group(0, stops.as_ref(), &[n * STOPS_APART as u32]),
+                    Paint::Light(n) => pass.set_bind_group(0, &self.lights[n].1, &[]),
                 }
                 pass.set_stencil_reference(k as u32 + 1);
                 pass.draw_indexed(d.indices.clone(), 0, 0..1);
             }
         }
+        }
     }
 
-    /// The frame's shapes cut into triangles in clip space, a draw for each fill and each line, back to front.
-    fn tessellate(&mut self, frame: &Frame, width: f32, height: f32) -> Vec<Draw> {
+    /// The frame's shapes cut into triangles in clip space, a draw for each fill and each line, back to front, and for each run of
+    /// light a draw that lays its picture; and the draws of those pictures.
+    fn tessellate(&mut self, frame: &Frame, width: f32, height: f32) -> (Vec<Draw>, Vec<Vec<Draw>>) {
         self.geometry.vertices.clear();
         self.geometry.indices.clear();
         self.shades.clear();
-        let mut draws = Vec::new();
+        let (mut all, mut lit) = (Vec::new(), Vec::new());
         let mut fills = FillTessellator::new();
         let mut strokes = StrokeTessellator::new();
-        for shape in &frame.shapes {
+        for run in frame.shapes.chunk_by(|a, b| a.lit == b.lit) {
+        let mut draws = Vec::new();
+        for shape in run {
             let Some(path) = lyon_path(shape) else { continue };
             let t = shape.transform;
             // how much the shape's transform scales: its triangles are cut in the shape's own space, as finely as a
@@ -562,7 +624,7 @@ impl Drawer {
                     });
                     if fills.tessellate_path(&path, &options, &mut out).is_ok() {
                         let shade = shape.shade.as_ref().map(|s| lay(&mut self.shades, s));
-                        draws.push(Draw { indices: start..self.geometry.indices.len() as u32, shade });
+                        draws.push(Draw { indices: start..self.geometry.indices.len() as u32, paint: shade.map_or(Paint::Plain, Paint::Shade) });
                     } else {
                         self.geometry.indices.truncate(start as usize);
                     }
@@ -579,14 +641,25 @@ impl Drawer {
                     let options = stroke_options(line, width_here, tolerance);
                     let mut out = BuffersBuilder::new(&mut self.geometry, |v: StrokeVertex| Vertex { pos: to_clip(v.position().x, v.position().y), color });
                     if strokes.tessellate_path(&path, &options, &mut out).is_ok() {
-                        draws.push(Draw { indices: start..self.geometry.indices.len() as u32, shade: None });
+                        draws.push(Draw { indices: start..self.geometry.indices.len() as u32, paint: Paint::Plain });
                     } else {
                         self.geometry.indices.truncate(start as usize);
                     }
                 }
             }
         }
-        draws
+        if !run[0].lit { all.append(&mut draws); continue }
+        let Some(b) = bounds(run, width as u32, height as u32).filter(|_| !draws.is_empty()) else { continue };
+        let [x, y, w, h] = b.map(|v| v as f32);
+        let (from, start) = (self.geometry.vertices.len() as u32, self.geometry.indices.len() as u32);
+        for [x, y] in [[x, y], [x + w, y], [x, y + h], [x + w, y + h]] {
+            self.geometry.vertices.push(Vertex { pos: [x / width * 2.0 - 1.0, 1.0 - y / height * 2.0], color: [0.0; 4] });
+        }
+        self.geometry.indices.extend([0, 1, 2, 2, 1, 3].map(|i| from + i));
+        all.push(Draw { indices: start..start + 6, paint: Paint::Light(lit.len()) });
+        lit.push(draws);
+        }
+        (all, lit)
     }
 }
 

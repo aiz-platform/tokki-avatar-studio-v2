@@ -1105,7 +1105,8 @@ def clean_work(raw, work_id):
         if v.get("seen"):  # (what AI가 보고 다듬기 says it mended)
             got["seen"] = clean_mended(v["seen"])
         if isinstance(v.get("fx"), dict):  # (효과 조절: by the effects' labels)
-            got["fx"] = {_cut(k, 20): {**{d: max(0, min(300, x[d])) for d in ("size", "force", "fast") if type(x.get(d)) is int}, **({"place": x["place"]} if x.get("place") in motion_effects.LAYERS else {}), **({"off": True} if x.get("off") is True else {})}
+            got["fx"] = {_cut(k, 20): {**{d: max(0, min(300, x[d])) for d in ("size", "force", "fast") if type(x.get(d)) is int}, **({"place": x["place"]} if x.get("place") in motion_effects.LAYERS else {}),
+                                    **({"on": x["on"]} if x.get("on") in motion_effects.ON else {}), **({"lit": x["lit"]} if type(x.get("lit")) is bool else {}), **({"off": True} if x.get("off") is True else {})}
                          for k, x in list(v["fx"].items())[:motion_effects.MOST] if isinstance(x, dict)}
         for key, known in (("oldFits", FITS), ("left", (*FITS, "", "others"))):
             if key in v:

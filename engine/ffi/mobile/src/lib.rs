@@ -567,6 +567,9 @@ impl AvatarEngine {
     pub fn playing(&self) -> bool { self.engine().playing() }
     pub fn missing(&self) -> Vec<String> { self.engine().missing().to_vec() }
 
+    /// For a slow device: the light of FX layers (a motion's own too) laid as plain shapes are, for one drawing less.
+    pub fn set_simple_fx(&self, on: bool) { self.engine().set_simple_fx(on) }
+
     /// Leaves the background clear instead of filling it (the frame is then premultiplied RGBA).
     pub fn set_transparent(&self, on: bool) { self.engine().set_transparent(on) }
 }

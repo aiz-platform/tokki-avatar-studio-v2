@@ -4201,7 +4201,18 @@ const PLACES = { back: "맨 뒤", body: "몸 뒤", face: "얼굴 위", front: "�
 const between = (e) => e.layer === "body" || e.layer === "face";
 const bitPlace = (e, b) => (between(e) ? e.layer : b.front ? "front" : "back");
 const placesOf = (list) => Object.keys(PLACES).filter((p) => list.some((e) => (e.kind !== "scatter" || between(e) ? e.layer === p : p === "back" ? e.scatter.front < 1 : p === "front" && e.scatter.front > 0)));
-const aheadFx = (e) => between(e) || e.shapes.some((p) => p.shade) || e.kind === "stream" || !!e.bend || !!(e.tracks?.scaleX || e.tracks?.scaleY);
+// what an effect goes with: where it is drawn for it on the stage (the left of the picture first), its name in Korean. A bone's turns with
+// it; the eyes and the mouth are put where the avatar's own face has them (FACE_SPOTS: the sample's, on the studio's canvas; parts_v2_avatar.spots)
+const ON = { stage: [null, "화면"], body: [null, "몸"], head: [null, "머리"], handL: [[71, 197], "왼손"], handR: [[129, 197], "오른손"], eyeL: [[78, 102.9], "왼눈"], eyeR: [[101, 102.9], "오른눈"], mouth: [[98.5, 119.2], "입"] };
+const SPOTS = ["eyeL", "eyeR", "mouth"], FACE_SPOTS = [[212.5, 280.5], [275.2, 280.5], [268.5, 325]];
+const upright = (e) => e.kind === "stream" && e.on !== "stage" && (!!e.stream.stay || !["body", "head"].includes(e.on));  // (its mouth alone goes there: what comes out falls down, however the hand is turned)
+function goesWith(on, st, W) {
+  const i = SPOTS.indexOf(on), bone = { head: "head", body: "torso", handL: "foreL", handR: "foreR" }[on];
+  if (i < 0) return mul(W[bone], inv(worlds(down)[bone]));
+  const to = apply(mul(W.head, mul(studioTurn(st.face), STUDIO_FACE.xform)), (avatarAt(st)?.spots || FACE_SPOTS)[i]);
+  return mul([...W.head.slice(0, 4), ...to], tr(-ON[on][0][0], -ON[on][0][1]));
+}
+const aheadFx = (e) => between(e) || !!e.lit || !!ON[e.on]?.[0] || !!e.stream?.stay || e.shapes.some((p) => p.shade) || e.kind === "stream" || !!e.bend || !!(e.tracks?.scaleX || e.tracks?.scaleY);
 const fxAhead = (m) => [m, ...Object.values(m?.fits || {})].some((x) => x?.effects?.some(aheadFx));
 // a path as points 4 px apart at most, a run each, to be bent
 const closeRuns = new Map();
@@ -4238,7 +4249,7 @@ function streamAt(e, f) {
     const gone = keep < 1 ? (1 - keep ** age) / (1 - keep) : age, mouth = (rnd(z + i * 9.2) - 0.5) * s.width, wob = s.wobble * Math.sin(age * 0.22 + i * 2) * u;
     const size = (s.born + (s.grown - s.born) * u) * (0.8 + 0.4 * rnd(z + i * 2.2)) * Math.min(1, age / 3 + 0.2) * Math.min(1, (1 - u) * 5);
     if (size < 0.02) continue;
-    out.push({ i, x: s.x + mouth * Math.cos(D) + vx * gone + wob * Math.cos(way), y: s.y + mouth * Math.sin(D) + vy * gone + s.pull * age * age / 2 + wob * Math.sin(way),
+    out.push({ i, born: Math.round(f - age), x: s.x + mouth * Math.cos(D) + vx * gone + wob * Math.cos(way), y: s.y + mouth * Math.sin(D) + vy * gone + s.pull * age * age / 2 + wob * Math.sin(way),
       turn: s.aim ? Math.atan2(vx * keep ** age, -(vy * keep ** age + s.pull * age)) * 180 / Math.PI : 0, size });
   }
   return out;
@@ -4275,7 +4286,7 @@ function fxLayers(m) {
   const n = Math.round(m.frames), step = m.effects.some((e) => e.kind === "stream") ? 1 : 2, times = Array.from({ length: Math.ceil(n / step) + 1 }, (_, k) => k * step), all = (f) => clampV(Math.min(f / EFFECT_IN, (n - f) / EFFECT_OUT), 0, 1);
   const out = { back: [], body: [], face: [], front: [] };  // (shapes: at each time null, or its numbers as the engine's keys have them, the opacity at `a`)
   // drawings moved whole, a tenth as large and ten times as big for the size's hundredths to be fine enough
-  const moved = (to, e, at, [px, py] = [0, 0]) => { for (const p of e.shapes) { const rings = fxRings(p.d, p.width); to.push({ e, p, w: p.width / 10, a: 5, n: rings.map((r) => r.length), b: rings.flat(2).map((v, i) => +((v - (i % 2 ? py : px)) / 10).toFixed(4)), at: at.map((k) => k && [k[0] * 10, k[1] * 10, k[2] * 1000, k[3] * 1000, k[4] * 10, k[5] * 100]) }); } };
+  const moved = (to, e, at, [px, py] = [0, 0], born) => { for (const p of e.shapes) { const rings = fxRings(p.d, p.width); to.push({ e, p, born, w: p.width / 10, a: 5, n: rings.map((r) => r.length), b: rings.flat(2).map((v, i) => +((v - (i % 2 ? py : px)) / 10).toFixed(4)), at: at.map((k) => k && [k[0] * 10, k[1] * 10, k[2] * 1000, k[3] * 1000, k[4] * 10, k[5] * 100]) }); } };
   for (const e of m.effects) {
     if (e.kind === "scatter") {
       const seen = times.map((f) => bitsAt(e, f).map((b) => ({ ...b, a: b.a * all(f) })));
@@ -4283,12 +4294,12 @@ function fxLayers(m) {
     } else if (e.kind === "stream") {
       const row = new Map();  // (a shape each: in the place of one that was gone a bit lay under those it lies over)
       times.forEach((f, k) => { for (const b of streamAt(e, f)) {
-        if (!row.has(b.i)) row.set(b.i, { at: times.map(() => null), turn: b.turn });
+        if (!row.has(b.i)) row.set(b.i, { at: times.map(() => null), turn: b.turn, born: b.born });
         const r = row.get(b.i);
         r.turn = b.turn + 360 * Math.round((r.turn - b.turn) / 360);
         r.at[k] = [b.x, b.y, b.size, b.size, r.turn, all(f)];
       } });
-      [...row].sort((a, b) => a[0] - b[0]).forEach(([, r]) => moved(out[e.layer], e, r.at));
+      [...row].sort((a, b) => a[0] - b[0]).forEach(([, r]) => moved(out[e.layer], e, r.at, [0, 0], e.stream.stay ? r.born : undefined));
     } else {
       const [px, py] = e.pivot, part = e.tracks.from || e.tracks.to, now = times.map((f) => { const v = Object.fromEntries(Object.entries(EFFECT_REST).map(([ch, r]) => [ch, e.tracks[ch] ? curve(e.tracks[ch], f) : r]));
         return { f, from: clampV(v.from, 0, 1), to: clampV(v.to, 0, 1), k: [px + v.x, py + v.y, Math.max(0.001, v.scale * v.scaleX), Math.max(0.001, v.scale * v.scaleY), v.rotate, clampV(v.show, 0, 1) * all(f)] }; });
@@ -4311,8 +4322,9 @@ function fxLayers(m) {
   const used = Object.keys(out).filter((p) => out[p].length);
   if (used.length > FX_PLACES) throw new Error(tooSpread(used));
   return Object.entries(out).flatMap(([place, shapes]) => {
-    const paints = [], told = shapes.flatMap(({ e, p, w, a, n: rings, b, m: both, at }) => {
-      const whole = at.map((k) => k && k.map(Math.round)), seen = (k) => whole[k]?.[a] > 0;
+    const paints = [], told = shapes.flatMap(({ e, p, w, a, n: rings, b, m: both, at, born }) => {
+      const [ox, oy] = SPOTS.includes(e.on) ? ON[e.on][0] : [0, 0];  // (told round the eye it is put on)
+      const whole = at.map((k) => k && k.map((v, i) => Math.round(v - (i === 0 ? ox * 10 : i === 1 ? oy * 10 : 0)))), seen = (k) => whole[k]?.[a] > 0;
       if (!whole.some((_, k) => seen(k))) return [];
       const paint = JSON.stringify(p.shade ? { g: p.shade.kind[0], at: shadeAt(p.shade).map((v) => +v.toFixed(5)), s: p.shade.stops } : p.color);
       if (!paints.includes(paint)) paints.push(paint);
@@ -4320,7 +4332,7 @@ function fxLayers(m) {
       // (clear, it is told only beside where it is seen: it fades from there)
       const k = whole.map((v, i) => { if (!v || !(seen(i) || seen(i - 1) || seen(i + 1))) return 0; const d = last ? v.map((x, j) => x - last[j]) : v; last = v; return d; });
       if (rings.reduce((s, v) => s + v, 0) > FX_MOST) throw new Error(`「${e.label || e.name}」 효과의 윤곽이 너무 복잡해 앱에서 그릴 수 없습니다. 모양을 더 단순하게 해 달라고 부탁해 주세요`);
-      return [{ p: paints.indexOf(paint), ...(e.on !== "stage" && e.kind !== "scatter" && { on: e.on }), ...(p.width && { w: +w.toFixed(3) }), ...(b && { b }), ...(both && { m: true }), ...(rings.length > 1 && { n: rings }), k }];
+      return [{ p: paints.indexOf(paint), ...(e.on !== "stage" && e.kind !== "scatter" && { on: e.on }), ...(upright(e) && { c: [+(e.stream.x - ox).toFixed(2), +(e.stream.y - oy).toFixed(2)] }), ...(upright(e) && born !== undefined && { f: born }), ...(e.lit && { lit: true }), ...(p.width && { w: +w.toFixed(3) }), ...(b && { b }), ...(both && { m: true }), ...(rings.length > 1 && { n: rings }), k }];
     });
     const most = Math.max(0, ...times.map((_, i) => told.filter((s) => s.k[i]).length));
     if (most > FX_MOST || told.length > FX_ALL) throw new Error(`효과의 조각이 너무 많아 앱에서 그릴 수 없습니다(${PLACES[place]}: 한꺼번에 ${most}개, 모두 ${told.length}개. 한도는 ${FX_MOST}개, ${FX_ALL}개). 효과를 하나 빼거나 조각을 줄여 달라고 부탁해 주세요`);
@@ -4332,32 +4344,43 @@ const FX_MARK = "<!--effects-->";
 function effectsSvg(st, W, layer) {
   if (!st.effects) return "";
   if (st.effects.mark) return FX_MARK;
-  const { list, f, n } = st.effects, all = clampV(Math.min(f / EFFECT_IN, (n - f) / EFFECT_OUT), 0, 1), rest = worlds(down);
-  return list.map((e) => {
+  const { list, f, n } = st.effects, all = clampV(Math.min(f / EFFECT_IN, (n - f) / EFFECT_OUT), 0, 1);
+  // (light: each shape for itself, added to those before it. engine/core/src/draw.rs)
+  const put = (e, about, seen, d) => (e.lit ? e.shapes.map((p) => [p, d(p)]).filter(([, x]) => x).map(([p, x]) => `<g ${about(seen)} style="mix-blend-mode:plus-lighter">${drawnOf(p, x)}</g>`).join("")
+    : ((s) => s && `<g ${about(seen)}>${s}</g>`)(e.shapes.map((p) => [p, d(p)]).map(([p, x]) => x && drawnOf(p, x)).join("")));
+  const drawn = list.map((e) => {
     let s = "";
     if (e.kind === "scatter") {
       if (placesOf([e]).includes(layer)) bitsAt(e, f).forEach((b, i) => {
         if (bitPlace(e, b) !== layer) return;
-        s += `<g data-v2="effect-${e.name}-${i}" opacity="${f3(b.a * all)}" transform="translate(${f3(b.x)} ${f3(b.y)}) rotate(${f3(b.turn)}) scale(${f3(b.size)} ${f3(b.size * b.flat)})">${e.shapes.map((p) => drawnOf(p, p.d)).join("")}</g>`;
+        s += put(e, (a) => `data-v2="effect-${e.name}-${i}"${aheadFx(e) ? ' data-ahead=""' : ""} opacity="${f3(a)}" transform="translate(${f3(b.x)} ${f3(b.y)}) rotate(${f3(b.turn)}) scale(${f3(b.size)} ${f3(b.size * b.flat)})"`, b.a * all, (p) => p.d);
       });
-    } else if (e.layer !== layer) return "";
+    } else if (e.layer !== layer) return [e, ""];
     else if (e.kind === "stream") {
-      s = streamAt(e, f).map((b) => `<g data-v2="effect-${e.name}-${b.i}" data-ahead="" opacity="${f3(all)}" transform="translate(${f3(b.x)} ${f3(b.y)}) rotate(${f3(b.turn)}) scale(${f3(b.size)})">${e.shapes.map((p) => drawnOf(p, p.d)).join("")}</g>`).join("");
+      const own = upright(e), at = [e.stream.x, e.stream.y], then = new Map(), to = (born) => {  // (where its mouth is, or was when the bit came out)
+        if (!then.has(born)) { const s = born !== null && ruled(st.effects.ago(f - born)); then.set(born, apply(s ? goesWith(e.on, s, worlds(s, $("useOffsets").checked)) : goesWith(e.on, st, W), at)); }
+        return then.get(born);
+      };
+      s = streamAt(e, f).map((b) => {
+        const [x, y] = own ? to(e.stream.stay && st.effects.ago ? b.born : null) : at;
+        return put(e, (a) => `data-v2="effect-${e.name}-${b.i}" data-ahead="" opacity="${f3(a)}" transform="translate(${f3(b.x + x - at[0])} ${f3(b.y + y - at[1])}) rotate(${f3(b.turn)}) scale(${f3(b.size)})"`, all, (p) => p.d);
+      }).join("");
+      if (own) return [e, s];
     } else {
       const v = Object.fromEntries(Object.entries(EFFECT_REST).map(([ch, r]) => [ch, e.tracks[ch] ? curve(e.tracks[ch], f) : r])), [x, y] = e.pivot, a = clampV(v.from, 0, 1), b = clampV(v.to, 0, 1);
       const bends = e.bend && !e.tracks.from && !e.tracks.to, wide = (k) => f3(Math.max(0.001, v.scale * v["scale" + k])), squashed = e.tracks.scaleX || e.tracks.scaleY;
-      const drawn = e.shapes.map((p) => { const d = bends ? bentPath(e, p, f) : p.width ? (a > 0 || b < 1 ? partLine(p.d, a, b) : p.d) : p.d; return d && drawnOf(p, d); }).join("");
-      s = drawn && `<g data-v2="effect-${e.name}"${aheadFx(e) ? ' data-ahead=""' : ""} opacity="${f3(clampV(v.show, 0, 1) * all)}" transform="translate(${f3(x + v.x)} ${f3(y + v.y)}) rotate(${f3(v.rotate)}) scale(${squashed ? `${wide("X")} ${wide("Y")}` : f3(Math.max(0.001, v.scale))}) translate(${f3(-x)} ${f3(-y)})">${drawn}</g>`;
+      s = put(e, (seen) => `data-v2="effect-${e.name}"${aheadFx(e) ? ' data-ahead=""' : ""} opacity="${f3(seen)}" transform="translate(${f3(x + v.x)} ${f3(y + v.y)}) rotate(${f3(v.rotate)}) scale(${squashed ? `${wide("X")} ${wide("Y")}` : f3(Math.max(0.001, v.scale))}) translate(${f3(-x)} ${f3(-y)})"`, clampV(v.show, 0, 1) * all, (p) => (bends ? bentPath(e, p, f) : p.width && (a > 0 || b < 1) ? partLine(p.d, a, b) : p.d));
     }
-    const bone = { head: "head", body: "torso" }[e.on];
-    return s && bone ? `<g transform="${mat(mul(W[bone], inv(rest[bone])))}">${s}</g>` : s;
-  }).join("");
+    return [e, s && e.on !== "stage" && e.kind !== "scatter" ? `<g transform="${mat(goesWith(e.on, st, W))}">${s}</g>` : s];
+  }).filter(([, s]) => s);
+  // (light next to light is one picture, laid over the rest: added to the background itself it would be white on a bright one)
+  return drawn.map(([e, s], i) => (e.lit && !drawn[i - 1]?.[0].lit ? '<g style="isolation:isolate">' : "") + s + (e.lit && !drawn[i + 1]?.[0].lit ? "</g>" : "")).join("");
 }
 // what a motion's face is asked of the studio by (askAvatar): the motion's it wears, or the one it steers itself
 const faceOf = (m) => m.ownFace || m.studioFace || "";
 function trackState(m, f) {
   const s = clone(down); s.moving = true; s.clock = f / 30;
-  if (m.effects) s.effects = { list: m.effects, f: m.effectsOver ? f % m.effectsOver : f, n: m.effectsOver || m.frames };
+  if (m.effects) s.effects = { list: m.effects, f: m.effectsOver ? f % m.effectsOver : f, n: m.effectsOver || m.frames, ago: (a) => trackState(m, Math.max(0, f - a)) };
   for (const [ch, keys] of Object.entries(m.tracks)) {
     const v = curve(keys, f);
     if (ch === "rx") s.root.move[0] = v; else if (ch === "ry") s.root.move[1] = v; else if (ch === "ra") s.root.angle = v;
@@ -5148,7 +5171,7 @@ $("motionSize").addEventListener("input", () => {
 // Lottie 내보내기: the motion picked, on the outfits worn here and in its 모션 크기, every frame as rigSvg draws it, sent to
 // the studio, which makes it one Lottie in output/ (pipeline/parts_v2_lottie.py). Opened as a file there is no studio
 let exporting = false;
-const NOT_YET = "그라데이션이 있거나 일렁이거나 계속 나오거나 「몸 뒤」 · 「얼굴 위」에 놓은 효과는 Lottie로 저장할 수 없습니다. GIF로 저장하거나, 저장한 모션을 「출시에 넣기」로 앱에 보내세요";
+const NOT_YET = "빛나거나 손 · 눈 · 입에 붙거나 그라데이션이 있거나 일렁이거나 계속 나오거나 「몸 뒤」 · 「얼굴 위」에 놓은 효과는 Lottie로 저장할 수 없습니다. GIF로 저장하거나, 저장한 모션을 「출시에 넣기」로 앱에 보내세요";
 function exportReady() {
   const file = location.protocol === "file:";
   for (const [id, how] of [["btnExport", "Lottie 파일 하나로"], ["btnExportGif", "GIF로"], ["btnExportData", "엔진이 재생하는 몸 데이터(JSON)로"]]) {
@@ -5271,7 +5294,16 @@ function tunedOne(e, t) {
     ...(b && { bend: { ...b, sway: near(b.sway * k("force"), 120), lick: near(b.lick * k("force"), 2), speed: near(b.speed * k("fast"), 12) } }) };
 }
 const placed = (e, at) => (!at ? e : e.kind === "scatter" ? { ...e, layer: at, scatter: { ...e.scatter, front: at === "front" ? 1 : 0 } } : { ...e, layer: at });
-const tuned = (effects, fx) => { const own = new Map([...fxGroups(effects)].flatMap(([name, list]) => list.map((e) => [e, fx[name]]))); return effects.filter((e) => !own.get(e)?.off).map((e) => (own.get(e) ? placed(tunedOne(e, own.get(e)), own.get(e).place) : e)); };
+const lightened = (e, lit) => (lit === undefined ? e : { ...e, lit });
+// gone with something else: what has a place of its own there is moved to it, by where it comes out or its root
+function carried(e, on) {
+  if (!on || on === e.on || e.kind === "scatter") return e;
+  const [x, y] = ON[on][0] || (e.kind === "stream" ? [e.stream.x, e.stream.y] : e.pivot);
+  if (e.kind === "stream") return { ...e, on, stream: { ...e.stream, x, y } };
+  const by = [x - e.pivot[0], y - e.pivot[1]];
+  return { ...e, on, pivot: [x, y], shapes: e.shapes.map((p) => ({ ...p, d: p.d.replace(/([MLCQ])([^MLCQZ]*)/g, (_, c, n) => c + n.trim().split(/[\s,]+/).map((v, i) => +(Number(v) + by[i % 2]).toFixed(2)).join(" ")) })) };
+}
+const tuned = (effects, fx) => { const own = new Map([...fxGroups(effects)].flatMap(([name, list]) => list.map((e) => [e, fx[name]]))); return effects.filter((e) => !own.get(e)?.off).map((e) => (own.get(e) ? lightened(carried(placed(tunedOne(e, own.get(e)), own.get(e).place), own.get(e).on), own.get(e).lit) : e)); };
 const motionOf = (v) => (v?.motion && v.fx && Object.keys(v.fx).length && v.motion.effects ? { ...v.motion, effects: tuned(v.motion.effects, v.fx) } : v?.motion);
 const madeNow = () => motionOf(made?.versions[made.at]) || (made?.name && kept2[made.name]) || null;  // (a motion of the page's own as it is: none)
 const liveOf = (w) => w.versions.filter((v) => !v.gone);
@@ -5404,7 +5436,8 @@ function fxHtml(d) {
   return `<div class="fx"><div class="fits-head"><b>효과 조절</b><span class="note">AI를 부르지 않고 바로 바뀝니다</span><button type="button" data-fx-reset${Object.keys(fx).length ? "" : " hidden"}>처음 값으로</button></div>${[...groups].map(([name, list]) => {
     const t = fx[name] || {}, colors = [...new Set(list.flatMap((e) => e.shapes.map((x) => x.color)))].slice(0, 4);
     return `<div class="fx-row${t.off ? " off" : ""}" data-fx="${escText(name)}"><span class="fx-name"><i aria-hidden="true">${colors.map((c) => `<u style="background:${escText(c)}"></u>`).join("")}</i><b>${escText(name)}</b><button type="button" class="link" data-fx-off>${t.off ? "되돌리기" : "빼기"}</button></span>${
-      t.off ? "" : dialsOf(list).map((k) => `<label>${DIALS[k][0]}<input type="range" min="${DIALS[k][1]}" max="${DIALS[k][2]}" value="${t[k] ?? 100}" data-dial="${k}" aria-label="${escText(name)} ${DIALS[k][0]}"></label>`).join("") + `<label class="fx-place">자리<select data-place aria-label="${escText(name)} 자리"><option value="">추천 (${placesOf(list).map((p) => PLACES[p]).join(" · ")})</option>${Object.entries(PLACES).map(([p, says]) => `<option value="${p}"${t.place === p ? " selected" : ""}>${says}</option>`).join("")}</select></label>`}</div>`; }).join("")}<div class="note" data-fx-spread role="status">${spreadSays(d)}</div></div>`;
+      t.off ? "" : dialsOf(list).map((k) => `<label>${DIALS[k][0]}<input type="range" min="${DIALS[k][1]}" max="${DIALS[k][2]}" value="${t[k] ?? 100}" data-dial="${k}" aria-label="${escText(name)} ${DIALS[k][0]}"></label>`).join("") + `<label class="fx-place">자리<select data-place aria-label="${escText(name)} 자리"><option value="">추천 (${placesOf(list).map((p) => PLACES[p]).join(" · ")})</option>${Object.entries(PLACES).map(([p, says]) => `<option value="${p}"${t.place === p ? " selected" : ""}>${says}</option>`).join("")}</select></label>${
+        list.every((e) => e.kind === "scatter") ? "" : `<label class="fx-place">붙는 곳<select data-on aria-label="${escText(name)} 붙는 곳" title="왼쪽 · 오른쪽은 화면에서 보이는 쪽입니다"><option value="">추천 (${[...new Set(list.map((e) => ON[e.on][1]))].join(" · ")})</option>${Object.entries(ON).map(([o, [, says]]) => `<option value="${o}"${t.on === o ? " selected" : ""}>${says}</option>`).join("")}</select></label>`}<label class="fx-place">빛나게<select data-lit aria-label="${escText(name)} 빛나게" title="겹친 곳이 더 밝아집니다"><option value="">추천 (${list.some((e) => e.lit) ? "켬" : "끔"})</option><option value="1"${t.lit === true ? " selected" : ""}>켬</option><option value="0"${t.lit === false ? " selected" : ""}>끔</option></select></label>`}</div>`; }).join("")}<div class="note" data-fx-spread role="status">${spreadSays(d)}</div></div>`;
 }
 function wireFx(box) {
   const v = made.versions[made.at], reset = box.querySelector("[data-fx-reset]");
@@ -5416,6 +5449,10 @@ function wireFx(box) {
     row.querySelectorAll("[data-dial]").forEach((r) => { r.oninput = () => { change(row.dataset.fx, { [r.dataset.dial]: Number(r.value) }); reset.hidden = false; }; r.onchange = () => keepWork(); });
     const at = row.querySelector("[data-place]");
     if (at) at.onchange = () => { change(row.dataset.fx, { place: at.value || undefined }); reset.hidden = false; box.querySelector("[data-fx-spread]").innerHTML = spreadSays(v); keepWork(); };
+    for (const [q, read] of [["on", (v) => v || undefined], ["lit", (v) => (v ? v === "1" : undefined)]]) {
+      const pick = row.querySelector(`[data-${q}]`);
+      if (pick) pick.onchange = () => { change(row.dataset.fx, { [q]: read(pick.value) }); reset.hidden = false; keepWork(); };
+    }
     row.querySelector("[data-fx-off]").onclick = () => { change(row.dataset.fx, { off: !v.fx?.[row.dataset.fx]?.off }); keepWork(); drawThread(); };
   });
   reset.onclick = () => { delete v.fx; show(); keepWork(); drawThread(); };

@@ -77,9 +77,25 @@ _MIST = {"d": "M0 -9C6 -9 11 -4 11 0C11 5 6 9 0 9C-6 9 -11 5 -11 0C-11 -4 -6 -9 
 MADE += [{"name": "m2_00000008", "label": "오로라", "frames": 60, "face": "", "over": "", "tracks": {"lean": [[0, 0], [30, 5], [60, 0]], "gaze_x": [[0, 0], [30, 0.6], [60, 0]]},
           "effects": [*motion_v2.FAKE_AURORA, {"name": "mist", "kind": "stream", "layer": "front", "on": "stage", "stream": _EMBERS["stream"][0] | {"y": 230, "width": 160, "born": 1.5, "grown": 2.5, "aim": 1},
                       "shapes": [_MIST | {"shade": {"kind": "radial", "dir": 0, "stops": [[0, "#FFFFFF", 0.8], [1, "#C9D6E8", 0]]}}, _MIST | {"d": "M-4 -3L4 -3L4 3L-4 3Z", "shade": {"kind": "linear", "dir": 60, "stops": [[0, "#FF4D6D", 1], [1, "#3355FF", 0.4]]}}]}]}]
+# (light, on what the avatar has of its own: flames on a hand that go along with it and stars it leaves behind, both adding up; flames on
+# the eyes and a breath from the mouth, wherever the face has them; a glow that turns with the other hand)
+_soft = lambda a, b, seen: {"shade": {"kind": "radial", "dir": 0, "stops": [[0, a, seen], [0.35, b, seen / 2], [1, b, 0]]}}  # noqa: E731
+_STAR = {"d": "M0 -5L1.2 -1.2L5 0L1.2 1.2L0 5L-1.2 1.2L-5 0L-1.2 -1.2Z", "color": "#66CCFF", "width": 0}
+_OUT = _SPRING | {"spread": 14, "fast": 1.6, "pull": -0.03, "width": 6, "rate": 20, "life": 14, "born": 1, "grown": 0.4, "aim": 0, "dir": 0, "start": 0, "stop": 58}
+_LIT = {"kind": "stream", "layer": "front", "lit": True, "shapes": [_MIST | {"color": "#FF4A08"} | _soft("#FF8A2A", "#FF4A08", 0.9)]}
+MADE += [{"name": "m2_00000009", "label": "빛", "frames": 60, "face": "", "over": "", "tracks": {
+            "armR": [[0, 0], [15, 60], [45, 20], [60, 0]], "elbowR": [[0, 0], [15, -40], [30, -90], [60, 0]], "armL": [[0, 0], [30, 40], [60, 0]], "lean": [[0, 0], [30, 6], [60, 0]],
+            "head": [[0, 0], [20, 10], [40, -8], [60, 0]], "gaze_x": [[0, 0], [30, 0.6], [60, 0]]},
+          "effects": [{**_LIT, "name": "flame", "on": "handR", "stream": _OUT | {"x": 129, "y": 197}},
+                      {**_LIT, "name": "trail", "on": "handR", "shapes": [_STAR], "stream": _OUT | {"x": 129, "y": 197, "pull": 0.12, "life": 24, "stay": 1}},
+                      {**_LIT, "name": "eye", "on": "eyeL", "stream": _OUT | {"x": 78, "y": 100, "width": 3}}, {**_LIT, "name": "eye_2", "on": "eyeR", "stream": _OUT | {"x": 101, "y": 100, "width": 3}},
+                      {"name": "breath", "kind": "stream", "layer": "front", "on": "mouth", "shapes": [_MIST | _soft("#FFFFFF", "#DFE9FF", 0.8)], "stream": _OUT | {"x": 98, "y": 119, "dir": -80, "fast": 2.5, "grown": 2, "rate": 10, "stay": 1}},
+                      {"name": "glow", "kind": "draw", "layer": "back", "on": "handL", "lit": True, "shapes": [_BAND_GLOW := {"d": "M41 197C41 180 101 180 101 197C101 214 41 214 41 197Z", "color": "#3366FF", "width": 0} | _soft("#66CCFF", "#3366FF", 0.9), _BAND_GLOW],
+                       "pivot": [71, 197], "tracks": {"scale": [[0, 0.5], [30, 1.3], [60, 1]]}}]}]
 # (motions with such: the engine bends their bodies itself, 데이터 내보내기 leaves them to it)
-CASES |= {"steered": ("wind", {"top": "top/top002", "bottom": "bottom/bottom001", "shoes": "shoes/shoes001", "socks": ""}, ["walk_left", "walk_right", "m2_00000003", "m2_00000004", "m2_00000005", "m2_00000006", "m2_00000008"]),
-          "steered_skirt": ("wind", {"top": "top/top001", "bottom": "bottom/bottom014", "shoes": "shoes/shoes001", "socks": ""}, ["walk_left", "m2_00000005"]),
+CASES |= {"steered": ("wind", {"top": "top/top002", "bottom": "bottom/bottom001", "shoes": "shoes/shoes001", "socks": ""}, ["walk_left", "walk_right", "m2_00000003", "m2_00000004", "m2_00000005", "m2_00000006", "m2_00000008", "m2_00000009"]),
+          "steered_skirt": ("wind", {"top": "top/top001", "bottom": "bottom/bottom014", "shoes": "shoes/shoes001", "socks": ""}, ["walk_left", "m2_00000005", "m2_00000009"]),
+          "eyes": ("sleeveless", {"top": "top/top002", "bottom": "bottom/bottom001", "shoes": "shoes/shoes001", "socks": ""}, ["m2_00000009"]),  # (another face)
           "placed": ("gloves", {"top": "top/top002", "bottom": "bottom/bottom001", "shoes": "shoes/shoes001", "socks": ""}, ["m2_00000007"]),
           "steered_long": ("gloves", "setup016", ["walk_right", "m2_00000003"])}
 FRAMES = (0, 3, 11, 23, 34, 47)  # (3: an arm on its way up, what it holds half gone)

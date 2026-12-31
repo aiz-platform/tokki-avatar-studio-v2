@@ -6,8 +6,10 @@
 //!   paints: "#rrggbb", or {"g": "l" | "r", "at": the gradient's own space in the outline's box, "s": [[0..1, "#rrggbb", opacity], ...]}
 //!     l: from (0, 0) to (1, 0); r: the circle of 1 round (0, 0). `at` is a matrix [a b c d e f] onto the box (0..1 both ways)
 //!   shapes, back to front: {"p": paint, "k": a key every `step` frames, "b"?: an outline that is moved, "n"?: the points of
-//!     each of its rings, "w"?: a line of this width, not filled and not closed, "on"?: "head" | "body", drawn where that is at
-//!     rest and going with it (not said: it stays on the stage)}
+//!     each of its rings, "w"?: a line of this width, not filled and not closed, "on"?: what it goes with (not said: it stays on the stage):
+//!     "head" | "body" | "handL" | "handR" (the left of the picture, the right), drawn where that is at rest, or "eyeL" | "eyeR" |
+//!     "mouth", drawn round (0, 0), which is put on the middle of the face's own; "c"?: [x, y], the point of it that goes there, the
+//!     shape neither turned nor led otherwise; "f"?: the frame from which on it is let go of (with "c"; a motion's own layers alone), "lit"?: true, light: it adds to the lit ones next to it (draw.rs)}
 //!   a key: 0 (not shown), or what each number is more than in the last key shown:
 //!     with "b": [x, y (1/10), across, down (1/100), degrees (1/10), opacity (1/100)]; the outline is in units, its numbers as they are
 //!     without: [opacity (1/100), then the points, 6 numbers each (x y, the handle in, the handle out), 1/10]
@@ -15,7 +17,7 @@
 //!     changes and is moved (a gradient lies in the outline's box before it is turned)
 use crate::catalog::hex_rgb;
 use crate::draw::{Line, Shade, Shape};
-use crate::geom::{mul, rotate, scale, translate, Mat};
+use crate::geom::{apply, mul, rotate, scale, translate, Mat, IDENTITY};
 use crate::EngineError;
 use serde::Deserialize;
 use std::borrow::Cow;
@@ -28,6 +30,10 @@ const MOST_FRAMES: usize = 900;
 const MOST_SHAPES: usize = 1024;
 const MOST_POINTS: usize = 256;
 const FARTHEST: i64 = 1_000_000;
+
+/// What a shape may go with, and where each of them is: from where it rests (an eye, the mouth: from (0, 0)).
+pub(crate) const BONES: [&str; 7] = ["head", "body", "handL", "handR", "eyeL", "eyeR", "mouth"];
+pub(crate) type Moved = [Mat; BONES.len()];
 
 /// Where a layer lies.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -48,13 +54,13 @@ struct FileJson { format: String, version: u32, fps: f64, frames: usize, step: u
 #[serde(untagged)]
 enum PaintJson { Flat(String), Shade { g: String, at: Mat, s: Vec<(f32, String, f32)> } }
 #[derive(Deserialize)]
-struct ShapeJson { p: usize, k: Vec<KeyJson>, b: Option<Vec<f32>>, n: Option<Vec<usize>>, w: Option<f32>, on: Option<String>, #[serde(default)] m: bool }
+struct ShapeJson { p: usize, k: Vec<KeyJson>, b: Option<Vec<f32>>, n: Option<Vec<usize>>, w: Option<f32>, on: Option<String>, c: Option<[f32; 2]>, f: Option<usize>, #[serde(default)] m: bool, #[serde(default)] lit: bool }
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum KeyJson { Not(u8), At(Vec<i64>) }
 
 enum Paint { Flat([f32; 3]), Shade { radial: bool, at: Mat, stops: Vec<(f32, [f32; 3], f32)> } }
-struct Moving { paint: usize, base: Option<Vec<[f32; 6]>>, rings: Vec<usize>, /** its keys hold where it is put, and its points too */ placed: bool, line: Option<f32>, /** which of the moved bones it goes with */ on: Option<usize>, keys: Vec<Option<Vec<f32>>> }
+struct Moving { paint: usize, base: Option<Vec<[f32; 6]>>, rings: Vec<usize>, /** its keys hold where it is put, and its points too */ placed: bool, line: Option<f32>, lit: bool, /** which of the moved bones it goes with */ on: Option<usize>, /** the point of it that alone goes there */ point: Option<[f32; 2]>, /** the frame it is let go of at */ freed: Option<usize>, keys: Vec<Option<Vec<f32>>> }
 
 /// A layer read and checked, to be shared by the avatars that show it.
 pub struct Fx { fps: f64, frames: usize, step: usize, paints: Vec<Paint>, shapes: Vec<Moving> }
@@ -106,7 +112,8 @@ impl Fx {
             let paint = paints.get(s.p).ok_or_else(|| bad("its paint"))?;
             if s.w.is_some_and(|w| !(w > 0.0 && w <= 100.0) || matches!(paint, Paint::Shade { .. })) { return Err(bad("its line")) }
             if s.k.len() != keys { return Err(bad("its keys")) }
-            let on = match s.on.as_deref() { None => None, Some("head") => Some(0), Some("body") => Some(1), _ => return Err(bad("what it is on")) };
+            let on = match s.on.as_deref() { None => None, Some(n) => Some(BONES.iter().position(|b| *b == n).ok_or_else(|| bad("what it is on"))?) };
+            if s.c.is_some_and(|c| !c.iter().all(|v| v.abs() <= 1000.0)) || s.f.is_some_and(|f| f > MOST_FRAMES) { return Err(bad("its point")) }
             let base = match s.b {
                 Some(b) if b.len() % 6 != 0 || b.iter().any(|v| !(v.abs() <= 1000.0)) => return Err(bad("its outline")),
                 b => b.map(|b| b.chunks(6).map(|c| std::array::from_fn(|k| c[k])).collect::<Vec<[f32; 6]>>()),
@@ -132,7 +139,7 @@ impl Fx {
                     Ok(Some(last.iter().enumerate().map(|(n, v)| (*v as f64 * unit(n)) as f32).collect()))
                 }
             }).collect::<Result<_, _>>()?;
-            Ok(Moving { paint: s.p, base, rings, placed: head == 6, line: s.w, on, keys })
+            Ok(Moving { paint: s.p, base, rings, placed: head == 6, line: s.w, lit: s.lit, on, point: s.c, freed: s.f, keys })
         }).collect::<Result<_, EngineError>>()?;
         Ok(Fx { fps: f.fps, frames: f.frames, step: f.step, paints, shapes })
     }
@@ -141,18 +148,21 @@ impl Fx {
     pub fn duration(&self) -> f64 { self.frames as f64 / self.fps }
 
     /// Its shapes `seconds` after its start (none before it and after its end), the stage put on the canvas by `on`.
-    /// `moved`: the head and the body from where they rest to where they are. `share`: how much of it shows.
-    pub(crate) fn shapes(&self, seconds: f64, on: &Mat, moved: &[Mat; 2], share: f32) -> Vec<Shape<'static>> {
+    /// `moved`: what they go with, now or at a frame of the layer. `share`: how much of it shows.
+    pub(crate) fn shapes(&self, seconds: f64, on: &Mat, moved: &dyn Fn(Option<usize>) -> Moved, share: f32) -> Vec<Shape<'static>> {
         let f = seconds * self.fps;
-        let on = [*on, mul(on, &moved[0]), mul(on, &moved[1])];
         if !(f >= 0.0 && f < self.frames as f64) { return vec![] }
         let (at, part) = ((f / self.step as f64) as usize, (f / self.step as f64).fract() as f32);
+        let now = if self.shapes.iter().any(|s| s.on.is_some()) { moved(None) } else { [IDENTITY; BONES.len()] };
         self.shapes.iter().filter_map(|s| {
             let a = s.keys[at].as_ref()?;
             // (the last key before it is gone holds)
             let b = s.keys.get(at + 1).and_then(Option::as_ref).unwrap_or(a);
             let v = |n: usize| a[n] + (b[n] - a[n]) * part;
-            let on = &on[s.on.map_or(0, |b| b + 1)];
+            let on = &s.on.map_or(*on, |b| {
+                let m = s.freed.map_or(now, |f| moved(Some(f)))[b];
+                mul(on, &s.point.map_or(m, |[x, y]| { let to = apply(&m, x, y); translate(to[0] - x, to[1] - y) }))
+            });
             let head = if s.placed { 6 } else { 1 };
             let points = s.base.as_ref().map_or_else(|| Cow::Owned((0..(a.len() - head) / 6).map(|q| std::array::from_fn(|k| v(head + q * 6 + k))).collect()), Cow::Borrowed);
             let (alpha, transform) = if s.placed { (v(5), mul(on, &mul(&mul(&translate(v(0), v(1)), &rotate(v(4))), &scale(v(2), v(3))))) } else { (v(0), *on) };
@@ -164,7 +174,7 @@ impl Fx {
             };
             let mut from = 0;
             let subs = s.rings.iter().map(|n| { from += n; (Cow::Owned(points[from - n..from].to_vec()), s.line.is_none()) }).collect();
-            Some(Shape { subs, transform, shade, fill: s.line.is_none().then_some((rgb, alpha, false)),
+            Some(Shape { subs, transform, shade, lit: s.lit, fill: s.line.is_none().then_some((rgb, alpha, false)),
                          stroke: s.line.map(|width| (rgb, alpha, Line { width, cap: "round".into(), join: "round".into() })) })
         }).collect()
     }
@@ -196,14 +206,13 @@ fn boxed(points: &[[f32; 6]], rings: &[usize]) -> Option<Mat> {
 /// The layers shown, each with its place and the moment (s, of the app's clock) it began.
 pub(crate) type Showing = Vec<(std::sync::Arc<Fx>, FxPlace, f64)>;
 
-pub(crate) fn at_place(layers: &Showing, place: FxPlace, now: f64, on: &Mat, moved: &[Mat; 2]) -> Vec<Shape<'static>> {
+pub(crate) fn at_place(layers: &Showing, place: FxPlace, now: f64, on: &Mat, moved: &dyn Fn(Option<usize>) -> Moved) -> Vec<Shape<'static>> {
     layers.iter().filter(|l| l.1 == place).flat_map(|(fx, _, start)| fx.shapes(now - start, on, moved, 1.0)).collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::geom::IDENTITY;
 
     fn file(change: impl Fn(&mut serde_json::Value)) -> Result<Fx, EngineError> {
         let mut v = serde_json::json!({"format": "avatar-fx", "version": 1, "fps": 30.0, "frames": 4, "step": 2,
@@ -217,14 +226,29 @@ mod tests {
     #[test]
     fn between_two_keys_a_shape_is_between_them() {
         let fx = file(|_| {}).unwrap();
-        let s = fx.shapes(1.0 / 30.0, &IDENTITY, &[IDENTITY; 2], 1.0);
+        let s = fx.shapes(1.0 / 30.0, &IDENTITY, &|_| [IDENTITY; 7], 1.0);
         assert_eq!(s.len(), 1); // (the other comes at its first key)
         assert!((s[0].transform[4] - 15.0).abs() < 1e-3 && (s[0].fill.unwrap().1 - 0.75).abs() < 1e-3);
-        let s = fx.shapes(3.0 / 30.0, &IDENTITY, &[IDENTITY; 2], 1.0);
+        let s = fx.shapes(3.0 / 30.0, &IDENTITY, &|_| [IDENTITY; 7], 1.0);
         assert_eq!(s.len(), 2);
         assert!((s[0].transform[4] - 20.0).abs() < 1e-3); // (gone at the next key: it holds)
         assert!((s[1].subs[0].0[0][0] - 5.0).abs() < 1e-3);
-        assert!(fx.shapes(-0.01, &IDENTITY, &[IDENTITY; 2], 1.0).is_empty() && fx.shapes(4.0 / 30.0, &IDENTITY, &[IDENTITY; 2], 1.0).is_empty());
+        assert!(fx.shapes(-0.01, &IDENTITY, &|_| [IDENTITY; 7], 1.0).is_empty() && fx.shapes(4.0 / 30.0, &IDENTITY, &|_| [IDENTITY; 7], 1.0).is_empty());
+    }
+
+    #[test]
+    fn what_goes_with_a_hand_turns_with_it_or_its_point_alone_does_or_is_let_go_of() {
+        // (the hand a quarter round (0, 0) and 7 on, and before frame 2 not yet)
+        let moved = |f: Option<usize>| -> Moved { let mut m = [IDENTITY; 7]; if f.is_none() { m[2] = [0.0, 1.0, -1.0, 0.0, 7.0, 0.0] } m };
+        let at = |more: serde_json::Value| {
+            let fx = file(|v| { v["shapes"][0].as_object_mut().unwrap().extend(more.as_object().unwrap().clone()); }).unwrap();
+            fx.shapes(0.0, &IDENTITY, &moved, 1.0)[0].transform
+        };
+        let near = |a: Mat, b: Mat| assert!(a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1e-4), "{a:?} {b:?}");
+        near(at(serde_json::json!({"on": "handL"})), [0.0, 1.0, -1.0, 0.0, -3.0, 10.0]);
+        near(at(serde_json::json!({"on": "handL", "c": [10, 0]})), [1.0, 0.0, 0.0, 1.0, 7.0, 20.0]);
+        near(at(serde_json::json!({"on": "handL", "c": [10, 0], "f": 1})), [1.0, 0.0, 0.0, 1.0, 10.0, 10.0]);
+        assert!(file(|v| v["shapes"][0]["on"] = "foot".into()).is_err() && file(|v| v["shapes"][0]["c"] = serde_json::json!([1e9, 0])).is_err());
     }
 
     #[test]

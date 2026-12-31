@@ -50,6 +50,30 @@ def test_what_is_alive_and_what_keeps_coming():
     assert made[0]["shapes"] == got[0]["shapes"] and motion_effects.clean(made, 60)[0]["bend"]["sway"] == 20 and made[1]["label"] == "불티"
 
 
+def test_light_and_what_it_goes_with():
+    flame, embers = motion_v2.FAKE_FIRE
+    was = {k: v for k, v in embers["stream"][0].items() if k != "stay"}
+    got = motion_effects.clean([{**flame, "on": "eyeL", "lit": True}, {**embers, "on": "handR", "lit": "yes", "stream": [{**was, "stay": 7}]}, {**embers, "name": "old", "on": "foot", "stream": [was]}], 60)
+    assert [(e["on"], e.get("lit")) for e in got] == [("eyeL", True), ("handR", None), ("stage", None)] and [e["stream"]["stay"] for e in got[1:]] == [1, 0]
+    assert motion_effects.clean(got, 60) == got
+    leaf = motion_effects.clean([LEAF], 60)[0]
+    assert [motion_effects.ahead([{**leaf, **x}]) for x in ({}, {"on": "head"}, {"on": "mouth"}, {"lit": True})] == [False, False, True, True]
+
+
+def test_a_face_tells_where_its_eyes_are():
+    import catalog_rig
+    import parts_v2_avatar
+    from catalog_scene import Catalog
+    catalog, rigs = Catalog(), {}
+    box = catalog_rig.reference_head_box(catalog)
+    for item, spots in (("faceexpression001-01", [[212.55, 280.68], [275.2, 280.68], [268.5, 325]]), ("faceexpression002-01", None)):
+        rigs[("faceexpression", item)] = catalog_rig.item_rig(catalog, "faceexpression", item, box, parts_v2_avatar.WORK)[:2]
+        left, right, mouth = parts_v2_avatar.spots(catalog, {"faceexpression": item}, box, rigs)
+        assert left[0] < mouth[0] and 50 < right[0] - left[0] < 75 and mouth[1] > left[1] + 30, item
+        assert spots is None or all(abs(a - b) < 1 for p, q in zip((left, right, mouth), spots) for a, b in zip(p, q)), (left, right, mouth)  # (page.html FACE_SPOTS)
+    assert parts_v2_avatar.spots(catalog, {}, box, rigs) is None
+
+
 def test_a_gradient_is_held_to_its_form():
     curtain = motion_v2.FAKE_AURORA[0]
     shape, stop = curtain["shapes"][0], {"at": 0.5, "color": "#112233", "opacity": 1}
@@ -143,6 +167,7 @@ def test_the_page_draws_them_and_the_plan_shows_them(server, tmp_path, monkeypat
     assert got["looks"] == [1, True] and got["tried"] == ["draft", "#FFD23F", True], got
     assert got["order"] == [1, 1, 1, 1, True] and got["places"] == [["back", "front"], ["back"], ["face"], ["front"]] and "2곳까지" in got["spread"], got
     assert got["dials"].pop("place") == ["추천 (맨 뒤)", "", "body"]
+    assert got["dials"].pop("fixed") == ["추천 (머리)", ["handR", [129, 197], True, True], ["head", True]], got["dials"]  # (on a hand, lit; as it was)
     assert got["dials"] == {"names": [["불길", 3], ["불티", 3]], "playing": [["flame", 1.65]], "whole": 2, "off": True,
                             "kept": {"불길": {"size": 150, "place": "body"}, "불티": {"off": True}}, "blocked": True}, got["dials"]
     assert got["seenBefore"] == 0 and got["polished"] == {"asked": "불길", "size": [1257, 1392], "sent": ["flame"], "from": 1, "request": "✨ AI가 보고 다듬기",
