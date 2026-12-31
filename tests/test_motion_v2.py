@@ -481,12 +481,12 @@ def test_a_steered_face_is_drawn_and_rests_at_both_ends():
     assert over.morphs is motions["smile"].morphs and motions["smile"].bones.get("pupils") is not over.bones["pupils"]  # (the motion's own is not touched)
 
 
-def test_a_steered_face_stays_out_of_the_release(server):  # noqa: F811
+def test_a_steered_face_goes_into_the_release(server):  # noqa: F811
     post = lambda path, body: _raw(server, "POST", path, json.dumps(body).encode(), {"Content-Type": "application/json"})  # noqa: E731
     kept = post("/api/motion-v2/save", {"motion": raw({"gaze_x": LOOK, "head": [(30, 3)]}), "label": "보기", "request": ""})[1]
     status, said = post("/api/motion-v2/trash", {"do": "release", "name": kept["name"]})
-    assert status == 400 and "출시" in said["error"] and motion_v2.released() == []
-    assert "release" not in motion_v2.record_of({**kept, "release": True}, kept["name"])
+    assert status == 200, said
+    assert [m["name"] for m in motion_v2.released()] == [kept["name"]] and "gaze_x" in motion_v2.released()[0]["tracks"]
 
 
 def test_the_page_plays_a_steered_face(server):  # noqa: F811

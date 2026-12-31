@@ -316,7 +316,7 @@ impl AvatarEngine {
     /// The worn body at the moment shown, for the drawing.
     fn worn_now(&self) -> Option<Worn<'_>> {
         let (body, live) = self.worn.as_ref()?;
-        Some(Worn { body, live, shown: self.playing.as_ref().and_then(|p| body.at(&p.body, p.now)), now: self.playing.as_ref().map_or(self.clock, |p| p.now) })
+        Some(Worn { body, live, shown: self.playing.as_ref().and_then(|p| body.at(&p.body, p.now)), effects: self.playing.as_ref().and_then(|p| body.effects_at(&p.body, p.now)), now: self.playing.as_ref().map_or(self.clock, |p| p.now) })
     }
 
     /// The bundle's shared data this engine reads (the Arc of the bundle it was made from; a copy while a body is worn).
@@ -408,12 +408,15 @@ impl AvatarEngine {
                 (Source::Motion { clips, at, end }, Vec::new())
             }
             Some((worn, _)) => {
-                let clips = Arc::new(worn.face_of(name, &self.motions).ok_or_else(none)?);
+                let clips = Arc::new(worn.face_of(name, &self.motions, &self.shared.face)?.ok_or_else(none)?);
                 let (spans, start) = worn.one(name, at, self.body_at(at).filter(|_| blend > 0.0));
                 (Source::Motion { clips, at: start, end: start + worn.duration(name).unwrap_or(0.0) }, spans)
             }
         };
-        let hair = self.hair_run(&what, at, self.playing.as_ref().filter(|_| blend > 0.0));
+        let mut hair = self.hair_run(&what, at, self.playing.as_ref().filter(|_| blend > 0.0));
+        if let (Some(run), Some((worn, _))) = (&mut hair, &self.worn) {
+            run.blown = worn.wind_of(name, run.frames());
+        }
         let swap = match self.playing.take() {
             Some(mut old) if blend > 0.0 => {
                 old.now = at;

@@ -2,7 +2,7 @@
 //
 // usage: node item_frames.js <page .html> <a JSON file: {made: [the designer's motions, pipeline/motion_v2.py], jobs, avatars: {name: {a studio motion: parts_v2_avatar.avatar}}}>
 //   jobs: [[top, bottom, shoes, motion, n, socks, avatar: its head in place of the sample's]] (shoes "none": the socks alone, socks/none: a bare foot; or a one-piece outfit in the top's place, setup/… or spitem/…, the two others ''): n drawings spread over the motion, [frames]: those, 0: every frame
-//   -> a line a job: its drawings; without jobs one line: [{name, label, group: as the motion tab's, frames, face: the studio motion its face is of}], the page's motions; then {a sock: the colour it gives a bare foot in a shoe}
+//   -> a line a job: its drawings; without jobs one line: [{name, label, group: as the motion tab's, frames, face: the studio motion its face is of, or (JSON) the one it steers itself}], the page's motions; then {a sock: the colour it gives a bare foot in a shoe}
 const puppeteer = require('puppeteer-core');
 const fs = require('fs');
 
@@ -20,7 +20,7 @@ async function main() {
       $('outfitSocks').add(new Option('맨발', 'socks/none'));
       for (const r of made) MOTIONS[r.name] = { ...madeMotion(r), group: 'released' };
       sampleOn = ownMarks = true;
-      return motionsInOrder().filter(([, m]) => m.tracks && m.group !== 'made' && !m.ownFace && !m.effects).map(([name, m]) => ({ name, label: m.label, group: m.group === 'released' ? '내가 만든 모션' : motionGroupOf(name, m), frames: motionEnd(m), face: m.studioFace || null, turns: [m, ...Object.values(m.fits || {})].some((m) => m.tracks.footL || m.tracks.footR) }));
+      return motionsInOrder().filter(([, m]) => m.tracks && m.group !== 'made').map(([name, m]) => ({ name, label: m.label, group: m.group === 'released' ? '내가 만든 모션' : motionGroupOf(name, m), frames: motionEnd(m), face: m.ownFace || m.studioFace || null, turns: [m, ...Object.values(m.fits || {})].some((m) => m.tracks.footL || m.tracks.footR) }));
     }, made, avatars || {});
     if (!jobs) process.stdout.write(JSON.stringify(motions) + '\n' + JSON.stringify(await page.evaluate(() => Object.fromEntries(Object.entries(SOCKS_V2).filter(([id]) => id !== 'socks/none').map(([id, s]) => [id, s.fill])))) + '\n' + JSON.stringify(await page.evaluate(() => Object.fromEntries(Object.entries(FEET_SIDE).filter(([id]) => id.startsWith('shoes/')).map(([id, s]) => [id, s.shows])))) + '\n');
     for (const job of jobs || []) {

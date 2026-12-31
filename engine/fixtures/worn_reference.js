@@ -13,19 +13,20 @@ const puppeteer = require('../../tools/node_modules/puppeteer-core');
     const page = await browser.newPage();
     await page.setViewport({ width: 545, height: 763 });
     await page.goto(`http://127.0.0.1:${server.address().port}/`);
+    await page.evaluate((made) => { for (const r of made) MOTIONS[r.name] = { ...madeMotion(r), group: 'made' }; }, JSON.parse(fs.readFileSync(path.join(folder, 'made.json'), 'utf8')));
     for (const [name, c] of Object.entries(told)) {
       const made = await page.evaluate((c) => {
         wear(typeof c.outfit === 'string' ? setupWorn(c.outfit) : c.outfit);
         sampleOn = false; editSelection = c.selection;
-        avatarAsk = new Map(Object.entries(c.avatars).map(([m, got]) => [m, Object.assign(Promise.resolve(), { got })]));
+        avatarAsk = new Map(Object.entries(c.avatars).map(([m, got]) => [m === 'idle' ? m : faceOf(MOTIONS[m]), Object.assign(Promise.resolve(), { got })]));
         const body = { motions: {} }, shots = {}, back = inv(STUDIO_FACE.xform).join(' ');
         for (const m of c.motions) {
-          const d = motionData(m); body.xform = d.xform; Object.assign(body.motions, d.motions);
+          if (c.baked) { const d = motionData(m); body.xform = d.xform; Object.assign(body.motions, d.motions); }
           motionFrames(MOTIONS[m]).forEach((s, f) => { if (c.frames.includes(f)) shots[`${m}__${f}`] = `<svg xmlns="http://www.w3.org/2000/svg" width="545" height="763"><g transform="matrix(${back})">${s.replace(MARKUP['-'], '')}</g></svg>`; });
         }
         return { body, shots };
       }, c);
-      fs.writeFileSync(path.join(folder, `${name}.told.json`), JSON.stringify(made.body));
+      if (c.baked) fs.writeFileSync(path.join(folder, `${name}.told.json`), JSON.stringify(made.body));
       const one = await browser.newPage();
       await one.setViewport({ width: 545, height: 763 });
       for (const [shot, svg] of Object.entries(made.shots)) {

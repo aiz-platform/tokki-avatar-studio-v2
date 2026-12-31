@@ -259,10 +259,15 @@ fn in_bowl(k: &Kit, head: &M) -> M {
     mul(&tr(0.0, most * (dy / most).tanh() - dy), head)
 }
 
-pub fn draw(k: &Kit, o: &Outfit, posed: &State) -> (Drawn, Worlds) {
+/// The body as the outfit lets it stand, and where its bones are.
+pub fn placed(k: &Kit, o: &Outfit, posed: &State) -> (State, Worlds) {
     let st = k.rig.ruled(posed, &o.hold);
     let mut w = k.rig.worlds(&st);
     if o.special.as_ref().is_some_and(|s| s.round.is_some()) { w[HEAD] = in_bowl(k, &w[HEAD]) }
+    (st, w)
+}
+pub fn draw(k: &Kit, o: &Outfit, posed: &State) -> (Drawn, Worlds) {
+    let (st, w) = placed(k, o, posed);
     let turned = turned_feet(k, o, st.foot);
     let mut d = Draw { k, o, shoe: turned.as_ref().or(o.shoe.as_ref()), w, st, top: o.top.as_ref().map(|t| (t, Sleeves::of(k, &t.placed, &w))), mv: None, bottom: OnceCell::new(), skin: OnceCell::new(), body: OnceCell::new(),
                        names: HashMap::new(), done: HashSet::new(), in_front: false, behind: false, last_pants: None };

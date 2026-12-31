@@ -3,6 +3,7 @@
 //! (tools/pose_rig_lab/page.html) is what this must draw alike: docs/parts-v2.md 「엔진이 직접 그리기」.
 mod bend;
 mod draw;
+mod effects;
 mod flat;
 mod item;
 mod rig;
@@ -206,7 +207,8 @@ impl Kit {
         let (to, from) = (mix(now[0], now[1], k), mix(self.joints[0].hand, self.joints[1].hand, k));
         mul(&tr(to[0], to[1]), &mul(&rot_at(angle(now[0], now[1]) - angle(rest[0], rest[1]), [0.0; 2]), &tr(-from[0], -from[1])))
     }
-    pub(crate) fn motions(&self) -> impl Iterator<Item = (&String, usize, &Option<(String, f64)>)> { self.rig.motions.iter().map(|(n, m)| (n, m.frames, &m.face)) }
+    /// each motion's name, last frame, the studio motion of its face, and the face it steers itself
+    pub(crate) fn motions(&self) -> impl Iterator<Item = (&String, usize, &Option<(String, f64)>, &[(String, Keys)])> { self.rig.motions.iter().map(|(n, m)| (n, m.frames, &m.face, &m.look[..])) }
     pub(crate) fn xform(&self) -> M { self.rig.xform }
 }
 
@@ -215,6 +217,7 @@ impl Kit {
 /// (`at`, then the torso, each hand, both and both with the left's grip: what is carried there), and how much of what the left hand, the right and both hold shows.
 pub(crate) struct Frame { pub(crate) runs: [Vec<flat::Leaf>; 3], pub(crate) at: [M; 8], pub(crate) held: [f64; 3] }
 pub(crate) use flat::{subs, Leaf};
+pub(crate) use rig::{curve, Keys};
 
 /// An avatar's items of parts v2, put on.
 pub(crate) struct Wearing { pub(crate) kit: Arc<Kit>, outfit: Outfit }
@@ -255,6 +258,13 @@ impl Wearing {
 }
 
 impl Wearing {
+    /// What a motion draws round the figure at a frame (effects.rs): behind all of it, and in front.
+    pub(crate) fn effects(&self, motion: &str, frame: f64) -> [Vec<Leaf>; 2] {
+        let rig = &self.kit.rig;
+        let Some(m) = rig.motions.get(motion).map(|m| m.fitted(&self.outfit.hold)).filter(|m| !m.effects.is_empty()) else { return Default::default() };
+        let w = if m.effects.iter().any(|e| e.on().is_some()) { draw::placed(&self.kit, &self.outfit, &rig.state(m, frame)).1 } else { rig.rest_w };
+        effects::shapes(&m.effects, frame, m.frames as f64, &|b| mul(&w[b], &inv(&rig.rest_w[b])))
+    }
     /// What goes round by itself at a frame of its own (at the kit's fps): under the rest the engine draws, and over it.
     pub(crate) fn round(&self, f: f64) -> Option<[Vec<Leaf>; 2]> {
         let l = self.outfit.special.as_ref()?.round.as_ref()?;

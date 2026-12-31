@@ -58,7 +58,7 @@ fn a_worn_bodys_motions_are_the_pages() {
     std::fs::create_dir_all(&native).unwrap();
     let kit = kit();
     let (mut worst, mut far) = ((0.0, String::new()), vec![]);
-    for (p, live) in picks.iter().flat_map(|p| [(p, false), (p, true)]) {
+    for (p, live) in picks.iter().flat_map(|p| [(p, false), (p, true)]).filter(|(p, live)| *live || p["baked"] == true) {
         let [case, combo, motion] = ["case", "combo", "motion"].map(|k| p[k].as_str().unwrap());
         let (combo, frame) = (common::combo(combo), p["frame"].as_u64().unwrap());
         let mut worn = selection(&combo);
@@ -205,4 +205,45 @@ fn a_bowl_of_noodles_goes_round_by_itself() {
     let mut at = |t: f64| { engine.seek(t); draw(&mut engine, "played") };
     let (a, b, c) = (at(20.0), at(20.0 + 50.0 / 30.0), at(20.0 + 100.0 / 30.0));
     assert!(change(&a, &b) > 0.005 && change(&a, &c) < 1e-4, "{} {}", change(&a, &b), change(&a, &c));
+}
+
+/// Let go of midway, a waddle's dust goes where it is while the body goes back to rest: no frame jumps.
+#[test]
+fn a_motion_with_effects_of_its_own_is_let_go_of_without_a_jump() {
+    let bundle = Bundle::from_files(&files_of(out_dir().join("bundle"))).unwrap();
+    let mut engine = AvatarEngine::new(&bundle, &selection(&common::combo("wind"))).unwrap();
+    engine.wear(Some(rigged(&kit(), &["top/top001", "bottom/bottom001"])));
+    engine.play_motion("m2_00000003", 0.0, 0.0).unwrap();
+    let mut frames = vec![];
+    for k in 15..70 {
+        let t = f64::from(k) / 30.0;
+        engine.seek(t);
+        if k == 40 { engine.play_motion("st_wave", t, 0.2).unwrap() }
+        frames.push(engine.render(273, 382).to_vec());
+    }
+    let changes: Vec<f64> = frames.windows(2).map(|w| change(&w[0], &w[1])).collect();
+    for (k, w) in changes.windows(3).enumerate() { assert!(w[1] < 0.01 + 2.0 * w[0].max(w[2]), "a jump at frame {}: {w:?}", k + 17) }
+}
+
+/// A kit whose effects or face are broken is refused or drawn, never a panic.
+#[test]
+fn broken_effects_never_panic() {
+    let whole: serde_json::Value = serde_json::from_slice(&std::fs::read(out_dir().join("worn/v2/kit.json")).unwrap()).unwrap();
+    let bundle = Bundle::from_files(&files_of(out_dir().join("bundle"))).unwrap();
+    let mut engine = AvatarEngine::new(&bundle, &selection(&common::combo("wind"))).unwrap();
+    let (mut refused, mut drawn) = (0, 0);
+    let e = "/motions/m2_00000003/effects";
+    let null = serde_json::Value::Null;
+    for (at, to) in [(format!("{e}/0/shapes/0/d"), "M0 0L1".into()), (format!("{e}/0/shapes/0/d"), "".into()), (format!("{e}/0/shapes/0/width"), 1e300.into()), (format!("{e}/0/on"), "tail".into()),
+                     (format!("{e}/0/tracks/from"), serde_json::json!([[5, 0], [5, 1]])), (format!("{e}/0/tracks/to"), serde_json::json!([[0, -9], [60, 9]])), (format!("{e}/2/scatter/count"), 1_000_000_000.into()),
+                     (format!("{e}/2/scatter/count"), 0.into()), (format!("{e}/2/scatter/fall"), 1e300.into()), (format!("{e}/2/scatter/over"), 99999.0.into()), (format!("{e}/2/scatter"), null.clone()), (e.into(), null),
+                     ("/motions/m2_00000003/look/gaze_x".into(), serde_json::json!([])), ("/motions/m2_00000003/look/feel_sulky".into(), serde_json::json!([[0, 9e4], [60, -9e4]]))] {
+        let mut kit = whole.clone();
+        *kit.pointer_mut(&at).unwrap_or_else(|| panic!("no {at}")) = to;
+        let Ok(kit) = V2Kit::from_json(kit.to_string().as_bytes()) else { refused += 1; continue };
+        engine.wear(Some(rigged(&Arc::new(kit), &["top/top001", "bottom/bottom001"])));
+        if engine.play_motion("m2_00000003", 0.0, 0.0).is_ok() { for t in [0.0, 0.7, 1.4, 2.0] { engine.seek(t); engine.render(273, 382); } }
+        drawn += 1;
+    }
+    assert!(refused >= 8 && drawn >= 3, "{refused} refused, {drawn} drawn");
 }

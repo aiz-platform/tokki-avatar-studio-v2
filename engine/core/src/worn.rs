@@ -4,11 +4,11 @@
 //! (`Span`s: which motion from which moment) and draws its own face, hair and hats with it (`compose`): they act, turn
 //! and swing as on a body of parts v1.
 use crate::assemble::Scene;
-use crate::bundle::{Held, MotionClip, MotionClips, Shared};
+use crate::bundle::{FaceData, Held, MotionClip, MotionClips, Shared};
 use crate::draw::{Line, Shape};
 use crate::geom::{inv, mul, Mat};
 use crate::performance::Performance;
-use crate::v2::{Kit, Wearing};
+use crate::v2::{curve, Keys, Kit, Wearing};
 use crate::EngineError;
 use serde::Deserialize;
 use std::borrow::Cow;
@@ -70,6 +70,8 @@ struct Pose {
 struct BodyMotion {
     /// the studio motion whose face goes with it, and how many of its frames a frame
     face: Option<(String, f64)>,
+    /// the face it steers itself (pipeline/motion_v2.py FACE: channel -> keys, at its own frames)
+    look: Vec<(String, Keys)>,
     /// the number of its last frame
     last: usize,
     /// (none: the engine bends the clothes itself)
@@ -136,7 +138,7 @@ impl WornBody {
                 return Err(bad(&format!("the motion {name:?}")));
             }
             let frames = m.frames.into_iter().map(|p| Pose { shapes: p.s, back: p.back, head: p.head, at: p.at }).collect();
-            motions.insert(name, BodyMotion { face: m.face, last: Vec::len(&frames) - 1, frames });
+            motions.insert(name, BodyMotion { face: m.face, look: Vec::new(), last: Vec::len(&frames) - 1, frames });
         }
         Ok(WornBody { fps: f.fps, to_canvas: inv(&f.xform), motions, outlines, shapes, rigged: None })
     }
@@ -145,7 +147,7 @@ impl WornBody {
     /// socks if it has none; or an item over the whole body) put on the kit: the kit's motions, bent by the engine. Without shoes the
     /// socks are the feet, without either the studio's sample shoes. Refuses two items of one kind and a file it cannot read.
     pub fn wearing(kit: &Arc<Kit>, items: &[&[u8]]) -> Result<WornBody, EngineError> {
-        let motions = kit.motions().map(|(n, last, face)| (n.clone(), BodyMotion { face: face.clone(), last, frames: Vec::new() })).collect();
+        let motions = kit.motions().map(|(n, last, face, look)| (n.clone(), BodyMotion { face: face.clone(), look: look.to_vec(), last, frames: Vec::new() })).collect();
         Ok(WornBody { fps: kit.fps, to_canvas: inv(&kit.xform().map(|v| v as f32)), motions, outlines: Vec::new(), shapes: Vec::new(),
                       rigged: Some(Rigged { on: Wearing::of(kit, items)?, last: Mutex::new(None) }) })
     }
@@ -178,19 +180,29 @@ impl WornBody {
 
     /// The face of one of its motions as a fixed motion of the engine's (none in the bundle, or a motion with no face of
     /// the studio's: at rest).
-    pub(crate) fn face_of(&self, name: &str, motions: &HashMap<String, Arc<MotionClips>>) -> Option<MotionClips> {
-        let m = self.motions.get(name)?;
+    pub(crate) fn face_of(&self, name: &str, motions: &HashMap<String, Arc<MotionClips>>, data: &FaceData) -> Result<Option<MotionClips>, EngineError> {
+        let Some(m) = self.motions.get(name) else { return Ok(None) };
         let found = m.face.as_ref().and_then(|(n, rate)| motions.get(n).map(|c| (c, *rate)));
-        Some(match found {
+        let steered = m.look.iter().any(|(ch, _)| ch != WIND);
+        Ok(Some(match found {
             Some((c, rate)) => {
                 let mut c = MotionClips::clone(c);
                 c.fps = self.fps * rate;
                 c.clips.iter_mut().for_each(|k| k.bones.retain(|b, _| !BY_BODY.contains(&b.as_str())));
+                if steered { looked(&mut c, m, data) }
                 c
             }
+            None if steered => made_face(name, self.fps, m, data)?,
             None => MotionClips { name: name.into(), fps: self.fps, frames: m.last + 1, face_span: None,
                                   types: BTreeMap::from([("human".to_string(), 0)]), clips: vec![MotionClip::default()] },
-        })
+        }))
+    }
+
+    /// How the hair is blown at each of the `frames` + 1 frames of a motion's face, if the motion says so (made_wind).
+    pub(crate) fn wind_of(&self, name: &str, frames: usize) -> Option<Vec<f64>> {
+        let m = self.motions.get(name)?;
+        let keys = &m.look.iter().find(|(ch, _)| ch == WIND)?.1;
+        Some((0..=frames).map(|f| curve(keys, f as f64 * m.last as f64 / frames.max(1) as f64)).collect())
     }
 
     fn last(&self, motion: &str) -> f64 { self.motions.get(motion).map_or(0.0, |m| m.last as f64) }
@@ -203,6 +215,16 @@ impl WornBody {
         let last = self.last(motion);
         let len = (from.min(last - from) * LEAVE).clamp(LEAVE_FRAMES[0], LEAVE_FRAMES[1]);
         Span { motion: motion.into(), start: at, end: at + len / self.fps, from: Some(from) }
+    }
+
+    /// The motion, the frame and how much of it shows of what is drawn round the figure (effects): of a motion let go of,
+    /// what was there goes where it was, not back the way it came.
+    pub(crate) fn effects_at<'a>(&self, spans: &'a [Span], now: f64) -> Option<(&'a str, f64, f64)> {
+        let s = spans.iter().find(|s| s.start <= now && now < s.end)?;
+        Some(match s.from {
+            None => (&s.motion, ((now - s.start) * self.fps).min(self.last(&s.motion)), 1.0),
+            Some(f) => (&s.motion, f, 1.0 - (now - s.start) / (s.end - s.start)),
+        })
     }
 
     /// The motion and frame shown at a moment of the app's clock (None: at rest).
@@ -296,6 +318,50 @@ impl WornBody {
     }
 }
 
+/// The channel that blows the hair, and what a feeling's begin with (motion_v2.WIND, FEEL).
+const WIND: &str = "wind";
+const FEEL: &str = "feel_";
+
+/// made_face over one of the motions' faces: that face, its look the motion's own.
+fn looked(c: &mut MotionClips, m: &BodyMotion, data: &FaceData) {
+    let last = c.frames.saturating_sub(1).max(1) as f64;
+    let at = |ch: &str, f: usize| m.look.iter().find(|(n, _)| n == ch).map_or(0.0, |(_, k)| curve(k, f as f64 * m.last as f64 / last));
+    for clip in &mut c.clips {
+        let pupils = clip.bones.entry("pupils".into()).or_insert_with(|| vec![[0.0, 0.0, 0.0, 1.0, 1.0]; c.frames]);
+        for (f, v) in pupils.iter_mut().enumerate() { (v[0], v[1]) = (data.gaze[0] * at("gaze_x", f), data.gaze[1] * at("gaze_y", f)) }
+    }
+}
+
+/// made_face alone (pipeline/parts_v2_avatar.py): the face a motion steers itself, a pose of the face's channels a frame.
+fn made_face(name: &str, fps: f64, m: &BodyMotion, data: &FaceData) -> Result<MotionClips, EngineError> {
+    let own: Vec<_> = m.look.iter().filter(|(ch, _)| ch != WIND).collect();
+    let poses = (0..=m.last).map(|f| {
+        let at: BTreeMap<&str, f64> = own.iter().map(|(ch, k)| (ch.as_str(), curve(k, f as f64))).collect();
+        let g = |ch: &str| at.get(ch).copied().unwrap_or(0.0);
+        // (an eye shut by a wink or a smile is not blinked or narrowed as well)
+        let shut = (1.0 - 2.0 * g("wink").max(g("eye_smile"))).max(0.0);
+        let pose = at.iter().map(|(ch, v)| match ch.strip_prefix(FEEL) {
+            Some(feel) => (format!("expr:{feel}"), *v),
+            None => (ch.to_string(), if ch.starts_with("blink") || ch.starts_with("squint") { v * shut } else { *v }),
+        }).collect();
+        crate::face::controls(data, &pose)
+    }).collect::<Result<Vec<_>, _>>()?;
+    let (n, mut clip) = (poses.len(), MotionClip::default());
+    for (f, c) in poses.iter().enumerate() {
+        // (a feeling's turn or bow of the head: the head is the body's)
+        for (b, v) in c.bones.iter().filter(|(b, _)| !BY_BODY.contains(&b.as_str()) && !data.head_turn.iter().any(|(t, _)| t == *b)) {
+            clip.bones.entry(b.clone()).or_insert_with(|| vec![[0.0, 0.0, 0.0, 1.0, 1.0]; n])[f] = v.map(f64::from);
+        }
+        for (part, to) in &c.morphs { for (t, v) in to { clip.morphs.entry(part.clone()).or_default().entry(t.clone()).or_insert_with(|| vec![0.0; n])[f] = f64::from(*v) } }
+        for (part, v) in &c.opacity { clip.opacity.entry(part.clone()).or_insert_with(|| vec![crate::face::rest_opacity(data, part); n])[f] = f64::from(*v) }
+        for (role, (color, v)) in &c.tints { clip.tints.entry(role.clone()).or_insert_with(|| (color.clone(), vec![0.0; n])).1[f] = f64::from(*v) }
+    }
+    // (glasses over the eyes clear while the face says something: not for a look)
+    let moved: Vec<f64> = own.iter().filter(|(ch, _)| !ch.starts_with("gaze_")).flat_map(|(_, k)| k.windows(2).filter(|w| w[0].1 != 0.0 || w[1].1 != 0.0).flat_map(|w| [w[0].0, w[1].0])).collect();
+    let face_span = moved.iter().copied().reduce(f64::min).zip(moved.iter().copied().reduce(f64::max)).map(|(a, b)| [a, b]);
+    Ok(MotionClips { name: name.into(), fps, frames: n, face_span, types: BTreeMap::from([("human".to_string(), 0)]), clips: vec![clip] })
+}
+
 fn piece(l: &crate::v2::Leaf) -> Piece { Piece { subs: crate::v2::subs(&l.shape), rgb: l.rgb(), alpha: l.alpha as f32, line: l.line.map(|w| w as f32), evenodd: l.evenodd() } }
 
 impl Rigged {
@@ -368,7 +434,7 @@ impl Live {
 }
 
 /// A body worn at a moment, to draw.
-pub(crate) struct Worn<'a> { pub(crate) body: &'a WornBody, pub(crate) live: &'a Live, pub(crate) shown: Option<(&'a str, f64)>, /** the clock what goes round by itself goes by */ pub(crate) now: f64 }
+pub(crate) struct Worn<'a> { pub(crate) body: &'a WornBody, pub(crate) live: &'a Live, pub(crate) shown: Option<(&'a str, f64)>, /** the motion, the frame and the share of the effects round it */ pub(crate) effects: Option<(&'a str, f64, f64)>, /** the clock what goes round by itself goes by */ pub(crate) now: f64 }
 
 impl Worn<'_> {
     /// Of a layer the avatar carries: how much of it shows (none: as the layer says), and its bones' moves to be undone.
@@ -427,12 +493,13 @@ pub(crate) fn compose<'a>(worn: &Worn<'a>, live: Vec<(usize, Place, Shape<'a>)>,
                 }
             }
             // (what goes round by itself: the ends of its lines are round)
-            let round = r.on.round(worn.now * body.fps).unwrap_or_default().map(|l| l.iter().map(piece).filter(|p| !p.subs.is_empty()).map(|p| {
-                let mut s = put(&p, &crate::geom::IDENTITY);
+            let rounded = |l: Vec<crate::v2::Leaf>, share: f32| l.iter().map(piece).filter(|p| !p.subs.is_empty()).map(|p| {
+                let mut s = put(&Piece { alpha: p.alpha * share, ..p }, &crate::geom::IDENTITY);
                 if let Some(l) = &mut s.stroke { l.2.cap = "round".into() }
                 s
-            }).collect::<Vec<_>>());
-            let [under, over] = round;
+            }).collect::<Vec<_>>();
+            let [under, over] = r.on.round(worn.now * body.fps).unwrap_or_default().map(|l| rounded(l, 1.0));
+            let [behind, before] = worn.effects.map_or_else(Default::default, |(m, f, share)| r.on.effects(m, f).map(|l| rounded(l, share as f32)));
             let bits = |run: &[Bit]| run.iter().flat_map(|x| match x {
                 Bit::Piece(p) => vec![put(p, &crate::geom::IDENTITY)],
                 Bit::Item(on, over, shows) => carried.iter().filter(|c| (c.0, c.1) == (*on, *over)).map(|(_, _, s)| {
@@ -442,13 +509,15 @@ pub(crate) fn compose<'a>(worn: &Worn<'a>, live: Vec<(usize, Place, Shape<'a>)>,
                     s
                 }).collect(),
             }).collect::<Vec<_>>();
-            out = bits(&b.runs[0]);
+            out = behind;
+            out.extend(bits(&b.runs[0]));
             out.extend(back);
             out.extend(bits(&b.runs[1]));
             out.extend(under);
             out.extend(front);
             out.extend(bits(&b.runs[2]));
             out.extend(over);
+            out.extend(before);
         }
     }
     out

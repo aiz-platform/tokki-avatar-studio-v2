@@ -4922,7 +4922,7 @@ function drawMotionBtns() {
   // (every item's files are the 출시 tab's: a motion made here is put there first, the page's own are there, REST_GROUPS never)
   const group = picked ? motionGroupOf(picked, MOTIONS[picked]) : "";
   $("exportAll").hidden = !group || REST_GROUPS.includes(group);
-  $("exportAll").textContent = MOTIONS[picked]?.ownFace || MOTIONS[picked]?.effects ? "시선이나 표정, 효과를 직접 만든 모션은 아직 출시에 넣을 수 없습니다." : `모든 아이템 조합에 쓸 파일이 필요하면 ${group === "내가 만든 모션" && !kept2[picked]?.release ? `${motionsView ? "" : "모션 탭에서 "}「출시에 넣기」를 누른 뒤 「출시」 탭에서` : "「출시」 탭에서 이 모션을 골라"} 내보내세요.`;
+  $("exportAll").textContent = `모든 아이템 조합에 쓸 파일이 필요하면 ${group === "내가 만든 모션" && !kept2[picked]?.release ? `${motionsView ? "" : "모션 탭에서 "}「출시에 넣기」를 누른 뒤 「출시」 탭에서` : "「출시」 탭에서 이 모션을 골라"} 내보내세요.`;
   $("btnMadeEdit").hidden = !motionsView || !picked || picked === "draft" || !MOTIONS[picked].tracks || location.protocol === "file:";  // (동작 이어 보기: poses, no channels)
   $("motionSize").disabled = !picked;
   $("motionSize").title = picked ? "두 번 누르면 1배로" : "모션을 고르면 조절할 수 있어요";
@@ -4957,9 +4957,9 @@ let exporting = false;
 function exportReady() {
   const file = location.protocol === "file:";
   for (const [id, how] of [["btnExport", "Lottie 파일 하나로"], ["btnExportData", "엔진이 재생하는 몸 데이터(JSON)로"]]) {
-    const ahead = id === "btnExportData" && (MOTIONS[picked]?.ownFace || MOTIONS[picked]?.effects);  // (the engine plays no face steered and no effect yet)
+    const ahead = id === "btnExportData" && (MOTIONS[picked]?.ownFace || MOTIONS[picked]?.effects);  // (this file is a body alone, bent beforehand: the 출시 tab's data has the face and the effects too)
     $(id).disabled = !picked || exporting || file || !!ahead;
-    $(id).title = ahead ? "시선이나 표정, 효과를 직접 만든 모션은 아직 엔진이 재생하지 못합니다" : file ? "스튜디오에서 열어야 내보낼 수 있습니다" : picked ? `지금 입은 옷과 고른 모션을 ${how} 저장합니다` : "모션을 고르면 내보낼 수 있어요";
+    $(id).title = ahead ? "시선이나 표정, 효과를 직접 만든 모션은 이 파일에 담기지 않습니다. 「출시」 탭의 「엔진 데이터 (JSON)」로 내보내세요" : file ? "스튜디오에서 열어야 내보낼 수 있습니다" : picked ? `지금 입은 옷과 고른 모션을 ${how} 저장합니다` : "모션을 고르면 내보낼 수 있어요";
   }
   $("btnExportPick").disabled = $("btnExport").disabled;
   $("btnExportPick").title = $("btnExport").disabled ? $("btnExport").title : "";
@@ -5924,7 +5924,6 @@ $("btnMadeTrash").onclick = () => {
 $("btnMadeRelease").onclick = async () => {
   const m = kept2[picked], key = picked;
   if (!m) return;
-  if (!m.release && (MOTIONS[key].ownFace || MOTIONS[key].effects)) { barToast("시선이나 표정, 효과를 직접 만든 모션은 아직 출시에 넣을 수 없습니다. 앱의 엔진이 재생하지 못합니다"); return; }
   // (said over the bar, where it was pressed: the 출시 tab lists the motions released)
   const done = await trashDo({ do: m.release ? "test" : "release", name: m.name }, "");
   barToast(!done ? $("listSays").textContent : m.release ? `「${m.label}」 모션을 출시 탭에서 뺐습니다` : `「${m.label}」 모션을 출시 탭에 추가했습니다`);

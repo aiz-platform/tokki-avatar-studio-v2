@@ -218,7 +218,14 @@ pub struct HairRun {
     frames: usize,
     worlds: HashMap<(usize, String), Window>,
     rules: Arc<HairRules>,
+    /// a wind the motion itself tells of (parts_v2_avatar.blown), a frame each: -1 to the screen's left .. 1
+    pub blown: Option<Vec<f64>>,
 }
+
+/// How far a full wind takes the hair's ends, in the reach they have following the head, and the frames of a flutter
+/// (parts_v2_avatar.BLOWN, BLOWN_BEAT).
+const BLOWN: f64 = 3.0;
+const BLOWN_BEAT: f64 = 14.0;
 
 impl HairRun {
     /// The scene's bending hairs over `frames` frames from `first` (0, or the frame a swap took over at), each point
@@ -237,7 +244,7 @@ impl HairRun {
                 });
             }
         }
-        HairRun { layers, frames, worlds: HashMap::new(), rules: Arc::clone(rules) }
+        HairRun { layers, frames, worlds: HashMap::new(), rules: Arc::clone(rules), blown: None }
     }
 
     pub fn frames(&self) -> usize { self.frames }
@@ -285,19 +292,30 @@ impl HairRun {
     /// The hair's bones at a frame of the plan or motion (between frames: a straight line), into `bones`:
     /// `<layer>_mid` moved by the middle's move, `<layer>_tip` by the end's from the middle.
     pub fn bones_at(&self, frame: f64, bones: &mut HashMap<String, [f32; 5]>) {
-        let rules = &*self.rules;
         let f = if frame.is_finite() { frame.clamp(0.0, self.frames as f64) } else { 0.0 };
         let (i, u) = (f.floor() as usize, f - f.floor());
         let j = (i + 1).min(self.frames);
         for l in &self.layers {
             let at = |p: &Point| {
-                let (a, b) = (p.value(i, rules), p.value(j, rules));
+                let (a, b) = (self.moved(p, i), self.moved(p, j));
                 [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]
             };
             let (mid, tip) = (at(&l.mid), at(&l.tip));
             bones.insert(format!("{}_mid", l.name), [mid[0] as f32, mid[1] as f32, 0.0, 1.0, 1.0]);
             bones.insert(format!("{}_tip", l.name), [(tip[0] - mid[0]) as f32, (tip[1] - mid[1]) as f32, 0.0, 1.0, 1.0]);
         }
+    }
+
+    /// A point's move at a frame, the motion's own wind on it.
+    fn moved(&self, p: &Point, f: usize) -> [f64; 2] {
+        let mut v = p.value(f, &self.rules);
+        let Some(wind) = self.blown.as_ref().filter(|w| f > 0 && f < self.frames && w.len() > self.frames) else { return v };
+        let late = if p.at > 0.75 { 4 } else { 0 };
+        let flutter = 0.78 + 0.22 * (2.0 * std::f64::consts::PI * (f as f64 - late as f64) / BLOWN_BEAT).sin();
+        let push = wind[f.saturating_sub(late)] * flutter * self.rules.REACH.get(&p.part).copied().unwrap_or(0.0) * p.span.hang * BLOWN * p.at;
+        v[0] += push;
+        v[1] -= 0.2 * push.abs();
+        v
     }
 
     /// Each layer's springs (mid, tip) before the step of a frame: what a run taking over at that frame starts from.

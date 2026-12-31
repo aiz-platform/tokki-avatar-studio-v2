@@ -138,7 +138,8 @@ def item_layers(catalog, slot, item, shown, motion, head_box, rigs, colors, wind
     for (bone, band), parts in reversed(runs.items()):  # (back to front, as the sort by band keeps those of one band)
         one = copy.copy(rig)
         one.parts = parts
-        svg = recolour(export_svg(one, motion, canvas), colors)
+        # (hair in the wind flutters too fast to be worked out every other frame: its ends were up to a pixel off between)
+        svg = recolour(export_svg(one, motion, canvas, 1 if wind and slot == hair_motion.HAIR_SLOT else 2), colors)
         if slot == "beard":  # (its hairs carry the hair's names: an app gives them the beard's own colour)
             svg = re.sub(r'data-color="(front|core|back)_hair"', 'data-color="beard"', svg)
         template, values = bake(svg[svg.index(">") + 1:svg.rindex("</svg>")], motion.frames)

@@ -869,17 +869,12 @@ def _put(path, record):
         raise
 
 
-def own_face(motion):
-    """Whether the motion steers its face itself or has effects: the engine plays neither yet, so it stays out of the release."""
-    return bool(motion.get("effects")) or any(channel in FACE for channel in motion["tracks"])
-
-
 def record_of(r, name):
     """The record of a file's JSON (this studio's or a work zip's) held to the rig; ValueError (Korean) when it is none of `name`."""
     if not isinstance(r, dict) or not NAME.fullmatch(name) or r.get("name") != name:
         raise ValueError("파일 이름과 모션 이름이 맞지 않습니다")
     return {**clean_motion(r)[0], "name": name, "request": str(r.get("request", ""))[:REQUEST_MAX], "created": str(r.get("created", ""))[:40],
-            **({"release": True} if r.get("release") is True and not own_face(r) else {})}
+            **({"release": True} if r.get("release") is True else {})}
 
 
 def _read(path, name):
@@ -957,8 +952,6 @@ def trash(body):
     elif do in ("release", "test"):
         path = _kept(body.get("name"))
         record = {k: v for k, v in _read(path, path.stem).items() if k != "release"}
-        if do == "release" and own_face(record):
-            raise ValueError("시선이나 표정, 효과를 직접 만든 모션은 아직 출시에 넣을 수 없습니다. 앱의 엔진이 재생하지 못합니다")
         _write({**record, "release": True} if do == "release" else record)
     elif do == "restore":
         path = _trashed(body.get("id"))

@@ -64,7 +64,9 @@ struct RootJson { angle: f64, #[serde(rename = "move")] go: P }
 #[derive(Deserialize)]
 struct StateJson { angles: HashMap<String, f64>, offsets: HashMap<String, P>, root: RootJson, order: Vec<String> }
 
-type Keys = Vec<(f64, f64)>;
+pub type Keys = Vec<(f64, f64)>;
+/// Keys a curve can be drawn through: each later than the one before.
+pub fn keyed(k: &Keys) -> bool { !k.is_empty() && k.windows(2).all(|w| w[1].0 > w[0].0) && k.iter().all(|k| k.0.abs() < 1e5 && k.1.abs() < 1e5) }
 #[derive(Deserialize)]
 struct MotionJson {
     frames: usize,
@@ -75,12 +77,15 @@ struct MotionJson {
     #[serde(default)] raised: Option<Vec<String>>,
     /// its own movement for an outfit that holds the legs: "skirt", "long" (motion_v2.py FITS)
     #[serde(default)] fits: HashMap<String, MotionJson>,
+    /// the face it steers itself (motion_v2.FACE: channel -> keys), alone or over the look of `face`
+    #[serde(default)] look: BTreeMap<String, Keys>,
+    #[serde(default)] effects: Vec<super::effects::EffectJson>,
 }
 #[derive(Deserialize)]
 pub(super) struct RigFile { rig: RigJson, rest: StateJson, #[serde(default)] rules: Option<HashMap<String, [f64; 2]>>, xform: M, eyes: P, motions: BTreeMap<String, MotionJson> }
 
 enum Track { Rx, Ry, Ra, Turn, Pitch, Face, Front, Raised, Foot(usize), Offset(usize, usize), Angle(usize) }
-pub struct Motion { pub frames: usize, pub face: Option<(String, f64)>, tracks: Vec<(Track, Keys)>, orders: Vec<(f64, Vec<usize>)>, front: Vec<usize>, raised: Vec<usize>, /** the frames an arm is off its hanging, first and last: left, right, either */ off: [Option<P>; 3], fits: HashMap<String, Motion> }
+pub struct Motion { pub frames: usize, pub face: Option<(String, f64)>, tracks: Vec<(Track, Keys)>, orders: Vec<(f64, Vec<usize>)>, front: Vec<usize>, raised: Vec<usize>, /** the frames an arm is off its hanging, first and last: left, right, either */ off: [Option<P>; 3], fits: HashMap<String, Motion>, pub look: Vec<(String, Keys)>, pub effects: Vec<super::effects::Effect> }
 /// An arm turned past this from its hanging lets go of what it holds; frames it takes to be gone.
 const ARM_OFF: f64 = 5.0;
 const HELD_FADE: f64 = 4.0;
@@ -112,7 +117,7 @@ pub struct Rig {
 
 pub fn norm_ang(a: f64) -> f64 { (a + 180.0).rem_euclid(360.0) - 180.0 }
 
-fn curve(k: &Keys, f: f64) -> f64 {
+pub fn curve(k: &Keys, f: f64) -> f64 {
     let n = k.len();
     if f <= k[0].0 { return k[0].1 }
     if f >= k[n - 1].0 { return k[n - 1].1 }
@@ -182,6 +187,8 @@ impl Rig {
         let one = |name: &str, m: MotionJson| -> Result<Motion, String> {
             let wrong = || format!("the motion {name:?}");
             if !(1..=300).contains(&m.frames) || m.face.as_ref().is_some_and(|(_, r)| !(r.is_finite() && *r > 0.0 && *r < 100.0)) { return Err(wrong()) }
+            if !m.look.values().all(keyed) { return Err(wrong()) }
+            let effects = super::effects::Effect::all(m.effects).ok_or_else(|| format!("the effects of {name:?}"))?;
             let mut tracks = Vec::new();
             for (ch, keys) in m.tracks {
                 if keys.is_empty() || keys.windows(3).any(|w| w[2].0 <= w[0].0) || keys.iter().any(|k| !(k.0.abs() < 1e5 && k.1.abs() < 1e5)) { return Err(wrong()) }
@@ -199,7 +206,7 @@ impl Rig {
             let orders = m.orders.iter().map(|(f, o)| Ok((*f, order(o)?))).collect::<Result<_, String>>()?;
             let bones = |v: &Option<Vec<String>>| v.iter().flatten().map(|b| bone(b).ok_or_else(wrong)).collect::<Result<Vec<_>, _>>();
             let (front, raised) = (bones(&m.front)?, bones(&m.raised)?);
-            Ok(Motion { frames: m.frames, face: m.face, tracks, orders, front, raised, off: [None; 3], fits: HashMap::new() })
+            Ok(Motion { frames: m.frames, face: m.face, tracks, orders, front, raised, off: [None; 3], fits: HashMap::new(), look: m.look.into_iter().collect(), effects })
         };
         let mut motions = BTreeMap::new();
         for (name, mut m) in f.motions {

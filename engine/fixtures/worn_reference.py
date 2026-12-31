@@ -37,6 +37,27 @@ MADE = [{"name": "m2_00000001", "label": "걷기", "frames": 60, "face": "smile"
         {"name": "m2_00000002", "label": "옆 걷기", "frames": 60, "face": "", "over": "", "tracks": {
             "legL": [[0, 0], [16, 24], [30, 0], [44, 20], [60, 0]], "legR": [[0, 0], [16, 30], [30, 0], [44, 12], [60, 0]], "kneeL": [[0, 0], [16, -30], [30, 0], [60, 0]],
             "liftR": [[0, 0], [30, 0], [44, 0.8], [60, 0]], "footL": [[0, 0], [16, 1], [30, 0], [60, 0]], "footR": [[0, 0], [16, 1], [30, 0], [44, -1], [60, 0]]}}]
+# (faces and effects of a motion's own: every feeling over which it looks aside, blinks and winks, the hair in the wind, a line drawn along
+# itself on the body, a drop on the head behind it, confetti bursting and snow falling; and one that only looks about over the smile)
+_LINE = {"d": "M60 150C70 130 80 170 90 150Q100 130 110 150L120 140", "color": "#4488CC", "width": 3}
+_BITS = {"count": 24, "x": 100, "y": 60, "left": -5, "right": 205, "top": -20, "bottom": 150, "start": 4, "over": 8, "gone": 56, "rise": 14, "fall": 2, "drift": 0.3, "flutter": 5, "spin": 9, "small": 0.8, "large": 1.2, "front": 0.4}
+MADE += [{"name": "m2_00000003", "label": "바람", "frames": 60, "face": "", "over": "", "tracks": {
+            "lean": [[0, 0], [15, 6], [45, -6], [60, 0]], "head": [[0, 0], [20, 8], [60, 0]], "armR": [[0, 0], [15, 25], [45, 25], [60, 0]],
+            "wind": [[0, 0], [12, 1], [30, 1], [44, -0.8], [60, 0]], "feel_sulky": [[0, 0], [10, 1], [22, 1], [28, 0], [60, 0]], "gaze_x": [[0, 0], [12, 1], [40, -1], [60, 0]],
+            "gaze_y": [[0, 0], [20, -0.6], [60, 0]], "blink": [[0, 0], [30, 0], [34, 1], [38, 0], [60, 0]], "wink": [[0, 0], [40, 0], [46, 1], [52, 1], [60, 0]]},
+          "effects": [
+            {"name": "line", "kind": "draw", "layer": "front", "on": "body", "shapes": [_LINE], "pivot": [90, 150], "scatter": [], "tracks": {
+                "from": [[0, 0], [20, 0], [45, 0.7], [60, 1]], "to": [[0, 0], [20, 0.8], [40, 1], [60, 1]], "rotate": [[0, 0], [60, 20]]}},
+            {"name": "drop", "kind": "draw", "layer": "back", "on": "head", "shapes": [{"d": "M150 40Q165 60 150 65Q135 60 150 40Z", "color": "#55AAFF", "width": 0}, {"d": "M146 55L150 60", "color": "#FFFFFF", "width": 2}],
+             "pivot": [150, 55], "scatter": [], "tracks": {"scale": [[0, 0.4], [20, 1.4], [60, 1]], "y": [[0, 0], [60, 12]], "show": [[0, 1], [30, 0.5], [60, 1]]}},
+            {"name": "bits", "kind": "scatter", "layer": "back", "on": "stage", "shapes": [{"d": "M-3 -2L3 -2L3 2L-3 2Z", "color": "#FF4D6D", "width": 0}], "pivot": [], "tracks": {}, "scatter": _BITS},
+            {"name": "snow", "kind": "scatter", "layer": "back", "on": "stage", "shapes": [{"d": "M-2 0L2 0M0 -2L0 2", "color": "#7788FF", "width": 1}], "pivot": [], "tracks": {}, "scatter": _BITS | {"count": 20, "rise": 0, "spin": 0, "fall": 3}}]},
+         {"name": "m2_00000004", "label": "둘러보기", "frames": 90, "face": "smile", "over": "", "tracks": {
+            "lean": [[0, 0], [45, 4], [90, 0]], "gaze_x": [[0, 0], [20, 1], [60, -1], [90, 0]], "gaze_y": [[0, 0], [40, 0.8], [90, 0]]}}]
+# (motions with such: the engine bends their bodies itself, 데이터 내보내기 leaves them to it)
+CASES |= {"steered": ("wind", {"top": "top/top002", "bottom": "bottom/bottom001", "shoes": "shoes/shoes001", "socks": ""}, ["walk_left", "walk_right", "m2_00000003", "m2_00000004"]),
+          "steered_skirt": ("wind", {"top": "top/top001", "bottom": "bottom/bottom014", "shoes": "shoes/shoes001", "socks": ""}, ["walk_left"]),
+          "steered_long": ("gloves", "setup016", ["walk_right", "m2_00000003"])}
 FRAMES = (0, 3, 11, 23, 34, 47)  # (3: an arm on its way up, what it holds half gone)
 OUTFITS = {"shirt": ("긴팔 티셔츠와 바지", '{"top": "top/top001", "bottom": "bottom/bottom001", "shoes": "", "socks": ""}'),
            "sport": ("운동복 (setup045)", "setup045"), "animal": ("동물 옷 (setup036)", "setup036")}
@@ -45,20 +66,33 @@ OUTFITS = {"shirt": ("긴팔 티셔츠와 바지", '{"top": "top/top001", "botto
 def main(out):
     folder, catalog, rigs = out / "worn", Catalog(), {}
     folder.mkdir(parents=True, exist_ok=True)
-    box, told = catalog_rig.reference_head_box(catalog), {}
-    studio = {m.name: m for m in (make() for make in ALL)}
-    for case, (combo, outfit, motions) in CASES.items():
-        selection = json.loads((out / "combos" / f"{combo}.json").read_text())["selection"] | CARRIED.get(case, {})
-        told[case] = {"outfit": outfit, "selection": selection, "motions": list(motions), "frames": FRAMES,
-                      "avatars": {m: parts_v2_avatar.avatar(catalog, selection, studio[m], box, rigs) for m in {"idle", *motions.values()}}}
-    (folder / "told.json").write_text(json.dumps(told))
     (folder / "made.json").write_text(json.dumps([motion_v2.record_of(m, m["name"]) for m in MADE]))
     subprocess.run(["node", str(ROOT / "tools" / "pose_rig_lab" / "v2_kit.js"), str(folder / "v2"), str(folder / "made.json")], check=True)
+    kit = json.loads((folder / "v2" / "kit.json").read_text())["motions"]
+    box, told = catalog_rig.reference_head_box(catalog), {}
+    studio = {m.name: m for m in (make() for make in ALL)}
+
+
+    def face(selection, name, studio_name):
+        """What the page lays on the head in a motion: of the studio's motion, or as it steers its own."""
+        if not kit.get(name, {}).get("look"):
+            return parts_v2_avatar.avatar(catalog, selection, studio[studio_name], box, rigs)
+        made = motion_v2.clean_face({"face": (kit[name]["face"] or [""])[0], "frames": kit[name]["frames"], "tracks": kit[name]["look"]})
+        motion = parts_v2_avatar.made_face(made, studio)
+        return parts_v2_avatar.avatar(catalog, selection, motion, box, rigs, parts_v2_avatar.made_wind(made, motion.frames))
+
+    for case, (combo, outfit, motions) in CASES.items():
+        faces = motions if isinstance(motions, dict) else dict.fromkeys(motions)
+        selection = json.loads((out / "combos" / f"{combo}.json").read_text())["selection"] | CARRIED.get(case, {})
+        told[case] = {"outfit": outfit, "selection": selection, "motions": list(motions), "frames": FRAMES,
+                      "baked": isinstance(motions, dict),
+                      "avatars": {m: face(selection, m, of) for m, of in {"idle": "idle", **faces}.items()}}
+    (folder / "told.json").write_text(json.dumps(told))
     subprocess.run(["node", str(Path(__file__).with_suffix(".js")), str(folder)], check=True)
-    for case in CASES:
+    for case in (c for c in CASES if told[c]["baked"]):
         body = json.loads((folder / f"{case}.told.json").read_text())
         (folder / f"{case}.json").write_text(json.dumps(body_pack.packed(body), separators=(",", ":")))
-    (folder / "picks.json").write_text(json.dumps([{"case": c, "combo": combo, "carried": CARRIED.get(c, {}), "motion": m, "frame": f,
+    (folder / "picks.json").write_text(json.dumps([{"case": c, "combo": combo, "carried": CARRIED.get(c, {}), "motion": m, "frame": f, "baked": told[c]["baked"],
                                                     "items": [outfit] if isinstance(outfit, str) else [v for v in outfit.values() if v]}
                                                    for c, (combo, outfit, motions) in CASES.items() for m in motions for f in FRAMES]))
     engine_bundle.write_bundle(catalog, {f"{slot}/{item}" for c in CARRIED.values() for slot, item in c.items()}, folder / "carried", hair=False)

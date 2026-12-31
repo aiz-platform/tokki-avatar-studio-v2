@@ -37,7 +37,7 @@ WHOLE = ("setup", "spitem")  # one-piece outfits: their own top, bottom, shoes a
 WORN = ("base", "faceexpression", "hair", "headwear", "headitem", "faceitem", "beard", "facedeco")  # on the head, each layer of them at the catalog's own band
 ONBODY = ("bditem", "bddeco")  # on the back, the body and the hands
 FACE = "face001"     # the base's, one for all
-MARKS = "head/marks"  # a motion's own marks over a head (stars, a vein)
+MARKS = "head/marks"  # a motion's own marks over a head (stars, a vein), and what it draws round the figure (its effects)
 HEAD = "head/sample"  # the page's own head, so that the folder's page shows a person
 # The bands, from the back; what is drawn at one band is all one item's. Between a top's a leg goes: LEG again and again, each
 # foot from a new start (LEGS on: a leg lifted in front of the body)
@@ -45,6 +45,7 @@ LEG = ("skin", "long sock", "cloth", "sock", "foot", "shoe")  # (foot: the bare 
 UNDER = 0.5  # over a foot's band: what shows of a sock in a shoe seen from the side, with its own pattern, the sock's
 BARE = "socks/none"  # a bare foot (item_frames.js): a sock worn without shoes alone
 LEG_OF = ("bottom", "socks", "bottom", "socks", "shoes", "shoes")
+EFFECTS_BACK, EFFECTS_FRONT = -3000, 6000  # a motion's effects: behind all there is, over it
 BACK, ARMS_BEHIND, BODY, TUCK, ARMS, FRONT, ARMS_OVER, FRONT_OVER = -1, 0, 100, 199, 200, 300, 4000, 5000
 WORN_BACK, WORN_FRONT = -1000, 1000  # of what is on the head, + the catalog's band: behind the body, over it; what is on the back is as far again behind
 ON_BODY = {"bditem": 101, "bddeco": 102}  # on the body itself; confetti: 103
@@ -65,6 +66,8 @@ def owner(leaf):
     ids, g = {k[1] for k in leaf["key"]}, leaf["g"] or ""
     if g.startswith("live"):
         return None
+    if g.startswith("effect-"):
+        return "effects"
     if any((i or "").startswith("own-worn~") for i in ids):
         return "worn"
     if ids & {"own-head", "own-back"}:
@@ -78,7 +81,7 @@ def owner(leaf):
 
 def slot_at(band):
     """Whose a band is (a one-piece outfit's are the top's)."""
-    if band in (BACK, FRONT, FRONT_OVER):
+    if band in (BACK, FRONT, FRONT_OVER, EFFECTS_BACK, EFFECTS_FRONT):
         return "head"
     if band > 1 and band % 1 == UNDER:
         return SOCKS
@@ -108,6 +111,11 @@ def split(markup, slots, roles, worn=None):
         return last + BEHIND if "own-upper" in ids and last % (2 * BEHIND) == 0 or "own-late" in ids and last == BEHIND else last
 
     leaves = [leaf for leaf in lottie.Frame(markup, roles).leaves if owner(leaf)]
+    drawn_in = [i for i, leaf in enumerate(leaves) if owner(leaf) != "effects"]
+    for i, leaf in enumerate(leaves):
+        if owner(leaf) == "effects":
+            out[EFFECTS_FRONT if drawn_in and i > drawn_in[0] else EFFECTS_BACK].append(leaf)
+    leaves = [leaves[i] for i in drawn_in]
     calves, socks, before = {leaf["g"] for leaf in leaves if (leaf["g"] or "").startswith("calf")}, 0, None
     for leaf in leaves:
         slot, ids = owner(leaf), {k[1] for k in leaf["key"]}
@@ -399,7 +407,7 @@ RIGS = {}  # (a process's own, with the folder of their scenes: the studio may b
 
 
 def avatars_of(selections, motion):
-    """{name: {the studio motion its face is of, "idle" for none: what the page lays on the head}}, of {name: (selection,
+    """{name: {the studio motion its face is of (or, JSON, the one the motion steers itself), "idle" for none: what the page lays on the head}}, of {name: (selection,
     the slot kept, None: all)}; a kept slot's layers say the name for the item."""
     import catalog_rig
     import parts_v2_avatar
@@ -407,9 +415,16 @@ def avatars_of(selections, motion):
     if not RIGS:
         RIGS.update(folder=tempfile.TemporaryDirectory(), box=catalog_rig.reference_head_box(catalog), rigs={})
         parts_v2_avatar.WORK = Path(RIGS["folder"].name)
-    move = catalog_rig.all_motions()[motion]
+    motions, wind = catalog_rig.all_motions(), None
+    if motion in motions:
+        move = motions[motion]
+    else:
+        import motion_v2
+        steered = motion_v2.clean_face(json.loads(motion))
+        move = parts_v2_avatar.made_face(steered, motions)
+        wind = parts_v2_avatar.made_wind(steered, move.frames)
     for name, (selection, slot) in selections.items():
-        got = parts_v2_avatar.avatar(catalog, selection, move, RIGS["box"], RIGS["rigs"])
+        got = parts_v2_avatar.avatar(catalog, selection, move, RIGS["box"], RIGS["rigs"], wind)
         out[name] = {motion: {**got, "layers": [layer if slot is None else {**layer, "item": name} for layer in got["layers"] if slot in (None, layer["slot"])]}}
     return out
 

@@ -31,7 +31,7 @@ def test_effects_are_held_to_their_form_and_a_bad_one_does_not_lose_the_motion()
     assert got[3]["scatter"]["count"] == 30 and got[3]["scatter"]["gone"] == 60  # (60 bits together)
     assert motion_effects.clean(got, 60) == got  # (what is kept reads back the same)
     motion = motion_v2.clean_motion({**MOTION, "effects": [LEAF]})[0]
-    assert motion["effects"] and motion_v2.clean_motion(motion) == (motion, []) and motion_v2.own_face(motion)
+    assert motion["effects"] and motion_v2.clean_motion(motion) == (motion, [])
     assert "effects" not in motion_v2.clean_motion({**MOTION, "face": "smile", "effects": []})[0]
 
 
