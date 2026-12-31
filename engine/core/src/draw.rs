@@ -5,7 +5,7 @@ use crate::worn::{compose, Worn};
 use crate::geom::{apply, inv, mul, rotate, scale, translate, Mat, IDENTITY};
 use std::borrow::Cow;
 use std::collections::HashMap;
-use tiny_skia::{Color, FillRule, LineCap, LineJoin, Paint, PathBuilder, PixmapMut, Stroke, Transform};
+use tiny_skia::{Color, FillRule, GradientStop, LineCap, LineJoin, LinearGradient, Paint, PathBuilder, PixmapMut, Point, RadialGradient, SpreadMode, Stroke, Transform};
 
 fn worlds(scene: &Scene, c: &Controls) -> Vec<HashMap<String, Mat>> {
     scene.items.iter().enumerate().map(|(i, it)| {
@@ -54,6 +54,28 @@ pub struct Line {
     pub join: String,
 }
 
+/// A gradient a shape is filled with in place of its one color (an FX layer's alone).
+#[derive(Clone, Debug)]
+pub struct Shade {
+    /// from the middle out to the circle of 1 round (0, 0), or along from (0, 0) to (1, 0)
+    pub radial: bool,
+    /// that space onto the shape's own
+    pub at: Mat,
+    /// 0..1 along it, the color and its opacity: 2 to `MOST`, in order
+    pub stops: Vec<(f32, [f32; 3], f32)>,
+}
+
+impl Shade {
+    pub const MOST: usize = 4;
+
+    fn shader(&self, alpha: f32) -> Option<tiny_skia::Shader<'static>> {
+        let stops = self.stops.iter().map(|(o, rgb, a)| GradientStop::new(*o, color(*rgb, a * alpha))).collect();
+        let [a, b, c, d, e, f] = self.at;
+        let (from, at) = (Point::zero(), Transform::from_row(a, b, c, d, e, f));
+        if self.radial { RadialGradient::new(from, from, 1.0, stops, SpreadMode::Pad, at) } else { LinearGradient::new(from, Point::from_xy(1.0, 0.0), stops, SpreadMode::Pad, at) }
+    }
+}
+
 /// One path of a layer, posed and ready to rasterise: its subpaths' points ([x, y, in-handle, out-handle] as the
 /// scene keeps them) in the layer's space, the transform onto the canvas of pixels, and its paint. A rasteriser (the
 /// CPU one here, the GPU one in `gpu`) draws the shapes in order, back to front.
@@ -63,6 +85,8 @@ pub struct Shape<'a> {
     pub transform: Mat,
     /// the fill's color and alpha (not yet clamped) and whether its rule is even-odd
     pub fill: Option<([f32; 3], f32, bool)>,
+    /// what the fill is painted with in place of its color (its alpha still counts)
+    pub shade: Option<Shade>,
     /// the line's color and alpha (not yet clamped) and how it is drawn
     pub stroke: Option<([f32; 3], f32, Line)>,
 }
@@ -81,6 +105,7 @@ impl Frame<'_> {
             subs: s.subs.into_iter().map(|(pts, closed)| (Cow::Owned(pts.into_owned()), closed)).collect(),
             transform: s.transform,
             fill: s.fill,
+            shade: s.shade,
             stroke: s.stroke,
         }).collect();
         Frame { background: self.background, shapes }
@@ -185,7 +210,7 @@ pub(crate) fn frame<'a>(scene: &'a Scene, c: &Controls, width: f32, height: f32,
                 (rgb, alpha * p.fill_opacity, p.evenodd)
             });
             let stroke = p.stroke.map(|rgb| (rgb, alpha * p.stroke_opacity, Line { width: p.stroke_width, cap: p.line_cap.clone(), join: p.line_join.clone() }));
-            let shape = Shape { subs, transform, fill, stroke };
+            let shape = Shape { subs, transform, fill, shade: None, stroke };
             match place { Some(p) => live.push((from_back, p, shape)), None => shapes.push(shape) }
         }
     }
@@ -229,7 +254,11 @@ pub fn raster(f: &Frame, pixmap: &mut PixmapMut) {
         let Some(path) = pb.finish() else { continue };
         if let Some((rgb, alpha, evenodd)) = shape.fill {
             let mut paint = Paint::default();
-            paint.set_color(color(rgb, alpha));
+            match shape.shade.as_ref().map(|s| s.shader(alpha)) {
+                None => paint.set_color(color(rgb, alpha)),
+                Some(Some(s)) => paint.shader = s,
+                Some(None) => continue,
+            }
             paint.anti_alias = true;
             pixmap.fill_path(&path, &paint, if evenodd { FillRule::EvenOdd } else { FillRule::Winding }, transform, None);
         }

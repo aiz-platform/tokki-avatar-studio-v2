@@ -14,6 +14,7 @@ mod draw;
 mod engine;
 pub mod face;
 pub mod feeling;
+mod fx;
 mod geom;
 pub mod hair;
 #[cfg(feature = "gpu")]
@@ -35,8 +36,9 @@ mod worn;
 pub use assemble::{assemble, Scene, SceneHair, SceneItem, SceneLayer};
 pub use bundle::*;
 pub use controls::Controls;
-pub use draw::{Frame, Line, Shape};
+pub use draw::{Frame, Line, Shade, Shape};
 pub use engine::{AvatarEngine, Side, MAX_BLEND, MAX_ROUNDS};
+pub use fx::{Fx, FxPlace, FX_FORMAT, MAX_FX};
 pub use pose::Pose;
 pub use v2::{Kit as V2Kit, V2_FORMAT};
 pub use worn::{WornBody, BODY_FORMAT};

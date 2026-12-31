@@ -428,6 +428,31 @@ impl V2Kit {
     }
 }
 
+/// An FX layer (an `avatar-fx` file): a moving picture laid behind, among or over the avatar. Avatars may share one.
+#[derive(uniffi::Object)]
+pub struct Fx {
+    inner: Arc<avatar_engine::Fx>,
+}
+
+#[uniffi::export]
+impl Fx {
+    /// Throws `Engine` for a broken file or one of another version.
+    #[uniffi::constructor]
+    pub fn new(file: Vec<u8>) -> Result<Arc<Self>, MobileError> {
+        Ok(Arc::new(Fx { inner: Arc::new(avatar_engine::Fx::from_json(&file)?) }))
+    }
+    /// s it lasts
+    pub fn duration(&self) -> f64 { self.inner.duration() }
+}
+
+/// Where an FX layer lies: behind everything, over what is on the back and under the body, over the face (and a hood
+/// that frames it) and under glasses and hats, or over everything.
+#[derive(uniffi::Enum)]
+pub enum FxPlace { Back, Body, Face, Front }
+
+#[derive(uniffi::Record)]
+pub struct FxLayer { pub fx: Arc<Fx>, pub place: FxPlace }
+
 /// Clothes of parts v2 put on, for `AvatarEngine.wear`. Avatars that wear the same may share one.
 #[derive(uniffi::Object)]
 pub struct WornBody {
@@ -511,6 +536,17 @@ impl AvatarEngine {
     /// avatar carries stay the selection's. What played is stopped: play the plan it had again. The arm and leg dials do
     /// not move it.
     pub fn wear(&self, body: Arc<WornBody>) { self.engine().wear(Some(body.inner.clone())) }
+    /// Shows these FX layers (at most 2; none: takes them off) from the moment `at` of the app's clock, each once through.
+    /// Only while clothes of parts v2 are worn. `Engine` (nothing changes) for more, or an `at` that is no time.
+    pub fn set_fx(&self, layers: Vec<FxLayer>, at: f64) -> Result<(), MobileError> {
+        let place = |p| match p {
+            FxPlace::Back => avatar_engine::FxPlace::Back,
+            FxPlace::Body => avatar_engine::FxPlace::Body,
+            FxPlace::Face => avatar_engine::FxPlace::Face,
+            FxPlace::Front => avatar_engine::FxPlace::Front,
+        };
+        Ok(self.engine().set_fx(layers.into_iter().map(|l| (l.fx.inner.clone(), place(l.place))).collect(), at)?)
+    }
     /// The selection's own clothes again. What played is stopped.
     pub fn take_off(&self) { self.engine().wear(None) }
     /// Plays a fixed motion (of the bundle; while clothes of parts v2 are worn, theirs) from the moment `at` of the app's
