@@ -225,6 +225,44 @@ fn a_motion_with_effects_of_its_own_is_let_go_of_without_a_jump() {
     for (k, w) in changes.windows(3).enumerate() { assert!(w[1] < 0.01 + 2.0 * w[0].max(w[2]), "a jump at frame {}: {w:?}", k + 17) }
 }
 
+/// A walk goes round as often as asked: its drawn frames over again, no frame jumping where a round ends.
+#[test]
+fn a_walk_goes_round_as_often_as_asked() {
+    let bundle = Bundle::from_files(&files_of(out_dir().join("bundle"))).unwrap();
+    let (hairy, mut bald) = (selection(&common::combo("wind")), selection(&common::combo("wind")));
+    bald.remove("hair");  // (hair bends by the length of the whole motion)
+    let fresh = |items: &[&str], hair: bool| { let mut e = AvatarEngine::new(&bundle, if hair { &hairy } else { &bald }).unwrap(); e.wear(Some(rigged(&kit(), items))); e };
+    for items in [&["top/top001", "bottom/bottom001"][..], &["top/top001", "bottom/bottom014"], &["setup034"], &["spitem003"]] {
+        let shown = |rounds: Option<u32>, last: u32, hair: bool| -> Vec<Vec<u8>> {
+            let mut e = fresh(items, hair);
+            match rounds { None => e.play_motion("walk_left", 0.0, 0.0), Some(n) => e.play_motion_rounds("walk_left", 0.0, 0.0, n) }.unwrap();
+            (0..=last).map(|f| { e.seek(f64::from(f) / 30.0); e.render(273, 382).to_vec() }).collect()
+        };
+        let drawn = shown(None, 104, false);
+        for (a, b) in drawn.iter().zip(shown(Some(4), 104, false)) { assert_eq!(change(a, &b), 0.0) }
+        for rounds in [0, 1, 6] {
+            let last = 40 + 16 * rounds;
+            let got = shown(Some(rounds), last, false);
+            for (f, p) in got.iter().enumerate() {
+                let f = f as u32;
+                let from = if f < 20 { f } else if f >= last - 20 { f + 104 - last } else { 20 + (f - 20) % 64 };
+                assert!(change(p, &drawn[from as usize]) < 2e-3, "{items:?} {rounds} rounds, frame {f}: {}", change(p, &drawn[from as usize]));
+            }
+            let steps: Vec<f64> = shown(Some(rounds), last, true).windows(2).map(|w| change(&w[0], &w[1])).collect();
+            for (k, w) in steps.windows(3).enumerate() { assert!(w[1] < 0.01 + 2.0 * w[0].max(w[2]), "{items:?} {rounds} rounds, a jump at frame {}: {w:?}", k + 2) }
+        }
+        let mut e = fresh(items, true);
+        e.play_motion_rounds("walk_right", 1.0, 0.0, 6).unwrap();
+        e.seek(1.0 + 135.0 / 30.0);
+        assert!(e.playing());
+        e.seek(1.0 + 137.0 / 30.0);
+        assert!(!e.playing());
+        assert!(e.play_motion_rounds("squat", 0.0, 0.0, 6).is_err() && e.play_motion_rounds("walk_left", 0.0, 0.0, avatar_engine::MAX_ROUNDS + 1).is_err());
+        e.wear(None);
+        assert!(e.play_motion_rounds("walk_left", 0.0, 0.0, 6).is_err());
+    }
+}
+
 /// A kit whose effects or face are broken is refused or drawn, never a panic.
 #[test]
 fn broken_effects_never_panic() {

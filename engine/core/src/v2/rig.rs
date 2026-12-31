@@ -80,12 +80,16 @@ struct MotionJson {
     /// the face it steers itself (motion_v2.FACE: channel -> keys), alone or over the look of `face`
     #[serde(default)] look: BTreeMap<String, Keys>,
     #[serde(default)] effects: Vec<super::effects::EffectJson>,
+    /// what may go round as often as asked (page.html WALK): its first frame, a round's frames, how many are drawn
+    #[serde(default)] round: Option<[usize; 3]>,
+    /// a tail swings with the steps alone
+    #[serde(default)] still: bool,
 }
 #[derive(Deserialize)]
 pub(super) struct RigFile { rig: RigJson, rest: StateJson, #[serde(default)] rules: Option<HashMap<String, [f64; 2]>>, xform: M, eyes: P, motions: BTreeMap<String, MotionJson> }
 
 enum Track { Rx, Ry, Ra, Turn, Pitch, Face, Front, Raised, Foot(usize), Offset(usize, usize), Angle(usize) }
-pub struct Motion { pub frames: usize, pub face: Option<(String, f64)>, tracks: Vec<(Track, Keys)>, orders: Vec<(f64, Vec<usize>)>, front: Vec<usize>, raised: Vec<usize>, /** the frames an arm is off its hanging, first and last: left, right, either */ off: [Option<P>; 3], fits: HashMap<String, Motion>, pub look: Vec<(String, Keys)>, pub effects: Vec<super::effects::Effect> }
+pub struct Motion { pub frames: usize, pub face: Option<(String, f64)>, tracks: Vec<(Track, Keys)>, orders: Vec<(f64, Vec<usize>)>, front: Vec<usize>, raised: Vec<usize>, /** the frames an arm is off its hanging, first and last: left, right, either */ off: [Option<P>; 3], fits: HashMap<String, Motion>, pub look: Vec<(String, Keys)>, pub effects: Vec<super::effects::Effect>, pub round: Option<[usize; 3]>, still: bool }
 /// An arm turned past this from its hanging lets go of what it holds; frames it takes to be gone.
 const ARM_OFF: f64 = 5.0;
 const HELD_FADE: f64 = 4.0;
@@ -188,6 +192,8 @@ impl Rig {
             let wrong = || format!("the motion {name:?}");
             if !(1..=300).contains(&m.frames) || m.face.as_ref().is_some_and(|(_, r)| !(r.is_finite() && *r > 0.0 && *r < 100.0)) { return Err(wrong()) }
             if !m.look.values().all(keyed) { return Err(wrong()) }
+            // (a face of the studio's and the hair in the wind have frames of their own, which do not go round with it)
+            if m.round.is_some_and(|[from, len, drawn]| m.face.is_some() || m.look.contains_key("wind") || len == 0 || drawn == 0 || from > m.frames || len > m.frames || drawn > m.frames || from + len * drawn > m.frames) { return Err(wrong()) }
             let effects = super::effects::Effect::all(m.effects).ok_or_else(|| format!("the effects of {name:?}"))?;
             let mut tracks = Vec::new();
             for (ch, keys) in m.tracks {
@@ -206,7 +212,7 @@ impl Rig {
             let orders = m.orders.iter().map(|(f, o)| Ok((*f, order(o)?))).collect::<Result<_, String>>()?;
             let bones = |v: &Option<Vec<String>>| v.iter().flatten().map(|b| bone(b).ok_or_else(wrong)).collect::<Result<Vec<_>, _>>();
             let (front, raised) = (bones(&m.front)?, bones(&m.raised)?);
-            Ok(Motion { frames: m.frames, face: m.face, tracks, orders, front, raised, off: [None; 3], fits: HashMap::new(), look: m.look.into_iter().collect(), effects })
+            Ok(Motion { frames: m.frames, face: m.face, tracks, orders, front, raised, off: [None; 3], fits: HashMap::new(), look: m.look.into_iter().collect(), effects, round: m.round, still: m.still })
         };
         let mut motions = BTreeMap::new();
         for (name, mut m) in f.motions {
@@ -274,7 +280,8 @@ impl Rig {
                 s.order = [&rest[..after], &mine, &rest[after..]].concat();
             }
         }
-        s.studio = m.face.as_ref().map(|(_, rate)| f * rate / 30.0);
+        // (still: the tail swings with the steps alone)
+        s.studio = m.face.as_ref().map(|(_, rate)| f * rate / 30.0).or((!m.look.is_empty() && !m.still).then_some(f / 30.0));
         s
     }
 

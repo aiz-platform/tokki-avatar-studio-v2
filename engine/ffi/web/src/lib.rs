@@ -273,6 +273,11 @@ impl AvatarEngine {
     pub fn play_motion(&mut self, name: &str, at: f64, blend: f64) -> Result<(), JsValue> {
         self.inner.play_motion(name, at, blend).map_err(err)
     }
+    /// `playMotion` of a motion whose middle goes round (`walk_left`, `walk_right`), `rounds` times (0 to 200).
+    #[wasm_bindgen(js_name = playMotionRounds)]
+    pub fn play_motion_rounds(&mut self, name: &str, at: f64, blend: f64, rounds: u32) -> Result<(), JsValue> {
+        self.inner.play_motion_rounds(name, at, blend, rounds).map_err(err)
+    }
     /// The names of the bundle's fixed motions as JSON, sorted: ["angry", "cry", ...].
     #[wasm_bindgen(js_name = motionNamesJson)]
     pub fn motion_names_json(&self) -> String { serde_json::Value::from(self.inner.motion_names()).to_string() }

@@ -91,7 +91,24 @@ pub struct WornBody { fps: f64, to_canvas: Mat, motions: BTreeMap<String, BodyMo
 /// A stretch of the app's clock in which the body plays a motion: from its first frame at `start`, or (`from`) let go
 /// of at that frame and going on to its nearer end. Outside every span the body is at rest.
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) struct Span { motion: String, start: f64, end: f64, from: Option<f64> }
+pub(crate) struct Span { motion: String, start: f64, end: f64, from: Option<f64>, rounds: Option<Rounds> }
+
+/// A motion whose middle goes round another number of times than it is drawn (page.html WALK: a waddle as far as asked).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Rounds { from: usize, len: usize, drawn: usize, times: usize, last: usize }
+impl Rounds {
+    pub(crate) fn last(&self) -> usize { self.last - self.drawn * self.len + self.times * self.len }
+    /// The motion's own frame at one of the frames played: the drawn rounds one after another, over again, then its end.
+    fn drawn_at(&self, f: f64) -> f64 {
+        let (from, len) = (self.from as f64, self.len as f64);
+        let gone = f - from;
+        if gone < 0.0 { return f }
+        if gone >= self.times as f64 * len { return gone - self.times as f64 * len + from + self.drawn as f64 * len }
+        from + gone % (self.drawn as f64 * len)
+    }
+}
+
+impl Span { fn drawn_at(&self, f: f64) -> f64 { self.rounds.map_or(f, |r| r.drawn_at(f)) } }
 
 impl WornBody {
     pub fn from_json(bytes: &[u8]) -> Result<WornBody, EngineError> {
@@ -205,16 +222,22 @@ impl WornBody {
         Some((0..=frames).map(|f| curve(keys, f as f64 * m.last as f64 / frames.max(1) as f64)).collect())
     }
 
+    /// A motion going round `times` times (None: not one that goes round).
+    pub(crate) fn rounds(&self, motion: &str, times: usize) -> Option<Rounds> {
+        let [from, len, drawn] = self.rigged.as_ref()?.on.kit.round_of(motion)?;
+        Some(Rounds { from, len, drawn, times, last: self.motions.get(motion)?.last })
+    }
+
     fn last(&self, motion: &str) -> f64 { self.motions.get(motion).map_or(0.0, |m| m.last as f64) }
 
     pub(crate) fn play(&self, motion: &str, start: f64) -> Span {
-        Span { motion: motion.into(), start, end: start + self.last(motion) / self.fps, from: None }
+        Span { motion: motion.into(), start, end: start + self.last(motion) / self.fps, from: None, rounds: None }
     }
 
     fn leave(&self, motion: &str, from: f64, at: f64) -> Span {
         let last = self.last(motion);
         let len = (from.min(last - from) * LEAVE).clamp(LEAVE_FRAMES[0], LEAVE_FRAMES[1]);
-        Span { motion: motion.into(), start: at, end: at + len / self.fps, from: Some(from) }
+        Span { motion: motion.into(), start: at, end: at + len / self.fps, from: Some(from), rounds: None }
     }
 
     /// The motion, the frame and how much of it shows of what is drawn round the figure (effects): of a motion let go of,
@@ -222,7 +245,7 @@ impl WornBody {
     pub(crate) fn effects_at<'a>(&self, spans: &'a [Span], now: f64) -> Option<(&'a str, f64, f64)> {
         let s = spans.iter().find(|s| s.start <= now && now < s.end)?;
         Some(match s.from {
-            None => (&s.motion, ((now - s.start) * self.fps).min(self.last(&s.motion)), 1.0),
+            None => (&s.motion, s.drawn_at((now - s.start) * self.fps).min(self.last(&s.motion)), 1.0),
             Some(f) => (&s.motion, f, 1.0 - (now - s.start) / (s.end - s.start)),
         })
     }
@@ -232,7 +255,7 @@ impl WornBody {
         let s = spans.iter().find(|s| s.start <= now && now < s.end)?;
         let (last, t) = (self.last(&s.motion), (now - s.start) * self.fps);
         let frame = match s.from {
-            None => t,
+            None => s.drawn_at(t),
             // a cubic from a frame a frame, as it was moving, to none at the nearer end
             Some(f0) => {
                 let (len, end) = ((s.end - s.start) * self.fps, if f0 < last - f0 { 0.0 } else { last });
@@ -301,10 +324,12 @@ impl WornBody {
     }
 
     /// The spans of one motion played whole from `at`, what the body shows then let go of first (the moment it begins).
-    pub(crate) fn one(&self, motion: &str, at: f64, shown: Option<(&str, f64)>) -> (Vec<Span>, f64) {
+    pub(crate) fn one(&self, motion: &str, at: f64, shown: Option<(&str, f64)>, rounds: Option<Rounds>) -> (Vec<Span>, f64) {
         let mut out: Vec<Span> = shown.map(|(m, f)| self.leave(m, f, at)).into_iter().collect();
         let start = out.last().map_or(at, |s| s.end);
-        out.push(self.play(motion, start));
+        let mut span = self.play(motion, start);
+        if let Some(r) = rounds { (span.end, span.rounds) = (start + r.last() as f64 / self.fps, rounds) }
+        out.push(span);
         (out, start)
     }
 
@@ -316,6 +341,20 @@ impl WornBody {
         };
         (name, m, (f.round() as usize).min(m.last))
     }
+}
+
+/// The face of a motion as often round as its body: the frames it is drawn in, over again.
+pub(crate) fn round_face(c: &mut MotionClips, r: &Rounds) {
+    let at: Vec<usize> = (0..=r.last()).map(|f| r.drawn_at(f as f64) as usize).collect();
+    fn of<T: Copy>(v: &mut Vec<T>, at: &[usize]) { *v = at.iter().map(|&f| v[f.min(v.len() - 1)]).collect() }
+    for k in &mut c.clips {
+        k.bones.values_mut().for_each(|v| of(v, &at));
+        k.morphs.values_mut().flat_map(BTreeMap::values_mut).for_each(|v| of(v, &at));
+        k.opacity.values_mut().for_each(|v| of(v, &at));
+        k.tints.values_mut().for_each(|(_, v)| of(v, &at));
+    }
+    c.frames = at.len();
+    if let Some([_, b]) = &mut c.face_span { *b += r.last() as f64 - r.last as f64 }
 }
 
 /// The channel that blows the hair, and what a feeling's begin with (motion_v2.WIND, FEEL).

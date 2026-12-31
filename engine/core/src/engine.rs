@@ -282,6 +282,8 @@ const MAX_DEPTH: usize = 4;
 /// The longest blend from one plan to the next (s): a plan is taken up within moments, and a blend without end would
 /// keep every plan before it alive.
 pub const MAX_BLEND: f64 = 10.0;
+/// The most times a motion goes round (`play_motion_rounds`): its face is worked out for all of them at once.
+pub const MAX_ROUNDS: u32 = 200;
 
 const MAX_PIXELS: u64 = 4096 * 4096;
 
@@ -394,6 +396,17 @@ impl AvatarEngine {
     /// motions with its face; a gesture the body is in the middle of is let go of first (up to 20 frames, no `blend`: at
     /// once), and the motion begins after that.
     pub fn play_motion(&mut self, name: &str, at: f64, blend: f64) -> Result<(), EngineError> {
+        self.play_round(name, at, blend, None)
+    }
+
+    /// `play_motion` of a motion whose middle goes round (`walk_left`, `walk_right`: docs/parts-v2.md 「왼쪽 · 오른쪽으로 이동」),
+    /// `rounds` times (0 to MAX_ROUNDS) in place of the times it is drawn: as far as the app has to go. Any other motion, or
+    /// more rounds, is an error, and what was playing stays as it was.
+    pub fn play_motion_rounds(&mut self, name: &str, at: f64, blend: f64, rounds: u32) -> Result<(), EngineError> {
+        self.play_round(name, at, blend, Some(rounds))
+    }
+
+    fn play_round(&mut self, name: &str, at: f64, blend: f64, rounds: Option<u32>) -> Result<(), EngineError> {
         if !(0.0..=MAX_BLEND).contains(&blend) {
             return Err(EngineError::Input(format!("a blend is 0 to {MAX_BLEND} seconds")));
         }
@@ -401,6 +414,12 @@ impl AvatarEngine {
             return Err(EngineError::Input("a motion starts at a moment of the clock".into()));
         }
         let none = || EngineError::Input(format!("no motion {name:?} in the bundle"));
+        let round = match rounds {
+            None => None,
+            Some(n) if n > MAX_ROUNDS => return Err(EngineError::Input(format!("a motion goes round 0 to {MAX_ROUNDS} times"))),
+            Some(n) => Some(self.worn.as_ref().and_then(|(w, _)| w.rounds(name, n as usize))
+                .ok_or_else(|| EngineError::Input(format!("the motion {name:?} does not go round")))?),
+        };
         let (what, body) = match &self.worn {
             None => {
                 let clips = self.motions.get(name).cloned().ok_or_else(none)?;
@@ -408,14 +427,16 @@ impl AvatarEngine {
                 (Source::Motion { clips, at, end }, Vec::new())
             }
             Some((worn, _)) => {
-                let clips = Arc::new(worn.face_of(name, &self.motions, &self.shared.face)?.ok_or_else(none)?);
-                let (spans, start) = worn.one(name, at, self.body_at(at).filter(|_| blend > 0.0));
-                (Source::Motion { clips, at: start, end: start + worn.duration(name).unwrap_or(0.0) }, spans)
+                let mut clips = worn.face_of(name, &self.motions, &self.shared.face)?.ok_or_else(none)?;
+                if let Some(r) = &round { crate::worn::round_face(&mut clips, r) }
+                let (spans, start) = worn.one(name, at, self.body_at(at).filter(|_| blend > 0.0), round);
+                let end = start + if round.is_some() { motion::duration(&clips) } else { worn.duration(name).unwrap_or(0.0) };
+                (Source::Motion { clips: Arc::new(clips), at: start, end }, spans)
             }
         };
         let mut hair = self.hair_run(&what, at, self.playing.as_ref().filter(|_| blend > 0.0));
         if let (Some(run), Some((worn, _))) = (&mut hair, &self.worn) {
-            run.blown = worn.wind_of(name, run.frames());
+            run.blown = if round.is_none() { worn.wind_of(name, run.frames()) } else { None };  // (no motion that goes round blows the hair)
         }
         let swap = match self.playing.take() {
             Some(mut old) if blend > 0.0 => {

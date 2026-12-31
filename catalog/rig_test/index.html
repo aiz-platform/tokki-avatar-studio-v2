@@ -773,7 +773,8 @@ function specialSvg(st, W, sp) {
   const N = apply(mul(W.torso, inv(rest.torso)), neck), v = [N[0] - B[0], N[1] - B[1]];
   const lean = Math.atan2(v[0], -v[1]) * 180 / Math.PI, k = Math.hypot(...v) / (sp.foot - neck[1]);
   const M = mul(tr(...B), mul(rotAt(lean, [0, 0]), mul([1, 0, 0, k, 0, 0], tr(-C[0], -C[1])))), g = (m, inner) => inner && `<g transform="matrix(${m.map(f6).join(" ")})">${inner}</g>`;
-  const t = st.studio ? Math.sin(st.studio.t * 30 / TAIL_EVERY * 2 * Math.PI) * TAIL_SWAY : 0;
+  // (still: the tail swings with the steps of a walk alone, or it would jump from round to round)
+  const t = st.studio && !st.studio.still ? Math.sin(st.studio.t * 30 / TAIL_EVERY * 2 * Math.PI) * TAIL_SWAY : 0;
   return g(tr(B[0] - C[0], B[1] - C[1]), sp.feet) + (sp.tail && g(mul(M, rotAt(t - lean * TAIL_LEAN, sp.pivot)), sp.tail)) + g(M, sp.body);
 }
 // a long one's arm hanging down (upper arm by 대기's angle) hangs in by the body as drawn, the sleeve along the skirt:
@@ -4337,7 +4338,7 @@ function trackState(m, f) {
   const sf = m.studioFace && STUDIO_FACE && STUDIO_FACE.motions[m.studioFace];
   if (m.ownFace && !sf) {  // (the face steered, no motion's: the avatar's is asked by it, the sample's own shows its look and its blinks)
     const at = (ch) => (m.faceTracks[ch] ? curve(m.faceTracks[ch], f) : 0);
-    s.studio = { name: m.ownFace, t: f / 30 };
+    s.studio = { name: m.ownFace, t: f / 30, still: m.still };
     s.face = { ...noFace(), turn: s.face?.turn || 0, pitch: s.face?.pitch || 0, gx: at("gaze_x"), gy: at("gaze_y"), blink: at("blink") };
   }
   if (sf) {
@@ -4810,8 +4811,8 @@ function madeMotion(made) {
   // (편집 of one that has effects and movements for outfits of its own, 왼쪽으로 이동: they stay till others are told)
   const stretched = (e) => (k === 1 ? e : { ...e, tracks: Object.fromEntries(Object.entries(e.tracks).map(([ch, keys]) => [ch, stretch(keys)])) });
   const effects = made.effects?.length ? made.effects : b?.effects?.map(stretched);
-  const fits = !made.fits && b?.fits ? Object.fromEntries(Object.entries(b.fits).map(([kind, m]) => [kind, { ...stretched(m), frames: n, ...(ownFace && { ownFace, faceTracks }), ...(effects && { effects }) }])) : made.fits && Object.fromEntries(Object.entries(made.fits).map(([kind, moves]) => [kind, madeMotion({ ...made, ...moves, tracks: { ...moves.tracks, ...faceTracks }, fits: undefined })]));
-  return { group: "made", label: made.label, frames: n, tracks, front, raised, orders: b?.orders?.map(([f, o]) => [f * k, o]), loop: b?.loop, desc: made.about, studioFace, ...(ownFace && { ownFace, faceTracks }), ...(effects?.length && { effects }), ...(made.behind && { behind: made.behind }), ...(fits && { fits }) };
+  const fits = !made.fits && b?.fits ? Object.fromEntries(Object.entries(b.fits).map(([kind, m]) => [kind, { ...stretched(m), frames: n, round: undefined, ...(ownFace && { ownFace, faceTracks }), ...(effects && { effects }) }])) : made.fits && Object.fromEntries(Object.entries(made.fits).map(([kind, moves]) => [kind, madeMotion({ ...made, ...moves, tracks: { ...moves.tracks, ...faceTracks }, fits: undefined })]));
+  return { group: "made", label: made.label, frames: n, tracks, front, raised, orders: b?.orders?.map(([f, o]) => [f * k, o]), loop: b?.loop, still: b?.still, desc: made.about, studioFace, ...(ownFace && { ownFace, faceTracks }), ...(effects?.length && { effects }), ...(made.behind && { behind: made.behind }), ...(fits && { fits }) };
 }
 // a motion as its channels, for the AI to read: a key where the value turns off the straight line, not one a frame
 function channelsOf(m) {
@@ -4916,6 +4917,7 @@ function walkMotion(s) {  // (s: -1 to the left, 1 to the right)
       Object.assign(m.tracks, keys);
     }
     m.tracks.ry = lowest(m).map((low, f) => [f, FLOOR_Y - low]);
+    m.round = [WALK.out, WALK.round, WALK.rounds]; m.still = true;  // (round: the app's engine goes through it as often as it is asked to)
     return m;
   };
   return { ...waddle("", { lean: 5.5, arm: 20, lift: 0.22, tilt: 10, bend: 0.7 }), group: "walk",

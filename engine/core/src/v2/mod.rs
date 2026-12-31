@@ -209,6 +209,7 @@ impl Kit {
     }
     /// each motion's name, last frame, the studio motion of its face, and the face it steers itself
     pub(crate) fn motions(&self) -> impl Iterator<Item = (&String, usize, &Option<(String, f64)>, &[(String, Keys)])> { self.rig.motions.iter().map(|(n, m)| (n, m.frames, &m.face, &m.look[..])) }
+    pub(crate) fn round_of(&self, motion: &str) -> Option<[usize; 3]> { self.rig.motions.get(motion)?.round }
     pub(crate) fn xform(&self) -> M { self.rig.xform }
 }
 

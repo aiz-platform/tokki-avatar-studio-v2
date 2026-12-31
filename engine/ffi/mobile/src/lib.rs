@@ -519,6 +519,11 @@ impl AvatarEngine {
     pub fn play_motion(&self, name: String, at: f64, blend: f64) -> Result<(), MobileError> {
         Ok(self.engine().play_motion(&name, at, blend)?)
     }
+    /// `playMotion` of a motion whose middle goes round (`walk_left`, `walk_right`, in clothes of parts v2), `rounds`
+    /// times (0 to 200) in place of four: as far as the app has to go. `Refused` for any other motion too.
+    pub fn play_motion_rounds(&self, name: String, at: f64, blend: f64, rounds: u32) -> Result<(), MobileError> {
+        Ok(self.engine().play_motion_rounds(&name, at, blend, rounds)?)
+    }
     /// The names of the fixed motions `playMotion` takes now, sorted.
     pub fn motion_names(&self) -> Vec<String> { self.engine().motion_names() }
     /// A fixed motion's length in seconds, nil for a name it has not.

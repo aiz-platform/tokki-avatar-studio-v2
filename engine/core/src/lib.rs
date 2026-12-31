@@ -36,7 +36,7 @@ pub use assemble::{assemble, Scene, SceneHair, SceneItem, SceneLayer};
 pub use bundle::*;
 pub use controls::Controls;
 pub use draw::{Frame, Line, Shape};
-pub use engine::{AvatarEngine, Side, MAX_BLEND};
+pub use engine::{AvatarEngine, Side, MAX_BLEND, MAX_ROUNDS};
 pub use pose::Pose;
 pub use v2::{Kit as V2Kit, V2_FORMAT};
 pub use worn::{WornBody, BODY_FORMAT};

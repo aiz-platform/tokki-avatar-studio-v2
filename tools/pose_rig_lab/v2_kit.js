@@ -35,10 +35,12 @@ function told(made = []) {
 
   // (a hundred-thousandth of a degree or a lab unit: the digits after it were a sixth of the file)
   const motions = {}, short = (v) => typeof v === 'number' ? +v.toFixed(5) : Array.isArray(v) ? v.map(short) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, short(x)])) : v;
+  // (two values that would be cut to the same one stay whole: the curve would stop between them, 어지러움's head 0.06 px off)
+  const curved = (keys) => keys.map(([f, v], i) => [short(f), [i - 1, i + 1].some((j) => keys[j] && keys[j][1] !== v && short(keys[j][1]) === short(v)) ? v : short(v)]);
   for (const [name, m] of Object.entries(MOTIONS)) {
     if (!m.tracks || m.group === 'made') continue;
     const sf = m.studioFace && STUDIO_FACE.motions[m.studioFace];
-    const one = (m) => ({ frames: m.frames, face: sf ? [m.studioFace, m.group === 'studio' ? 1 : sf.frames / m.frames] : null, tracks: short(m.tracks), ...some(m, ['orders', 'front', 'raised']), ...(m.ownFace && { look: short(m.faceTracks) }), ...(m.effects && { effects: short(m.effects) }) });
+    const one = (m) => ({ frames: m.frames, face: sf ? [m.studioFace, m.group === 'studio' ? 1 : sf.frames / m.frames] : null, tracks: Object.fromEntries(Object.entries(m.tracks).map(([ch, keys]) => [ch, curved(keys)])), ...some(m, ['orders', 'front', 'raised', 'round', 'still']), ...(m.ownFace && { look: short(m.faceTracks) }), ...(m.effects && { effects: short(m.effects) }) });
     motions[name] = { ...one(m), ...(m.fits && { fits: Object.fromEntries(Object.entries(m.fits).map(([kind, own]) => [kind, one(own)])) }) };
   }
   const live = (e) => BONE_OF[e.id] === 'head' || e.id === '-';  // (the head is the engine's, the backdrop nobody's)
