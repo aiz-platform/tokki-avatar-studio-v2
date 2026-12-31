@@ -50,6 +50,21 @@ def test_what_is_alive_and_what_keeps_coming():
     assert made[0]["shapes"] == got[0]["shapes"] and motion_effects.clean(made, 60)[0]["bend"]["sway"] == 20 and made[1]["label"] == "불티"
 
 
+def test_a_gradient_is_held_to_its_form():
+    curtain = motion_v2.FAKE_AURORA[0]
+    shape, stop = curtain["shapes"][0], {"at": 0.5, "color": "#112233", "opacity": 1}
+    shaded = lambda **more: motion_effects.clean([{**curtain, "shapes": [{**shape, **more}]}], 60)[0]["shapes"][0].get("shade")  # noqa: E731
+    kind = lambda stops, **more: [{"kind": "linear", "dir": 0, "stops": stops, **more}]  # noqa: E731
+    got = motion_effects.clean(motion_v2.FAKE_AURORA, 60)
+    assert [e["shapes"][0]["shade"]["stops"][0] for e in got] == [[0, "#2EE6A8", 0], [0, "#FFE9A8", 0.9]] and motion_effects.clean(got, 60) == got
+    assert motion_effects.ahead(got[:1]) and motion_effects.as_picked([{**curtain, "shapes": []}], got[:1])[0]["shapes"] == got[0]["shapes"]
+    assert shaded(shade=kind([{**stop, "at": 9}, {**stop, "at": -1, "opacity": 7}] * 4, dir=9999)) == {"kind": "linear", "dir": 360, "stops": [[0, "#112233", 1]] * 4}
+    # none but its form: the shape keeps its plain colour
+    for bad in ([], "x", kind([stop]), kind([stop, {**stop, "color": "url(#x)"}]), kind([stop, {**stop, "color": '"/><script>'}]), kind([stop, {**stop, "at": "0"}]), kind("x"), kind([stop, stop], kind="conic")):
+        assert shaded(shade=bad) is None, bad
+    assert shaded(shade=kind([stop, stop]), width=3) is None  # (a line)
+
+
 def test_a_version_is_mended_by_its_look(monkeypatch):
     import ai_client
     import local_settings

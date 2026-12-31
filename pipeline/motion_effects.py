@@ -1,6 +1,6 @@
 """The effects of a motion made by words (효과: a gust with leaves, a rain cloud, confetti), drawn by the AI as data. Three
 kinds: "draw", one drawing moved by keys (and alive by its "bend": fire), "scatter", many small bits whose own paths the page works out
-from a few numbers, and "stream", bits that keep coming out of a place (page.html effectsSvg, bitsAt, streamAt). Flat paint on the page's 200 × 280 stage; no code, no picture. motion_v2 tells the AI of them
+from a few numbers, and "stream", bits that keep coming out of a place (page.html effectsSvg, bitsAt, streamAt). Flat paint on the page's 200 × 280 stage; no code, no picture. Light and gas may be painted with a gradient ("shade"). motion_v2 tells the AI of them
 (TEXT, schema) and holds what it answers (clean). docs/parts-v2.md 「효과」."""
 import math
 import re
@@ -8,6 +8,7 @@ import re
 STAGE = (200, 280)
 MOST = 16          # effects of a motion
 SHAPES = 6         # shapes of an effect
+STOPS = 4          # colours of a gradient
 POINTS = 400       # numbers of a shape's path
 BITS = 60          # bits of all the scatters together
 KEYS = 40          # of a channel
@@ -31,11 +32,15 @@ STREAM = {"x": (-60, 260, False), "y": (-60, 300, False), "width": (0, 260, Fals
           "wobble": (0, 40, False), "aim": (0, 1, True), "start": (0, 240, True), "stop": (1, 240, True)}
 
 TEXT = """Effects, in "effects": what is drawn round the figure (fire, steam, tears, wind, leaves, rain, confetti, hearts, a cloud, a flash), only when the request asks for one or plainly needs it; else none.
-They are flat: plain shapes, one colour each (#RRGGBB), no outlines, no gradients, big enough to read; depth comes of two or three tones laid one over another. The stage is 200 wide, 280 tall, y down; the figure at rest: \
+They are flat: plain shapes, one colour each (#RRGGBB), no outlines, big enough to read; depth comes of two or three tones laid one over another. Only what is light, gas or a glow is painted with a gradient ("shade", below). The stage is 200 wide, 280 tall, y down; the figure at rest: \
 head x 48 to 150, the crown at 99 44 (hair or a hat may stand higher and wider: what comes out of the head begins behind it, its root at y 55 to 65, in the layer back), the hairline over the brow about y 66, the eyes at 80 104 and 101 104, the mouth at 98 122, \
 body x 65 to 135 down to the floor, y 238. Above the crown there are 44 px only; what the stage's edge cuts must look meant to go out of it. The eyes and the mouth stay seen.
 A strong act has a strong effect: large, one mass that reads at once with smaller parts coming off it, its peak on the body's own. A calm one is small and slow.
 Every effect: "name" (a to z), "label" what it is in Korean for the designer (불길, 불티, 김; at most 8 letters, the parts of one thing the same), "layer" where it lies, the place that suits it best: back (behind all), body (over what is worn on the back, a bag or wings, and behind the body: what comes out from behind the shoulders), face (over the face, under glasses and hats: tears, a blush of steam, what clings to the face) or front (over all: what falls or flies past before the figure); of all the effects together at most two of the four, "on" stage (still), body or head (moves with it), "shapes": each "d" (absolute M L C Q Z), "color", "width" (0: filled; else a line of that width with round ends). \
+"shade": [] for one plain colour, or one object, a gradient in the box round the shape: "kind" linear (from the first stop to the last the way "dir" says, degrees: 0 up, 90 right, 180 down) or radial (out from the middle, dir 0), \
+"stops" two to four of "at" (0 to 1, rising), "color", "opacity" (0 to 1). "color" of the shape stays its main one. For what spreads and fades: an aurora, a halo, a beam, a flash, the glow under a fire, mist, smoke, a flame paling to its tips. \
+There is no blur: what is soft ends in a stop of opacity 0 (a soft spot: an ellipse, radial, its last stop 0). Never on drops, hearts, stars, confetti, leaves, signs, or a line (width over 0). Keep it to a few large shapes. \
+The edge of a soft shape must not show: the gradient is at 0, or nearly, wherever the outline runs (an uneven edge: by its deepest dip, not at its highest tip), and it fades over a good part of the shape, on every side that should be soft.
 The first in the list is drawn first, furthest back in its layer. Of the fields of the other kinds give [].
 All is hidden at the first and the last frame by itself. An effect starts and stops with the motion's beat.
 - kind "draw": one drawing, for a few big things. "d" where it rests on the stage, "pivot" what it turns, sizes and bends about (its root). Its own "tracks" (never the figure's): x, y (moved by), rotate (degrees), scale (1 as drawn), scaleX, scaleY (stretch and squash apart: what grows out of a root grows by these), \
@@ -68,7 +73,8 @@ def schema():
     of = lambda x: {"type": "string", "enum": list(x)}  # noqa: E731
     key = _obj({"f": {"type": "integer"}, "v": num})
     numbers = lambda known: arr(_obj({k: num for k in known}))  # noqa: E731
-    return arr(_obj({"name": text, "label": text, "kind": of(KINDS), "layer": of(LAYERS), "on": of(ON), "shapes": arr(_obj({"d": text, "color": text, "width": num})),
+    return arr(_obj({"name": text, "label": text, "kind": of(KINDS), "layer": of(LAYERS), "on": of(ON), "shapes": arr(_obj({"d": text, "color": text, "width": num,
+                     "shade": arr(_obj({"kind": of(("linear", "radial")), "dir": num, "stops": arr(_obj({"at": num, "color": text, "opacity": num}))}))})),
                      "pivot": arr(num), "tracks": arr(_obj({"channel": of(TRACKS), "keys": arr(key)})), "bend": numbers(BEND), "stream": numbers(STREAM), "scatter": numbers(SCATTER)}))
 
 
@@ -112,12 +118,29 @@ def path(d):
     return "".join(out)
 
 
+def _shade(raw):
+    """A gradient of the answer's or of what is kept ({"kind", "dir", "stops": [[at, colour, opacity]]}), or None: the shape's plain colour."""
+    raw = raw[0] if isinstance(raw, list) and raw else raw
+    if not isinstance(raw, dict) or raw.get("kind") not in ("linear", "radial") or not isinstance(raw.get("stops"), list):
+        return None
+    stops = []
+    for s in raw["stops"]:
+        at, color, seen = (s.get("at"), s.get("color"), s.get("opacity")) if isinstance(s, dict) else s if isinstance(s, (list, tuple)) and len(s) == 3 else (None,) * 3
+        if _number(at) and _number(seen) and isinstance(color, str) and COLOR.fullmatch(color):
+            stops.append([round(max(0.0, min(1.0, at)), 3), color.upper(), round(max(0.0, min(1.0, seen)), 3)])
+    stops = sorted(stops, key=lambda s: s[0])[:STOPS]
+    turn = raw["dir"] if _number(raw.get("dir")) and raw["kind"] == "linear" else 0
+    return {"kind": raw["kind"], "dir": round(max(-360.0, min(360.0, turn)), 1), "stops": stops} if len(stops) > 1 else None
+
+
 def _shapes(raw):
     out = []
     for s in raw if isinstance(raw, list) else []:
         if isinstance(s, dict) and isinstance(s.get("color"), str) and COLOR.fullmatch(s["color"]) and _number(s.get("width")):
             try:
-                out.append({"d": path(s.get("d")), "color": s["color"].upper(), "width": round(max(0.0, min(20.0, s["width"])), 2)})
+                got = {"d": path(s.get("d")), "color": s["color"].upper(), "width": round(max(0.0, min(20.0, s["width"])), 2)}
+                shade = _shade(s.get("shade")) if not got["width"] else None  # (a line has one colour: the engine's too)
+                out.append({**got, "shade": shade} if shade else got)
             except ValueError:
                 pass
     return out[:SHAPES]
@@ -220,9 +243,9 @@ def stretched(effects, k):
 
 
 def ahead(effects):
-    """Whether some of them no Lottie can hold (bend, scaleX, scaleY, stream, a place between the figure's own layers): the engine gets the effects of such a motion as
+    """Whether some of them no Lottie can hold (bend, scaleX, scaleY, stream, a gradient, a place between the figure's own layers): the engine gets the effects of such a motion as
     pictures (page.html fxAhead, fxLayers)."""
-    return any(e["kind"] == "stream" or e.get("layer") in ("body", "face") or e.get("bend") or any(c in e.get("tracks", {}) for c in ("scaleX", "scaleY")) for e in effects or [])
+    return any(e["kind"] == "stream" or any(s.get("shade") for s in e.get("shapes") or []) or e.get("layer") in ("body", "face") or e.get("bend") or any(c in e.get("tracks", {}) for c in ("scaleX", "scaleY")) for e in effects or [])
 
 
 def as_picked(answered, look):

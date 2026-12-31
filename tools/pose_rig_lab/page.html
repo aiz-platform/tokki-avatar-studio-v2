@@ -4167,7 +4167,16 @@ function partLine(d, a, b) {
     }).join("L");
   }).join("");
 }
-const paintOf = (s) => (s.width ? `fill="none" stroke="${s.color}" stroke-width="${s.width}" stroke-linecap="round" stroke-linejoin="round"` : `fill="${s.color}"`);
+// a gradient (a shape's "shade": from its first stop to its last the way `dir`, 0 up and 90 right, or out from the middle) in the
+// outline's own box: as SVG, and as the engine has it (its own space onto the box)
+const shadeAt = ({ kind, dir }) => { if (kind === "radial") return [0.5, 0, 0, 0.5, 0.5, 0.5]; const a = dir * Math.PI / 180, [x, y] = [Math.sin(a), -Math.cos(a)], h = Math.abs(x) + Math.abs(y); return [x * h, y * h, -y * h, x * h, 0.5 - x * h / 2, 0.5 - y * h / 2]; };
+const shadeId = (s) => "fx-shade-" + ([...JSON.stringify(s)].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261) >>> 0).toString(36);
+function shadeSvg(s) {
+  const [a, b, , , x, y] = shadeAt(s), tag = s.kind === "radial" ? "radialGradient" : "linearGradient";
+  return `<${tag} id="${shadeId(s)}"${s.kind === "radial" ? "" : ` x1="${f6(x)}" y1="${f6(y)}" x2="${f6(x + a)}" y2="${f6(y + b)}"`}>${s.stops.map(([at, color, seen]) => `<stop offset="${at}" stop-color="${color}" stop-opacity="${seen}"/>`).join("")}</${tag}>`;
+}
+const drawnOf = (p, d) => `<path d="${d}" ${paintOf(p)}/>${p.shade ? shadeSvg(p.shade) : ""}`;
+const paintOf = (s) => (s.width ? `fill="none" stroke="${s.color}" stroke-width="${s.width}" stroke-linecap="round" stroke-linejoin="round"` : `fill="${s.shade ? `url(#${shadeId(s.shade)})` : s.color}"`);
 // the same chances for a scatter each time it is drawn
 const chances = (name) => { let a = [...name].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261) >>> 0;
   return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
@@ -4192,7 +4201,7 @@ const PLACES = { back: "맨 뒤", body: "몸 뒤", face: "얼굴 위", front: "�
 const between = (e) => e.layer === "body" || e.layer === "face";
 const bitPlace = (e, b) => (between(e) ? e.layer : b.front ? "front" : "back");
 const placesOf = (list) => Object.keys(PLACES).filter((p) => list.some((e) => (e.kind !== "scatter" || between(e) ? e.layer === p : p === "back" ? e.scatter.front < 1 : p === "front" && e.scatter.front > 0)));
-const aheadFx = (e) => between(e) || e.kind === "stream" || !!e.bend || !!(e.tracks?.scaleX || e.tracks?.scaleY);
+const aheadFx = (e) => between(e) || e.shapes.some((p) => p.shade) || e.kind === "stream" || !!e.bend || !!(e.tracks?.scaleX || e.tracks?.scaleY);
 const fxAhead = (m) => [m, ...Object.values(m?.fits || {})].some((x) => x?.effects?.some(aheadFx));
 // a path as points 4 px apart at most, a run each, to be bent
 const closeRuns = new Map();
@@ -4237,7 +4246,7 @@ function streamAt(e, f) {
 // The effects of such a motion as pictures for the engine (avatar-fx, engine/core/src/fx.rs), which only draws them: [{ place, layer }],
 // a layer for each of the PLACES something is at. An Error (Korean) for more than a layer holds.
 const FX_PLACES = 2, tooSpread = (used) => `효과를 놓을 수 있는 자리는 한 모션에 ${FX_PLACES}곳까지입니다(지금 ${used.map((p) => PLACES[p]).join(" · ")}). 「효과 조절」에서 자리를 모아 주세요`;
-const FX_MOST = 256, FX_FINE = 0.1, FX_FAR = 8;  // (shapes of a layer, points of a shape; px a bent outline may be off, and between its points)
+const FX_ALL = 1024, FX_MOST = 256, FX_FINE = 0.1, FX_FAR = 8;  // (shapes of a layer, those seen at once and points of a shape; px a bent outline may be off, and between its points)
 // a path as rings of [x, y, handle in, handle out], a line's closing drawn
 function fxRings(d, line) {
   const rings = []; let r;
@@ -4272,30 +4281,29 @@ function fxLayers(m) {
       const seen = times.map((f) => bitsAt(e, f).map((b) => ({ ...b, a: b.a * all(f) })));
       seen[0].forEach((b, i) => moved(out[bitPlace(e, b)], e, seen.map((s) => [s[i].x, s[i].y, s[i].size, s[i].size * s[i].flat, s[i].turn, s[i].a])));
     } else if (e.kind === "stream") {
-      const rows = [], row = new Map();  // (a bit takes the place of one that is gone, a time between them with neither)
+      const row = new Map();  // (a shape each: in the place of one that was gone a bit lay under those it lies over)
       times.forEach((f, k) => { for (const b of streamAt(e, f)) {
-        let r = row.get(b.i);
-        if (!r) { r = rows.find((r) => r.last < k - 1); if (!r) rows.push(r = { at: times.map(() => null) }); row.set(b.i, r); r.turn = b.turn; }
-        r.turn = b.turn + 360 * Math.round((r.turn - b.turn) / 360); r.last = k;
+        if (!row.has(b.i)) row.set(b.i, { at: times.map(() => null), turn: b.turn });
+        const r = row.get(b.i);
+        r.turn = b.turn + 360 * Math.round((r.turn - b.turn) / 360);
         r.at[k] = [b.x, b.y, b.size, b.size, r.turn, all(f)];
       } });
-      rows.forEach((r) => moved(out[e.layer], e, r.at));
+      [...row].sort((a, b) => a[0] - b[0]).forEach(([, r]) => moved(out[e.layer], e, r.at));
     } else {
       const [px, py] = e.pivot, part = e.tracks.from || e.tracks.to, now = times.map((f) => { const v = Object.fromEntries(Object.entries(EFFECT_REST).map(([ch, r]) => [ch, e.tracks[ch] ? curve(e.tracks[ch], f) : r]));
         return { f, from: clampV(v.from, 0, 1), to: clampV(v.to, 0, 1), k: [px + v.x, py + v.y, Math.max(0.001, v.scale * v.scaleX), Math.max(0.001, v.scale * v.scaleY), v.rotate, clampV(v.show, 0, 1) * all(f)] }; });
       for (const p of e.shapes) {
         if (!(part ? p.width : e.bend)) { moved(out[e.layer], { ...e, shapes: [p] }, now.map((t) => t.k), e.pivot); continue; }
         const points = (d) => d.split("M").slice(1).map((r) => r.replace("Z", "").split("L").map((q) => q.split(" ").map(Number)));
-        const put = (k, run) => { const [s, c] = [Math.sin(k[4] * Math.PI / 180), Math.cos(k[4] * Math.PI / 180)]; return run.flatMap(([x, y]) => { const u = (x - px) * k[2], v = (y - py) * k[3], q = [(k[0] + u * c - v * s) * 10, (k[1] + u * s + v * c) * 10]; return [...q, ...q, ...q]; }); };
-        // shortcut: a line drawn point by point keeps the width of its largest, while the page's grows with its scale: a key's own width when one is seen to
-        const add = (n, at) => out[e.layer].push({ e, p, w: p.width * Math.max(...now.filter((t) => t.k[5] > 0).map((t) => Math.max(t.k[2], t.k[3])), 0.01), a: 0, n, at });
+        const put = (run) => run.flatMap(([x, y]) => { const q = [(x - px) * 10, (y - py) * 10]; return [...q, ...q, ...q]; }), head = (k) => [k[0] * 10, k[1] * 10, k[2] * 1000, k[3] * 1000, k[4] * 10, k[5] * 100];
+        const add = (n, at) => out[e.layer].push({ e, p, w: p.width, a: 5, n, m: true, at });
         if (part) {  // (each run of its own: it is not there until the share comes to it)
           const { runs, len } = lineOf(p.d);
           const drawn = now.map((t) => { const got = points(partLine(p.d, t.from, t.to)); return runs.map((r) => (Math.min(t.to * len, r[r.length - 1][2]) - Math.max(t.from * len, r[0][2]) < 0.01 ? null : got.shift())); });
-          runs.forEach((_, i) => add([LINE_POINTS], drawn.map((g, j) => g[i] && [now[j].k[5] * 100, ...put(now[j].k, g[i])])));
+          runs.forEach((_, i) => add([LINE_POINTS], drawn.map((g, j) => g[i] && [...head(now[j].k), ...put(g[i])])));
         } else {
           const kept = pointsOf(p.d).map(fxEnough);
-          add(kept.map((k) => k.length), now.map((t) => [t.k[5] * 100, ...points(bentPath(e, p, t.f)).flatMap((run, i) => put(t.k, kept[i].map((j) => run[j])))]));
+          add(kept.map((k) => k.length), now.map((t) => [...head(t.k), ...points(bentPath(e, p, t.f)).flatMap((run, i) => put(kept[i].map((j) => run[j])))]));
         }
       }
     }
@@ -4303,18 +4311,20 @@ function fxLayers(m) {
   const used = Object.keys(out).filter((p) => out[p].length);
   if (used.length > FX_PLACES) throw new Error(tooSpread(used));
   return Object.entries(out).flatMap(([place, shapes]) => {
-    const paints = [], told = shapes.flatMap(({ e, p, w, a, n: rings, b, at }) => {
+    const paints = [], told = shapes.flatMap(({ e, p, w, a, n: rings, b, m: both, at }) => {
       const whole = at.map((k) => k && k.map(Math.round)), seen = (k) => whole[k]?.[a] > 0;
       if (!whole.some((_, k) => seen(k))) return [];
-      if (!paints.includes(p.color)) paints.push(p.color);
+      const paint = JSON.stringify(p.shade ? { g: p.shade.kind[0], at: shadeAt(p.shade).map((v) => +v.toFixed(5)), s: p.shade.stops } : p.color);
+      if (!paints.includes(paint)) paints.push(paint);
       let last;
       // (clear, it is told only beside where it is seen: it fades from there)
       const k = whole.map((v, i) => { if (!v || !(seen(i) || seen(i - 1) || seen(i + 1))) return 0; const d = last ? v.map((x, j) => x - last[j]) : v; last = v; return d; });
       if (rings.reduce((s, v) => s + v, 0) > FX_MOST) throw new Error(`「${e.label || e.name}」 효과의 윤곽이 너무 복잡해 앱에서 그릴 수 없습니다. 모양을 더 단순하게 해 달라고 부탁해 주세요`);
-      return [{ p: paints.indexOf(p.color), ...(e.on !== "stage" && e.kind !== "scatter" && { on: e.on }), ...(p.width && { w: +w.toFixed(3) }), ...(b && { b }), ...(rings.length > 1 && { n: rings }), k }];
+      return [{ p: paints.indexOf(paint), ...(e.on !== "stage" && e.kind !== "scatter" && { on: e.on }), ...(p.width && { w: +w.toFixed(3) }), ...(b && { b }), ...(both && { m: true }), ...(rings.length > 1 && { n: rings }), k }];
     });
-    if (told.length > FX_MOST) throw new Error(`효과의 조각이 너무 많아 앱에서 그릴 수 없습니다(${PLACES[place]} ${told.length}개, 한도 ${FX_MOST}개). 효과를 하나 빼거나 조각을 줄여 달라고 부탁해 주세요`);
-    return told.length ? [{ place, layer: { format: "avatar-fx", version: 1, fps: 30, frames: n, step, paints, shapes: told } }] : [];
+    const most = Math.max(0, ...times.map((_, i) => told.filter((s) => s.k[i]).length));
+    if (most > FX_MOST || told.length > FX_ALL) throw new Error(`효과의 조각이 너무 많아 앱에서 그릴 수 없습니다(${PLACES[place]}: 한꺼번에 ${most}개, 모두 ${told.length}개. 한도는 ${FX_MOST}개, ${FX_ALL}개). 효과를 하나 빼거나 조각을 줄여 달라고 부탁해 주세요`);
+    return told.length ? [{ place, layer: { format: "avatar-fx", version: 1, fps: 30, frames: n, step, paints: paints.map((x) => JSON.parse(x)), shapes: told } }] : [];
   });
 }
 // the effects of a drawing (st.effects: { list, f, n }; `mark`: where they go, said in their place) on one layer
@@ -4328,15 +4338,15 @@ function effectsSvg(st, W, layer) {
     if (e.kind === "scatter") {
       if (placesOf([e]).includes(layer)) bitsAt(e, f).forEach((b, i) => {
         if (bitPlace(e, b) !== layer) return;
-        s += `<g data-v2="effect-${e.name}-${i}" opacity="${f3(b.a * all)}" transform="translate(${f3(b.x)} ${f3(b.y)}) rotate(${f3(b.turn)}) scale(${f3(b.size)} ${f3(b.size * b.flat)})">${e.shapes.map((p) => `<path d="${p.d}" ${paintOf(p)}/>`).join("")}</g>`;
+        s += `<g data-v2="effect-${e.name}-${i}" opacity="${f3(b.a * all)}" transform="translate(${f3(b.x)} ${f3(b.y)}) rotate(${f3(b.turn)}) scale(${f3(b.size)} ${f3(b.size * b.flat)})">${e.shapes.map((p) => drawnOf(p, p.d)).join("")}</g>`;
       });
     } else if (e.layer !== layer) return "";
     else if (e.kind === "stream") {
-      s = streamAt(e, f).map((b) => `<g data-v2="effect-${e.name}-${b.i}" data-ahead="" opacity="${f3(all)}" transform="translate(${f3(b.x)} ${f3(b.y)}) rotate(${f3(b.turn)}) scale(${f3(b.size)})">${e.shapes.map((p) => `<path d="${p.d}" ${paintOf(p)}/>`).join("")}</g>`).join("");
+      s = streamAt(e, f).map((b) => `<g data-v2="effect-${e.name}-${b.i}" data-ahead="" opacity="${f3(all)}" transform="translate(${f3(b.x)} ${f3(b.y)}) rotate(${f3(b.turn)}) scale(${f3(b.size)})">${e.shapes.map((p) => drawnOf(p, p.d)).join("")}</g>`).join("");
     } else {
       const v = Object.fromEntries(Object.entries(EFFECT_REST).map(([ch, r]) => [ch, e.tracks[ch] ? curve(e.tracks[ch], f) : r])), [x, y] = e.pivot, a = clampV(v.from, 0, 1), b = clampV(v.to, 0, 1);
       const bends = e.bend && !e.tracks.from && !e.tracks.to, wide = (k) => f3(Math.max(0.001, v.scale * v["scale" + k])), squashed = e.tracks.scaleX || e.tracks.scaleY;
-      const drawn = e.shapes.map((p) => { const d = bends ? bentPath(e, p, f) : p.width ? (a > 0 || b < 1 ? partLine(p.d, a, b) : p.d) : p.d; return d && `<path d="${d}" ${paintOf(p)}/>`; }).join("");
+      const drawn = e.shapes.map((p) => { const d = bends ? bentPath(e, p, f) : p.width ? (a > 0 || b < 1 ? partLine(p.d, a, b) : p.d) : p.d; return d && drawnOf(p, d); }).join("");
       s = drawn && `<g data-v2="effect-${e.name}"${aheadFx(e) ? ' data-ahead=""' : ""} opacity="${f3(clampV(v.show, 0, 1) * all)}" transform="translate(${f3(x + v.x)} ${f3(y + v.y)}) rotate(${f3(v.rotate)}) scale(${squashed ? `${wide("X")} ${wide("Y")}` : f3(Math.max(0.001, v.scale))}) translate(${f3(-x)} ${f3(-y)})">${drawn}</g>`;
     }
     const bone = { head: "head", body: "torso" }[e.on];
@@ -5138,7 +5148,7 @@ $("motionSize").addEventListener("input", () => {
 // Lottie 내보내기: the motion picked, on the outfits worn here and in its 모션 크기, every frame as rigSvg draws it, sent to
 // the studio, which makes it one Lottie in output/ (pipeline/parts_v2_lottie.py). Opened as a file there is no studio
 let exporting = false;
-const NOT_YET = "일렁이거나 계속 나오거나 「몸 뒤」 · 「얼굴 위」에 놓은 효과는 Lottie로 저장할 수 없습니다. GIF로 저장하거나, 저장한 모션을 「출시에 넣기」로 앱에 보내세요";
+const NOT_YET = "그라데이션이 있거나 일렁이거나 계속 나오거나 「몸 뒤」 · 「얼굴 위」에 놓은 효과는 Lottie로 저장할 수 없습니다. GIF로 저장하거나, 저장한 모션을 「출시에 넣기」로 앱에 보내세요";
 function exportReady() {
   const file = location.protocol === "file:";
   for (const [id, how] of [["btnExport", "Lottie 파일 하나로"], ["btnExportGif", "GIF로"], ["btnExportData", "엔진이 재생하는 몸 데이터(JSON)로"]]) {

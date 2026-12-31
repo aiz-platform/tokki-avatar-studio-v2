@@ -72,8 +72,13 @@ _BAND = {"kind": "draw", "on": "stage", "pivot": [100, 100], "tracks": {}}
 MADE += [{"name": "m2_00000007", "label": "사이", "frames": 60, "face": "", "over": "", "tracks": {"lean": [[0, 0], [30, 5], [60, 0]], "gaze_x": [[0, 0], [30, 0.6], [60, 0]]},
           "effects": [{**_BAND, "name": "behind", "layer": "body", "shapes": [{"d": "M20 150L180 150L180 190L20 190Z", "color": "#FFB300", "width": 0}]},
                       {**_BAND, "name": "over", "layer": "face", "shapes": [{"d": "M30 96L170 96L170 106L30 106Z", "color": "#FF4D6D", "width": 0}]}]}]
+# (gradients: a curtain that bends, leans and lies aslant, a glow that grows on the body, puffs of mist, one slanting)
+_MIST = {"d": "M0 -9C6 -9 11 -4 11 0C11 5 6 9 0 9C-6 9 -11 5 -11 0C-11 -4 -6 -9 0 -9Z", "color": "#C9D6E8", "width": 0}
+MADE += [{"name": "m2_00000008", "label": "오로라", "frames": 60, "face": "", "over": "", "tracks": {"lean": [[0, 0], [30, 5], [60, 0]], "gaze_x": [[0, 0], [30, 0.6], [60, 0]]},
+          "effects": [*motion_v2.FAKE_AURORA, {"name": "mist", "kind": "stream", "layer": "front", "on": "stage", "stream": _EMBERS["stream"][0] | {"y": 230, "width": 160, "born": 1.5, "grown": 2.5, "aim": 1},
+                      "shapes": [_MIST | {"shade": {"kind": "radial", "dir": 0, "stops": [[0, "#FFFFFF", 0.8], [1, "#C9D6E8", 0]]}}, _MIST | {"d": "M-4 -3L4 -3L4 3L-4 3Z", "shade": {"kind": "linear", "dir": 60, "stops": [[0, "#FF4D6D", 1], [1, "#3355FF", 0.4]]}}]}]}]
 # (motions with such: the engine bends their bodies itself, 데이터 내보내기 leaves them to it)
-CASES |= {"steered": ("wind", {"top": "top/top002", "bottom": "bottom/bottom001", "shoes": "shoes/shoes001", "socks": ""}, ["walk_left", "walk_right", "m2_00000003", "m2_00000004", "m2_00000005", "m2_00000006"]),
+CASES |= {"steered": ("wind", {"top": "top/top002", "bottom": "bottom/bottom001", "shoes": "shoes/shoes001", "socks": ""}, ["walk_left", "walk_right", "m2_00000003", "m2_00000004", "m2_00000005", "m2_00000006", "m2_00000008"]),
           "steered_skirt": ("wind", {"top": "top/top001", "bottom": "bottom/bottom014", "shoes": "shoes/shoes001", "socks": ""}, ["walk_left", "m2_00000005"]),
           "placed": ("gloves", {"top": "top/top002", "bottom": "bottom/bottom001", "shoes": "shoes/shoes001", "socks": ""}, ["m2_00000007"]),
           "steered_long": ("gloves", "setup016", ["walk_right", "m2_00000003"])}

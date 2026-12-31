@@ -37,7 +37,7 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
       res.stream = [5, 20, 58].map((f) => at(f, 'embers').length);
       res.ahead = [m, alive, madeMotion({ ...made, fits: { skirt: { tracks: {}, over: '', behind: '', about: '', cannot: '' } }, effects: [flame] })].map(fxAhead); res.marked = rigSvg(motionAt(alive, 20)).includes('data-ahead') && !rigSvg(motionAt(m, 20)).includes('data-ahead');
       // for the engine: too many pieces are said; a bit whose way turns past the bottom goes on turning, not all the way back
-      try { fxLayers({ frames: 60, effects: Array.from({ length: 5 }, (_, i) => ({ ...embers, name: 'e_' + i, shapes: Array(6).fill(embers.shapes[0]) })) }); } catch (e) { res.fxMany = e.message; }
+      try { fxLayers({ frames: 60, effects: Array.from({ length: 5 }, (_, i) => ({ ...embers, name: 'e_' + i, stream: { ...embers.stream, life: 30, rate: 60 }, shapes: Array(6).fill(embers.shapes[0]) })) }); } catch (e) { res.fxMany = e.message; }
       res.fxTurn = Math.max(...fxLayers({ frames: 60, effects: [{ ...embers, stream: { ...embers.stream, dir: 180, spread: 60, wobble: 0 } }] })[0].layer.shapes.flatMap((s) => { let on = false; return s.k.map((k) => { const d = k && on ? Math.abs(k[4]) / 10 : 0; on = !!k; return d; }); }));
       // where they lie: 추천 as told, all of a scatter where it is put, more places than two said
       const four = ['back', 'body', 'face', 'front'].map((layer, i) => ({ ...flame, name: 'p' + 'abcd'[i], layer })), svg = rigSvg(motionAt(madeMotion({ ...made, effects: four }), 30));

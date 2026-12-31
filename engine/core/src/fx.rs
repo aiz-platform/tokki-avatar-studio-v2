@@ -11,6 +11,8 @@
 //!   a key: 0 (not shown), or what each number is more than in the last key shown:
 //!     with "b": [x, y (1/10), across, down (1/100), degrees (1/10), opacity (1/100)]; the outline is in units, its numbers as they are
 //!     without: [opacity (1/100), then the points, 6 numbers each (x y, the handle in, the handle out), 1/10]
+//!     with "m": true: [x, y (1/10), across, down (1/1000), degrees (1/10), opacity (1/100), then the points], both: an outline that
+//!     changes and is moved (a gradient lies in the outline's box before it is turned)
 use crate::catalog::hex_rgb;
 use crate::draw::{Line, Shade, Shape};
 use crate::geom::{mul, rotate, scale, translate, Mat};
@@ -23,7 +25,7 @@ pub const FX_FORMAT: u32 = 1;
 pub const MAX_FX: usize = 2;
 /// More than a layer may hold: a broken file asks for no endless drawing.
 const MOST_FRAMES: usize = 900;
-const MOST_SHAPES: usize = 256;
+const MOST_SHAPES: usize = 1024;
 const MOST_POINTS: usize = 256;
 const FARTHEST: i64 = 1_000_000;
 
@@ -46,13 +48,13 @@ struct FileJson { format: String, version: u32, fps: f64, frames: usize, step: u
 #[serde(untagged)]
 enum PaintJson { Flat(String), Shade { g: String, at: Mat, s: Vec<(f32, String, f32)> } }
 #[derive(Deserialize)]
-struct ShapeJson { p: usize, k: Vec<KeyJson>, b: Option<Vec<f32>>, n: Option<Vec<usize>>, w: Option<f32>, on: Option<String> }
+struct ShapeJson { p: usize, k: Vec<KeyJson>, b: Option<Vec<f32>>, n: Option<Vec<usize>>, w: Option<f32>, on: Option<String>, #[serde(default)] m: bool }
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum KeyJson { Not(u8), At(Vec<i64>) }
 
 enum Paint { Flat([f32; 3]), Shade { radial: bool, at: Mat, stops: Vec<(f32, [f32; 3], f32)> } }
-struct Moving { paint: usize, base: Option<Vec<[f32; 6]>>, rings: Vec<usize>, line: Option<f32>, /** which of the moved bones it goes with */ on: Option<usize>, keys: Vec<Option<Vec<f32>>> }
+struct Moving { paint: usize, base: Option<Vec<[f32; 6]>>, rings: Vec<usize>, /** its keys hold where it is put, and its points too */ placed: bool, line: Option<f32>, /** which of the moved bones it goes with */ on: Option<usize>, keys: Vec<Option<Vec<f32>>> }
 
 /// A layer read and checked, to be shared by the avatars that show it.
 pub struct Fx { fps: f64, frames: usize, step: usize, paints: Vec<Paint>, shapes: Vec<Moving> }
@@ -110,8 +112,9 @@ impl Fx {
                 b => b.map(|b| b.chunks(6).map(|c| std::array::from_fn(|k| c[k])).collect::<Vec<[f32; 6]>>()),
             };
             let shown = s.k.iter().find_map(|k| match k { KeyJson::At(v) => Some(v.len()), KeyJson::Not(_) => None });
-            let points = base.as_ref().map_or(shown.unwrap_or(1).saturating_sub(1) / 6, Vec::len);
-            let numbers = if base.is_some() { 6 } else { 1 + points * 6 };
+            let head = if base.is_some() || s.m { 6 } else { 1 };
+            let points = base.as_ref().map_or(shown.unwrap_or(head).saturating_sub(head) / 6, Vec::len);
+            let numbers = if base.is_some() { 6 } else { head + points * 6 };
             let rings = s.n.unwrap_or_else(|| vec![points]);
             if points > MOST_POINTS || rings.len() > points.max(1) || rings.iter().try_fold(0usize, |a, n| a.checked_add(*n)) != Some(points) { return Err(bad("its points")) }
             let mut last = vec![0i64; numbers];
@@ -124,11 +127,12 @@ impl Fx {
                         *l = l.saturating_add(*d);
                         if l.abs() > FARTHEST { return Err(bad("a key too far off")) }
                     }
-                    let unit = |n: usize| if base.is_some() { [0.1, 0.1, 0.01, 0.01, 0.1, 0.01][n] } else if n == 0 { 0.01 } else { 0.1 };
+                    let size = if s.m { 0.001 } else { 0.01 };
+                    let unit = |n: usize| if n >= head { 0.1 } else if head == 6 { [0.1, 0.1, size, size, 0.1, 0.01][n] } else { 0.01 };
                     Ok(Some(last.iter().enumerate().map(|(n, v)| (*v as f64 * unit(n)) as f32).collect()))
                 }
             }).collect::<Result<_, _>>()?;
-            Ok(Moving { paint: s.p, base, rings, line: s.w, on, keys })
+            Ok(Moving { paint: s.p, base, rings, placed: head == 6, line: s.w, on, keys })
         }).collect::<Result<_, EngineError>>()?;
         Ok(Fx { fps: f.fps, frames: f.frames, step: f.step, paints, shapes })
     }
@@ -149,10 +153,9 @@ impl Fx {
             let b = s.keys.get(at + 1).and_then(Option::as_ref).unwrap_or(a);
             let v = |n: usize| a[n] + (b[n] - a[n]) * part;
             let on = &on[s.on.map_or(0, |b| b + 1)];
-            let (points, alpha, transform) = match &s.base {
-                Some(p) => (Cow::Borrowed(p), v(5), mul(on, &mul(&mul(&translate(v(0), v(1)), &rotate(v(4))), &scale(v(2), v(3))))),
-                None => (Cow::Owned((0..(a.len() - 1) / 6).map(|q| std::array::from_fn(|k| v(1 + q * 6 + k))).collect()), v(0), *on),
-            };
+            let head = if s.placed { 6 } else { 1 };
+            let points = s.base.as_ref().map_or_else(|| Cow::Owned((0..(a.len() - head) / 6).map(|q| std::array::from_fn(|k| v(head + q * 6 + k))).collect()), Cow::Borrowed);
+            let (alpha, transform) = if s.placed { (v(5), mul(on, &mul(&mul(&translate(v(0), v(1)), &rotate(v(4))), &scale(v(2), v(3))))) } else { (v(0), *on) };
             let alpha = alpha * share;
             if alpha <= 0.0 { return None }
             let (rgb, shade) = match &self.paints[s.paint] {

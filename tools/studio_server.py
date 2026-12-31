@@ -622,7 +622,7 @@ def export_rig_test(body):
             or not all(isinstance(f, str) for f in frames):
         raise ValueError(f"frames: 2 to {RIG_TEST_FRAMES} of them expected")
     if any("data-ahead" in f for f in frames):  # (motion_effects.ahead)
-        raise ValueError("일렁이거나 계속 나오거나 「몸 뒤」 · 「얼굴 위」에 놓은 효과는 Lottie로 저장할 수 없습니다")
+        raise ValueError("그라데이션이 있거나 일렁이거나 계속 나오거나 「몸 뒤」 · 「얼굴 위」에 놓은 효과는 Lottie로 저장할 수 없습니다")
     import parts_v2_lottie
     lottie = parts_v2_lottie.build(frames, f"v2_{motion}", Catalog().bindings)
     off = lottie_compat.problems(lottie)
@@ -759,7 +759,7 @@ def write_gif(motion, drawn, fr, folder=None):
 
 
 # ---------------------------------------------------------------- 작업 내보내기: the designer's work in one zip
-WORK_FORMAT = 4  # what a work zip holds: raised when an older studio or app could no longer read it right (none said: from before there was one; 2: a motion's own face and effects; 3: effects that bend and stream; 4: effects behind the body and over the face)
+WORK_FORMAT = 4  # what a work zip holds: raised when an older studio or app could no longer read it right (none said: from before there was one; 2: a motion's own face and effects; 3: effects that bend and stream; 4: effects behind the body, over the face and of gradients)
 WORK_ZIP = re.compile(r"(?:work|memo)-\d{4}-\d{2}-\d{2}_\d{2,3}\.zip")  # work-2026-11-24_01.zip: a day's work exports numbered; memo-...: the memos alone
 
 
@@ -3825,7 +3825,7 @@ def start_item_lottie(body):
     if not isinstance(kind, str) or kind not in RELEASE_KINDS:
         raise ValueError("kind: lottie나 data여야 합니다")
     if kind == "lottie" and (ahead := [r["label"] for r in motion_v2.released() if r["name"] in names and motion_effects.ahead(r.get("effects"))]):
-        raise ValueError(f"일렁이거나 계속 나오거나 「몸 뒤」 · 「얼굴 위」에 놓은 효과가 든 모션은 Lottie로 저장할 수 없습니다: {', '.join(ahead)}. 이 모션을 빼거나 「엔진 데이터 (JSON)」로 내보내세요")
+        raise ValueError(f"그라데이션이 있거나 일렁이거나 계속 나오거나 「몸 뒤」 · 「얼굴 위」에 놓은 효과가 든 모션은 Lottie로 저장할 수 없습니다: {', '.join(ahead)}. 이 모션을 빼거나 「엔진 데이터 (JSON)」로 내보내세요")
     action, label = RELEASE_KINDS[kind]
     with release_lock:
         with lock:
