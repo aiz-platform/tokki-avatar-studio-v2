@@ -376,6 +376,12 @@ def test_a_version_is_seen_in_the_outfits(server):  # noqa: F811
     assert look["at"][0][2] == "bottom/bottom014" and look["at"][1] is None and look["at"][2] == found["marks"][0] and look["at"][3], look
     assert look["n"][0] == 1 and look["n"][1] == 200 and look["n"][2] == look["at"][0], look  # (its picture made, what is worn as it was)
     assert look["back"] == ["", "top/top003", ""] and look["playing"] == "draft", look
+    whole = got["whole"]
+    assert whole["before"][:2] == ["전체 점검", False] and whole["before"][2].startswith("일부 옷만 점검했습니다 (3벌) · 고치면 좋은 것") and whole["over"], whole
+    assert whole["on"] == "전체 점검 중지" and whole["stopped"] == [whole["before"], True], whole
+    assert whole["failed"] == [["전체 점검", False, "전체 점검을 하지 못했습니다: <b>안 됨</b>"], True], whole
+    assert whole["done"][1] and whole["done"][2].startswith("모든 옷을 점검했습니다 (3벌) · 고치면 좋은 것") and whole["tips"] == 2, whole
+    assert [a for a in whole["asked"] if a[0] == "outfits"] == [["outfits", True, "top/top003"]] * 2 and not [a for a in whole["asked"] if a[0] == "tips"], whole
     mended = got["mended"]
     assert mended["kept"] == ["<b>더 작게</b>", True] and mended["bold"] == 0, mended
     assert mended["sent"][0] == "fix" and [(p["kind"], p["label"], p["comment"]) for p in mended["sent"][1]["picks"]] == [("skirt", "팔을 크게", "<b>더 작게</b>")], mended
@@ -386,6 +392,18 @@ def test_a_version_is_seen_in_the_outfits(server):  # noqa: F811
     assert got["old"][0] == "고치기 전 움직임" and "고치기 전 것입니다" in got["old"][1], got["old"]
     assert got["left"] == ["stopped", None], got["left"]
     assert got["failed"][0] == ["점검하지 못했습니다: <b>안 됨</b>", 0] and got["failed"][1] == ["추천을 받지 못했습니다: <b>안 됨</b>", 0], got["failed"]
+
+
+def test_the_whole_check_is_of_every_outfit_and_what_is_worn_is_in_both():
+    import motion_outfits
+    motion = {"label": "걷기", "frames": 60, "tracks": {"legL": [[0, 0], [30, 30], [60, 0]]}}
+    asked = motion_outfits.clean_request({"motion": motion, "whole": True, "worn": "top/top003+bottom/bottom014+shoes/none"})
+    assert asked["whole"] and asked["worn"] == "top/top003+bottom/bottom014+shoes/none"
+    for worn in ("top/none", "top/top003+top/top001", "", None, ["top/top003"], "top/top003+<b>"):  # (one the check's page lacks: left out, the rest looked at)
+        assert motion_outfits.clean_request({"motion": motion, "worn": worn})["worn"] == "", worn
+    whole, some = motion_outfits.outfits(True), motion_outfits.outfits()
+    assert set(some) < set(whole) and len(whole) == len(json.loads(motion_outfits.V2_LIST.read_text())), len(whole)
+    assert {i.split("/")[0] for i in whole} == {"top", "bottom", "setup", "shoes", "socks"} and "setup/spitem001" in whole
 
 
 def test_what_was_found_is_mended_in_one_ask(monkeypatch):

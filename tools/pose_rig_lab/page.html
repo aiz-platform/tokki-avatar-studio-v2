@@ -230,6 +230,8 @@
   .maker-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
   .maker-col p { margin: 0; }
   .maker-col .note:empty { display: none; }
+  #checkAllSays { position: relative; padding-left: 20px; }
+  #checkAllSays::before { content: ""; position: absolute; left: 8px; top: calc(.5lh - 2.5px); width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
   .maker-label { font-size: 13px; color: var(--muted); margin-left: 4px; }
   .maker-col :is(input:not([type="radio"]), select) { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: 10px; background-color: var(--panel); color: inherit; }
   .maker-col select { padding-right: 24px; }
@@ -566,6 +568,7 @@
               <span class="maker-label">시안</span><div id="makeHistory"></div>
               <span class="note" id="makeTreeNote"></span>
               <label class="maker-label" for="madeName">모션 이름</label><input id="madeName" maxlength="40">
+              <button type="button" id="btnCheckAll">전체 점검</button><span class="note" id="checkAllSays" role="status"></span>
               <button type="button" class="primary" id="btnMadeSave">저장</button><button type="button" id="btnMadeSaveNew">새 모션으로 저장</button>
               <button type="button" id="btnMadeDrop">모두 삭제</button></div></div>
           </div>
@@ -5277,7 +5280,7 @@ function drawMade() {
   $("makeTreeNote").textContent = made?.versions.length ? "누르면 그 시안을 보고 이어서 고칩니다." : "";
   if (made) drawBases();
   basisText();
-  drawThread(); drawTree(); drawRefs(); drawWorks();
+  drawThread(); drawTree(); drawRefs(); drawWorks(); drawCheckAll();
 }
 // what the asks go by: the outfit on, and in one with a movement of its own that movement (the one being played)
 const playedFit = () => { const m = madeNow(), kind = fitWorn(); return (kind && m?.fits && (m.fits[kind] ? kind : m.fits.skirt && "skirt")) || ""; };
@@ -5376,10 +5379,10 @@ function legsLeft(m, kind) {
   }
   return all / (m.frames / 2) < 6 ? null : left / all;
 }
-// 점검하기: the version on show (원본 too) seen in the outfits that stand for all (POST /api/motion-v2/outfits, pipeline/motion_outfits.py),
+// 점검하기: the version on show (원본 too) seen in what is worn and the outfits that stand for all, 전체 점검 in every one (POST /api/motion-v2/outfits, pipeline/motion_outfits.py),
 // then ways to mend what was found asked of the AI (tips), those picked made into the next version (mend). Kept while the page is open, by what the motion is
 const outfitChecks = new Map();  // (checkKey -> {state: "going" | "done" | "failed", done, total, rows: [{item, fit, found}], error, and by a row's kind:
-                                 //  tips: [{label, about}], pick, says, off: left as it is; note: said of all; tipping, tipsError})
+                                 //  tips: [{label, about}], pick, says, off: left as it is; note: said of all; tipping, tipsError; whole: 전체 점검's, was: what was known before it, wholeError})
 let checking = null, looksOpen = "";  // (the check or the ask for tips going: {c, key, run: {stopped, asked}})
 const checkKey = (m) => JSON.stringify([m.base || "", m.frames, m.face, m.over, m.behind, m.tracks, m.fits || null, itemRulesSaved]);
 const shownMotion = () => mainOf(madeNow());
@@ -5387,7 +5390,7 @@ function stopCheck() {
   if (!checking) return;
   const { c, key, run } = checking;
   run.stopped = true; checking = null;
-  if (c.state === "going") outfitChecks.delete(key); else c.tipping = false;
+  if (c.state === "going") c.was ? outfitChecks.set(key, c.was) : outfitChecks.delete(key); else c.tipping = false;
   if (!run.asked) return;
   const told = settling = run.asked.then((got) => api("/api/motion-v2/cancel", { job: got.id })).catch(() => {}).finally(() => { if (settling === told) settling = null; });
 }
@@ -5404,17 +5407,23 @@ async function runJob(run, path, body, each) {
   if (got.state !== "done") throw new Error(got.failures?.[0]?.error || got.message);
   return got.result;
 }
-async function checkOutfits(m) {
-  const key = checkKey(m), v = made.versions[made.at];
-  if (outfitChecks.has(key) && outfitChecks.get(key).state !== "failed") return;
+async function checkOutfits(m, whole = false) {
+  const key = checkKey(m), v = made.versions[made.at], had = outfitChecks.get(key);
+  if (whole ? had?.whole && had.state !== "failed" : had && had.state !== "failed") return;
   stopCheck();
-  const c = { state: "going", done: 0, total: 0, tips: {}, pick: {}, says: {}, note: "", off: Object.fromEntries((v?.left || []).map((k) => [k, true])) }, run = {};
+  const was = whole && had?.state === "done" ? had : null, before = was && Object.fromEntries(outfitRows(madeNow()).rows.map((r) => [r.kind, foundIn(r).join()]));
+  const c = { state: "going", whole, was, done: 0, total: 0, tips: {}, pick: {}, says: { ...was?.says }, note: was?.note || "", off: was ? { ...was.off } : Object.fromEntries((v?.left || []).map((k) => [k, true])) }, run = {};
   outfitChecks.set(key, c); checking = { c, key, run }; drawFits();
   try {
-    const rows = await runJob(run, "/api/motion-v2/outfits", { motion: m }, (got) => { Object.assign(c, { done: got.done, total: got.total }); if (!run.stopped) drawFits(); });
+    const rows = await runJob(run, "/api/motion-v2/outfits", { motion: m, worn: wornItem(fitBack || wornNow()), whole }, (got) => { Object.assign(c, { done: got.done, total: got.total }); if (!run.stopped) drawFits(); });
     if (!rows) return;
-    Object.assign(c, { state: "done", rows });
-  } catch (e) { if (run.stopped) return; Object.assign(c, { state: "failed", error: e.message }); }
+    Object.assign(c, { state: "done", rows, was: null });
+    // (what the AI said of the same findings holds: not asked again)
+    if (was) for (const r of outfitRows(madeNow()).rows) if (was.tips[r.kind] && before[r.kind] === foundIn(r).join()) { c.tips[r.kind] = was.tips[r.kind]; c.pick[r.kind] = was.pick[r.kind]; }
+  } catch (e) {
+    if (run.stopped) return;
+    if (was) outfitChecks.set(key, Object.assign(was, { wholeError: e.message })); else Object.assign(c, { state: "failed", error: e.message });
+  }
   checking = null; drawFits();
   if (c.state === "done") await askTips();
 }
@@ -5496,7 +5505,7 @@ function outfitRows(motion) {
 }
 const warns = (r) => !!(r.list.length || r.low || r.old);
 const foundIn = (r) => [...r.list.map((f) => `${f.message} (${f.frame}프레임)`), r.low && `다리 움직임이 ${Math.round(r.left * 100)}%만 보입니다`, r.old && "이 의상용 움직임은 바탕 모션을 고치기 전 것입니다"].filter(Boolean);
-const outfitName = (item) => { const [slot, id] = item.split("/"); return `${{ top: "상의", bottom: "하의", setup: "셋업" }[slot]} ${id.replace(/^\D+/, "")}`; };
+const outfitName = (item) => { if (item.includes("+")) return "입고 있던 옷"; const [slot, id] = item.split("/"); return `${id.startsWith("spitem") ? "스페셜" : { top: "상의", bottom: "하의", setup: "셋업", shoes: "신발", socks: "양말" }[slot]} ${id.replace(/^\D+/, "")}`; };
 function fitsHtml(motion) {
   const { c, rows } = outfitRows(motion), v = made.versions[made.at], off = going ? " disabled" : "", done = c?.state === "done", now = fitWorn();
   const bad = done ? rows.filter(warns) : [], todo = bad.filter((r) => !c.off[r.kind]), kept = bad.length - todo.length, tipped = todo.filter((r) => c.tips[r.kind]).length;
@@ -5518,16 +5527,28 @@ function fitsHtml(motion) {
   };
   const notes = done ? c.items ||= itemNotes(MOTIONS[v ? "draft" : MOTIONS[made.name] ? made.name : made.base]) : [];
   return `<div class="fits"><div class="fits-head"><b>${done ? "점검 결과" : c?.state === "going" ? "점검 중" : "점검"}</b>${sum}${fitBack ? '<button type="button" data-do="unlook" style="margin-left:auto">입던 옷으로</button>' : ""}</div>${
-    c?.state === "going" ? bar(c.total ? `이 모션과 대표 의상 ${c.total}벌을 보는 중 (${c.done} / ${c.total})` : "점검을 준비합니다", c.total ? c.done / c.total : 0) :
+    c?.state === "going" ? bar(c.total ? `${c.whole ? "전체 의상" : "지금 의상과 대표 의상"} ${c.total}벌을 보는 중 (${c.done} / ${c.total})` : "점검을 준비합니다", c.total ? c.done / c.total : 0) :
     c?.state === "failed" ? checkRow(`점검하지 못했습니다: ${escText(c.error)}`, "다시 점검하기") : done ? "" : checkRow("다른 의상에서도 괜찮은지 봅니다", v?.mended ? "다시 점검하기" : "점검하기")}${
     (done ? rows.filter((r) => r.items.length || r.own || warns(r)) : rows.filter((r) => r.own)).map(rowHtml).join("")}${
+    done && c.whole ? '<span class="note">옷과 신발 · 양말을 하나씩 모두 봤습니다. 모자 · 안경 · 손에 든 것과 상의 · 하의를 바꿔 입은 조합은 보지 않았습니다.</span>' : ""}${
     notes.length ? `<div class="item-notes"><b>아이템 참고</b> <span class="note">입혀 본 결과는 아닙니다</span><dl>${notes.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join("")}</dl></div>` : ""}${
     !todo.length ? "" : c.tipping ? bar("찾은 문제를 AI가 읽고 추천을 쓰는 중") : `${
       tipped < todo.length ? `<div class="make-acts"><span class="note" role="status">${c.tipsError ? `추천을 받지 못했습니다: ${escText(c.tipsError)}` : "추천이 없는 것이 있습니다"}</span><button type="button" data-do="tips"${off}>추천 받기</button></div>` : ""}
       <textarea rows="1" maxlength="300" data-says="note" aria-label="전체에 덧붙일 말" placeholder="전체에 덧붙일 말 (선택)"${off}>${escText(c.note)}</textarea>
       <div class="make-acts"><span class="note">고치지 않고 이대로 저장해도 됩니다</span><button type="button" class="primary" data-do="mend"${off}>${tipped ? `고른 추천 ${tipped}개로 고치기` : "코멘트로 고치기"}</button></div>`}</div>`;
 }
+// 전체 점검, over 저장: how much of the version on show was looked at; never needed to save it
+function drawCheckAll() {
+  const c = made && madeNow() && outfitChecks.get(checkKey(shownMotion())), on = c?.state === "going", b = $("btnCheckAll");
+  const bad = c?.state === "done" ? outfitRows(madeNow()).rows.filter((r) => warns(r) && !c.off[r.kind]).length : 0;
+  b.textContent = on && c.whole ? "전체 점검 중지" : "전체 점검"; b.disabled = !made || !madeNow() || !!going || (!!c?.whole && c.state === "done");
+  b.title = "옷 · 신발 · 양말을 하나씩 모두 입혀 보고, 옷 모양이 튀는지도 봅니다. 1분쯤 걸립니다. 점검하지 않아도 저장할 수 있습니다";
+  $("checkAllSays").textContent = !made || !madeNow() ? "" : !c ? "아직 점검하지 않았습니다" : on ? (c.total ? `보는 중 (${c.done} / ${c.total})` : "점검을 준비합니다") :
+    c.wholeError ? `전체 점검을 하지 못했습니다: ${c.wholeError}` : c.state === "failed" ? "점검하지 못했습니다" : `${c.whole ? "모든 옷을" : "일부 옷만"} 점검했습니다 (${c.rows.length}벌)${bad ? ` · 고치면 좋은 것 ${bad}가지` : ""}`;
+}
+$("btnCheckAll").onclick = () => { const c = outfitChecks.get(checkKey(shownMotion())); if (c?.whole && c.state === "going") { stopCheck(); drawFits(); } else checkOutfits(shownMotion(), true); };
 function drawFits() {
+  drawCheckAll();
   const el = made && $("makeThread").querySelector(".fits");
   if (!el || !(made.versions[made.at] || isEdit())) return;
   const all = "button, input, textarea", at = el.contains(document.activeElement) && [...el.querySelectorAll(all)].indexOf(document.activeElement);
@@ -5535,7 +5556,13 @@ function drawFits() {
   wireFits($("makeThread"));
   if (at !== false) $("makeThread").querySelector(".fits").querySelectorAll(all)[at]?.focus({ preventScroll: true });
 }
-function wearOnly(item) { const [slot, id] = item.split("/"); $("outfitSetup").value = slot === "setup" ? id : ""; wear(slot === "setup" ? setupWorn(id) : { top: "", bottom: "", shoes: "", socks: "", [slot]: item }); }
+// (an outfit of the check's put on: "top/…", or what was worn, "top/…+bottom/…"; "shoes/none" and a sock alone: no shoes)
+function wearOnly(item) {
+  const [slot, id] = item.split("/"), own = Object.fromEntries(item.split("+").map((w) => [w.split("/")[0], w === "shoes/none" ? "none" : w]));
+  $("outfitSetup").value = slot === "setup" ? id : "";
+  wear(slot === "setup" ? setupWorn(id) : { top: "", bottom: "", shoes: item.startsWith("socks/") ? "none" : "", socks: "", ...own });
+}
+const wornItem = (w) => w.setup ? `setup/${w.setup}` : [w.top, w.bottom, w.shoes === "none" ? "shoes/none" : w.shoes, w.socks].filter(Boolean).join("+");
 const wornNow = () => ({ setup: $("outfitSetup").value, top: $("outfitV2").value, bottom: $("outfitV2Bottom").value, shoes: $("outfitShoes").value, socks: $("outfitSocks").value });
 const wornIs = () => JSON.stringify(wornNow());
 // an outfit put on to be looked at, the motion held at a frame of it

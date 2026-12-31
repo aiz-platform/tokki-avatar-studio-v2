@@ -143,7 +143,7 @@ def server(tmp_path, monkeypatch):
     os.environ["AVATAR_MOTION_AI_USAGE"] = str(tmp_path / "usage.jsonl")
     for key in ("ANTHROPIC_API_KEY", "MOTION_AI_MODEL", "MOTION_AI_EFFORT", "MOTION_AI_MAX_TOKENS"):
         os.environ.pop(key, None)
-    monkeypatch.setattr(motion_outfits, "outfits", lambda: ["top/top001", "bottom/bottom014"])  # (all of them: 20 s a version)
+    monkeypatch.setattr(motion_outfits, "outfits", lambda whole=False: ["top/top001", "bottom/bottom014"])  # (all of them: 20 s a version)
     monkeypatch.setattr(motion_v2, "USER_MOTIONS_DIR", made)
     monkeypatch.setattr(local_settings, "ENV_FILE", tmp_path / ".env.local")
     monkeypatch.setattr(studio_server, "TIMING_LOG", tmp_path / "timing.jsonl")

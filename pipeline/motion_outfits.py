@@ -1,5 +1,5 @@
-"""점검하기 of the motion maker (파츠 v2): a motion being made, seen in the outfits that stand for all of them (대표 점검's,
-tools/pose_rig_lab/item_types.py) by 모션 점검's own code (motion_check.js), in Chromes of their own beside the studio's page.
+"""점검하기 and 전체 점검 of the motion maker (파츠 v2): a motion being made, seen in what is worn now and the outfits that stand
+for all of them (대표 점검's, tools/pose_rig_lab/item_types.py), or in every outfit, shoe and sock, by 모션 점검's own code (motion_check.js), in Chromes of their own beside the studio's page.
 What it looks at and what it does not: docs/parts-v2.md 「점검하기」."""
 import json
 import subprocess
@@ -9,14 +9,32 @@ import threading
 from pathlib import Path
 
 import ai_client
+import motion_v2
 from app_paths import ROOT, page_script
 
 WORKERS = 3  # Chromes at once (six, as the whole check has, left the preview behind it little)
 V2_LIST = ROOT / "catalog" / "rig_test" / "v2_items.json"  # (build.py: those the page has)
 
 
-def outfits():
-    """The tops, bottoms and one-piece outfits the motion is seen in."""
+def converted():
+    """Every item of 파츠 v2, as the check puts it on (a special item goes on as a one-piece outfit)."""
+    return [i.replace("spitem/", "setup/") for i in json.loads(V2_LIST.read_text())]
+
+
+def clean_request(body):
+    """The POST's body -> {"motion", "whole": bool, "worn": "top/…+bottom/…" or ""}; ValueError (Korean) for no motion. What is
+    worn is left out when the page of the check does not have it (an SVG just put up)."""
+    body = body if isinstance(body, dict) else {}
+    worn, known = body.get("worn"), {*converted(), "shoes/none"}
+    parts = worn.split("+") if isinstance(worn, str) else []
+    fits = len({p.split("/")[0] for p in parts}) == len(parts) and all(p in known for p in parts)
+    return {"motion": motion_v2.clean_motion(body.get("motion"))[0], "whole": body.get("whole") is True, "worn": worn if parts and fits else ""}
+
+
+def outfits(whole=False):
+    """The tops, bottoms and one-piece outfits the motion is seen in; whole: every one, with the shoes and the socks."""
+    if whole:
+        return converted()
     sys.path.insert(0, str(ROOT / "tools" / "pose_rig_lab"))
     try:
         import item_types
@@ -25,14 +43,14 @@ def outfits():
     return item_types.representatives([i for i in json.loads(V2_LIST.read_text()) if i.split("/")[0] in ("top", "bottom", "setup")])
 
 
-def check(motion, page, progress, stop):
-    """`motion` (clean_motion's) in each of them -> [{"item", "fit": "skirt" | "long" | "", "found": [{"kind", "level", "frame",
+def check(asked, page, progress, stop):
+    """The motion `asked` for (clean_request's) in what is worn and each of them, whole: 모양이 튐 looked for too -> [{"item", "fit": "skirt" | "long" | "", "found": [{"kind", "level", "frame",
     "value", "message"}]}] in their order. stop: a threading.Event; set, the Chromes end and ai_client.Stopped is raised."""
-    items, got, errors = outfits(), {}, []
+    items, got, errors = list(dict.fromkeys([*filter(None, [asked["worn"]]), *outfits(asked["whole"])])), {}, []
     with tempfile.TemporaryDirectory() as tmp:
         file = Path(tmp) / "motion.json"
-        file.write_text(json.dumps(motion, ensure_ascii=False))
-        procs = [subprocess.Popen([*page_script("motion_check_run.js"), str(page), json.dumps(part), "", "{}", str(file)], cwd=ROOT / "tools",
+        file.write_text(json.dumps(asked["motion"], ensure_ascii=False))
+        procs = [subprocess.Popen([*page_script("motion_check_run.js"), str(page), json.dumps(part), "shapes" if asked["whole"] else "", "{}", str(file)], cwd=ROOT / "tools",
                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) for n in range(WORKERS) if (part := items[n::WORKERS])]
 
         def read(proc):

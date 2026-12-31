@@ -117,7 +117,7 @@ API (JSON)
   POST /api/motion-v2/create  {"plan"?, "request", "previous"?: the motion on show, "base"?: the page's own motion changed} -> 202 a job (the AI's queue): its "result" is
                               {"motion", "fixes", "usage", "mode"}; "drawn"?: AI가 보고 다듬기 (motion_v2.clean_request), "mended" in the result too
                               ("refs"?: what the AI is to look at (motion_v2.clean_refs), of either)
-  POST /api/motion-v2/outfits {"motion"} -> 202 a job: the motion being made seen in the outfits (의상 대응, motion_outfits.check), its "result" the outfits
+  POST /api/motion-v2/outfits {"motion", "worn"?, "whole"?: bool (전체 점검)} -> 202 a job: the motion being made seen in the outfits (의상 대응, motion_outfits.check), its "result" the outfits
   POST /api/motion-v2/tips    {"base"?, "previous", "problems"} -> 202 a job (the AI's queue): ways to mend what was found (motion_v2.ask_tips)
   POST /api/motion-v2/fix     {"base"?, "previous", "picks", "note"?} -> 202 a job (the AI's queue): those picked, made (motion_v2.ask_fix)
   POST /api/motion-v2/cancel  {"job"} -> {"state"}: a job of the five above stopped (중지): "stopped", or as it already ended; 400 for any other job
@@ -4205,8 +4205,8 @@ class Handler(SimpleHTTPRequestHandler):
                 except model_loader.Busy as e:
                     return self.send_json({"error": str(e)}, HTTPStatus.CONFLICT)
             if self.path == "/api/motion-v2/outfits":
-                motion = motion_v2.clean_motion(body.get("motion") if isinstance(body, dict) else None)[0]
-                return self.send_json(summary(new_job([], None, False, f"의상 대응: {motion['label']}", "motionoutfits", inputs=motion)), HTTPStatus.ACCEPTED)
+                asked = motion_outfits.clean_request(body)
+                return self.send_json(summary(new_job([], None, False, f"의상 대응: {asked['motion']['label']}", "motionoutfits", inputs=asked)), HTTPStatus.ACCEPTED)
             if self.path in ("/api/item-motion/plan", "/api/rig-test/parts/check",
                              "/api/motion-v2/create", "/api/motion-v2/plan", "/api/motion-v2/tips", "/api/motion-v2/fix"):
                 with create_lock:  # (the check and the queuing as one: two at once never both go)
