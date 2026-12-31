@@ -17,7 +17,8 @@ import engine_package  # noqa: E402
 import studio_server  # noqa: E402
 
 CHROME = Path(__file__).resolve().parent.parent / "tools" / "chrome" / "current" / "chrome-headless-shell"
-BUILDS = ("engine_bundle.py", "v2_kit.js", "build-ios.sh", "build-llama-apple.sh", "build-android.sh")
+CHECKS = ["fixtures.sh", "cargo", "release_check.py"]
+BUILDS = (*CHECKS, "engine_bundle.py", "v2_kit.js", "build-ios.sh", "build-llama-apple.sh", "build-android.sh")
 
 
 def write(path, text="x"):
@@ -80,9 +81,9 @@ def built(tmp_path, monkeypatch):
 
 def test_the_steps_are_the_bundle_what_was_picked_and_the_collecting():
     keys = lambda *a: [key for key, _ in engine_package.steps(*a)]  # noqa: E731
-    assert keys(["ios"], False) == ["bundle", "ios", "collect"]
-    assert keys(["android"], False) == ["bundle", "android", "collect"]
-    assert keys(["android", "ios"], True) == ["bundle", "ios", "llama", "android", "collect"]
+    assert keys(["ios"], False) == ["check", "bundle", "ios", "collect"]
+    assert keys(["android"], False) == ["check", "bundle", "android", "collect"]
+    assert keys(["android", "ios"], True) == ["check", "bundle", "ios", "llama", "android", "collect"]
 
 
 @pytest.mark.parametrize("platforms, model", [([], False), (["windows"], False), ("ios", False), (["android"], True)])
@@ -100,7 +101,7 @@ def test_the_models_file_without_the_model_is_refused():
 def test_each_platform_is_collected_with_the_whole_bundle_and_listed(built):
     result = engine_package.run(["ios", "android"])
     out = built["out"]
-    assert built["ran"] == ["engine_bundle.py", "v2_kit.js", "build-ios.sh", "build-android.sh"]
+    assert built["ran"] == [*CHECKS, "engine_bundle.py", "v2_kit.js", "build-ios.sh", "build-android.sh"]
     ios = out / "ios" / "AvatarEngine"
     assert (ios / "Package.swift").exists() and (ios / "Sources" / "AvatarEngine" / "avatar_ffi.swift").exists()
     assert (ios / "AvatarFFI.xcframework" / "ios-arm64" / "libavatar_ffi.a").exists()
@@ -130,6 +131,8 @@ def test_the_v2_motions_marked_go_into_the_kit_and_v1s_clothes_stay_out(built, m
     plain, ran = engine_package.command, []
 
     def command(cmd, on_line, **kw):
+        if any(str(c).endswith(n) for c in cmd for n in CHECKS):
+            return
         ran.append([str(c) for c in cmd])
         if ran[-1][-1].endswith("v2_motions.json"):
             ran[-1][-1] = json.loads(Path(cmd[-1]).read_text())
@@ -174,7 +177,7 @@ def test_the_acting_model_comes_with_its_runner_and_its_file(built):
     """The model on an iPhone takes both: the Swift package that runs it and the model's own files, the base and the
     acting adapter put on it."""
     result = engine_package.run(["ios"], model=True)
-    assert built["ran"] == ["engine_bundle.py", "v2_kit.js", "build-ios.sh", "build-llama-apple.sh"]
+    assert built["ran"] == [*CHECKS, "engine_bundle.py", "v2_kit.js", "build-ios.sh", "build-llama-apple.sh"]
     runner = built["out"] / "ios" / "ActingModel"
     assert (runner / "llama.xcframework" / "Info.plist").exists() and not (runner / ".build").exists()
     assert (built["out"] / "ios" / "models" / "base.gguf").read_text() == "GGUF the base's weights"
@@ -232,6 +235,25 @@ def test_a_failed_build_leaves_the_package_of_before_and_says_which_step(built):
     assert not [p for p in out.iterdir() if p.name not in ("ios", "android", "package.json", "engine-app-guide.md")]
 
 
+@pytest.mark.parametrize("check", CHECKS)
+def test_an_engine_that_differs_from_the_studio_is_not_built(built, check):
+    before = engine_package.run(["ios"])
+    built["ran"].clear()
+    built["fails"].add(check)
+    with pytest.raises(RuntimeError, match="스튜디오와 비교"):
+        engine_package.run(["ios"])
+    assert built["ran"] == CHECKS[:CHECKS.index(check) + 1]
+    assert json.loads((built["out"] / "package.json").read_text()) == before and (built["out"] / "ios" / "AvatarEngine").exists()
+
+
+def test_the_references_are_made_from_the_tests_catalog_whatever_the_studio_has_open(built, monkeypatch):
+    asked = []
+    monkeypatch.setattr(engine_package, "command", lambda cmd, say, **kw: asked.append([str(c) for c in cmd]) or (_ for _ in ()).throw(RuntimeError("no")))
+    with pytest.raises(RuntimeError):
+        engine_package.run(["ios"])
+    assert asked[0][:4] == ["env", "-u", "AVATAR_CATALOG_PINNED", f"AVATAR_CATALOG_DIR={ROOT / 'tests' / 'fixtures' / 'catalog'}"]
+
+
 def test_one_platform_made_again_leaves_the_other_as_it_was(built):
     before = engine_package.run(["ios", "android"])
     built["lib"] = "a newer build"
@@ -246,12 +268,12 @@ def test_progress_names_the_step_and_moves_item_by_item_within_the_bundle(built)
     said = []
     engine_package.run(["ios"], progress=lambda done, total, message, part=0.0, step="": said.append(
         (done, total, round(part, 2), step, message)))
-    assert {s[1] for s in said} == {3}  # the bundle, the iOS build, the collecting
-    assert [s[0] for s in said] == sorted(s[0] for s in said) and said[-1][0] == 3  # never back, the last: all done
+    assert {s[1] for s in said} == {4}  # the check, the bundle, the iOS build, the collecting
+    assert [s[0] for s in said] == sorted(s[0] for s in said) and said[-1][0] == 4  # never back, the last: all done
     labels = [label for _, label in engine_package.steps(["ios"], False)]
-    assert [s[3] for s in said if s[0] < 3] == sorted((s[3] for s in said if s[0] < 3), key=labels.index)
-    assert (0, 3, 0.5, labels[0], "  1/2 top/top003  0s") in said  # half the items: half the step
-    assert (1, 3, 0.0, labels[1], "build-ios.sh done") in said  # a build's lines are passed on as they come
+    assert [s[3] for s in said if s[0] < 4] == sorted((s[3] for s in said if s[0] < 4), key=labels.index)
+    assert (1, 4, 0.5, labels[1], "  1/2 top/top003  0s") in said  # half the items: half the step
+    assert (2, 4, 0.0, labels[2], "build-ios.sh done") in said  # a build's lines are passed on as they come
 
 
 def test_the_command_line_prints_progress_and_the_result_as_json_lines(built, capsys):

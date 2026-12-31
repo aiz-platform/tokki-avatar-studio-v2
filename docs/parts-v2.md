@@ -704,11 +704,20 @@
 - 입는 규칙: 상의 · 하의 · 신발 · 양말을 하나씩, 또는 일체형 하나(신발이나 양말이 없는 일체형에는 더할 수 있음), 또는 특수 의상 하나. 같은 종류를 둘 주면 거절한다.
   신발이 없으면 양말이 발이 되고, 둘 다 없으면 맨발이다(스튜디오의 모션 · 리깅 탭. 그 밖에는 샘플 신발).
 - 등과 손의 아이템은 v1 묶음의 것을 쓴다. 엔진이 v2의 손 · 몸통을 따라 놓고, 그 팔이 5° 넘게 움직이는 동안 숨긴다(페이지의 `heldPlace` · `bothPlace` · `heldAt`와 같은 계산).
-- **페이지의 휘는 규칙(`rigSvg`와 그 아래 함수)을 고치면 `engine/core/src/v2`도 같이 고친다.** 규칙이 두 곳에 있다. `engine/scripts/fixtures.sh` 뒤 `cargo test`의
-  `the_engine_draws_what_the_page_draws`가 달라진 옷 · 모션 · 프레임 · 조각을 알려 준다(모든 옷을 한 번 이상 입힌 276프레임).
-  옷의 조각이나 모션만 고친 것은 `v2_kit.js`로 다시 내보내면 끝난다.
+- **페이지의 휘는 규칙(`rigSvg`와 그 아래 함수)은 `engine/core/src/v2`에도 있다. 맞추는 때는 바꾼 것에 따라 다르다**(2026-12-31 사용자 결정).
+
+  | 바꾼 것 | Rust는 언제 |
+  |---|---|
+  | 값(모션의 키, 조각, 색, 각도 범위) | 고치지 않는다. `v2_kit.js`로 다시 내보낸다 |
+  | 화면을 보며 고치는 중인 규칙 | 고치지 않는다 |
+  | 사용자가 괜찮다고 한 규칙 | 커밋하기 전에 비교하고, 다르면 같은 커밋에서 맞춘다 |
+  | 앱에 아직 필요 없는 새 효과 | 나중에. `motion_effects.ahead`(페이지는 `aheadFx`)에 더해 그것을 쓴 모션의 출시를 막는다 |
+
+  - 비교: `.venv/bin/python tools/release_check/release_check.py engine`(약 30초). 지금 페이지에서 새로 그려 모든 옷 × 출시 모션을 견주고 다른 옷 · 모션 · 프레임을 알려 준다. 몸만 본다.
+  - 얼굴 · 헤어 · 바람 · 효과는 `engine/scripts/fixtures.sh` 뒤 `cd engine && cargo test`. 페이지를 고치고 `cargo test`만 돌리면 옛 그림과 비교해 통과한다(`sources` 시험은 페이지를 보지 않는다).
+  - 「엔진 빌드」는 이 비교를 먼저 하고 다르면 만들지 않는다(`tools/engine_package.py`의 `check`). 「엔진 데이터 (JSON)」 내보내기는 비교하지 않으므로 넘기기 전에 위 명령을 돌린다.
 - 모션이 직접 만든 얼굴(`look`: 채널마다의 키)과 효과(`effects`)도 `kit.json`에 있다. 얼굴은 `worn.rs`의 `made_face` · `looked`(파이썬 `parts_v2_avatar.made_face`), 바람은 `hair.rs`의 `moved`(`blown`), 효과는 `v2/effects.rs`(페이지의 `effectsSvg` · `partLine` · `bitsAt`)가 같은 식으로 계산한다.
-  한쪽을 고치면 다른 쪽도 고친다. 예전 엔진은 이 두 항목을 읽지 않고 몸만 움직인다. `cargo test --test worn`의 `steered…`가 페이지와 비교한다.
+  맞추는 때는 위 표와 같다. 예전 엔진은 이 두 항목을 읽지 않고 몸만 움직인다. `cargo test --test worn`의 `steered…`가 페이지와 비교한다.
 - 파일 형식을 바꿔 예전 엔진이 읽을 수 없게 되면 `V2_FORMAT`(엔진)과 `version`(`v2_kit.js`)을 함께 올린다. 엔진은 다른 버전을 거절한다.
 - 옷 색은 그려진 색이다. 리깅 테스트의 시험용 「색」은 내보내지 않는다.
 - 엔진에서 부르는 방법과 속도는 `engine/README.md` 「파츠 v2 옷」.
