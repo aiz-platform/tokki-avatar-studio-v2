@@ -14,11 +14,11 @@ impl<T> Default for LR<T> { fn default() -> Self { LR { l: None, r: None } } }
 impl<T: Clone> LR<T> { pub fn both(&self) -> Sides<T> { [self.l.clone(), self.r.clone()] } }
 
 #[derive(Deserialize, Clone, Default)]
-pub(super) struct PaintJson { fill: Option<String>, #[serde(rename = "fill-opacity")] fill_opacity: Option<String>, opacity: Option<String> }
+pub(super) struct PaintJson { fill: Option<String>, #[serde(rename = "fill-opacity")] fill_opacity: Option<String>, opacity: Option<String>, #[serde(rename = "data-color")] name: Option<String> }
 impl PaintJson {
     fn paint(&self) -> Result<Paint, String> {
         let n = |v: &Option<String>| match v { Some(s) => s.parse::<f64>().ok().filter(|v| (0.0..=1.0).contains(v)).map(Some).ok_or("an opacity".to_string()), None => Ok(None) };
-        Ok(Paint { fill: self.fill.as_deref().map(Arc::from), fill_opacity: n(&self.fill_opacity)?, opacity: n(&self.opacity)?, ..Paint::default() })
+        Ok(Paint { fill: self.fill.as_deref().map(Arc::from), fill_opacity: n(&self.fill_opacity)?, opacity: n(&self.opacity)?, name: self.name.as_deref().map(Arc::from), ..Paint::default() })
     }
 }
 #[derive(Deserialize)]
@@ -269,7 +269,7 @@ fn placed(rig: &Rig, arms: &[Arm; 2], item: &TopJson, pieces: &[Piece], warp: Op
         let joint = dir(j.shoulder, j.elbow);
         if own.is_some_and(|o| (o - joint).abs() > SLEEVE_OFF_ARM) { anchor[s] = Some(turn(joint, up, 1.0)) }
         if let Some(l) = sl {
-            if let Some(p) = &l.paint { out.whole[s] = true; out.paint[s] = Paint { fill: p.fill.as_deref().map(Arc::from), ..Paint::default() } }
+            if let Some(p) = &l.paint { out.whole[s] = true; let p = p.paint()?; out.paint[s] = Paint { fill: p.fill, name: p.name, ..Paint::default() } }
             if let (Some(lo), Some(hi)) = (l.lo, l.hi) {
                 let (mu, mf) = (mul(&inv(&w[upper(s)]), &place[upper(s)]), mul(&inv(&w[fore(s)]), &place[fore(s)]));
                 out.elbow[s] = Some(Elbow { up: upper(s), down: fore(s), skin: arm.half, knee: false, lines: [lo, hi].iter().map(|e| Line { u0: ap(&mu, e[0]), u1: ap(&mu, e[1]), f0: ap(&mf, e[0]), f1: ap(&mf, e[2]) }).collect() });
@@ -281,13 +281,13 @@ fn placed(rig: &Rig, arms: &[Arm; 2], item: &TopJson, pieces: &[Piece], warp: Op
         if let Some(j) = j { out.seam[s] = Some(Seam { pit: j.pit, out: j.out, low: j.low, line: match j.line { Some(l) => Some((l.half, l.paint.paint()?)), None => None } }) }
     }
     for (s, h) in item.sleeve_hem.both().into_iter().enumerate() {
-        if let Some(h) = h { let m = mul(&inv(&w[upper(s)]), &place[upper(s)]); out.sleeve_hem[s] = Some(([ap(&m, h.out), ap(&m, h.inn)], Paint { fill: h.paint.paint()?.fill, ..Paint::default() })) }
+        if let Some(h) = h { let m = mul(&inv(&w[upper(s)]), &place[upper(s)]); out.sleeve_hem[s] = Some(([ap(&m, h.out), ap(&m, h.inn)], Paint { fill_opacity: None, opacity: None, ..h.paint.paint()? })) }
     }
     for (s, f) in item.flare.both().into_iter().enumerate() {
         let Some(Flare { corner: c, below: b, paint }) = f else { continue };
         let k = FLARE_UP / (b[1] - c[1]);
         let (up, x) = ([c[0] + (c[0] - b[0]) * k, c[1] - FLARE_UP], c[0] - way(s) * FLARE_IN);
-        out.flare[s] = Some(Path::new(poly(&[b, c, up, [x, up[1]], [x, b[1]]]), Paint { fill: paint.paint()?.fill, ..Paint::default() }));
+        out.flare[s] = Some(Path::new(poly(&[b, c, up, [x, up[1]], [x, b[1]]]), Paint { fill_opacity: None, opacity: None, ..paint.paint()? }));
     }
     let mut base_fill: [Option<Arc<str>>; 11] = Default::default();
     for p in pieces { if p.base { base_fill[p.bone] = p.paint.fill.clone() } }

@@ -663,6 +663,7 @@ document.querySelectorAll("#labNav button[data-pane]").forEach((b) => b.onclick 
       <label for="draftMemo">개발자에게 메모</label><textarea id="draftMemo" rows="3" maxlength="1000" placeholder="예: 팔을 들면 소매 끝 줄무늬가 어긋나 보여요"></textarea>
       <div><button type="button" id="draftMemoSave">메모 저장</button><span id="draftNoteSays" role="status"></span></div></div></div></div>
 </div>
+<script>if (/[?&]draw=engine\b/.test(location.search)) document.write('<script src="engine_clothes.js"><\/script>');</script>
 <script>
 const RIG = /*RIG*/null;
 // the studio's face 인상 1 (faceexpression001-01) per studio motion: its own parts (eyes, lids, pupils, mouth, nose,
@@ -1157,7 +1158,83 @@ function avatarLayers(av, W, st, bone, over) {
     return ownedBy(`worn~${l.slot}~${l.item}~${bone === "head" ? l.band : bone === "torso" ? (over ? "torso" : `back${l.band}`) : `${over ? "hand" : "grip"}${l.band}`}`, `<g data-worn="${l.slot}"${shown < 1 ? ` opacity="${f6(shown)}"` : ""} transform="matrix(${m.map(f6).join(" ")})" fill="none">${l.template.replace(/\{\{(\d+)\}\}/g, (_, i) => l.values[i].u[l.values[i].k[av.f]])}</g>`);
   }).join("");
 }
+// ---- 엔진이 읽는 파일: an outfit and the kit as the engine reads them (v2_kit.js writes them for the apps; engineSvg draws by them).
+// `named`: with the colours an app changes by their names too
+function engineFiles(named = false) {
+  const some = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined && o[k] !== null && o[k] !== false && o[k] !== "").map((k) => [k, o[k]]));
+  const flags = ["base", "frontLine", "capPast", "seam", "outline", "band", "near"];
+  const piece = (p) => ({ ...some(p, ["bone", "d", "fill", "fill-opacity", "opacity", "part", "edge", "side", ...(named ? ["data-color"] : [])]), ...Object.fromEntries(flags.filter((k) => p[k]).map((k) => [k, true])) });
+  const found = (id) => PARTS_V2.find((it) => it.id === id);
+  const top = (id) => { const it = found(id);
+    return { ...some(it, ["hemSide", "outlineStrips", "joints", "sleeves", "creases", "seams", "flare", "sleeveHem"]), pieces: it.pieces.map(piece),
+      ...some({ fit: topFits[id], neck: (NECKS_V2 || {})[id], belly: (BELLIES_V2 || {})[id] }, ["fit", "neck", "belly"]) }; };
+  const legs = (id) => { const it = found(id);
+    const bare = (p) => { if (p.fill === "#F39F8D") delete p["data-color"]; return p; };  // (legPaint)
+    return { ...some(it, ["hem", "crotch", "pelvisRows", "knees", "brief", "stripeRows", "skirt", "noSkin"]), pieces: it.pieces.map((p) => bare(piece(p))) }; };
+  const bottom = (id) => { const own = found(id + hipSfx(id)) ? id + hipSfx(id) : id;
+    return { ...legs(own), ...some({ hipMode: hipModes[id], rules: itemRules[id], dress: isDress(id), skin: LEGS_PLACED["base/legs" + hipSfx(id)] && hipSfx(id) }, ["hipMode", "rules", "dress", "skin"]) }; };
+  const live = (e) => BONE_OF[e.id] === "head" || e.id === "-";  // (the head is the engine's, the backdrop nobody's)
+  const kit = (motions) => ({ format: "avatar-v2-kit", version: 1, fps: 30,
+    rig: { bones: Object.fromEntries(BONES.map((b) => [b, { parent: RIG.bones[b].parent }])), boneOf: BONE_OF, pivots: RIG.pivots, root_pivot: RIG.root_pivot,
+      elements: RIG.elements.map((e) => ({ id: e.id, markup: live(e) ? "" : e.markup })) },
+    rest: { angles: down.angles, offsets: down.offsets, root: down.root, order: down.order }, rules: rulesSaved, gripLeft: GRIP_LEFT, feet: { skin: FEET_SIDE.skin, sample: FEET_SIDE["shoes/shoes002"] },
+    xform: STUDIO_FACE.xform, eyes: [(EYES[0].c[0] + EYES[1].c[0]) / 2, EYES[0].c[1]], motions,
+    body: top("base/body"), legs: Object.fromEntries(PARTS_V2.filter((it) => it.id.split("#")[0] === "base/legs").map((it) => [it.id.slice(9), legs(it.id)])) });
+  return { some, found, top, legs, bottom, kit };
+}
+// ---- 시험: the clothes drawn by the engine's own code (engine/core/src/v2/draw.rs) in place of all that rigSvg bends here:
+// the page opened with ?draw=engine, once `build.py --engine` has made engine_clothes.js. The head, what is carried, the effects are put in here
+const byEngine = typeof EngineClothes === "undefined" ? null : { of: null, worn: "", rules: "" };
+let engineRevision = 0;  // (an item's pieces changed: replacePieces)
+function engineWorn() {
+  const v = (id) => $(id)?.value || "", one = (id, parts) => ({ format: "avatar-v2-item", version: 1, id, parts });
+  const setup = v("outfitSetup"), top = v("outfitV2"), bottom = v("outfitV2Bottom"), shoes = v("outfitShoes"), socks = v("outfitSocks"), color = v("outfitColor");
+  const key = JSON.stringify([setup, top, bottom, shoes, socks, color, topFits[top], hipModes[bottom], itemRules[bottom], engineRevision, ownMarks]);
+  if (key === byEngine.worn) return;
+  const files = engineFiles(true), items = [];
+  const painted = (p) => (p && typeof p === "object" ? (Array.isArray(p) ? p.map(painted) : Object.fromEntries(Object.entries(p).map(([k, x]) => [k, k === "fill" && p["data-color"] ? color : painted(x)]))) : p);
+  if (special()) items.push(one(setup, { special: special() }));
+  else {
+    if (top && files.found(top)) { const { seams, neck, belly, ...it } = named(top, files.top(top)); const own = files.top(top); items.push(one(top, { top: { ...(color ? painted(it) : it), ...files.some({ seams, neck: own.neck, belly: own.belly }, ["seams", "neck", "belly"]) } })); }
+    if (bottom && files.found(bottom)) items.push(one(bottom, { bottom: named(bottom, files.bottom(bottom)) }));
+    const foot = (all, id) => { const it = named(id, all[id]), side = (FEET_SIDE || {})[id], [fill, slot = "socks"] = ((COLOUR_NAMES || {})[id] || "").split(" ");
+      return { ...it, ...(side && { side: named(id, side) }), ...(fill && { colour: [fill, slot] }) }; };
+    if ((SHOES_V2 || {})[shoes]) items.push(one(shoes, { shoes: foot(SHOES_V2, shoes) }));
+    if ((SOCKS_V2 || {})[socks]) items.push(one(socks, { socks: foot(SOCKS_V2, socks) }));
+    if (shoes !== "none") items.push(one("sample", { sampleShoes: true }));
+  }
+  byEngine.of.wear(items.map((it) => JSON.stringify(it)), ownMarks);
+  byEngine.worn = key;
+}
+function engineSvg(st) {
+  if (!byEngine.of) byEngine.of = new EngineClothes(JSON.stringify(engineFiles(true).kit({ rest: { frames: 1, tracks: {} } })));
+  engineWorn();
+  const ranges = JSON.stringify(rules || {});
+  if (ranges !== byEngine.rules) { byEngine.of.ranged(ranges); byEngine.rules = ranges; }
+  const { angles, root, order, front, raised, foot, moving, clock } = st;
+  const drawn = byEngine.of.svg(JSON.stringify({ angles, offsets: $("useOffsets").checked ? st.offsets : {}, root, order, front, raised, foot: foot || {}, moving: !!moving, clock: clock || 0, studio: st.studio && !st.studio.still ? st.studio.t : null }));
+  const at = [...byEngine.of.at()], W = Object.fromEntries(ENGINE_BONES.map((b, i) => [b, at.slice(i * 6, i * 6 + 6)]));
+  st = { ...st, angles: Object.fromEntries(ENGINE_BONES.map((b, i) => [b, at[66 + i]])) };
+  const av = avatarAt(st), worn = (bone, over) => (av ? avatarLayers(av, W, st, bone, over) : ""), FM = st.face ? faceMarkup(st.face) : null;
+  const sf = !av && !bodyOnly && st.studio && STUDIO_FACE && STUDIO_FACE.motions[st.studio.worn];
+  const faceLayer = (layer) => sf && sf.layers[layer] ? ownedBy("head", `<g transform="matrix(${mul(W.head, mul(studioTurn(st.face), STUDIO_FACE.xform)).map(f6).join(" ")})" fill="none">${studioFaceAt(sf, layer, st.studio.t)}</g>`) : "";
+  const head = () => bodyOnly ? liveMark("head") + worn("head", true) : st.order.filter((id) => BONE_OF[id] === "head" && !(sf && STUDIO_FACE_PARTS.includes(id))).map((id, i) =>
+    (id === "front_hair" ? faceLayer("under") : "") + ownedBy("head", av ? (i ? "" : worn("head", true)) : `<g transform="matrix(${W.head.map(f6).join(" ")})">${(FM && FM[id]) || MARKUP[id]}</g>`) + (id === "front_hair" ? faceLayer("over") : "")).join("");
+  const marks = {
+    "item:0": () => (bodyOnly ? "" : effectsSvg(st, W, "back")) + faceLayer("back").replace('id="own-head"', 'id="own-back"') + worn("torso", false),
+    "live:back": () => (bodyOnly ? liveMark("back") : "") + worn("head", false), "live:head": head,
+    "item:1": () => worn("torso", true), "item:2": () => worn("foreL", false), "item:3": () => worn("foreL", true), "item:4": () => worn("foreR", false), "item:5": () => worn("foreR", true), "item:7": () => worn("both", true),
+  };
+  let s = MARKUP["-"] + drawn.replace(/<(?:g|path) data-v2="((?:item|live):\w+)"[^>]*\/>/g, (_, k) => (marks[k] ? marks[k]() : ""));
+  if (st.face && !bodyOnly) s += ownedBy("head", `<g transform="matrix(${W.head.map(f6).join(" ")})">${faceMarks(st.face)}</g>`);
+  if (!bodyOnly) s += effectsSvg(st, W, "front");
+  if ($("ghost").checked && shownPose && RIG.originals[shownPose]) s += `<g opacity="0.45">${inner(RIG.originals[shownPose])}</g>`;
+  if ($("showBones").checked) s += bonesSvg(W);
+  return ownIds(bodyOnly ? s : s.replace(/fill="#F39F8D"(?![^>]*data-color)/g, '$& data-color="body"').replaceAll("#F39F8D", av?.skin || "#F39F8D"));
+}
+const ENGINE_BONES = ["pelvis", "torso", "head", "upperL", "foreL", "upperR", "foreR", "thighL", "calfL", "thighR", "calfR"];  // (rig.rs BONES)
 function rigSvg(st) {
+  if (byEngine && !byEngine.off) return engineSvg(st);
   st = ruled(st);  // (the 관절 허용 범위: every drawing, the poses, the motions, the grid, within the joints' ranges)
   const W = worlds(st, $("useOffsets").checked);
   if (special()?.loop) W.head = inBowl(W.head);
@@ -3391,7 +3468,9 @@ function named(id, it) {
   const item = id.split("#")[0], [fill, slot = item.split("/")[0]] = ((COLOUR_NAMES || {})[item] || "").split(" ");
   if (!fill && !item.includes("/setup")) return it;  // (a one-piece outfit has the table's names alone: its zip or its band is no top)
   const find = new RegExp(`( fill="${fill}")((?: (?:fill-opacity|opacity)="[^"]*")*)(?: data-color="[^"]*")?`, "gi"), name = `$1$2 data-color="${slot}"`;
-  const all = (v) => typeof v === "string" ? ((q) => (fill ? q.replace(find, name) : q))(v.replaceAll(` data-color="${slot}"`, "")) : Array.isArray(v) ? v.map(all) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, all(x)])) : v;
+  const all = (v) => typeof v === "string" ? ((q) => (fill ? q.replace(find, name) : q))(v.replaceAll(` data-color="${slot}"`, "")) : Array.isArray(v) ? v.map(all) : v && typeof v === "object" ? paint(Object.fromEntries(Object.entries(v).map(([k, x]) => [k, all(x)]))) : v;
+  // (a piece or a paint as data: engineFiles)
+  const paint = (o) => { if (o["data-color"] === slot) delete o["data-color"]; if (fill && o.fill && o.fill.toLowerCase() === fill.toLowerCase()) o["data-color"] = slot; return o; };
   return all(it);
 }
 function v2Placed(item, warp = null) {
@@ -3751,7 +3830,7 @@ function replacePieces(id) {
   if (!it) return;
   it.pieces = piecesOf(id);
   if (it.kind) LEGS_PLACED[id] = legPlaced(it); else V2_PLACED[id] = v2Placed(it);
-  v2Cache = null;
+  v2Cache = null; engineRevision++;
 }
 // 엉덩이 폭: each bottom's own choice, as the designer picked it (tools/pose_rig_lab/hip_widths.json, built in; the studio's
 // /api/rig-test/hips reads and writes it: opened elsewhere, or in the app, the choices are only shown). half, orig:

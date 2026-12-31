@@ -25,7 +25,7 @@ async function main() {
       canvas.width = 200 * k; canvas.height = (280 - from) * k;
       const ctx = canvas.getContext('2d', { willReadFrequently: true }), had = new Set(known);
       const kind = (el) => {
-        if (/^upper/.test(el.dataset.skin || '')) return 'arm';
+        if (el.closest('[data-skin^="upper"]')) return 'arm';
         const v2 = el.closest('[data-v2]')?.dataset.v2;
         if (v2) return v2 === 'torso' ? 'torso' : /^(upper|fore)/.test(v2) ? 'arm' : 'bottom';
         if (el.closest('[clip-path*="v2-tuck-"]')) return 'bottom';  // (a skirt again over a top tucked into it)

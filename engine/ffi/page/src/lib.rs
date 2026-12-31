@@ -25,7 +25,10 @@ pub struct Clothes { inner: avatar_engine::V2Page }
 impl Clothes {
     #[wasm_bindgen(constructor)]
     pub fn new(kit: &str) -> Result<Clothes, JsError> { Ok(Clothes { inner: avatar_engine::V2Page::new(kit.as_bytes())? }) }
-    /// The items' files, one after another.
-    pub fn wear(&mut self, items: Vec<String>) -> Result<(), JsError> { Ok(self.inner.wear(&items.iter().map(|i| i.as_bytes()).collect::<Vec<_>>())?) }
-    pub fn svg(&self, motion: &str, frame: f64) -> String { self.inner.svg(motion, frame) }
+    /// The items' files; `own`: each piece says whose it is.
+    pub fn wear(&mut self, items: Vec<String>, own: bool) -> Result<(), JsError> { Ok(self.inner.wear(&items.iter().map(|i| i.as_bytes()).collect::<Vec<_>>(), own)?) }
+    pub fn ranged(&mut self, rules: &str) -> Result<(), JsError> { Ok(self.inner.ranged(rules.as_bytes())?) }
+    pub fn svg(&mut self, state: &str) -> Result<String, JsError> { Ok(self.inner.svg(state.as_bytes())?) }
+    /// Where the last drawing's bones are: six numbers a bone, then each one's angle.
+    pub fn at(&self) -> Vec<f64> { self.inner.at() }
 }

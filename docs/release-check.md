@@ -34,6 +34,7 @@
 
 | 날짜 | 무엇이 보였나 | 원인 | 고친 방법 | 다시 안 생기게 막는 것 |
 |---|---|---|---|---|
+| 2026-12-31 | 엔진: 온몸을 덮는 특수 의상(`spitem001`~`004`)을 입으면 몸 앞에 그리는 바디템이 보이지 않음. 스튜디오에서는 보임 | 옷 그림에서 몸통 자리를 알려 주는 표시를 특수 의상일 때 넣지 않음 | 특수 의상 바로 뒤에 표시를 넣음(`engine/core/src/v2/draw.rs`의 `draw`) | `engine/core/src/v2/mod.rs`의 `what_is_on_the_body_has_its_place_over_an_item_worn_whole` |
 | 2026-12-31 | 엔진: 몸이나 머리에 붙인 「뿌리기」 효과(`scatter`, `on`이 `body` · `head`)가 몸을 따라가지 않고 제자리에 있음. 스튜디오에서는 따라감. 지금 있는 모션에는 이런 효과가 없음 | 같은 규칙이 페이지와 Rust에 따로 있는데, Rust는 「그리기」 효과만 뼈에 붙임 | 효과의 종류와 상관없이 뼈에 붙임(`engine/core/src/v2/effects.rs`의 `Effect::at`) | `engine/fixtures/worn_reference.py`의 `snow`를 몸에 붙임. `cargo test --test worn`의 `a_worn_bodys_motions_are_the_pages`가 고치기 전 코드에서 6장면 실패함 |
 | 2026-12-31 | 엔진 패키지의 묶음에 쓰지 않는 예전 파일 209개(v1 옷 188개, 휘지 않는 헤어 21개, 15.8MB)가 들어 있음 | 묶음을 만들 때 `build/engine_bundle`을 비우지 않아, 12-27에 만든 파일이 남음 | 만들기 전에 폴더를 비움(`engine_package.py`의 `bundle`) | `tests/test_engine_package.py`의 `test_what_an_earlier_bundle_left_is_not_in_the_package` |
 | 2026-12-31 | 스쿼트 · 점프 스쿼트 · 런지에서 눈이 두리번거리고 땀이 나며 표정이 시무룩함 | 운동 모션에 「긴장」 얼굴을 넣음 | 차분히 듣는 얼굴(`listen`)로 바꿈(`page.html`의 `POSE_FACES`) | 모션마다 얼굴을 고른 이유를 `docs/parts-v2.md`에 적음. 얼굴이 어울리는지는 기계가 판정하지 못하므로 모션 탭에서 사람이 본다 |

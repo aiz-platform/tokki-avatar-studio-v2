@@ -54,17 +54,18 @@ impl Writer<'_> {
         self.s(")\"");
     }
     fn attr(&mut self, k: &str, v: Option<f64>) { if let Some(v) = v { self.s(" ").s(k).s("=\"").num(v); self.out.push('"') } }
-    fn word(&mut self, k: &str, v: Option<&Arc<str>>) { if let Some(v) = v { self.s(" ").s(k).s("=\"").s(v).s("\""); } }
+    fn word(&mut self, k: &str, v: Option<&Arc<str>>) { if let Some(v) = v.filter(|v| !v.contains(['"', '<', '&'])) { self.s(" ").s(k).s("=\"").s(v).s("\""); } }
     fn url(&mut self, k: &str, of: &str, n: Option<usize>) { if let Some(n) = n { let n = n.to_string(); self.s(" ").s(k).s("=\"url(#v2-").s(of).s(&n).s(")\""); } }
     fn id(&mut self, of: &str) -> usize { self.n += 1; let n = self.n.to_string(); self.s(" id=\"v2-").s(of).s(&n).s("\""); self.n }
 
+    fn kind(c: &Arc<Clip>) -> &'static str { if c.name.is_empty() { "clip" } else { c.name } }
     fn clip(&mut self, c: &Arc<Clip>) -> usize {
         let key = Arc::as_ptr(c) as usize;
         if let Some(n) = self.clips.get(&key) { return *n }
         let and = c.and.as_ref().map(|a| self.clip(a));
         self.s("<defs><clipPath");
-        let n = self.id("clip");
-        self.url("clip-path", "clip", and);
+        let n = self.id(Self::kind(c));
+        self.url("clip-path", c.and.as_ref().map_or("clip", Self::kind), and);
         self.s(">");
         for (d, m, evenodd) in &c.shapes { self.s("<path"); self.place(m); if *evenodd { self.s(" clip-rule=\"evenodd\""); } self.d(d); self.s("/>"); }
         self.s("</clipPath></defs>");
@@ -73,6 +74,8 @@ impl Writer<'_> {
     }
     fn mask(&mut self, m: &Mask) -> usize {
         const BOX: &str = " maskUnits=\"userSpaceOnUse\" x=\"-50\" y=\"-50\" width=\"300\" height=\"380\">";
+        // (the body's skin lies in it in every pose: its filter drawn no larger)
+        const BODY: &str = " maskUnits=\"userSpaceOnUse\" x=\"0\" y=\"60\" width=\"200\" height=\"200\">";
         match m {
             Mask::Fade(a, b, d) => {
                 self.s("<defs><linearGradient gradientUnits=\"userSpaceOnUse\"");
@@ -93,15 +96,15 @@ impl Writer<'_> {
                 self.n = own.n;
                 self.s("<defs><mask");
                 let n = self.id("mask");
-                self.s(BOX).s(&own.out).s("</mask></defs>");
+                self.s(BODY).s(&own.out).s("</mask></defs>");
                 n
             }
         }
     }
     fn grown(&mut self, by: &[f64]) -> usize {
-        self.s("<defs><filter filterUnits=\"userSpaceOnUse\" x=\"-50\" y=\"-50\" width=\"300\" height=\"380\"");
-        let n = self.id("grow");
-        self.s(">");
+        self.s("<defs><filter");
+        let n = self.id("skin-open-");  // (outline_check.py looks for it)
+        self.s(" filterUnits=\"userSpaceOnUse\" x=\"0\" y=\"60\" width=\"200\" height=\"200\">");
         for r in by { self.s(if *r < 0.0 { "<feMorphology operator=\"erode\"" } else { "<feMorphology operator=\"dilate\"" }); self.attr("radius", Some(r.abs())); self.s("/>"); }
         self.s("</filter></defs>");
         n
@@ -116,6 +119,8 @@ impl Writer<'_> {
                     self.s("<path");
                     self.place(&p.m);
                     self.word("fill", q.fill.as_ref());
+                    self.word("data-color", q.name.as_ref());
+                    if p.tag.outline { self.s(" data-outline=\"1\""); }
                     self.attr("fill-opacity", q.fill_opacity);
                     self.attr("opacity", q.opacity);
                     self.word("stroke", q.stroke.as_ref());
@@ -129,17 +134,19 @@ impl Writer<'_> {
                 Node::Group(g) => {
                     if g.what.as_ref().is_some_and(|w| w.starts_with(ITEM)) { self.s("<g"); self.word("data-v2", g.what.as_ref()); self.s("/>"); continue }
                     if g.opacity <= 0.002 || g.kids.is_empty() { continue }
-                    let clip = match &g.clip { Some(ClipRef::Here(c)) => Some(c.clone()), Some(ClipRef::Named(n)) => self.names.get(n).cloned(), None => None }.map(|c| self.clip(&c));
+                    let clip = match &g.clip { Some(ClipRef::Here(c)) => Some(c.clone()), Some(ClipRef::Named(n)) => self.names.get(n).cloned(), None => None };
+                    let (kind, clip) = (clip.as_ref().map_or("clip", Self::kind), clip.map(|c| self.clip(&c)));
                     let mask = g.mask.as_ref().map(|m| self.mask(m));
                     let grow = (!g.grow.is_empty()).then(|| self.grown(&g.grow));
                     self.s("<g");
                     self.word("data-v2", g.what.as_ref());
+                    if let Some(m) = &g.mark { self.s(" ").s(m); }
                     self.place(&g.m);
                     self.word("fill", g.fill.as_ref());
                     if g.opacity < 1.0 { self.attr("opacity", Some(g.opacity)) }
-                    self.url("clip-path", "clip", clip);
+                    self.url("clip-path", kind, clip);
                     self.url("mask", "mask", mask);
-                    self.url("filter", "grow", grow);
+                    self.url("filter", "skin-open-", grow);
                     self.s(">");
                     self.nodes(&g.kids);
                     self.s("</g>");

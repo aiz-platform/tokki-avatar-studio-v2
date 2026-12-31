@@ -11,3 +11,11 @@ tiny-skia = { version = "0.11", default-features = false, features = ["std", "si
 [profile.release]
 opt-level = 3
 lto = true
+
+# a rule being looked at on the studio's page (tools/pose_rig_lab/build.py --engine): built in 3 s, drawn about as fast as released
+[profile.quick]
+inherits = "dev"
+opt-level = 1
+debug = false
+[profile.quick.package."*"]
+opt-level = 3

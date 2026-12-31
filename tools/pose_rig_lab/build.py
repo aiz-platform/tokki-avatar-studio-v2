@@ -49,6 +49,7 @@ PART_OVERRIDES = HERE / "part_overrides.json"  # the pieces the designer replace
 PARTS_EDIT = HERE / "parts_edit.js"            # the 조각 card's script, put into the page
 MOTION_CHECK = HERE / "motion_check.js"        # 모션 점검, put into the page (check_all.py runs the same: motion_check.py)
 EFFECTS_JS = HERE / "effects_wasm.js"          # the engine's effects (효과) as the page runs them, built (effects_js): in git, for a Mac without Rust
+ENGINE_CLOTHES = ROOT / "catalog" / "rig_test" / "engine_clothes.js"
 EFFECTS_SOURCES = [ROOT / "engine" / f for f in ("core/src/v2/effects.rs", "core/src/v2/rig.rs", "core/src/v2/svg.rs", "ffi/page/src/lib.rs")]
 JOINT_RULES_V2 = HERE / "joint_rules_v2.json"  # the 각도 룰 saved on the page (PUT /api/rig-test/rules); none: joints free
 ITEM_RULES = HERE / "item_rules.json"  # each outfit's own 다리 허용 범위 (a skirt's; PUT /api/rig-test/item-rules); none: the default
@@ -219,6 +220,21 @@ def effects_stamp():
     return "// built by build.py from " + hashlib.sha256(b"".join(f.read_bytes() for f in EFFECTS_SOURCES)).hexdigest()
 
 
+def engine_clothes():
+    """ENGINE_CLOTHES: the clothes drawn by the engine's own code, for the page opened with ?draw=engine (a trial, not in git). Built
+    in some seconds (the `quick` profile), for a rule being looked at."""
+    with tempfile.TemporaryDirectory() as out:
+        subprocess.run(["wasm-pack", "build", str(ROOT / "engine" / "ffi" / "page"), "--profile", "quick", "--no-opt", "--target", "no-modules", "--no-typescript", "--out-dir", out, "--features", "clothes"], check=True)
+        glue, wasm = (Path(out) / "avatar_page.js").read_text(), base64.b64encode((Path(out) / "avatar_page_bg.wasm").read_bytes()).decode()
+    ENGINE_CLOTHES.write_text(f"""const EngineClothes = (() => {{
+{glue}
+wasm_bindgen.initSync({{ module: Uint8Array.from(atob("{wasm}"), (c) => c.charCodeAt(0)) }});
+return wasm_bindgen.Clothes;
+}})();
+""")
+    print(ENGINE_CLOTHES, f"{ENGINE_CLOTHES.stat().st_size // 1024} KB")
+
+
 def effects_js():
     """EFFECTS_JS, built anew when its Rust has changed (a Mac without wasm-pack: the one in git, said)."""
     if all(f.exists() for f in EFFECTS_SOURCES) and not (EFFECTS_JS.exists() and EFFECTS_JS.read_text().startswith(effects_stamp() + "\n")):
@@ -281,7 +297,11 @@ if __name__ == "__main__":
     ap.add_argument("--page-only", action="store_true", help="the page alone (as with nothing given)")
     ap.add_argument("--convert", nargs="*", metavar="top/top038", help="convert these outfits anew first; none named: every one")
     ap.add_argument("--motions", action="store_true", help="export the studio's motions anew first")
+    ap.add_argument("--engine", action="store_true", help="the clothes by the engine's Rust alone, for the page opened with ?draw=engine (a trial)")
     args = ap.parse_args()
+    if args.engine:
+        engine_clothes()
+        sys.exit()
     if args.page_only and (args.motions or args.convert is not None):
         ap.error("--page-only는 --convert, --motions와 함께 쓰지 않습니다")
     if args.motions:

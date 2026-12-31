@@ -161,6 +161,8 @@ pub struct Paint {
     pub width: Option<f64>,
     pub round: bool,
     pub evenodd: bool,
+    /// the item an app changes the colour of (data-color): only written (write.rs), nothing is drawn by it
+    pub name: Option<Arc<str>>,
 }
 impl Paint {
     pub fn fill(c: &str) -> Paint { Paint { fill: Some(c.into()), ..Paint::default() } }
@@ -181,14 +183,15 @@ impl Path {
 
 /// A clip: its shapes, united (in the space of what it cuts), and cut by another.
 #[derive(Clone, Debug, Default)]
-pub struct Clip { pub shapes: Vec<(D, M, bool)>, pub and: Option<Arc<Clip>> }
+pub struct Clip { pub shapes: Vec<(D, M, bool)>, pub and: Option<Arc<Clip>>, /** what the page's checks know it by (write.rs) */ pub name: &'static str }
+pub fn called(name: &'static str, clip: Arc<Clip>) -> Arc<Clip> { Arc::new(Clip { name, ..Arc::unwrap_or_clone(clip) }) }
 impl Clip {
-    pub fn of(d: D) -> Arc<Clip> { Arc::new(Clip { shapes: vec![(d, ID, false)], and: None }) }
+    pub fn of(d: D) -> Arc<Clip> { Arc::new(Clip { shapes: vec![(d, ID, false)], ..Clip::default() }) }
     /// all but the rings (each in the same even-odd path, as the page's)
     pub fn without(rings: &[Vec<P>]) -> Arc<Clip> {
         let mut d = path("M-1000 -1000H2000V2000H-1000Z").unwrap_or_default();
         for r in rings { d.extend(poly(r).iter()) }
-        Arc::new(Clip { shapes: vec![(Arc::new(d), ID, true)], and: None })
+        Arc::new(Clip { shapes: vec![(Arc::new(d), ID, true)], ..Clip::default() })
     }
 }
 /// A clip worked out later in the frame than what it cuts is made: by the arm's half, its band, its side's edge.
@@ -213,6 +216,8 @@ pub struct Group {
     pub opacity: f64,
     /// what it is (data-v2): neighbours of one paint in one are drawn as one shape
     pub what: Option<Arc<str>>,
+    /// an attribute the page's checks and exports read (whose it is, a shoe, a sock): only written
+    pub mark: Option<Arc<str>>,
     pub fill: Option<Arc<str>>,
     /// grown (or, below 0, thinned) by each of these in turn: only in a mask
     pub grow: Vec<f64>,
@@ -221,7 +226,7 @@ pub struct Group {
     pub kids: Vec<Node>,
 }
 impl Default for Group {
-    fn default() -> Group { Group { m: ID, clip: None, mask: None, opacity: 1.0, what: None, fill: None, grow: vec![], turned: false, kids: vec![] } }
+    fn default() -> Group { Group { m: ID, clip: None, mask: None, opacity: 1.0, what: None, mark: None, fill: None, grow: vec![], turned: false, kids: vec![] } }
 }
 
 #[derive(Clone, Debug)]
@@ -233,6 +238,8 @@ pub enum Node {
 }
 pub type Nodes = Vec<Node>;
 
+/// marked with an attribute (Group::mark)
+pub fn marked(mark: &str, kids: Nodes) -> Nodes { if kids.is_empty() { kids } else { vec![group(Group { mark: Some(mark.into()), kids, ..Group::default() })] } }
 pub fn group(g: Group) -> Node { Node::Group(Box::new(g)) }
 pub fn at(m: &M, kids: Nodes) -> Node { group(Group { m: *m, kids, ..Group::default() }) }
 pub fn clipped(clip: Arc<Clip>, kids: Nodes) -> Node { group(Group { clip: Some(ClipRef::Here(clip)), kids, ..Group::default() }) }
@@ -345,6 +352,10 @@ pub fn ellipse(cx: f64, cy: f64, rx: f64, ry: f64) -> Vec<Seg> {
     o
 }
 
+/// a shoe's or a sock's own mark
+fn foot(e: &El) -> Option<Arc<str>> {
+    ["data-shoe", "data-sock"].iter().find_map(|k| match e.at.get(k) { Some(&s @ ("L" | "R")) => Some(format!("{k}=\"{s}\"").into()), _ => None })
+}
 struct Reader<'a, 'b> { ids: HashMap<&'a str, &'b El<'a>> }
 impl<'a, 'b> Reader<'a, 'b> {
     fn index(&mut self, els: &'b [El<'a>]) {
@@ -361,7 +372,7 @@ impl<'a, 'b> Reader<'a, 'b> {
         let e = self.found(v).filter(|_| deep < 8)?;
         let shapes = e.kids.iter().filter(|c| c.tag != "g")
             .map(|c| Some((Arc::new(outline(c)?), transform(c.at.get("transform"))?, c.at.get("clip-rule") == Some(&"evenodd")))).collect::<Option<_>>()?;
-        Some(Some(Arc::new(Clip { shapes, and: self.clip(e.at.get("clip-path"), deep + 1)? })))
+        Some(Some(Arc::new(Clip { shapes, and: self.clip(e.at.get("clip-path"), deep + 1)?, name: "" })))
     }
     fn mask(&self, v: Option<&&str>, deep: usize) -> Option<Option<Arc<Mask>>> {
         let Some(v) = v else { return Some(None) };
@@ -390,7 +401,7 @@ impl<'a, 'b> Reader<'a, 'b> {
                             (x.tag == "feMorphology").then_some(if x.at.get("operator") == Some(&"dilate") { r } else { -r })
                         }).collect::<Option<_>>()?,
                     };
-                    out.push(group(Group { m, clip, mask, opacity: num("opacity")?.unwrap_or(1.0), what: get("data-v2"), fill: get("fill"), grow, turned: false, kids: self.nodes(&e.kids, deep)? }));
+                    out.push(group(Group { m, clip, mask, opacity: num("opacity")?.unwrap_or(1.0), what: get("data-v2"), mark: foot(e), fill: get("fill"), grow, turned: false, kids: self.nodes(&e.kids, deep)? }));
                 }
                 "use" => {
                     let (f, of) = (self.found(e.at.get("filter")?)?, self.found(e.at.get("href")?)?);
@@ -400,7 +411,7 @@ impl<'a, 'b> Reader<'a, 'b> {
                 _ => {
                     let side = |k: &str| match e.at.get(k) { Some(&"L") => Some(0), Some(&"R") => Some(1), _ => None };
                     let paint = Paint { fill: get("fill"), fill_opacity: num("fill-opacity")?, opacity: num("opacity")?, stroke: get("stroke"), stroke_opacity: num("stroke-opacity")?,
-                                        width: num("stroke-width")?, round: e.at.get("stroke-linecap") == Some(&"round"), evenodd: e.at.get("fill-rule") == Some(&"evenodd") };
+                                        width: num("stroke-width")?, round: e.at.get("stroke-linecap") == Some(&"round"), evenodd: e.at.get("fill-rule") == Some(&"evenodd"), name: get("data-color") };
                     let tag = Tag { seam: e.at.contains_key("data-seam"), band: e.at.contains_key("data-band"), outline: e.at.contains_key("data-outline"), edge: side("data-edge"), side: side("data-side") };
                     let what = get("data-v2");
                     let own = Path { d: Arc::new(outline(e)?), m, paint, tag };
