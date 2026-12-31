@@ -194,6 +194,7 @@ def every_tab_opens(server):
     assert got["info"] == "st_wave · 2.0초 · v2" and "st_wave" not in got["card"], got  # (on the preview, not on the card)
     assert got["name"] == "손 흔들기" and got["note2"] == "" and got["worn"] == ["top/top_inner", "bottom/bottom_inner", "none", "socks/none"], got  # (the bar names it; an avatar in its inner wear, barefoot, as it is)
     assert got["fit"] == got["fitTaller"] == [0, 0], got  # (to the window's bottom edge, the studio's page not scrolled)
+    assert got["changed"] == [0, 300], got["changed"]  # (cards still showing the avatar before, once another is told; the grey shape a picture that opens)
     assert rig["itemsV2"] == {"헤어": False, "헤드웨어": False, "백아이템": False}, rig["itemsV2"]
     lab = rig["labV2"]  # (모아보기: the outfits in every pose of the 리깅 테스트)
     assert lab["src"] == "rig_test/index.html?view=grid" and "팔짱" in lab["poses"] and len(lab["poses"]) >= 7, lab

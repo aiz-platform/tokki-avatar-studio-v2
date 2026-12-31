@@ -40,6 +40,7 @@
      square corners when the rounding was on the svg */
   .lab-frame { position: relative; isolation: isolate; width: 100%; aspect-ratio: 200 / 280; border-radius: 16px; overflow: hidden;
                background: #fff; border: 1px solid var(--line); box-sizing: border-box; }
+  .lab-frame:has([data-ghost]) { background: var(--chip) !important; }  /* (ghostSvg: on the cards' ground, not the avatar's backdrop, which paintBack sets on it) */
   .lab-frame svg.view { width: 100%; height: 100%; border-radius: 0; }
   .zoom-btn { position: absolute; right: 8px; bottom: 8px; width: 34px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; margin: 0; border-radius: 8px;
               font-size: 14px; line-height: 1; color: var(--muted); background: rgba(255, 255, 255, .9); }
@@ -1086,6 +1087,19 @@ function avatarComing() {
   if (!editSelection) return true;
   const p = askAvatar("idle");
   return !p.got && !p.error;
+}
+// what is seen till an avatar has come, on the preview and on the motions' cards: the sample at rest, bald, as one flat light-grey
+// shape (every colour the same grey, so what lies over what does not show; darker than the cards' own ground), no backdrop. The same one each time
+let ghost = "", ghostUrl = "";
+function ghostSvg() {
+  if (!ghost) {
+    const back = MARKUP["-"], st = motionAt(MOTIONS.st_idle, 0);
+    MARKUP["-"] = "";
+    st.order = st.order.filter((id) => id !== "front_hair");
+    ghost = `<g data-ghost="" style="filter:contrast(0) brightness(1.6)">${rigSvg(st)}</g>`;
+    MARKUP["-"] = back;
+  }
+  return ghost;
 }
 function avatarAt(st) {
   if (!editSelection || sampleOn || (location.protocol === "file:" && !ownMarks)) return null;
@@ -2166,7 +2180,7 @@ function gapsSvg() {
   }).join("");
 }
 function draw() {
-  $("rig").innerHTML = avatarComing() ? '<rect width="200" height="280" rx="20" fill="#616161"/><text x="100" y="142" text-anchor="middle" font-size="9" fill="#fff">아바타 불러오는 중…</text>' : rigSvg(state) + gapsSvg();
+  $("rig").innerHTML = avatarComing() ? ghostSvg() : rigSvg(state) + gapsSvg();
   $("stageTitle").textContent = picked ? `모션: ${MOTIONS[picked].label}` : shownPose ? `포즈: ${poseLabel(shownPose)}` : "리그 (뼈대로 그림)";
 }
 function setPose(n, keepFace = true) {  // (the face set in 얼굴 kept: a pose sets the joints only)
@@ -5065,21 +5079,32 @@ function drawMotionBtns() {
   $("motionSize").title = picked ? "두 번 누르면 1배로" : "모션을 고르면 조절할 수 있어요";
 }
 // the cards' pictures: each motion's middle frame on the avatar, one after another (a motion's face is asked of the studio,
-// some 0.25 s: all at once, they kept it from anything else); begun again when the avatar changes
+// some 0.25 s: all at once, they kept it from anything else); begun again when the avatar changes, every card the grey
+// shape (ghostSvg) till its own has come: the avatar of before stood there
 let thumbRun = 0;
+const cardSvg = (inner) => new Blob([`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 280" width="300" height="420">${inner}</svg>`], { type: "image/svg+xml" });
+function showCard(b, picture, url) {
+  const img = b.querySelector("img");
+  if (img.src !== ghostUrl) URL.revokeObjectURL(img.src);
+  img.src = url;
+  if (parent !== window) parent.postMessage({ type: "rig-test:picture", motion: b.dataset.m, picture }, location.origin === "null" ? "*" : location.origin);  // (the 출시 tab's cards)
+}
+function ghostCards() {
+  const picture = cardSvg(ghostSvg());
+  ghostUrl ||= URL.createObjectURL(picture);
+  for (const b of $("motionBtns").querySelectorAll("button[data-m]")) if (b.querySelector("img").src !== ghostUrl) showCard(b, picture, ghostUrl);
+}
 async function motionThumbs() {
   const run = ++thumbRun;
+  ghostCards();
   await new Promise((r) => setTimeout(r, 0));  // (an avatar's face and its outfit told one after the other: once)
   for (const b of $("motionBtns").querySelectorAll("button[data-m]")) {
-    const m = MOTIONS[b.dataset.m], img = b.querySelector("img");
+    const m = MOTIONS[b.dataset.m];
     if (run !== thumbRun) return;
     if (editSelection && location.protocol !== "file:") await askAvatar(faceOf(m) || "idle");
     if (run !== thumbRun) return;
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 280" width="300" height="420">${rigSvg(motionAt(m, Math.floor(motionEnd(m) / 2)))}</svg>`;
-    URL.revokeObjectURL(img.src);
-    const picture = new Blob([svg], { type: "image/svg+xml" });
-    img.src = URL.createObjectURL(picture);
-    if (parent !== window) parent.postMessage({ type: "rig-test:picture", motion: b.dataset.m, picture }, location.origin === "null" ? "*" : location.origin);  // (the 출시 tab's cards)
+    const picture = cardSvg(rigSvg(motionAt(m, Math.floor(motionEnd(m) / 2))));
+    showCard(b, picture, URL.createObjectURL(picture));
     await new Promise((r) => setTimeout(r, 0));
   }
 }
@@ -6342,7 +6367,7 @@ if (motionsView) {
   document.querySelector('#labNav button[data-pane="motion"]').click();
   play("st_idle");
   $("makeBox").hidden = false;
-  if (parent === window) motionThumbs();  // (in the studio, once it says what 편집 has on)
+  if (parent === window) motionThumbs(); else ghostCards();  // (in the studio, once it says what 편집 has on)
 }
 if (DRAFT && new URLSearchParams(location.search).get("view") !== "draft") {  // (움직여 보기: the 시안 worn, its motions at hand)
   wear(draftWorn());

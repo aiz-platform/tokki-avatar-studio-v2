@@ -18,7 +18,7 @@ const openTab = require('./open_tab');
       window.shownFirst = [];
       new MutationObserver((ms) => {
         const rig = ms.find((m) => m.target.id === 'rig')?.target;
-        const now = rig && (rig.querySelector('[data-worn]') ? 'avatar' : rig.textContent.includes('불러오는 중') ? 'waiting' : 'sample');
+        const now = rig && (rig.querySelector('[data-ghost]') ? 'waiting' : rig.querySelector('[data-worn]') ? 'avatar' : 'sample');
         if (now && now !== window.shownFirst.at(-1)) window.shownFirst.push(now);
       }).observe(document, { childList: true, subtree: true });
     });
@@ -104,6 +104,16 @@ const openTab = require('./open_tab');
       itemsV2[slot] = await page.$eval('#btn-itemedit-delete', (b) => b.disabled);
       await page.click('#itemedit-back');
     }
+    // 모션 again with another avatar on: every card the grey shape at once, none of the avatar before, then its own again
+    await mf.waitForFunction(() => [...document.querySelectorAll('#motionBtns img')].every((i) => i.src !== eval('ghostUrl')), { timeout: 60000 });
+    await mf.evaluate(() => {
+      const src = () => [...document.querySelectorAll('#motionBtns img')].map((i) => i.src), was = new Set(src());
+      window.addEventListener('message', (e) => { if (e.data?.type === 'rig-test:avatar') window.leftOver ??= src().filter((s) => was.has(s)).length; });
+    });
+    await openTab(page, 'motion');
+    await mf.waitForFunction(() => window.leftOver !== undefined, { timeout: 15000 });
+    motionV2.changed = [await mf.evaluate(() => window.leftOver), await mf.evaluate(async () => { const i = new Image(); i.src = eval('ghostUrl'); return i.decode().then(() => i.naturalWidth, () => 0); })];
+    await mf.waitForFunction(() => document.querySelector('#motionBtns img').src !== eval('ghostUrl'), { timeout: 30000 });
     // 모아보기: the 리깅 테스트's grid, the outfits in its poses
     await openTab(page, 'lab');
     await page.waitForFunction(() => document.querySelector('#lab-frame').contentDocument?.querySelectorAll('#gridRows .row').length > 0,
