@@ -32,4 +32,5 @@ def test_a_sentence_picked_comes_to_the_request(server):  # noqa: F811
     assert out["filled"] == [first, second, f"내가 쓴 말\n{first}"]
     assert out["other"] == ""  # (another studio page open)
     assert out["closed"].startswith("넣지 못했습니다")
-    assert all(out["pictures"]) and not out["overflow"]
+    assert all(out["pictures"])
+    assert [(at, shown, wide) for at, shown, wide, _ in out["tabs"]] == [(x, x, False) for x in ("how", "effects", "edit", "cannot")]

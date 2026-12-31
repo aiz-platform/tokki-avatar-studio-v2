@@ -1,8 +1,9 @@
 """The moving pictures of 「요청 예시」 (catalog/examples.html), drawn by the 리깅 테스트 page itself on one avatar of the tests' catalog.
 
 usage: .venv/bin/python tools/request_examples.py [name ...]     (none: all)
-  catalog/examples/made.json  {selection, examples: {name: {request, record, fx?}}}: what AI made of exactly that request
-                              (record: motion_v2's), and 효과 조절's dials if it was turned (fx, as a version's)
+  catalog/examples/made.json  {selection, examples: {name: {request, record, fx?, back?}}}: what AI made of exactly that request
+                              (record: motion_v2's), and 효과 조절's dials if it was turned (fx, as a version's);
+                              back: the backdrop's colour, for what is white
   -> catalog/examples/<name>.webp
 A new example: ask AI in the studio, put its request and record here as they are, and draw it.
 """

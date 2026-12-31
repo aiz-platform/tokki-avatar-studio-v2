@@ -12,6 +12,7 @@ const puppeteer = require('./node_modules/puppeteer-core');
     for (const name of names) {
       out[name] = await page.evaluate(async (selection, x) => {
         if (!editSelection) { window.postMessage({ type: 'rig-test:avatar', selection, top: selection.top, bottom: selection.bottom, background: '#E8EEF9' }, location.origin); while (!editSelection) await new Promise((r) => setTimeout(r, 50)); }
+        paintBack(x.back || '#E8EEF9');
         const m = MOTIONS.example = madeMotion(motionOf({ motion: x.record, fx: x.fx }));
         motionFrames(m);  // (asks for the avatar's face in this motion)
         while (avatarAsk.size < 1) await new Promise((r) => setTimeout(r, 50));

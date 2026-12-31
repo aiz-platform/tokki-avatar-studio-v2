@@ -30,13 +30,19 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     await press(0); out.filled.push(await typed(page));
     out.other = await typed(other);
     out.pictures = await ex.evaluate(async () => { const all = [...document.images]; await Promise.all(all.map((i) => { i.loading = 'eager'; return i.decode(); })); return all.map((i) => i.naturalWidth); });
-    out.overflow = await ex.evaluate(() => document.documentElement.scrollWidth > innerWidth);
+    await ex.setViewport({ width: 940, height: 860 });
+    out.tabs = [];
+    for (const a of await ex.$$('.tabs a')) {  // (each opens its own part alone, no wider than the window)
+      await a.click(); await new Promise((r) => setTimeout(r, 100));
+      out.tabs.push(await ex.evaluate(() => [location.hash.slice(1), [...document.querySelectorAll('section')].filter((s) => s.offsetHeight).map((s) => s.id).join(), document.documentElement.scrollWidth > innerWidth, document.documentElement.scrollHeight]));
+      if (process.argv[3]) await ex.screenshot({ path: `${process.argv[3]}/examples-${out.tabs.length}.png`, fullPage: true });
+    }
     if (process.argv[3]) {
-      await ex.setViewport({ width: 940, height: 860 }); await ex.screenshot({ path: `${process.argv[3]}/examples.png`, fullPage: true });
       await page.setViewport({ width: 1200, height: 800 }); await page.screenshot({ path: `${process.argv[3]}/maker.png` });
     }
     await page.evaluate(() => document.getElementById('btnMakeBack').click());
     out.closed = await press(0);
+    if (process.argv[3]) console.error(out.tabs);
     process.stdout.write(JSON.stringify(out));
   } finally { await browser.close(); }
 })().catch((e) => { console.error(e); process.exit(1); });
