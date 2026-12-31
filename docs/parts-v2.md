@@ -744,6 +744,8 @@
 모션 탭(파츠 v2) 위 「+ 새 모션 만들기」나 아래 파란 바의 「편집」(맨 앞)을 누르면 목록 자리에 만들기 화면(`#maker`)이 열린다: 왼쪽 프리뷰, 가운데 기록(`#makeThread`)과 입력창(`#makeComposer`), 오른쪽 베이스 · 시안 이력(`#makeHistory`) · 이름 · 저장. 요청을 적으면 AI가 모션 데이터를 만든다(`pipeline/motion_v2.py`, `POST /api/motion-v2/create`, AI 작업 큐 `motionv2`). AI 연결은
 스튜디오 설정의 것을 쓴다(`docs/ai-connection.md`).
 
+- **요청 예시**(2026-12-31, `catalog/examples.html`): 입력창의 「요청 예시」가 여는 별도 창. 요청 문장과 AI가 그 문장으로 만든 결과를 보이고, 「이 문장 쓰기」가 문장을 요청 칸에 넣는다(`BroadcastChannel("motion-request")`, 그 창을 연 화면에만. 직접 쓴 글이 있으면 다음 줄에 붙인다).
+  예시를 더하려면 스튜디오에서 그 문장으로 만든 것을 `catalog/examples/made.json`에 문장 · 기록 그대로 넣고 `.venv/bin/python tools/request_examples.py <이름>`으로 그린 뒤 페이지에 넣는다. 그림과 문장이 다르면 `tests/test_request_examples.py`가 실패한다.
 - AI는 채널마다의 키(`CHANNELS`), 얼굴 하나, 몸 앞에 그릴 팔(`over`)만 준다. 값은 쉬는 자세가 0이고 팔다리는 양쪽 모두 바깥이 +다. 얼굴은 코드 모션의 얼굴을 모션 길이만큼 늘여 재생한다
   (`catalog/motion_layers.json`의 이름). 소품과 옷은 움직이지 못하고, 못 한 것은 `cannot`으로 말한다.
 - **얼굴 직접 만들기**(2026-12-30, `motion_v2.FACE`): AI는 시선 · 눈꺼풀 · 눈썹 · 입 · 볼 · 기호(`face_channels.CHANNELS`에서 고개를 뺀 것)와 감정 표정(`feel_joy` 등, `expressions.py`)의 키도 같은 `tracks`에 준다.

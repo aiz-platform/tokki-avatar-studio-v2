@@ -156,6 +156,13 @@ test('isGuideUrl: the guide of this server only', () => {
   assert.equal(lib.isGuideUrl('not a url', 8765), false);
 });
 
+test('isExamplesUrl: 「요청 예시」 of this server only', () => {
+  assert.equal(lib.isExamplesUrl('http://127.0.0.1:8765/examples.html?to=a1#edit', 8765), true);
+  assert.equal(lib.isExamplesUrl('http://127.0.0.1:8765/guide.html', 8765), false);
+  assert.equal(lib.isExamplesUrl('http://127.0.0.1:8766/examples.html', 8765), false);
+  assert.equal(lib.isExamplesUrl('https://example.com/examples.html', 8765), false);
+});
+
 test('isOpenableUrl: web and mail addresses only', () => {
   assert.equal(lib.isOpenableUrl('https://example.com/a?b=1'), true);
   assert.equal(lib.isOpenableUrl('http://example.com/'), true);

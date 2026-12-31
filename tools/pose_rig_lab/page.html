@@ -561,7 +561,7 @@
                 <input type="file" id="refFile" accept=".json,application/json,image/png,image/jpeg,image/webp,image/gif" multiple hidden>
                 <span class="note" id="refSays" role="status"></span>
                 <div class="make-acts"><button type="button" id="btnRefFile" title="참고할 이미지나 Lottie(.json). 화면에 끌어다 놓거나 요청 칸에 붙여넣어도 됩니다">📎 파일</button>
-                  <button type="button" id="btnRefLink" aria-expanded="false">🔗 링크</button><span class="note grow" id="makeState" role="status"></span>
+                  <button type="button" id="btnRefLink" aria-expanded="false">🔗 링크</button><button type="button" id="btnExamples" title="요청을 어떻게 적으면 어떤 모션이 나오는지 별도 창에서 봅니다">요청 예시</button><span class="note grow" id="makeState" role="status"></span>
                   <button type="button" id="btnPlan" title="만들기 전에 AI가 어떻게 만들지 문장으로 먼저 보여 줍니다. 고르고, 빼고, 코멘트한 뒤 만듭니다">연출안 받기</button>
                   <button type="button" class="primary" id="btnMake">바로 만들기</button><button type="button" id="btnStop" hidden>■ 중지</button></div></div></div>
             <div class="maker-col"><label class="maker-label" for="makeBase">베이스</label>
@@ -5942,6 +5942,18 @@ function closeMaker() {
   drawMade();
 }
 $("btnMakeBack").onclick = closeMaker;
+// 요청 예시 (catalog/examples.html, a window of its own): a sentence picked there comes back to this page alone (its number)
+const examplesTo = Math.random().toString(36).slice(2), examplesSay = new BroadcastChannel("motion-request");
+let lastExample = "";
+$("btnExamples").onclick = () => window.open(`../examples.html?to=${examplesTo}${isEdit() ? "#edit" : ""}`, "motion-examples", "width=940,height=860")?.focus();  // (null in the app: its shell opens it)
+examplesSay.onmessage = ({ data }) => {
+  if (data?.to !== examplesTo || typeof data.request !== "string" || !makerOpen()) return;
+  const t = $("makeRequest"), typed = t.value.trim(), request = data.request.slice(0, 400);
+  t.value = !typed || typed === lastExample ? request : `${typed}\n${request}`.slice(0, t.maxLength);  // (what was typed stays)
+  lastExample = typed && typed !== lastExample ? "" : request;
+  t.dispatchEvent(new Event("input")); keepWork();
+  examplesSay.postMessage({ placed: examplesTo });
+};
 $("btnNewMotion").onclick = () => openMaker(newWork());
 const makerFor = (key, request = "", refs = []) => { const m = kept2[key]; return newWork({ ...(m ? { name: key, base: m.base } : key && { base: key }), label: MOTIONS[key]?.label || "", request, refs }); };
 $("makeBase").onchange = () => { made.request = $("makeRequest").value; openMaker(makerFor($("makeBase").value, made.request, made.refs)); };
