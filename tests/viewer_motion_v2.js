@@ -159,8 +159,8 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     // 연출안: read, a choice picked, a comment answered by 다시 다듬기 (what has none stays as left), an item out, made as it stands
     await page.evaluate(() => { $('btnNewMotion').click(); $('makeState').textContent = ''; $('makeRequest').value = '<i>인사</i>'; $('btnPlan').click(); });
     await said('연출안을 확인');
-    const card = () => page.evaluate(() => ({ items: [...$('planCard').querySelectorAll('.plan-row')].map((e) => [e.querySelector('.t').textContent.replace('★', ''), e.classList.contains('removed'),
-        [e.querySelector('.star') && '핵심', ...[...e.querySelectorAll('.plan-badge')].map((b) => b.textContent)].filter(Boolean).join()]),
+    const card = () => page.evaluate(() => ({ items: [...$('planCard').querySelectorAll('.plan-row')].map((e) => [e.querySelector('.t').textContent, e.classList.contains('removed'),
+        [...e.querySelectorAll('.plan-badge')].map((b) => b.textContent).join()]),
       picked: $('planCard').querySelector('.plan-chips button[aria-pressed="true"]')?.textContent, off: ['refine', 'make'].map((d) => $('planCard').querySelector(`[data-do="${d}"]`).disabled), tags: $('planCard').querySelectorAll('i').length,
       read: $('planCard').textContent.includes('가짜 연결'), details: $('planCard').querySelectorAll('li').length, box: $('makeRequest').value }));
     out.plan = await card();

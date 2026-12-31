@@ -165,10 +165,10 @@ def test_the_page_makes_plays_and_saves_one(server):  # noqa: F811
     assert got["laid"] == [9, True, True, True, True], got["laid"]
     assert got["ownBefore"] == {"title": "「축하 · 만세」 편집", "save": ["새 모션으로 저장", True, True], "picked": "auto_celebrate"}, got["ownBefore"]
     assert got["ownOrigin"] == ["auto_celebrate", True], got["ownOrigin"]
-    assert got["plan"] == {"items": [["흐름", False, ""], ["얼굴", False, ""], ["팔과 손", False, "핵심"]], "picked": "미소", "off": [True, False], "tags": 0,
+    assert got["plan"] == {"items": [["흐름", False, ""], ["얼굴", False, ""], ["팔과 손", False, ""]], "picked": "미소", "off": [True, False], "tags": 0,
                            "read": False, "details": 0, "box": ""}, got["plan"]  # (short: no reading, the details folded)
     assert got["planMore"] is True, got
-    assert got["refined"]["items"][2] == ["팔과 손", False, "핵심,코멘트 반영"] and got["refined"]["picked"] == "윙크", got["refined"]
+    assert got["refined"]["items"][2] == ["팔과 손", False, "코멘트 반영"] and got["refined"]["picked"] == "윙크", got["refined"]
     assert got["arms"] == "더 높이: 반영했습니다" and got["keptPlan"]["items"][1] == ["얼굴", True, ""], got  # (kept over a reload: it was paid for)
     assert got["planMade"] == ["draft", 1, False, True, True, True, True], got["planMade"]  # (the card gone into the version, folded in the record)
     assert got["replan"] == [1, False], got["replan"]

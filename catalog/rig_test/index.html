@@ -285,7 +285,7 @@
   @keyframes make-spin { to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) { .thin::before { width: 100%; animation: none; } .spin { animation: none; } }
   .stopped-note { align-self: center; font-size: 12px; color: var(--muted); background: var(--chip); border-radius: 999px; padding: 3px 12px; }
-  /* 연출안: a line an item ([★name][summary][▸ 💬 ✕]), its choices as chips; a version's own read only (folded to one line till opened) */
+  /* 연출안: a line an item ([name][summary][▸ 💬 ✕]), its choices as chips; a version's own read only (folded to one line till opened) */
   .plan { display: flex; flex-direction: column; background: var(--panel); border: 1.5px solid var(--accent); border-radius: 10px; padding: 10px 12px; font-size: 13px; line-height: 1.5; }
   .plan.past { border-color: var(--line); }
   .plan-head { display: flex; align-items: baseline; gap: 8px; padding-bottom: 6px; }
@@ -296,7 +296,6 @@
   .plan-warn { background: color-mix(in srgb, #e0a100 14%, var(--panel)); border-radius: 6px; padding: 4px 8px; margin-bottom: 4px; font-size: 12px; }
   .plan-row { display: grid; grid-template-columns: 82px minmax(0, 1fr) auto; gap: 2px 8px; border-top: 1px solid var(--line); padding: 7px 0; align-items: baseline; }
   .plan-row .t { font-weight: 600; color: var(--muted); font-size: 12px; white-space: nowrap; }
-  .plan-row .t .star { color: #d19a00; }
   .plan-row .tools { display: inline-flex; gap: 6px; }
   .plan-row .tools button { border: 0; background: none; padding: 0 2px; margin: 0; font-size: 12px; color: var(--muted); }
   .plan-row .tools button:hover, .plan-row .tools button[aria-pressed="true"] { color: var(--accent); }
@@ -309,8 +308,18 @@
   .plan-chips { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
   .plan-chips button { font-size: 12px; padding: 1px 9px; margin: 0; border-radius: 999px; background: none; }
   .plan-chips button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
-  .plan-chips button.effect-pic { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 104px; padding: 4px 4px 6px; border-radius: 8px; white-space: normal; line-height: 1.3; }
-  .plan-chips button.effect-pic img { width: 100%; aspect-ratio: 5 / 7; border-radius: 5px; }
+  .plan-chips.looks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .plan-chips.looks button { border-radius: 8px; }
+  .plan-chips button.effect-pic { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px 4px 6px; border-radius: 8px; white-space: normal; line-height: 1.3; font-size: 13px; }
+  .effect-pic .look { display: block; width: 100%; aspect-ratio: 4 / 3; border-radius: 5px; overflow: hidden; background: var(--chip); } .effect-pic .look svg { display: block; width: 100%; height: 100%; }
+  .effect-pic small { font-size: 11px; color: var(--muted); }
+  .polish { display: flex; gap: 10px; align-items: center; margin-top: 6px; padding: 10px 12px; border-radius: 10px; background: var(--accent-soft); } .polish > div { flex: 1; } .polish .note { display: block; margin-top: 2px; font-size: 12px; } .polish button { flex: none; margin: 0; }
+  .polish.seen { display: block; background: var(--chip); } .polish ul { margin: 4px 0 0; padding-left: 18px; }
+  .fx { margin-top: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; } .fx .note { font-size: 12px; flex: 1 1 160px; }
+  .fx-row { display: grid; grid-template-columns: 132px repeat(3, minmax(0, 1fr)); gap: 12px; align-items: center; padding-top: 7px; }
+  .fx-row label { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); white-space: nowrap; } .fx-row input { flex: 1; min-width: 0; width: 0; }
+  .fx-name { display: flex; gap: 6px; align-items: center; white-space: nowrap; min-width: 0; } .fx-name b { overflow: hidden; text-overflow: ellipsis; } .fx-name i { display: flex; padding-right: 5px; } .fx-name u { width: 12px; height: 12px; border-radius: 50%; margin-right: -5px; border: 1px solid #fff; }
+  .fx-name .link { border: 0; background: none; padding: 0; margin: 0; font-size: 12px; color: var(--muted); text-decoration: underline; } .fx-row.off b { text-decoration: line-through; color: var(--muted); }
   .plan.past .plan-chips button { cursor: default; }
   .plan .make-acts { border-top: 1px solid var(--line); padding-top: 8px; }
   .plan .make-acts .primary { flex: 1; }
@@ -4255,9 +4264,9 @@ function curve(keys, f) {
   return (2 * t3 - 3 * t2 + 1) * v0 + (t3 - 2 * t2 + t) * h * slope(i) + (-2 * t3 + 3 * t2) * v1 + (t3 - t2) * h * slope(i + 1);
 }
 const mirror = (keys) => keys.map(([f, v]) => [f, -v]);
-// 효과 (pipeline/motion_effects.py): what a motion made by words draws round the figure, a "draw" moved by its keys or a "scatter" of
-// bits. All of it is always there, clear while it is not seen: Lottie 내보내기 follows each through the frames.
-const EFFECT_REST = { x: 0, y: 0, rotate: 0, scale: 1, show: 1, from: 0, to: 1 }, EFFECT_IN = 5, EFFECT_OUT = 8, LINE_POINTS = 28;
+// 효과 (pipeline/motion_effects.py): what a motion made by words draws round the figure, a "draw" moved by its keys (alive by its
+// "bend"), a "scatter" of bits or a "stream" of them that keeps coming. All but a stream is always there, clear while it is not seen: Lottie 내보내기 follows each through the frames.
+const EFFECT_REST = { x: 0, y: 0, rotate: 0, scale: 1, scaleX: 1, scaleY: 1, show: 1, from: 0, to: 1 }, EFFECT_IN = 5, EFFECT_OUT = 8, LINE_POINTS = 28;
 const linesOf = new Map();  // a path's d -> its points along it [[x, y, length so far]] a run each
 function lineOf(d) {
   if (linesOf.has(d)) return linesOf.get(d);
@@ -4308,21 +4317,70 @@ function bitsAt(e, f) {
   }
   return out;
 }
-// the effects of a drawing (st.effects: { list, f, n }, or `still`: as a picture of them) on one layer
+// what the engine and Lottie 내보내기 do not draw yet (motion_effects.ahead)
+const aheadFx = (e) => e.kind === "stream" || !!e.bend || !!(e.tracks?.scaleX || e.tracks?.scaleY);
+const fxAhead = (m) => [m, ...Object.values(m?.fits || {})].some((x) => x?.effects?.some(aheadFx));
+// a path as points 4 px apart at most, a run each, to be bent
+const closeRuns = new Map();
+function pointsOf(d) {
+  if (!closeRuns.has(d)) closeRuns.set(d, lineOf(d).runs.map((run) => run.flatMap(([x, y, len], i) => {
+    if (!i) return [[x, y]];
+    const [a, b, was] = run[i - 1], n = Math.max(1, Math.ceil((len - was) / 4));
+    return Array.from({ length: n }, (_, k) => [a + (x - a) * (k + 1) / n, b + (y - b) * (k + 1) / n]);
+  })));
+  return closeRuns.get(d);
+}
+// a drawing alive (its "bend") at frame f: waves run from the pivot out along `dir`, more the further out, its tips each reaching at their own time
+function bentPath(e, p, f) {
+  const { dir, sway, length, speed, lick } = e.bend, a = dir * Math.PI / 180, u = [Math.sin(a), -Math.cos(a)], [px, py] = e.pivot, t = f / 30, w = 2 * Math.PI;
+  const out = ([x, y]) => (x - px) * u[0] + (y - py) * u[1], far = Math.max(1, ...e.shapes.flatMap((q) => pointsOf(q.d).flat()).map(out));
+  return pointsOf(p.d).map((run) => "M" + run.map(([x, y]) => {
+    const d = out([x, y]);
+    if (d <= 0) return `${f3(x)} ${f3(y)}`;
+    const r = d / far, at = w * ((y - py) * u[0] - (x - px) * u[1]) / (length * 0.8), side = sway * r * Math.sin(w * (d / length - speed * t));
+    const more = d * lick * r * (0.32 * Math.sin(at + w * speed * t * 1.1) + 0.2 * Math.sin(at * 2.3 - w * speed * t * 1.7 + 2));
+    return `${f3(x + u[0] * more - u[1] * side)} ${f3(y + u[1] * more + u[0] * side)}`;
+  }).join("L")).join(p.width ? "" : "Z") + (p.width ? "" : "Z");
+}
+// a stream's bits seen at frame f: [{ i, x, y, turn, size }], each on its own way since it came out
+function streamAt(e, f) {
+  const s = e.stream, z = [...e.name].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 997, 7), rnd = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+  const out = [], n = Math.floor((s.stop - s.start) / 30 * s.rate) + 1, D = s.dir * Math.PI / 180, keep = 1 - s.drag;
+  for (let i = 0; i < n; i++) {
+    let at = (i + rnd(z + i) * 0.8) / s.rate;
+    if (s.puffs > 0) { const q = at * s.puffs; at = (Math.floor(q) + (q % 1) * 0.3) / s.puffs; }
+    const age = f - s.start - at * 30, life = Math.max(4, s.life * (0.8 + 0.4 * rnd(z + i * 3.3)));
+    if (age < 0 || age >= life) continue;
+    const u = age / life, way = (s.dir + s.spread * (2 * rnd(z + i * 5.1) - 1)) * Math.PI / 180, fast = s.fast * (0.8 + 0.4 * rnd(z + i * 7.7)), vx = Math.sin(way) * fast, vy = -Math.cos(way) * fast;
+    const gone = keep < 1 ? (1 - keep ** age) / (1 - keep) : age, mouth = (rnd(z + i * 9.2) - 0.5) * s.width, wob = s.wobble * Math.sin(age * 0.22 + i * 2) * u;
+    const size = (s.born + (s.grown - s.born) * u) * (0.8 + 0.4 * rnd(z + i * 2.2)) * Math.min(1, age / 3 + 0.2) * Math.min(1, (1 - u) * 5);
+    if (size < 0.02) continue;
+    out.push({ i, x: s.x + mouth * Math.cos(D) + vx * gone + wob * Math.cos(way), y: s.y + mouth * Math.sin(D) + vy * gone + s.pull * age * age / 2 + wob * Math.sin(way),
+      turn: s.aim ? Math.atan2(vx * keep ** age, -(vy * keep ** age + s.pull * age)) * 180 / Math.PI : 0, size });
+  }
+  return out;
+}
+// the effects of a drawing (st.effects: { list, f, n }; `mark`: where they go, said in their place) on one layer
+const FX_MARK = "<!--effects-->";
 function effectsSvg(st, W, layer) {
   if (!st.effects) return "";
-  const { list, f, n, still } = st.effects, all = still ? 1 : clampV(Math.min(f / EFFECT_IN, (n - f) / EFFECT_OUT), 0, 1), rest = worlds(down);
+  if (st.effects.mark) return FX_MARK;
+  const { list, f, n } = st.effects, all = clampV(Math.min(f / EFFECT_IN, (n - f) / EFFECT_OUT), 0, 1), rest = worlds(down);
   return list.map((e) => {
     let s = "";
     if (e.kind === "scatter") {
-      if (layer === "back" || e.scatter.front > 0) bitsAt(e, still ? Math.min(e.scatter.gone - EFFECT_OUT - 6, e.scatter.start + e.scatter.over + e.scatter.rise + 6) : f).forEach((b, i) => {
+      if (layer === "back" || e.scatter.front > 0) bitsAt(e, f).forEach((b, i) => {
         if (b.front !== (layer === "front")) return;
         s += `<g data-v2="effect-${e.name}-${i}" opacity="${f3(b.a * all)}" transform="translate(${f3(b.x)} ${f3(b.y)}) rotate(${f3(b.turn)}) scale(${f3(b.size)} ${f3(b.size * b.flat)})">${e.shapes.map((p) => `<path d="${p.d}" ${paintOf(p)}/>`).join("")}</g>`;
       });
-    } else if (e.layer === layer) {
-      const v = Object.fromEntries(Object.entries(EFFECT_REST).map(([ch, r]) => [ch, !still && e.tracks[ch] ? curve(e.tracks[ch], f) : r])), [x, y] = e.pivot, a = clampV(v.from, 0, 1), b = clampV(v.to, 0, 1);
-      const drawn = e.shapes.map((p) => { const d = p.width ? (a > 0 || b < 1 ? partLine(p.d, a, b) : p.d) : p.d; return d && `<path d="${d}" ${paintOf(p)}/>`; }).join("");
-      s = drawn && `<g data-v2="effect-${e.name}" opacity="${f3(clampV(v.show, 0, 1) * all)}" transform="translate(${f3(x + v.x)} ${f3(y + v.y)}) rotate(${f3(v.rotate)}) scale(${f3(Math.max(0.001, v.scale))}) translate(${f3(-x)} ${f3(-y)})">${drawn}</g>`;
+    } else if (e.layer !== layer) return "";
+    else if (e.kind === "stream") {
+      s = streamAt(e, f).map((b) => `<g data-v2="effect-${e.name}-${b.i}" data-ahead="" opacity="${f3(all)}" transform="translate(${f3(b.x)} ${f3(b.y)}) rotate(${f3(b.turn)}) scale(${f3(b.size)})">${e.shapes.map((p) => `<path d="${p.d}" ${paintOf(p)}/>`).join("")}</g>`).join("");
+    } else {
+      const v = Object.fromEntries(Object.entries(EFFECT_REST).map(([ch, r]) => [ch, e.tracks[ch] ? curve(e.tracks[ch], f) : r])), [x, y] = e.pivot, a = clampV(v.from, 0, 1), b = clampV(v.to, 0, 1);
+      const bends = e.bend && !e.tracks.from && !e.tracks.to, wide = (k) => f3(Math.max(0.001, v.scale * v["scale" + k])), squashed = e.tracks.scaleX || e.tracks.scaleY;
+      const drawn = e.shapes.map((p) => { const d = bends ? bentPath(e, p, f) : p.width ? (a > 0 || b < 1 ? partLine(p.d, a, b) : p.d) : p.d; return d && `<path d="${d}" ${paintOf(p)}/>`; }).join("");
+      s = drawn && `<g data-v2="effect-${e.name}"${aheadFx(e) ? ' data-ahead=""' : ""} opacity="${f3(clampV(v.show, 0, 1) * all)}" transform="translate(${f3(x + v.x)} ${f3(y + v.y)}) rotate(${f3(v.rotate)}) scale(${squashed ? `${wide("X")} ${wide("Y")}` : f3(Math.max(0.001, v.scale))}) translate(${f3(-x)} ${f3(-y)})">${drawn}</g>`;
     }
     const bone = { head: "head", body: "torso" }[e.on];
     return s && bone ? `<g transform="${mat(mul(W[bone], inv(rest[bone])))}">${s}</g>` : s;
@@ -4332,7 +4390,7 @@ function effectsSvg(st, W, layer) {
 const faceOf = (m) => m.ownFace || m.studioFace || "";
 function trackState(m, f) {
   const s = clone(down); s.moving = true; s.clock = f / 30;
-  if (m.effects) s.effects = { list: m.effects, f, n: m.frames };
+  if (m.effects) s.effects = { list: m.effects, f: m.effectsOver ? f % m.effectsOver : f, n: m.effectsOver || m.frames };
   for (const [ch, keys] of Object.entries(m.tracks)) {
     const v = curve(keys, f);
     if (ch === "rx") s.root.move[0] = v; else if (ch === "ry") s.root.move[1] = v; else if (ch === "ra") s.root.angle = v;
@@ -5075,7 +5133,8 @@ function drawMotionBtns() {
   if (!picked) $("motionMemo").close();
   $("btnMadeTrash").hidden = $("btnMadeRelease").hidden = !motionsView || !picked?.startsWith("m2_");
   $("btnMadeRelease").textContent = kept2[picked]?.release ? "출시에서 빼기" : "출시에 넣기";
-  $("btnMadeRelease").title = "출시에 넣은 모션만 「출시」 탭에서 모든 아이템으로 내보낼 수 있고 앱의 엔진 데이터에 들어갑니다. 고쳐서 저장하면 다시 빠집니다";
+  $("btnMadeRelease").disabled = !!going || notYet();
+  $("btnMadeRelease").title = notYet() ? NOT_YET : "출시에 넣은 모션만 「출시」 탭에서 모든 아이템으로 내보낼 수 있고 앱의 엔진 데이터에 들어갑니다. 고쳐서 저장하면 다시 빠집니다";
   // (every item's files are the 출시 tab's: a motion made here is put there first, the page's own are there, REST_GROUPS never)
   const group = picked ? motionGroupOf(picked, MOTIONS[picked]) : "";
   $("exportAll").hidden = !group || REST_GROUPS.includes(group);
@@ -5122,12 +5181,14 @@ $("motionSize").addEventListener("input", () => {
 // Lottie 내보내기: the motion picked, on the outfits worn here and in its 모션 크기, every frame as rigSvg draws it, sent to
 // the studio, which makes it one Lottie in output/ (pipeline/parts_v2_lottie.py). Opened as a file there is no studio
 let exporting = false;
+const NOT_YET = "일렁이거나 계속 나오는 효과는 아직 앱과 Lottie에서 그리지 못합니다. 지금은 스튜디오에서만 볼 수 있습니다";
 function exportReady() {
   const file = location.protocol === "file:";
   for (const [id, how] of [["btnExport", "Lottie 파일 하나로"], ["btnExportData", "엔진이 재생하는 몸 데이터(JSON)로"]]) {
     const ahead = id === "btnExportData" && (MOTIONS[picked]?.ownFace || MOTIONS[picked]?.effects);  // (this file is a body alone, bent beforehand: the 출시 tab's data has the face and the effects too)
-    $(id).disabled = !picked || exporting || file || !!ahead;
-    $(id).title = ahead ? "시선이나 표정, 효과를 직접 만든 모션은 이 파일에 담기지 않습니다. 「출시」 탭의 「엔진 데이터 (JSON)」로 내보내세요" : file ? "스튜디오에서 열어야 내보낼 수 있습니다" : picked ? `지금 입은 옷과 고른 모션을 ${how} 저장합니다` : "모션을 고르면 내보낼 수 있어요";
+    const live = fxAhead(MOTIONS[picked]);
+    $(id).disabled = !picked || exporting || file || !!ahead || live;
+    $(id).title = live ? NOT_YET : ahead ? "시선이나 표정, 효과를 직접 만든 모션은 이 파일에 담기지 않습니다. 「출시」 탭의 「엔진 데이터 (JSON)」로 내보내세요" : file ? "스튜디오에서 열어야 내보낼 수 있습니다" : picked ? `지금 입은 옷과 고른 모션을 ${how} 저장합니다` : "모션을 고르면 내보낼 수 있어요";
   }
   $("btnExportPick").disabled = $("btnExport").disabled;
   $("btnExportPick").title = $("btnExport").disabled ? $("btnExport").title : "";
@@ -5141,11 +5202,11 @@ function barToast(text) {
   $("barToast").textContent = text; $("barToast").classList.add("on");
   clearTimeout(toastGone); toastGone = setTimeout(() => $("barToast").classList.remove("on"), 4000);
 }
-function motionFrames(m, of = rigSvg) {
+function motionFrames(m, of = rigSvg, at = Array.from({ length: motionEnd(m) + 1 }, (_, f) => f)) {
   const shown = ["showBones", "ghost"].filter((id) => $(id).checked), was = state, out = [];
   shown.forEach((id) => { $(id).checked = false; });  // (보기 옵션 are the page's, not the avatar's)
   try {
-    for (let f = 0, end = motionEnd(m); f <= end; f++) { state = sizedState(motionAt(m, f)); out.push(of(state)); }
+    for (const f of at) { state = sizedState(motionAt(m, f)); out.push(of(state)); }
   } finally { state = was; shown.forEach((id) => { $(id).checked = true; }); }
   return out;
 }
@@ -5193,7 +5254,7 @@ const PLAN_TITLES = { flow: "흐름", face: "얼굴", head: "고개와 시선", 
 const PART_OF = { hop: "몸", shiftX: "몸", lean: "몸", torso: "몸", head: "고개", faceTurn: "고개", facePitch: "고개", arm: "팔", elbow: "팔", leg: "다리", knee: "다리", lift: "다리", foot: "발" };  // (motion_v2.CHANNELS, a side's without L/R)
 // a work: {id, touched, label, base?: the page's own motion changed, name?: the kept one changed, request: the box's words, refs: what is
 //  attached (below), versions: [{motion, fixes, request, n: its number, from: the number of the one it goes on from (0: 원본, null: from
-//  nothing), refs: [{name, title}], plan?: the 연출안 it was made from, as the designer left it, gone?: thrown away with versions going on
+//  nothing), refs: [{name, title}], plan?: the 연출안 it was made from, as the designer left it, seen?: what AI가 보고 다듬기 mended, fx?: 효과 조절 (fxGroups), gone?: thrown away with versions going on
 //  from it: its words only}], at: the index of the one on show (-1: none, 원본 in 편집), card?: the 연출안 being worked on {plan, request,
 //  was: the motion it changes, or null, from: as a version's, refs: the names attached}}
 // works: what 작업 내역 lists, newest first [{id, touched, title, edit, name, base, drafts, last}]
@@ -5207,8 +5268,33 @@ const isEdit = (w = made) => !!(w?.base || w?.name);
 const fromNow = () => made.versions[made.at]?.n ?? (isEdit() ? 0 : null);
 const nextN = (w = made) => Math.max(w.lastN || 0, ...w.versions.map((v) => v.n), ...(going?.work === w && !going.plan ? [going.n] : [])) + 1;  // (a number never used again)
 const fromSays = (from) => (from === 0 ? "원본에서 이어서" : from ? `시안 ${from}에서 이어서` : "");
-const madeNow = () => made?.versions[made.at]?.motion || (made?.name && kept2[made.name]) || null;  // (a motion of the page's own as it is: none)
+// 효과 조절: a version's effects by what they are called (its parts together), each with its dials in percent, or out (v.fx: {label: {size, force, fast, off}}).
+// The version keeps what the AI made; what is played, saved and gone on from has them worked in (motionOf)
+const DIALS = { size: ["크기", 50, 180], force: ["세기", 0, 250], fast: ["빠르기", 30, 220] };
+function fxGroups(effects) {
+  const roots = [], out = new Map();
+  for (const e of effects || []) {
+    const root = e.name.split("_")[0], first = effects.find((x) => x.name === root);
+    if (!roots.includes(root)) roots.push(root);
+    const name = e.label || first?.label || `효과 ${roots.indexOf(root) + 1}`;
+    out.set(name, [...(out.get(name) || []), e]);
+  }
+  return out;
+}
+const dialsOf = (list) => ["size", ...(list.some((e) => e.kind === "stream" || e.bend) ? ["force"] : []), ...(list.some((e) => e.kind !== "draw" || e.bend) ? ["fast"] : [])];
+function tunedOne(e, t) {
+  const k = (x) => (t[x] ?? 100) / 100, near = (v, most) => +Math.min(most, v).toFixed(2), times = (keys, by) => keys.map(([f, v]) => [f, near(v * by, 6)]);
+  if (e.kind === "scatter") return { ...e, scatter: { ...e.scatter, small: near(e.scatter.small * k("size"), 3), large: near(e.scatter.large * k("size"), 3), fall: near(e.scatter.fall * k("fast"), 14), spin: near(e.scatter.spin * k("fast"), 30) } };
+  if (e.kind === "stream") { const s = e.stream; return { ...e, stream: { ...s, born: near(s.born * k("size"), 8), grown: near(s.grown * k("size"), 8), fast: near(s.fast * (0.4 + 0.6 * k("force")), 40), rate: near(s.rate * k("fast"), 1800 / s.life), puffs: near(s.puffs * k("fast"), 20) } }; }
+  const squashed = e.tracks.scaleX || e.tracks.scaleY, size = squashed ? ["scaleX", "scaleY"] : ["scale"], b = e.bend;
+  return { ...e, tracks: t.size === undefined ? e.tracks : { ...e.tracks, ...Object.fromEntries(size.map((ch) => [ch, times(e.tracks[ch] || [[0, 1]], k("size"))])) },
+    ...(b && { bend: { ...b, sway: near(b.sway * k("force"), 120), lick: near(b.lick * k("force"), 2), speed: near(b.speed * k("fast"), 12) } }) };
+}
+const tuned = (effects, fx) => { const own = new Map([...fxGroups(effects)].flatMap(([name, list]) => list.map((e) => [e, fx[name]]))); return effects.filter((e) => !own.get(e)?.off).map((e) => (own.get(e) ? tunedOne(e, own.get(e)) : e)); };
+const motionOf = (v) => (v?.motion && v.fx && Object.keys(v.fx).length && v.motion.effects ? { ...v.motion, effects: tuned(v.motion.effects, v.fx) } : v?.motion);
+const madeNow = () => motionOf(made?.versions[made.at]) || (made?.name && kept2[made.name]) || null;  // (a motion of the page's own as it is: none)
 const liveOf = (w) => w.versions.filter((v) => !v.gone);
+const notYet = () => fxAhead(MOTIONS[picked]) && !kept2[picked]?.release;
 const secsOf = (job) => `${Math.round((Date.now() - job.began) / 1000)}초`;
 const partsOf = (m) => [...new Set(Object.keys(m?.tracks || {}).map((c) => (c === "wind" ? "헤어" : isFace(c) ? "얼굴" : PART_OF[c.replace(/[LR]$/, "")])).filter(Boolean)), ...(m?.effects?.length ? ["효과"] : [])].join(" · ");
 // the versions from the first to the one numbered n, each the one it goes on from
@@ -5275,7 +5361,7 @@ function readWork(id) {
 // ---- the versions: one thrown away goes, or stays as its words when others go on from it; such a one goes when none goes on from it any more
 function dropVersion(w, d) {
   const keep = w.versions[w.at]?.n, comesFrom = (n) => w.versions.some((x) => x.from === n) || (going?.work === w && going.from === n) || w.card?.from === n || w.before?.card?.from === n;
-  if (comesFrom(d.n)) { d.gone = true; delete d.motion; delete d.fixes; } else w.versions.splice(w.versions.indexOf(d), 1);
+  if (comesFrom(d.n)) { d.gone = true; for (const k of ["motion", "fixes", "seen", "fx"]) delete d[k]; } else w.versions.splice(w.versions.indexOf(d), 1);
   for (let x; (x = w.versions.find((v) => v.gone && !comesFrom(v.n)));) w.versions.splice(w.versions.indexOf(x), 1);
   const at = w.versions.findIndex((v) => v.n === keep && !v.gone);
   w.at = at >= 0 ? at : w.versions.findLastIndex((v) => !v.gone);
@@ -5298,7 +5384,7 @@ function drawMade() {
   $("btnMake").hidden = mine; $("btnStop").hidden = !mine;
   if (mine) $("makeState").innerHTML = `${going.plan ? "연출안 쓰는 중" : `시안 ${going.n} 만드는 중`} · <span class="going-secs">${secsOf(going)}</span>`;
   for (const id of ["makeBase", "btnMadeSaveNew", "btnMadeDrop"]) $(id).disabled = mine;
-  $("btnMadeTrash").disabled = $("btnMadeRelease").disabled = busy;  // (편집 opens a work while another is being made into: the result goes to the one it was asked in)
+  $("btnMadeTrash").disabled = busy; $("btnMadeRelease").disabled = busy || notYet();  // (편집 opens a work while another is being made into: the result goes to the one it was asked in)
   $("btnMadeSave").disabled = mine || !madeNow();
   $("btnMadeSave").textContent = made?.name ? "이 모션에 저장" : made?.base ? "새 모션으로 저장" : made?.at >= 0 ? `시안 ${made.versions[made.at].n} 저장` : "저장";
   $("btnMadeSave").title = made?.name ? "이전 모션은 휴지통에 남습니다. 저장하면 이 작업은 작업 내역에서 지워집니다" : "저장하면 이 작업은 작업 내역에서 지워집니다";
@@ -5327,6 +5413,30 @@ function drawBases() {
     list.map(([k, m]) => `<option value="${k}">${escText(m.label)}</option>`).join("")}</optgroup>`).join("");
   $("makeBase").value = made.name || made.base || "";
 }
+// AI가 보고 다듬기: what it mended (of a version it made), and the way to have the one on show mended
+const POLISH = "✨ AI가 보고 다듬기";
+const lookHtml = (d) => `${d.seen?.length ? `<div class="polish seen"><b>✨ AI가 고친 것</b><ul>${d.seen.map((x) => `<li>${escText(x)}</li>`).join("")}</ul></div>` : ""}<div class="polish"><div><b>${POLISH}</b>
+  <span class="note">AI가 완성된 장면을 보고 약하거나 어색한 곳을 고쳐 새 시안을 만듭니다. 지금 시안은 남습니다 · 1분쯤</span></div><button type="button" data-do="polish"${going ? " disabled" : ""}>다듬기</button></div>`;
+function fxHtml(d) {
+  const groups = d.fit ? new Map() : fxGroups(d.motion.effects), fx = d.fx || {};
+  if (!groups.size) return "";
+  return `<div class="fx"><div class="fits-head"><b>효과 조절</b><span class="note">AI를 부르지 않고 바로 바뀝니다</span><button type="button" data-fx-reset${Object.keys(fx).length ? "" : " hidden"}>처음 값으로</button></div>${[...groups].map(([name, list]) => {
+    const t = fx[name] || {}, colors = [...new Set(list.flatMap((e) => e.shapes.map((x) => x.color)))].slice(0, 4);
+    return `<div class="fx-row${t.off ? " off" : ""}" data-fx="${escText(name)}"><span class="fx-name"><i aria-hidden="true">${colors.map((c) => `<u style="background:${escText(c)}"></u>`).join("")}</i><b>${escText(name)}</b><button type="button" class="link" data-fx-off>${t.off ? "되돌리기" : "빼기"}</button></span>${
+      t.off ? "" : dialsOf(list).map((k) => `<label>${DIALS[k][0]}<input type="range" min="${DIALS[k][1]}" max="${DIALS[k][2]}" value="${t[k] ?? 100}" data-dial="${k}" aria-label="${escText(name)} ${DIALS[k][0]}"></label>`).join("")}</div>`; }).join("")}</div>`;
+}
+function wireFx(box) {
+  const v = made.versions[made.at], reset = box.querySelector("[data-fx-reset]");
+  if (!reset) return;
+  // (what is playing goes on, its effects changed)
+  const show = () => { const m = MOTIONS.draft, list = motionOf(v).effects; if (m) for (const x of [m, ...Object.values(m.fits || {})]) x.effects = list; if (!playing && cur) renderFrame(); };
+  const change = (name, by) => { v.fx = { ...v.fx, [name]: { ...v.fx?.[name], ...by } }; show(); };
+  box.querySelectorAll("[data-fx]").forEach((row) => {
+    row.querySelectorAll("[data-dial]").forEach((r) => { r.oninput = () => { change(row.dataset.fx, { [r.dataset.dial]: Number(r.value) }); reset.hidden = false; }; r.onchange = () => keepWork(); });
+    row.querySelector("[data-fx-off]").onclick = () => { change(row.dataset.fx, { off: !v.fx?.[row.dataset.fx]?.off }); keepWork(); drawThread(); };
+  });
+  reset.onclick = () => { delete v.fx; show(); keepWork(); drawThread(); };
+}
 // the record: each version on the way to the one picked (asked, its 연출안 folded to a line, made); the 연출안 being worked on, the ask
 // running and what was last said at its end
 const askHtml = (request, from, refs) => `<div class="ask">${from != null && fromSays(from) ? `<span class="from">↳ ${fromSays(from)}</span>` : ""}${escText(request)}${
@@ -5339,7 +5449,7 @@ function turnHtml(d) {
   return askHtml(d.request, d.from, d.refs?.map((x) => x.name)) + (d.plan ? planHtml(d.plan, { past: d.n }) : "") +
     `<div class="ver-card${on ? " on" : ""}" data-at="${i}"><div class="h"><span aria-hidden="true">${on ? "▶" : "▷"}</span><b>시안 ${d.n}</b>${d.fit ? `<span class="plan-badge">${FIT_NAMES[d.fit]}용</span>` : ""}<span class="note">${(m.frames / 30).toFixed(1)}초${partsOf(m) ? ` · ${partsOf(m)}` : ""}</span></div>
       ${m.about ? `<div class="says">${escText(m.about)}</div>` : ""}${m.cannot ? `<div class="fix">못 한 것: ${escText(m.cannot)}</div>` : ""}${d.fixes?.length ? `<div class="fix">맞춘 것: ${escText(d.fixes.join(" · "))}</div>` : ""}
-      ${on ? fitsHtml(m) : ""}${on ? `<div class="make-acts">${d.plan ? `<button type="button" data-do="replan"${mine || parentGone ? " disabled" : ""}${
+      ${on ? lookHtml(d) + fxHtml(d) + fitsHtml(m) : ""}${on ? `<div class="make-acts">${d.plan ? `<button type="button" data-do="replan"${mine || parentGone ? " disabled" : ""}${
         parentGone ? ' title="이어 온 시안을 삭제해 이 연출안으로 다시 만들 수 없습니다"' : ' title="이 시안을 만든 연출안을 고쳐 다시 만듭니다"'}>연출안 고치기</button>` : ""}<button type="button" class="del" data-do="del">삭제</button></div>` : ""}</div>`;
 }
 // a 연출안: `live` the one being worked on (each item's ▸, 💬, ✕ and choices); `past` a version's own, read only, folded till opened
@@ -5350,12 +5460,12 @@ function planHtml(p, { live, past }) {
   return `<div class="plan${live ? " live" : " past"}" data-plan="${past || ""}"${live ? ' id="planCard"' : ""}><div class="plan-head"><b>연출안${live && made.card.fit ? ` · ${FIT_NAMES[made.card.fit]}용` : ""}</b><span class="note">${head}</span>${
     live ? `<button type="button" data-do="close"${off}>닫기</button>` : `<button type="button" data-fold="${past}">접기</button>`}</div>${
     p.cannot ? `<div class="plan-warn">⚠ 못 하는 것: ${escText(p.cannot)}</div>` : ""}${
-    p.items.map((x, i) => `<div class="plan-row${x.removed ? " removed" : ""}" data-i="${i}"><span class="t">${x.key ? '<span class="star" title="AI가 고른 이 요청의 핵심입니다. 먼저 확인해 보세요">★</span>' : ""}${PLAN_TITLES[x.kind]}</span>
+    p.items.map((x, i) => `<div class="plan-row${x.removed ? " removed" : ""}" data-i="${i}"><span class="t">${PLAN_TITLES[x.kind]}</span>
       <span class="s">${escText(x.summary)}${x.revised ? '<span class="plan-badge">코멘트 반영</span>' : ""}</span>
       <span class="tools">${live ? `${x.details.length ? `<button type="button" data-do="more" aria-pressed="${!!x.more}" aria-label="${PLAN_TITLES[x.kind]} 자세히" title="자세히">${x.more ? "▾" : "▸"}</button>` : ""}<button type="button" data-do="comment" aria-pressed="${!!x.open || !!x.comment.trim()}" aria-label="${PLAN_TITLES[x.kind]} 코멘트" title="코멘트"${off}>💬</button>${
         x.kind === "flow" ? "" : `<button type="button" data-do="remove" aria-label="${PLAN_TITLES[x.kind]} ${x.removed ? "되돌리기" : "빼기"}" title="${x.removed ? "되돌리기" : "빼기"}"${off}>${x.removed ? "↺" : "✕"}</button>`}` : ""}</span>
-      ${x.removed ? `<div class="more note">${live && !(made.card.was || made.base) ? "이 부분은 움직이지 않습니다" : "이 부분은 원래 모션 그대로 둡니다"}</div>` : `${x.options.length ? `<div class="more plan-chips">${
-        (live ? x.options.map((o, k) => [o, k]) : [[x.options[x.picked], x.picked]]).map(([o, k]) => `<button type="button" data-k="${k}" aria-pressed="${k === x.picked}" title="${escText(o.about)}"${live ? off : " disabled"}${o.effects ? ` class="effect-pic"><img alt="" data-effects="${i}-${k}">` : ">"}${escText(o.label)}</button>`).join("")}</div>` : ""}${
+      ${x.removed ? `<div class="more note">${live && !(made.card.was || made.base) ? "이 부분은 움직이지 않습니다" : "이 부분은 원래 모션 그대로 둡니다"}</div>` : `${x.options.length ? `<div class="more plan-chips${x.options.some((o) => o.effects) ? " looks" : ""}">${
+        (live ? x.options.map((o, k) => [o, k]) : [[x.options[x.picked], x.picked]]).map(([o, k]) => `<button type="button" data-k="${k}" aria-pressed="${k === x.picked}" title="${escText(o.about)}"${live ? off : " disabled"}${o.effects ? ` class="effect-pic"><span class="look" data-effects="${i}-${k}"></span>` : ">"}${escText(o.label)}${o.effects && o.about ? `<small>${escText(o.about)}</small>` : ""}</button>`).join("")}</div>` : ""}${
         live && x.more ? `<div class="more"><ul>${x.details.map((d) => `<li>${escText(d)}</li>`).join("")}</ul></div>` : ""}`}${
       live && x.open ? `<div class="more"><textarea rows="2" maxlength="300" aria-label="${PLAN_TITLES[x.kind]} 코멘트" placeholder="이 항목을 어떻게 바꿀지 적습니다"${off}>${escText(x.comment)}</textarea></div>` : ""}</div>`).join("")}${
     live ? `<div class="make-acts"><button type="button" data-do="refine" title="코멘트를 적은 항목만 고쳐 씁니다. 「이대로 만들기」에도 코멘트가 함께 반영됩니다"${canRefine(made.card) ? off : " disabled"}>다시 다듬기</button>
@@ -5621,21 +5731,55 @@ function drawThread(toEnd = false) {
   box.querySelector('[data-do="del"]')?.addEventListener("click", () => deleteVersion(made.at));
   box.querySelector('[data-do="replan"]')?.addEventListener("click", () => replan(made.versions[made.at]));
   box.querySelector('[data-do="stop"]')?.addEventListener("click", stopGoing);
-  wireCard(box); wireFits(box); checkShown();
+  box.querySelector('[data-do="polish"]')?.addEventListener("click", (e) => { e.target.disabled = true; polish(); });
+  wireCard(box); wireFx(box); wireFits(box); checkShown();
   for (const el of box.querySelectorAll(".plan[data-plan]")) drawEffectPics(el, el.dataset.plan ? made.versions.find((x) => x.n === Number(el.dataset.plan)).plan : made.card.plan);
   box.scrollTop = toEnd ? box.scrollHeight : top;
 }
-// the pictures of an 효과's choices, on the avatar as it stands
-async function drawEffectPics(el, plan) {
-  const imgs = [...el.querySelectorAll("img[data-effects]")];
-  if (!imgs.length) return;
-  if (!sampleOn && editSelection && location.protocol !== "file:") await askAvatar("idle");
-  for (const img of imgs) {
-    const [i, k] = img.dataset.effects.split("-"), list = plan.items[i].options[k].effects;
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 280" width="300" height="420">${rigSvg({ ...clone(down), effects: { list, still: true } })}</svg>`;
-    img.onload = () => URL.revokeObjectURL(img.src);
-    img.src = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+// the pictures of an 효과's choices, moving, on the avatar as it stands: only where the effects are seen, the same place and size in all
+// (the avatar drawn once, what is behind and before the effects apart; the effects drawn anew in between)
+const LOOK_PAD = 6, LOOK_LEAST = 128, LOOK_TICK = 66;
+// how long a choice's effects last (they are made in a time of their own)
+const looksFor = (list) => clampV(Math.max(45, ...list.flatMap((e) => (e.kind === "scatter" ? [e.scatter.gone] : e.kind === "stream" ? [e.stream.stop + e.stream.life] : Object.values(e.tracks).map((keys) => keys[keys.length - 1][0]))), ...(list.every((e) => e.kind === "draw") ? [60] : [])), 45, 240);
+const lookAtFrame = (list, f, layer) => effectsSvg({ effects: { list, f, n: looksFor(list) } }, worlds(down), layer);
+function closeUp(lists) {
+  const box = document.body.appendChild(document.createElementNS("http://www.w3.org/2000/svg", "svg")), all = [];
+  box.setAttribute("viewBox", "0 0 200 280"); box.style.cssText = "position:absolute;left:0;top:0;visibility:hidden;width:200px;height:280px";
+  const at = box.getBoundingClientRect();
+  for (const list of lists) {
+    const seen = [], n = looksFor(list);
+    for (let k = 1; k < 7; k++) {
+      box.innerHTML = lookAtFrame(list, n * k / 7, "back") + lookAtFrame(list, n * k / 7, "front");
+      for (const p of box.querySelectorAll("path")) { const q = p.getBoundingClientRect(); if (Number(p.closest("[opacity]").getAttribute("opacity")) > 0.05) seen.push([q.left - at.left, q.top - at.top, q.right - at.left, q.bottom - at.top]); }
+    }
+    const big = seen.filter(([l, t, r, b]) => (r - l) * (b - t) >= 60);  // (not wider for a few small bits flying off)
+    all.push(...(big.length ? big : seen));
   }
+  box.remove();
+  const edge = (i, pick) => pick(...all.map((q) => q[i])), l = Math.max(0, edge(0, Math.min) - LOOK_PAD), t = Math.max(0, edge(1, Math.min) - LOOK_PAD), r = Math.min(200, edge(2, Math.max) + LOOK_PAD), b = Math.min(280, edge(3, Math.max) + LOOK_PAD);
+  if (!all.length || r <= l || b <= t) return [0, 0, 200, 150];
+  const w = clampV(Math.max(r - l, (b - t) * 4 / 3), LOOK_LEAST, 200), h = w * 3 / 4;
+  return [clampV((l + r - w) / 2, 0, 200 - w), t < 12 ? 0 : clampV((t + b - h) / 2, 0, 280 - h), w, h].map((v) => +v.toFixed(1));
+}
+async function drawEffectPics(el, plan) {
+  const places = [...el.querySelectorAll("[data-effects]")];
+  if (!places.length) return;
+  if (!sampleOn && editSelection && location.protocol !== "file:") await askAvatar("idle");
+  if (!el.isConnected) return;
+  const parts = rigSvg({ ...clone(down), effects: { mark: true } }).split(FX_MARK), lists = places.map((e) => { const [i, k] = e.dataset.effects.split("-"); return plan.items[i].options[k].effects; });
+  const view = closeUp(lists).join(" "), picture = (inner) => `<image width="200" height="280" href="data:image/svg+xml;charset=utf-8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 280" width="600" height="840">${inner}</svg>`)}"/>`;
+  places.forEach((e) => { e.innerHTML = `<svg viewBox="${view}" aria-hidden="true">${picture(parts[0])}<g></g>${picture(parts.slice(1).join(""))}<g></g></svg>`; });
+  const show = (ms) => places.forEach((e, i) => { const f = ms === null ? looksFor(lists[i]) / 2 : ms * 0.03 % looksFor(lists[i]), [back, front] = e.querySelectorAll("g"); back.innerHTML = lookAtFrame(lists[i], f, "back"); front.innerHTML = lookAtFrame(lists[i], f, "front"); });
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return show(null);
+  const began = performance.now(), timer = setInterval(() => (el.isConnected ? document.hidden || show(performance.now() - began) : clearInterval(timer)), LOOK_TICK);
+  show(0);
+}
+// the look picked, on the avatar of the preview, whole and over and over (`x`: the 효과 of the 연출안)
+function tryLook(x) {
+  const list = !x.removed && x.options[x.picked]?.effects;
+  if (!list) return showMade();
+  MOTIONS.draft = { ...MOTIONS.st_idle, group: "made", label: "효과 미리 보기", desc: "", effects: list, effectsOver: looksFor(list) };
+  play("draft");
 }
 // the 연출안 being worked on: each item's choice, details, comment and ✕; 다시 다듬기 asks again with the comments, 이대로 만들기 makes it
 function wireCard(box) {
@@ -5646,12 +5790,12 @@ function wireCard(box) {
     const x = p.items[row.dataset.i], set = (change) => { Object.assign(x, change); keepWork(); drawThread(); };
     row.querySelector('[data-do="more"]')?.addEventListener("click", () => set({ more: !x.more }));
     row.querySelector('[data-do="comment"]')?.addEventListener("click", () => { set({ open: !x.open }); $("planCard")?.querySelector(`[data-i="${row.dataset.i}"] textarea`)?.focus(); });
-    row.querySelector('[data-do="remove"]')?.addEventListener("click", () => set({ removed: !x.removed }));
-    row.querySelectorAll(".plan-chips button").forEach((b) => b.addEventListener("click", () => set({ picked: Number(b.dataset.k) })));
+    row.querySelector('[data-do="remove"]')?.addEventListener("click", () => { set({ removed: !x.removed }); if (x.kind === "effect" && x.options.length) tryLook(x); });
+    row.querySelectorAll(".plan-chips button").forEach((b) => b.addEventListener("click", () => { set({ picked: Number(b.dataset.k) }); if (x.kind === "effect") tryLook(x); }));
     const text = row.querySelector("textarea");
     if (text) { text.oninput = () => { x.comment = text.value; refineReady(); }; text.onchange = () => keepWork(); }
   });
-  el.querySelector('[data-do="close"]').onclick = () => { made.card = null; keepWork(); drawMade(); };
+  el.querySelector('[data-do="close"]').onclick = () => { made.card = null; keepWork(); showMade(); };
   el.querySelector('[data-do="refine"]').onclick = () => askPlan(card);
   el.querySelector('[data-do="make"]').onclick = () => make(card);
 }
@@ -5721,7 +5865,7 @@ function drawTree() {
 function showMade() {
   const v = made.versions[made.at];
   delete MOTIONS.draft; reachCache = null;
-  if (v) MOTIONS.draft = madeMotion(v.motion);
+  if (v) MOTIONS.draft = madeMotion(motionOf(v));
   play(v ? "draft" : MOTIONS[made.name] ? made.name : MOTIONS[made.base] ? made.base : "st_idle"); drawMade();
 }
 const nameFor = () => made.title || (made.name ? made.label : made.base ? `${made.label} 수정`.slice(0, 40) : madeNow()?.label || "");
@@ -5829,21 +5973,25 @@ async function askPlan(card) {
   to.card = null; to.request = ""; $("makeRequest").value = "";
   await askAI("/api/motion-v2/plan", body, job, ({ plan }) => {
     to.card = { plan, request, was, from, refs, ...(fit && { fit }) };
+    const look = plan.items.find((x) => x.kind === "effect" && x.options.length);
+    if (to === made && makerOpen() && look && !was && !to.base) tryLook(look);  // (over a motion on show only once one is pressed)
     if (to === made) makeSay(makerOpen() ? "연출안을 확인하고 「이대로 만들기」를 누릅니다." : "연출안이 완성됐습니다.");
     else makeSay(`「${workRow(to).title}」의 연출안이 완성됐습니다.`);
   });
 }
 $("btnPlan").onclick = () => { if (!made.card || confirm("지금 연출안을 버리고 새로 받을까요?")) askPlan(); };
 // 바로 만들기: the box's words over the version picked (none: from nothing; 원본 in 편집); `card`: as that 연출안 tells, over the motion it was for
-async function make(card) {
-  const to = made, fit = card ? card.fit : playedFit(), request = card ? card.request : requestOk(typedNow());
+// (`drawn`: AI가 보고 다듬기, the moments of the version on show; the box and what is attached stay as they are)
+async function make(card, drawn) {
+  const to = made, fit = card ? card.fit : playedFit(), request = drawn ? POLISH : card ? card.request : requestOk(typedNow());
   if (!request) return;
-  const base = to.base, was = card ? card.was : madeNow(), from = card ? card.from ?? null : fromNow(), sent = [...to.refs];
+  const base = to.base, was = card ? card.was : madeNow(), from = card ? card.from ?? null : fromNow(), sent = drawn ? [] : [...to.refs];
   const job = { work: to, n: nextN(to), from, request, refs: sent.map(({ name, title }) => ({ name, title })), card, before: { request: $("makeRequest").value, card: to.card } };
-  const body = { request, refs: sent, ...toldFor(was, to, fit), ...wornSaid(fit), ...(card && { plan: card.plan }) };
-  to.card = null;
-  if (!card) { to.request = ""; $("makeRequest").value = ""; }
-  await askAI("/api/motion-v2/create", body, job, ({ motion, fixes }) => {
+  const asked = drawn && pathTo(from).map((v) => v.request).filter((x) => x !== POLISH).join("\n→ ").slice(-$("makeRequest").maxLength);
+  const body = { request: asked || request, refs: sent, ...toldFor(was, to, fit), ...wornSaid(fit), ...(card && { plan: card.plan }), ...(drawn && { drawn }) };
+  if (!drawn) to.card = null;
+  if (!card && !drawn) { to.request = ""; $("makeRequest").value = ""; }
+  await askAI("/api/motion-v2/create", body, job, ({ motion, fixes, mended }) => {
     if (fit) {  // (the motion as it was, with this in it)
       const main = mainOf(was, to), { tracks, over, behind, about, cannot } = motion;
       motion = { ...main, fits: { ...main.fits, [fit]: { tracks: { ...(base && (main.fits?.[fit] || main).tracks), ...tracks }, over, behind, about, cannot } } };
@@ -5856,7 +6004,7 @@ async function make(card) {
       motion.fits = Object.fromEntries(Object.entries(was.fits).map(([kind, own]) => [kind, { ...own, tracks: Object.fromEntries(Object.entries(own.tracks).map(([ch, keys]) => [ch, keys.map(([f, v]) => [Math.round(f * k), v])])) }]));
       fixes = [...fixes, `${Object.keys(was.fits).map((x) => FIT_NAMES[x]).join(" · ")}용 움직임은 고치기 전 것 그대로입니다. 점검하면 고칠 추천을 받습니다`];
     }
-    addVersion(to, { motion, fixes, n: job.n, from, request, refs: job.refs, ...(card && { plan: card.plan }), ...(fit && { fit }),
+    addVersion(to, { motion, fixes, n: job.n, from, request, refs: job.refs, ...(card && { plan: card.plan }), ...(fit && { fit }), ...(mended?.length && { seen: mended }),
       oldFits: fit ? oldFits(from).filter((k) => k !== fit) : Object.keys(was?.fits || {}) });  // (the ones made for the motion before this)
     to.refs = to.refs.filter((x) => !sent.includes(x));  // (sent with it: what was attached meanwhile stays)
     if (to === made) {
@@ -5867,11 +6015,26 @@ async function make(card) {
   });
 }
 $("btnMake").onclick = () => make();
+// the version on show as twelve moments in one picture, seen by the AI and mended into the next version
+const POLISH_MOMENTS = 12;
+async function polish() {
+  const to = made, v = to.versions[to.at], m = MOTIONS.draft && picked === "draft" && !MOTIONS.draft.effectsOver ? MOTIONS.draft : madeMotion(motionOf(v));
+  try {
+    if (!sampleOn && editSelection) await askAvatar(faceOf(m) || "idle");
+    const at = Array.from({ length: POLISH_MOMENTS }, (_, i) => Math.round((i + 0.5) * m.frames / POLISH_MOMENTS));
+    const shots = await Promise.all(motionFrames(m, rigSvg, at).map(async (svg, i) => {
+      const source = new Image(), url = URL.createObjectURL(cardSvg(svg));
+      source.src = url; try { await source.decode(); } finally { URL.revokeObjectURL(url); }
+      return { source, seconds: at[i] / 30 }; }));
+    if (going || to !== made || to.versions[to.at] !== v) return drawThread();  // (something else begun meanwhile)
+    await make(undefined, momentsSheet(shots, 200, 280, 4, 440));
+  } catch (e) { makeSay(`시안의 장면을 그리지 못했습니다: ${e.message}`, true); drawThread(); }
+}
 // 연출안 고치기: the 연출안 a version was made from, back as the one being worked on, over the motion that version went on from
 function replan(v) {
   if (made.card && !confirm("지금 연출안을 버리고 이 시안의 연출안을 고칠까요?")) return;
   const parent = made.versions.find((x) => x.n === v.from);
-  made.card = { plan: structuredClone(v.plan), ...(v.fit && { fit: v.fit }), request: v.request, was: parent ? parent.motion : (v.from === 0 && made.name && kept2[made.name]) || null, from: v.from, refs: made.refs.map((x) => x.name).join() };  // (what it was sent with is in the box no more: that is no change)
+  made.card = { plan: structuredClone(v.plan), ...(v.fit && { fit: v.fit }), request: v.request, was: parent ? motionOf(parent) : (v.from === 0 && made.name && kept2[made.name]) || null, from: v.from, refs: made.refs.map((x) => x.name).join() };  // (what it was sent with is in the box no more: that is no change)
   made.at = parent ? made.versions.indexOf(parent) : -1;
   keepWork(); showMade(); drawThread(true);
 }
@@ -5940,9 +6103,9 @@ function drawnOn(w, h, draw) {
   g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); draw(g, c.width, c.height);
   return { mediaType: "image/jpeg", data: c.toDataURL("image/jpeg", 0.9).split(",")[1] };
 }
-// shots: [{source, seconds}], all w x h -> one picture, three to a row, the second written over each
-function momentsSheet(shots, w, h) {
-  const k = 512 / Math.max(w, h), cw = Math.max(48, w * k), ch = h * k + 24, across = Math.min(3, shots.length);
+// shots: [{source, seconds}], all w x h -> one picture, `row` to a row, `most` px each, the second written over each
+function momentsSheet(shots, w, h, row = 3, most = 512) {
+  const k = most / Math.max(w, h), cw = Math.max(48, w * k), ch = h * k + 24, across = Math.min(row, shots.length);
   return drawnOn(cw * across, ch * Math.ceil(shots.length / across), (g) => shots.forEach(({ source, seconds }, i) => {
     const x = (i % across) * cw, y = Math.floor(i / across) * ch;
     g.fillStyle = "#000"; g.font = "16px sans-serif"; g.fillText(`${seconds.toFixed(2)}s`, x + 4, y + 17); g.drawImage(source, x, y + 24, w * k, h * k); }));

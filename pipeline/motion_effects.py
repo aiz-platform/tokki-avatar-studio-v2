@@ -1,6 +1,6 @@
-"""The effects of a motion made by words (효과: a gust with leaves, a rain cloud, confetti), drawn by the AI as data. Two
-kinds: "draw", one drawing moved by keys, and "scatter", many small bits whose own paths the page works out from a few numbers
-(page.html effectsSvg, bitsAt). Flat paint on the page's 200 × 280 stage; no code, no picture. motion_v2 tells the AI of them
+"""The effects of a motion made by words (효과: a gust with leaves, a rain cloud, confetti), drawn by the AI as data. Three
+kinds: "draw", one drawing moved by keys (and alive by its "bend": fire), "scatter", many small bits whose own paths the page works out
+from a few numbers, and "stream", bits that keep coming out of a place (page.html effectsSvg, bitsAt, streamAt). Flat paint on the page's 200 × 280 stage; no code, no picture. motion_v2 tells the AI of them
 (TEXT, schema) and holds what it answers (clean). docs/parts-v2.md 「효과」."""
 import math
 import re
@@ -11,33 +11,51 @@ SHAPES = 6         # shapes of an effect
 POINTS = 400       # numbers of a shape's path
 BITS = 60          # bits of all the scatters together
 KEYS = 40          # of a channel
+SEEN = 60          # bits of a stream seen at once
+SEEN_ALL = 240     # of all of them
+LABEL_MAX = 12
 NAME = re.compile(r"[a-z][a-z0-9]{0,19}(_[0-9]{1,2})?")
 COLOR = re.compile(r"#[0-9A-Fa-f]{6}")
-LAYERS, ON = ("back", "front"), ("stage", "body", "head")
+KINDS, LAYERS, ON = ("draw", "stream", "scatter"), ("back", "front"), ("stage", "body", "head")
 # channel of a drawing -> (lowest, highest, at rest)
-TRACKS = {"x": (-300, 300, 0), "y": (-350, 350, 0), "rotate": (-1440, 1440, 0), "scale": (0, 3, 1), "show": (0, 1, 1), "from": (0, 1, 0), "to": (0, 1, 1)}
+TRACKS = {"x": (-300, 300, 0), "y": (-350, 350, 0), "rotate": (-1440, 1440, 0), "scale": (0, 6, 1), "scaleX": (0, 6, 1), "scaleY": (0, 6, 1), "show": (0, 1, 1), "from": (0, 1, 0), "to": (0, 1, 1)}
 # a scatter's numbers -> (lowest, highest, whole)
 SCATTER = {"count": (1, 45, True), "x": (-60, 260, False), "y": (-60, 300, False), "left": (-60, 260, False), "right": (-60, 260, False),
            "top": (-60, 280, False), "bottom": (-60, 280, False), "start": (0, 240, True), "over": (0, 240, True), "gone": (1, 240, True), "rise": (0, 60, True),
            "fall": (0, 14, False), "drift": (-8, 8, False), "flutter": (0, 20, False), "spin": (0, 30, False), "small": (0.2, 3, False), "large": (0.2, 3, False),
            "front": (0, 1, False)}
+# how a drawing is alive, and what keeps coming out of a place: their numbers, as SCATTER's
+BEND = {"dir": (-360, 360, False), "sway": (0, 120, False), "length": (8, 400, False), "speed": (0, 12, False), "lick": (0, 2, False)}
+STREAM = {"x": (-60, 260, False), "y": (-60, 300, False), "width": (0, 260, False), "dir": (-360, 360, False), "spread": (0, 180, False), "fast": (0, 40, False),
+          "pull": (-2, 2, False), "drag": (0, 0.5, False), "rate": (0.2, 200, False), "puffs": (0, 20, False), "life": (4, 120, True), "born": (0, 8, False), "grown": (0, 8, False),
+          "wobble": (0, 40, False), "aim": (0, 1, True), "start": (0, 240, True), "stop": (1, 240, True)}
 
-TEXT = """Effects, in "effects": what is drawn round the figure (wind, leaves, rain, confetti, hearts, a cloud, a flash), only when the request asks for one or plainly needs it; else none.
-They are flat: plain shapes, one colour each (#RRGGBB), no outlines, no gradients, few and big enough to read. The stage is 200 wide, 280 tall, y down; the figure stands in \
-its middle: head x 48 to 150, y 38 to 145, body x 65 to 135 down to the floor, y 238. The face stays clear.
-Every effect: "name" (a to z), "layer" back (behind the figure) or front, "on" stage (still), body or head (moves with it), "shapes": each "d" (absolute M L C Q Z), "color", "width" (0: filled; else a line of that width with round ends).
+TEXT = """Effects, in "effects": what is drawn round the figure (fire, steam, tears, wind, leaves, rain, confetti, hearts, a cloud, a flash), only when the request asks for one or plainly needs it; else none.
+They are flat: plain shapes, one colour each (#RRGGBB), no outlines, no gradients, big enough to read; depth comes of two or three tones laid one over another. The stage is 200 wide, 280 tall, y down; the figure at rest: \
+head x 48 to 150, the crown at 99 44 (hair or a hat may stand higher and wider: what comes out of the head begins behind it, its root at y 55 to 65, in the layer back), the hairline over the brow about y 66, the eyes at 80 104 and 101 104, the mouth at 98 122, \
+body x 65 to 135 down to the floor, y 238. Above the crown there are 44 px only; what the stage's edge cuts must look meant to go out of it. The eyes and the mouth stay seen.
+A strong act has a strong effect: large, one mass that reads at once with smaller parts coming off it, its peak on the body's own. A calm one is small and slow.
+Every effect: "name" (a to z), "label" what it is in Korean for the designer (불길, 불티, 김; at most 8 letters, the parts of one thing the same), "layer" back (behind the figure) or front, "on" stage (still), body or head (moves with it), "shapes": each "d" (absolute M L C Q Z), "color", "width" (0: filled; else a line of that width with round ends). \
+The first in the list is drawn first, furthest back in its layer. Of the fields of the other kinds give [].
 All is hidden at the first and the last frame by itself. An effect starts and stops with the motion's beat.
-- kind "draw": one drawing, for a few big things. "d" where it rests on the stage, "pivot" what it turns and sizes about. Its own "tracks" (never the figure's): x, y (moved by), rotate (degrees), scale (1 as drawn), \
-show (0 to 1), and for a line from, to (0 to 1: the share of it drawn). Nothing pops in: it is drawn in, grows, or comes from outside the stage. A copy of one, at another time or place, is named after it ("leaf_2", "leaf_3") with "shapes" [] \
+- kind "draw": one drawing, for a few big things. "d" where it rests on the stage, "pivot" what it turns, sizes and bends about (its root). Its own "tracks" (never the figure's): x, y (moved by), rotate (degrees), scale (1 as drawn), scaleX, scaleY (stretch and squash apart: what grows out of a root grows by these), \
+show (0 to 1), and for a line from, to (0 to 1: the share of it drawn). Nothing pops in: it is drawn in, grows from its root, or comes from outside the stage. A copy of one, at another time or place, is named after it ("leaf_2", "leaf_3") with "shapes" [] \
 and only its own pivot and tracks: it stands where that one stands, moved from there by its x and y. Never several in step.
+  "bend", one object or [] (a hard thing: []): the drawing is alive, its outline bends every frame, nothing at the root and most at the far end. "dir": the way it streams from the root, degrees (0 up, 90 right, 180 down, -90 left). "sway": px the far end goes sideways, in waves running from the root outward. \
+"length": px of one wave. "speed": waves a second (0.5 lazy, 2 quick). "lick": 0 to 1, how much its separate tips reach out and draw back, each at its own time. A soft thing sways slowly with a long wave, a violent one quickly with a short wave and much lick. \
+Tones of one thing are a draw each and share dir, length and speed, so that they go together. Draw the full outline with all its tips in one "d"; do not split it up.
 What goes by in front of the figure goes over the hair or under the chin, never across the face.
-- kind "scatter": many small bits (confetti, petals, snow, rain, sparks), "scatter" with one object, its shapes centred on 0 0 and 4 to 9 across (more for one with parts). A bit is all the shapes together (a flower: petals and middle); another colour or form is another scatter. count bits (45 at most, 60 in all) come out from frame start on, over that many frames; all gone by \
+- kind "stream": bits that keep coming out of a place and go their own way (steam, tears, embers, smoke, sweat, a spring of hearts). "stream", one object: "x", "y": the middle of the mouth it comes from, "width": how wide that mouth is (px); "dir" (degrees, as above), "spread" (degrees either way); "fast": px a frame as it comes out; \
+"pull": px a frame added each frame downward (0.2 to 0.6 falls back in an arc, 0 goes straight on, below 0 is borne up); "drag": 0 to 0.2, the speed lost a frame; "rate": bits a second; "puffs": bursts a second (0: steady); "life": frames of a bit; \
+"born", "grown": its size at the start and at the end (1 as drawn; 0 at the end: it shrinks away); "wobble": px sideways; "aim": 1 the bit's top points the way it goes, 0 it stays upright; "start", "stop": frames between which bits come out. \
+Its shapes are centred on 0 0 and drawn as large as they are at size 1; one bit is all its shapes together. rate times life / 30 is how many are seen at once: 60 at most, too many hide the figure. A left and a right one are two effects, not in step.
+- kind "scatter": many small bits over the stage (confetti, petals, snow, rain, sparks), "scatter" with one object, its shapes centred on 0 0 and 4 to 9 across (more for one with parts). A bit is all the shapes together (a flower: petals and middle); another colour or form is another scatter. count bits (45 at most, 60 in all) come out from frame start on, over that many frames; all gone by \
 frame gone. rise: the frames each flies out from x y to its own place in the area left right top bottom (12 to 20 for a pop; 0: they come in at the top and just fall, top -15; they need 290 / fall frames to the floor, so fall 3 to 4.5 for petals and snow, and over as long as they are to keep coming). Then they go down by fall and sideways by drift a frame, swaying by flutter, turning \
 by up to spin degrees a frame (rain: flutter 0, spin 0), small to large in size (1 as drawn), front the share in front of the figure. For a celebration fill the stage: left -5, right 205, top -20, bottom 150, fall 1.6 to 2.2, flutter 5, and out from behind the head; let it fall to the end.
 - Wind: three to five long lines, width 3 to 4.5, soft white-blue (#DCEBF7), at different heights, most of them behind the figure. Each is an effect of its own (wind, wind_2, ..: one line in "shapes"), started 5 to 12 frames apart and of its own length. \
 A line runs from the first point of its "d" to its last: "d" begins where the wind comes from (blowing to the left: at the right) and ends in a small curl; to goes 0 to 1 in 10 to 16 frames, from follows 6 to 10 frames later. The channel wind blows the hair the same way.
 - Rain: a line 10 to 14 long, width 2 to 2.5, some 40, falling 7 to 10 a frame, front 0.5, over the width of its cloud (a cloud on the head: about 100 wide, y 5 to 32, grey #8E99A8).
-An attached picture an effect is asked from: draw its shape and colours again as plain shapes, as near to it as they come.
+An attached picture an effect is asked from: take its shape, colours, width and force, drawn again flat, as near to it as they come.
 """
 
 
@@ -49,8 +67,9 @@ def schema():
     num, text, arr = {"type": "number"}, {"type": "string"}, lambda x: {"type": "array", "items": x}
     of = lambda x: {"type": "string", "enum": list(x)}  # noqa: E731
     key = _obj({"f": {"type": "integer"}, "v": num})
-    return arr(_obj({"name": text, "kind": of(("draw", "scatter")), "layer": of(LAYERS), "on": of(ON), "shapes": arr(_obj({"d": text, "color": text, "width": num})),
-                     "pivot": arr(num), "tracks": arr(_obj({"channel": of(TRACKS), "keys": arr(key)})), "scatter": arr(_obj({k: num for k in SCATTER}))}))
+    numbers = lambda known: arr(_obj({k: num for k in known}))  # noqa: E731
+    return arr(_obj({"name": text, "label": text, "kind": of(KINDS), "layer": of(LAYERS), "on": of(ON), "shapes": arr(_obj({"d": text, "color": text, "width": num})),
+                     "pivot": arr(num), "tracks": arr(_obj({"channel": of(TRACKS), "keys": arr(key)})), "bend": numbers(BEND), "stream": numbers(STREAM), "scatter": numbers(SCATTER)}))
 
 
 def _number(v):
@@ -119,11 +138,27 @@ def _tracks(raw, frames):
     return out
 
 
-def _scatter(raw, frames):
+def _numbers(raw, known):
+    """The numbers of the one object of `raw`, each within its range; None when one is missing."""
     raw = raw[0] if isinstance(raw, list) and raw else raw
-    if not isinstance(raw, dict) or not all(_number(raw.get(k)) for k in SCATTER):
+    if not isinstance(raw, dict) or not all(_number(raw.get(k)) for k in known):
         return None
-    got = {k: (round if whole else lambda v: round(float(v), 2))(max(lo, min(hi, raw[k]))) for k, (lo, hi, whole) in SCATTER.items()}
+    return {k: (round if whole else lambda v: round(float(v), 2))(max(lo, min(hi, raw[k]))) for k, (lo, hi, whole) in known.items()}
+
+
+def _stream(raw, frames, room):
+    got = _numbers(raw, STREAM)
+    if got:
+        got["start"] = min(got["start"], frames - 1)
+        got["stop"] = max(got["start"] + 1, min(frames, got["stop"]))
+        got["rate"] = round(min(got["rate"], 30 * min(SEEN, room) / got["life"]), 2)
+    return got
+
+
+def _scatter(raw, frames):
+    got = _numbers(raw, SCATTER)
+    if not got:
+        return None
     for a, b in (("left", "right"), ("top", "bottom"), ("small", "large")):
         got[a], got[b] = sorted((got[a], got[b]))
     got["start"] = min(got["start"], frames - 1)
@@ -134,27 +169,35 @@ def _scatter(raw, frames):
 def clean(raw, frames, fixes=None):
     """The effects of an answer, of the page's or of a file, held to their form. The answer is paid for: one that cannot be read is
     left out and said (`fixes`, Korean), never the motion with it."""
-    out, lost, bits = {}, 0, 0
+    out, lost, bits, seen = {}, 0, 0, 0
     if not isinstance(raw, list):
         return []
     for e in raw:
         name = e.get("name") if isinstance(e, dict) else None
-        if not isinstance(name, str) or not NAME.fullmatch(name) or name in out or len(out) >= MOST or e.get("kind") not in ("draw", "scatter"):
+        if not isinstance(name, str) or not NAME.fullmatch(name) or name in out or len(out) >= MOST or e.get("kind") not in KINDS:
             lost += 1
             continue
         first = out.get(name.split("_")[0], {})
         shapes = _shapes(e.get("shapes")) or first.get("shapes")
-        got = {"name": name, "kind": e["kind"], "layer": e["layer"] if e.get("layer") in LAYERS else "back", "on": e["on"] if e.get("on") in ON else "stage", "shapes": shapes}
+        label = " ".join(e["label"].split())[:LABEL_MAX] if isinstance(e.get("label"), str) else ""
+        got = {"name": name, **({"label": label} if label else {}), "kind": e["kind"], "layer": e["layer"] if e.get("layer") in LAYERS else "back", "on": e["on"] if e.get("on") in ON else "stage", "shapes": shapes}
         if e["kind"] == "scatter":
             got["scatter"] = _scatter(e.get("scatter"), frames)
             if got["scatter"]:
                 got["scatter"]["count"] = min(got["scatter"]["count"], BITS - bits)
                 bits += got["scatter"]["count"]
+        elif e["kind"] == "stream":
+            got["stream"] = _stream(e.get("stream"), frames, SEEN_ALL - seen) if seen < SEEN_ALL else None
+            if got["stream"]:
+                seen += got["stream"]["rate"] * got["stream"]["life"] / 30
         else:
             p = e.get("pivot")
             got["pivot"] = [round(max(-300.0, min(500.0, float(v))), 2) for v in p] if isinstance(p, list) and len(p) == 2 and all(map(_number, p)) else [100.0, 140.0]
             got["tracks"] = _tracks(e.get("tracks"), frames)
-        if not shapes or (e["kind"] == "scatter" and (not got["scatter"] or got["scatter"]["count"] < 1)):
+            bend = _numbers(e.get("bend"), BEND)
+            if bend:
+                got["bend"] = bend
+        if not shapes or (e["kind"] == "scatter" and (not got["scatter"] or got["scatter"]["count"] < 1)) or (e["kind"] == "stream" and not got["stream"]):
             lost += 1
             continue
         out[name] = got
@@ -170,9 +213,16 @@ def stretched(effects, k):
         if e["kind"] == "draw":
             e = {**e, "tracks": {c: [[round(f * k), v] for f, v in keys] for c, keys in e["tracks"].items()}}
         else:
-            e = {**e, "scatter": {**e["scatter"], **{n: round(e["scatter"][n] * k) for n in ("start", "over", "gone")}}}
+            times = ("start", "over", "gone") if e["kind"] == "scatter" else ("start", "stop")
+            e = {**e, e["kind"]: {**e[e["kind"]], **{n: round(e[e["kind"]][n] * k) for n in times}}}
         out.append(e)
     return out
+
+
+def ahead(effects):
+    """Whether some of them the engine and the Lottie do not draw yet (bend, scaleX, scaleY, stream): such a motion stays in the studio
+    (page.html fxAhead)."""
+    return any(e["kind"] == "stream" or e.get("bend") or any(c in e.get("tracks", {}) for c in ("scaleX", "scaleY")) for e in effects or [])
 
 
 def as_picked(answered, look):
@@ -185,6 +235,6 @@ def as_picked(answered, look):
     for own in look:
         for name in [own["name"], *(n for n in given if n.startswith(own["name"] + "_") and n not in picked)]:
             e = given.get(name) or {}
-            moves = {k: e[k] for k in (("scatter",) if own["kind"] == "scatter" else ("tracks", "pivot")) if e.get(k)}
+            moves = {k: e[k] for k in (("tracks", "pivot", "bend") if own["kind"] == "draw" else (own["kind"],)) if e.get(k)}
             out.append({**own, **moves, "name": name})
     return out

@@ -35,6 +35,39 @@ def test_effects_are_held_to_their_form_and_a_bad_one_does_not_lose_the_motion()
     assert "effects" not in motion_v2.clean_motion({**MOTION, "face": "smile", "effects": []})[0]
 
 
+def test_what_is_alive_and_what_keeps_coming():
+    flame, embers = motion_v2.FAKE_FIRE
+    got = motion_effects.clean([flame, embers, {**embers, "name": "smoke", "stream": [{**embers["stream"][0], "rate": 900, "life": 60, "stop": 999}]}, {**flame, "name": "stiff", "bend": []},
+                                {**embers, "name": "none", "stream": []}], 60)
+    assert [e["name"] for e in got] == ["flame", "embers", "smoke", "stiff"] and [e["label"] for e in got[:2]] == ["불길", "불티"]
+    assert got[0]["bend"]["lick"] == 0.6 and "bend" not in got[3] and got[2]["stream"]["rate"] == 30 and got[2]["stream"]["stop"] == 60  # (60 seen at once)
+    assert motion_effects.clean(got, 60) == got
+    assert motion_effects.stretched(got, 2)[1]["stream"]["stop"] == 100 and motion_effects.stretched(got, 2)[1]["stream"]["life"] == 24
+    assert [motion_effects.ahead([e]) for e in got] == [True] * 4 and not motion_effects.ahead(motion_effects.clean([LEAF, motion_v2.fake_effect("#FF4D6D")], 60)) and not motion_effects.ahead(None)
+    assert motion_v2.clean_plan({**motion_v2.fake_plan("불길", None), "cannot": '""'})["cannot"] == ""
+    made = motion_effects.as_picked([{**flame, "shapes": [], "bend": [{**flame["bend"][0], "sway": 20}]}, {**embers, "shapes": []}], got[:2])
+    assert made[0]["shapes"] == got[0]["shapes"] and motion_effects.clean(made, 60)[0]["bend"]["sway"] == 20 and made[1]["label"] == "불티"
+
+
+def test_a_version_is_mended_by_its_look(monkeypatch):
+    import ai_client
+    import local_settings
+    told = {}
+    picture = {"mediaType": "image/png", "data": "iVBORw0KGgo="}
+    motion = motion_v2.clean_motion({**MOTION, "effects": motion_v2.FAKE_FIRE})[0]
+    monkeypatch.setattr(local_settings, "mode", lambda: "api")
+    monkeypatch.setattr(ai_client, "_ask_api", lambda system, blocks, model, effort, schema, *more: told.update(blocks=blocks, schema=schema) or (
+        {**MOTION, "keep": ["flame"], "effects": [], "mended": ["불을 키웠습니다", 3, " "]}, {}))
+    inputs = motion_v2.clean_request({"request": "불길", "previous": motion, "drawn": picture})
+    got = motion_v2.ask(inputs["request"], inputs["previous"], drawn=inputs["drawn"])
+    assert got["mended"] == ["불을 키웠습니다"] and [e["name"] for e in got["motion"]["effects"]] == ["flame"] and "mended" not in got["motion"]
+    assert [b["type"] for b in told["blocks"]] == ["text", "image", "text"] and "@이미지1 shows it as drawn" in told["blocks"][2]["text"] and "mended" in told["schema"]["required"]
+    assert "drawn" not in motion_v2.clean_request({"request": "불길"})
+    for bad in ({"request": "불길", "drawn": picture}, {"request": "불길", "previous": motion, "drawn": {}}, {"request": "불길", "previous": motion, "drawn": "x"}):
+        with pytest.raises(ValueError):
+            motion_v2.clean_request(bad)
+
+
 @pytest.mark.parametrize("d", ["", "L0 0", "M0", "M0 0L1", "M0 0A1 1 0 0 0 1 1", "M0 0\"/><script>", "M0 0L1e9 0", None, "M0 0Z5 5"])
 def test_only_plain_paths_are_read(d):
     with pytest.raises(ValueError):
@@ -87,6 +120,22 @@ def test_the_page_draws_them_and_the_plan_shows_them(server, tmp_path):  # noqa:
     assert got["errors"] == [] and got["ends"] == [0, 0] and got["mid"] == 42 and got["same"] and got["bodyOnly"], got
     assert got["line"] == [[150, 100], [150, 50]] and got["wide"] == [True] * 3 and got["beside"] == 0 and got["cloud"], got
     assert got["told"] == 3 and got["parts"] == "헤어 · 효과", got
+    assert got["root"] and got["tip"] and got["stream"][0] == 0 < got["stream"][1] and got["stream"][2] == 0, got["stream"]
+    assert got["ahead"] == [False, True, True] and got["marked"], got["ahead"]
+    assert got["tuned"] == [["flame", "cloud"], [[0, 1.5]], [10, 1.5], 20, 1, 0.75, [[0, 1.2]]], got["tuned"]
+    assert got["looks"] == [1, True] and got["tried"] == ["draft", "#FFD23F", True], got
+    assert got["dials"] == {"names": [["불길", 3], ["불티", 3]], "playing": [["flame", 1.65]], "whole": 2, "off": True,
+                            "kept": {"불길": {"size": 150}, "불티": {"off": True}}, "blocked": True}, got["dials"]
+    assert got["seenBefore"] == 0 and got["polished"] == {"asked": "불길", "size": [1257, 1392], "sent": ["flame"], "from": 1, "request": "✨ AI가 보고 다듬기",
+                                                          "seen": 1, "box": "쓰던 글", "live": 2}, got["polished"]
+    clean = motion_v2.clean_work(got["work"], got["work"]["id"])
+    assert [(v.get("fx"), v.get("seen")) for v in clean["versions"]] == [(v.get("fx"), v.get("seen")) for v in got["work"]["versions"]]
+    name, effects, *off = got["fireSaved"]
+    assert effects == [["flame", 1.65]] and off == [True, True], got["fireSaved"]  # (as the dials stood; not to be sent out yet)
+    with pytest.raises(ValueError, match="출시에 넣을 수 없습니다"):
+        motion_v2.trash({"do": "release", "name": name})
+    record = motion_v2.mine(name)
+    assert "release" not in motion_v2.record_of({**record, "release": True}, name)  # (one brought in as released)
     assert got["picked"] == "true" and got["made"] == [["bits", "#FFD23F"]], got
     assert got["saved"] == [[["bits", "#FFD23F"]], True], got
     # Lottie 내보내기 draws the same

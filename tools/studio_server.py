@@ -114,7 +114,7 @@ API (JSON)
   GET  /api/motion-v2         [the 파츠 v2 motions made by words (motion_v2.saved)]
   POST /api/motion-v2/plan    as create, "plan"?: the one to refine, "planRequest" -> 202 a job: {"plan", "usage", "mode"}
   POST /api/motion-v2/create  {"plan"?, "request", "previous"?: the motion on show, "base"?: the page's own motion changed} -> 202 a job (the AI's queue): its "result" is
-                              {"motion", "fixes", "usage", "mode"}
+                              {"motion", "fixes", "usage", "mode"}; "drawn"?: AI가 보고 다듬기 (motion_v2.clean_request), "mended" in the result too
                               ("refs"?: what the AI is to look at (motion_v2.clean_refs), of either)
   POST /api/motion-v2/outfits {"motion"} -> 202 a job: the motion being made seen in the outfits (의상 대응, motion_outfits.check), its "result" the outfits
   POST /api/motion-v2/tips    {"base"?, "previous", "problems"} -> 202 a job (the AI's queue): ways to mend what was found (motion_v2.ask_tips)
@@ -617,6 +617,8 @@ def export_rig_test(body):
     if not isinstance(frames, list) or not 2 <= len(frames) <= RIG_TEST_FRAMES \
             or not all(isinstance(f, str) for f in frames):
         raise ValueError(f"frames: 2 to {RIG_TEST_FRAMES} of them expected")
+    if any("data-ahead" in f for f in frames):  # (motion_effects.ahead)
+        raise ValueError("일렁이거나 계속 나오는 효과는 아직 Lottie로 저장할 수 없습니다")
     import parts_v2_lottie
     lottie = parts_v2_lottie.build(frames, f"v2_{motion}", Catalog().bindings)
     off = lottie_compat.problems(lottie)
@@ -726,7 +728,7 @@ def export_gif(body):
 
 
 # ---------------------------------------------------------------- 작업 내보내기: the designer's work in one zip
-WORK_FORMAT = 2  # what a work zip holds: raised when an older studio or app could no longer read it right (none said: from before there was one; 2: a motion's own face and effects)
+WORK_FORMAT = 3  # what a work zip holds: raised when an older studio or app could no longer read it right (none said: from before there was one; 2: a motion's own face and effects; 3: effects that bend and stream)
 WORK_ZIP = re.compile(r"(?:work|memo)-\d{4}-\d{2}-\d{2}_\d{2,3}\.zip")  # work-2026-11-24_01.zip: a day's work exports numbered; memo-...: the memos alone
 
 
@@ -2072,7 +2074,7 @@ def run_motion_v2(job, progress):
         raise JobFailed("요청 내용을 찾지 못했습니다. 다시 해 주세요")
     progress(0, 2, "Claude가 모션을 만드는 중")
     try:
-        got = motion_v2.ask(inputs["request"], inputs["previous"], inputs["base"], inputs["plan"], inputs["refs"], inputs["fit"], inputs["worn"])
+        got = motion_v2.ask(inputs["request"], inputs["previous"], inputs["base"], inputs["plan"], inputs["refs"], inputs["fit"], inputs["worn"], inputs.get("drawn"))
     except ai_client.Stopped:
         raise
     except ai_client.MotionAIError as e:
@@ -2085,7 +2087,7 @@ def run_motion_v2(job, progress):
     except ValueError as e:
         raise JobFailed(f"AI가 준 모션을 쓸 수 없습니다({e}). 다시 해 주세요") from None
     progress(2, 2, "시안 완료")
-    return {"motion": motion, "fixes": fixes, "usage": got["usage"], "mode": got["mode"]}
+    return {"motion": motion, "fixes": fixes, "usage": got["usage"], "mode": got["mode"], **({"mended": got["mended"]} if "mended" in got else {})}
 
 
 def run_motion_v2_plan(job, progress):
@@ -2095,7 +2097,7 @@ def run_motion_v2_plan(job, progress):
         raise JobFailed("요청 내용을 찾지 못했습니다. 다시 해 주세요")
     progress(0, 1, "Claude가 연출안을 쓰는 중")
     try:
-        got = motion_v2.ask_plan(**inputs)
+        got = motion_v2.ask_plan(**{k: v for k, v in inputs.items() if k != "drawn"})
     except ai_client.Stopped:
         raise
     except ai_client.MotionAIError as e:

@@ -110,7 +110,6 @@
    "card.plan.items[].comment str",
    "card.plan.items[].details []",
    "card.plan.items[].details[] str",
-   "card.plan.items[].key bool",
    "card.plan.items[].kind str",
    "card.plan.items[].options []",
    "card.plan.items[].options[].about str",
@@ -241,7 +240,6 @@
    "versions[].plan.items[].comment str",
    "versions[].plan.items[].details []",
    "versions[].plan.items[].details[] str",
-   "versions[].plan.items[].key bool",
    "versions[].plan.items[].kind str",
    "versions[].plan.items[].options []",
    "versions[].plan.items[].options[].about str",
@@ -280,5 +278,5 @@
    "versions[].request str"
   ]
  },
- "format": 2
+ "format": 3
 }
