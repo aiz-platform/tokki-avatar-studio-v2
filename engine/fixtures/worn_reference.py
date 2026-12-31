@@ -95,9 +95,12 @@ MADE += [{"name": "m2_00000009", "label": "빛", "frames": 60, "face": "", "over
 # (motions with such: the engine bends their bodies itself, 데이터 내보내기 leaves them to it)
 CASES |= {"steered": ("wind", {"top": "top/top002", "bottom": "bottom/bottom001", "shoes": "shoes/shoes001", "socks": ""}, ["walk_left", "walk_right", "m2_00000003", "m2_00000004", "m2_00000005", "m2_00000006", "m2_00000008", "m2_00000009"]),
           "steered_skirt": ("wind", {"top": "top/top001", "bottom": "bottom/bottom014", "shoes": "shoes/shoes001", "socks": ""}, ["walk_left", "m2_00000005", "m2_00000009"]),
-          "eyes": ("sleeveless", {"top": "top/top002", "bottom": "bottom/bottom001", "shoes": "shoes/shoes001", "socks": ""}, ["m2_00000009"]),  # (another face)
+          "eyes": ("sleeveless", {"top": "top/top002", "bottom": "bottom/bottom001", "shoes": "shoes/shoes001", "socks": ""}, ["m2_00000009"]),  # (another face; the two whose eyes are none but dots, or tall)
+          "eyes_3": ("wind", {"top": "top/top002", "bottom": "bottom/bottom001", "shoes": "shoes/shoes001", "socks": ""}, ["m2_00000009"]),
+          "eyes_4": ("wind", {"top": "top/top002", "bottom": "bottom/bottom001", "shoes": "shoes/shoes001", "socks": ""}, ["m2_00000009"]),
           "placed": ("gloves", {"top": "top/top002", "bottom": "bottom/bottom001", "shoes": "shoes/shoes001", "socks": ""}, ["m2_00000007"]),
           "steered_long": ("gloves", "setup016", ["walk_right", "m2_00000003"])}
+CARRIED |= {f"eyes_{n}": {"faceexpression": f"faceexpression00{n}-01"} for n in (3, 4)}
 FRAMES = (0, 3, 11, 23, 34, 47)  # (3: an arm on its way up, what it holds half gone)
 OUTFITS = {"shirt": ("긴팔 티셔츠와 바지", '{"top": "top/top001", "bottom": "bottom/bottom001", "shoes": "", "socks": ""}'),
            "sport": ("운동복 (setup045)", "setup045"), "animal": ("동물 옷 (setup036)", "setup036")}
