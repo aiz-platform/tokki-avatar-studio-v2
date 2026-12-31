@@ -320,6 +320,7 @@
   .fx { margin-top: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; } .fx .note { font-size: 12px; flex: 1 1 160px; }
   .fx-row { display: grid; grid-template-columns: 132px repeat(3, minmax(0, 1fr)); gap: 12px; align-items: center; padding-top: 7px; }
   .fx-row label { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); white-space: nowrap; } .fx-row input { flex: 1; min-width: 0; width: 0; }
+  .fx-row .fx-place { grid-column: 2 / -1; } .fx-place select { font-size: 12px; padding: 2px 6px; } .fx [data-fx-spread]:empty { display: none; } .fx [data-fx-spread] { padding-top: 7px; }
   .fx-name { display: flex; gap: 6px; align-items: center; white-space: nowrap; min-width: 0; } .fx-name b { overflow: hidden; text-overflow: ellipsis; } .fx-name i { display: flex; padding-right: 5px; } .fx-name u { width: 12px; height: 12px; border-radius: 50%; margin-right: -5px; border: 1px solid #fff; }
   .fx-name .link { border: 0; background: none; padding: 0; margin: 0; font-size: 12px; color: var(--muted); text-decoration: underline; } .fx-row.off b { text-decoration: line-through; color: var(--muted); }
   .plan.past .plan-chips button { cursor: default; }
@@ -1114,6 +1115,7 @@ let ownMarks = false;
 const ownedBy = (whose, svg) => (ownMarks && svg ? `<g id="own-${whose}">${svg}</g>` : svg);
 const BODY_SLOTS = ["bditem", "bddeco"];
 const liveMark = (where) => `<path data-v2="live:${where}" d="M0 0H1V1Z"/>`;
+const FACE_BAND = 720;  // the face's own, and a hood that frames it: glasses and hats lie over it (engine/core/src/worn.rs)
 const BODY_BAND = 135;  // the catalog's layerBands: what is under it lies behind the body
 // the studio's hanging forearm (canvas -> lab) onto this body's: elbow to hand the same way, the hands together
 const heldPlace = (sd) => {
@@ -1149,10 +1151,10 @@ function heldAt(m, f, held) {
   const span = heldSpans.get(m)[held];
   return span ? Math.max(0, Math.min(1, Math.max(span[0] - f, f - span[1]) / 4)) : 1;
 }
-function avatarLayers(av, W, st, bone, over) {
+function avatarLayers(av, W, st, bone, over, band = () => true) {
   const both = bone === "both", fc = st.face;
   const turn = studioTurn(fc), whole = tr((fc?.turn || 0) * FACE_K.headPx, (fc?.pitch || 0) * FACE_K.headPx);
-  return av.layers.filter((l) => l.bone === bone && (l.band >= BODY_BAND) === over && (!bodyOnly || BODY_SLOTS.includes(l.slot))).map((l) => {
+  return av.layers.filter((l) => l.bone === bone && (l.band >= BODY_BAND) === over && band(l.band) && (!bodyOnly || BODY_SLOTS.includes(l.slot))).map((l) => {
     const shown = l.held ? st.held?.[l.held] ?? (armsOff(st, l.held) ? 0 : 1) : 1;
     if (!shown) return "";
     const m = both ? mul(bothPlace(W, l.item), STUDIO_FACE.xform) :
@@ -1768,7 +1770,7 @@ function rigSvg(st) {
     s += `<defs><clipPath id="v2-cut-${b}"><path d="M${q(-60, -0.2)}L${q(60, -0.2)}L${q(60, 60)}L${q(-60, 60)}Z"/></clipPath></defs>`;
     s += `<defs><clipPath id="v2-cap-${b}" clip-path="url(#v2-cut-${b})">${wider}${round.map((d) => `<path transform="matrix(${into.map(f6).join(" ")})" d="${d}"/>`).join("")}</clipPath></defs>`;
   }
-  const av = avatarAt(st), worn = (bone, over) => (av ? avatarLayers(av, W, st, bone, over) : "");
+  const av = avatarAt(st), worn = (bone, over, band) => (av ? avatarLayers(av, W, st, bone, over, band) : "");
   const lastOf = {}, firstOf = {};
   st.order.forEach((id) => { const b = BONE_OF[id]; lastOf[b] = id; firstOf[b] ??= id; });
   const lastFore = st.order.filter((id) => ["foreL", "foreR"].includes(BONE_OF[id])).pop();
@@ -1778,7 +1780,7 @@ function rigSvg(st) {
   const dressed = (id) => (BONE_OF[id] && BONE_OF[id] === BONE_OF[lastFore] ? ownedBy("late", clothed(id)) : upperLast(id) ? ownedBy("upper", clothed(id)) : clothed(id));
   const clothed = (id) => { const b = BONE_OF[id];
     if (!av || !["head", "torso", "foreL", "foreR"].includes(b)) return part(id);
-    if (b === "head") return id === firstOf[b] ? worn(b, true) : "";
+    if (b === "head") return id === firstOf[b] ? worn(b, true, (n) => n <= FACE_BAND) + effectsSvg(st, W, "face") + worn(b, true, (n) => n > FACE_BAND) : "";
     // (its copy in front all in: what the hand holds is there alone, a see-through ring showed twice as deep, item005 스쿼트)
     if (!inFront && [st.front, st.raised].some((c) => c && c.a >= 1 && c.bones.includes(b))) return part(id);
     return (id === firstOf[b] && b !== "torso" ? worn(b, false) : "") + part(id) + (id === lastOf[b] ? worn(b, true) : "") + (id === lastFore ? worn("both", true) : ""); };
@@ -1800,10 +1802,10 @@ function rigSvg(st) {
     const bodyOn = done.has("torso");
     s += BONE_OF[id] === "head" ? ownedBy("head", dressed(id)) : dressed(id);
     if (id === "-" && !bodyOnly) s += effectsSvg(st, W, "back");
-    if (id === "-") s += ownedBy("back", faceLayer("back")) + worn("torso", false) + (bodyOnly ? liveMark("back") : "") + worn("head", false) + (sp?.loop ? `<g data-v2="special">${loopSvg(sp, "back", st)}</g>` : "");  // (over the backdrop, under the body)
+    if (id === "-") s += ownedBy("back", faceLayer("back")) + worn("torso", false) + (bodyOnly ? "" : effectsSvg(st, W, "body")) + (bodyOnly ? liveMark("back") : "") + worn("head", false) + (sp?.loop ? `<g data-v2="special">${loopSvg(sp, "back", st)}</g>` : "");  // (over the backdrop, under the body)
     if (!bodyOn && done.has("torso") && done.has("skirt")) s += ownedBy("tuck", tucked());
     if (v2) s += creased();  // (over the later of the body and that arm)
-    if (id === "front_hair") s += ownedBy("head", faceLayer("over"));
+    if (id === "front_hair") s += ownedBy("head", faceLayer("over")) + (av || bodyOnly ? "" : effectsSvg(st, W, "face"));
   }
   if (sp?.over) s += body;
   // a front copy: those bones' parts again on top, faded in (a hand coming in front of the body)
@@ -4185,8 +4187,12 @@ function bitsAt(e, f) {
   }
   return out;
 }
-// what the engine and Lottie 내보내기 do not draw yet (motion_effects.ahead)
-const aheadFx = (e) => e.kind === "stream" || !!e.bend || !!(e.tracks?.scaleX || e.tracks?.scaleY);
+// what Lottie 내보내기 does not draw and the engine only as pictures (fxLayers; motion_effects.ahead)
+const PLACES = { back: "맨 뒤", body: "몸 뒤", face: "얼굴 위", front: "맨 앞" };  // (in order; body: over what is on the back, face: under glasses and hats)
+const between = (e) => e.layer === "body" || e.layer === "face";
+const bitPlace = (e, b) => (between(e) ? e.layer : b.front ? "front" : "back");
+const placesOf = (list) => Object.keys(PLACES).filter((p) => list.some((e) => (e.kind !== "scatter" || between(e) ? e.layer === p : p === "back" ? e.scatter.front < 1 : p === "front" && e.scatter.front > 0)));
+const aheadFx = (e) => between(e) || e.kind === "stream" || !!e.bend || !!(e.tracks?.scaleX || e.tracks?.scaleY);
 const fxAhead = (m) => [m, ...Object.values(m?.fits || {})].some((x) => x?.effects?.some(aheadFx));
 // a path as points 4 px apart at most, a run each, to be bent
 const closeRuns = new Map();
@@ -4228,6 +4234,89 @@ function streamAt(e, f) {
   }
   return out;
 }
+// The effects of such a motion as pictures for the engine (avatar-fx, engine/core/src/fx.rs), which only draws them: [{ place, layer }],
+// a layer for each of the PLACES something is at. An Error (Korean) for more than a layer holds.
+const FX_PLACES = 2, tooSpread = (used) => `효과를 놓을 수 있는 자리는 한 모션에 ${FX_PLACES}곳까지입니다(지금 ${used.map((p) => PLACES[p]).join(" · ")}). 「효과 조절」에서 자리를 모아 주세요`;
+const FX_MOST = 256, FX_FINE = 0.1, FX_FAR = 8;  // (shapes of a layer, points of a shape; px a bent outline may be off, and between its points)
+// a path as rings of [x, y, handle in, handle out], a line's closing drawn
+function fxRings(d, line) {
+  const rings = []; let r;
+  for (const [, c, nums] of d.matchAll(/([MLCQZ])([^MLCQZ]*)/g)) {
+    const v = (nums.match(/-?[\d.]+(?:e-?\d+)?/g) || []).map(Number), a = r?.[r.length - 1], end = v.slice(-2);
+    if (c === "M") rings.push(r = [[...v, ...v, ...v]]);
+    else if (c === "L") r.push([...v, ...v, ...v]);
+    else if (c === "Z") { if (line) r.push([...r[0].slice(0, 2), ...r[0].slice(0, 2), ...r[0].slice(0, 2)]); }
+    else { const third = (p) => [0, 1].map((k) => p[k] + (v[k] - p[k]) * 2 / 3), [o, i] = c === "C" ? [v.slice(0, 2), v.slice(2, 4)] : [third(a), third(end)]; a.splice(4, 2, ...o); r.push([...end, ...i, ...end]); }
+  }
+  return rings;
+}
+// which points of a run are enough to draw it by
+function fxEnough(run) {
+  const keep = new Set([0, run.length - 1]), todo = [[0, run.length - 1]];
+  while (todo.length) {
+    const [a, z] = todo.pop(), [p, q] = [run[a], run[z]], L = Math.hypot(q[0] - p[0], q[1] - p[1]); let at = 0, off = FX_FINE;
+    for (let i = a + 1; i < z; i++) { const [x, y] = run[i], d = L < 0.01 ? Math.hypot(x - p[0], y - p[1]) : Math.abs((q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0])) / L; if (d > off) { off = d; at = i; } }
+    if (!at && L > FX_FAR && z - a > 1) at = (a + z) >> 1;
+    if (at) { keep.add(at); todo.push([a, at], [at, z]); }
+  }
+  return [...keep].sort((a, b) => a - b);
+}
+function fxLayers(m) {
+  // (a key every other frame; every frame for a stream: a bit that came out between two keys was seen a frame late)
+  const n = Math.round(m.frames), step = m.effects.some((e) => e.kind === "stream") ? 1 : 2, times = Array.from({ length: Math.ceil(n / step) + 1 }, (_, k) => k * step), all = (f) => clampV(Math.min(f / EFFECT_IN, (n - f) / EFFECT_OUT), 0, 1);
+  const out = { back: [], body: [], face: [], front: [] };  // (shapes: at each time null, or its numbers as the engine's keys have them, the opacity at `a`)
+  // drawings moved whole, a tenth as large and ten times as big for the size's hundredths to be fine enough
+  const moved = (to, e, at, [px, py] = [0, 0]) => { for (const p of e.shapes) { const rings = fxRings(p.d, p.width); to.push({ e, p, w: p.width / 10, a: 5, n: rings.map((r) => r.length), b: rings.flat(2).map((v, i) => +((v - (i % 2 ? py : px)) / 10).toFixed(4)), at: at.map((k) => k && [k[0] * 10, k[1] * 10, k[2] * 1000, k[3] * 1000, k[4] * 10, k[5] * 100]) }); } };
+  for (const e of m.effects) {
+    if (e.kind === "scatter") {
+      const seen = times.map((f) => bitsAt(e, f).map((b) => ({ ...b, a: b.a * all(f) })));
+      seen[0].forEach((b, i) => moved(out[bitPlace(e, b)], e, seen.map((s) => [s[i].x, s[i].y, s[i].size, s[i].size * s[i].flat, s[i].turn, s[i].a])));
+    } else if (e.kind === "stream") {
+      const rows = [], row = new Map();  // (a bit takes the place of one that is gone, a time between them with neither)
+      times.forEach((f, k) => { for (const b of streamAt(e, f)) {
+        let r = row.get(b.i);
+        if (!r) { r = rows.find((r) => r.last < k - 1); if (!r) rows.push(r = { at: times.map(() => null) }); row.set(b.i, r); r.turn = b.turn; }
+        r.turn = b.turn + 360 * Math.round((r.turn - b.turn) / 360); r.last = k;
+        r.at[k] = [b.x, b.y, b.size, b.size, r.turn, all(f)];
+      } });
+      rows.forEach((r) => moved(out[e.layer], e, r.at));
+    } else {
+      const [px, py] = e.pivot, part = e.tracks.from || e.tracks.to, now = times.map((f) => { const v = Object.fromEntries(Object.entries(EFFECT_REST).map(([ch, r]) => [ch, e.tracks[ch] ? curve(e.tracks[ch], f) : r]));
+        return { f, from: clampV(v.from, 0, 1), to: clampV(v.to, 0, 1), k: [px + v.x, py + v.y, Math.max(0.001, v.scale * v.scaleX), Math.max(0.001, v.scale * v.scaleY), v.rotate, clampV(v.show, 0, 1) * all(f)] }; });
+      for (const p of e.shapes) {
+        if (!(part ? p.width : e.bend)) { moved(out[e.layer], { ...e, shapes: [p] }, now.map((t) => t.k), e.pivot); continue; }
+        const points = (d) => d.split("M").slice(1).map((r) => r.replace("Z", "").split("L").map((q) => q.split(" ").map(Number)));
+        const put = (k, run) => { const [s, c] = [Math.sin(k[4] * Math.PI / 180), Math.cos(k[4] * Math.PI / 180)]; return run.flatMap(([x, y]) => { const u = (x - px) * k[2], v = (y - py) * k[3], q = [(k[0] + u * c - v * s) * 10, (k[1] + u * s + v * c) * 10]; return [...q, ...q, ...q]; }); };
+        // shortcut: a line drawn point by point keeps the width of its largest, while the page's grows with its scale: a key's own width when one is seen to
+        const add = (n, at) => out[e.layer].push({ e, p, w: p.width * Math.max(...now.filter((t) => t.k[5] > 0).map((t) => Math.max(t.k[2], t.k[3])), 0.01), a: 0, n, at });
+        if (part) {  // (each run of its own: it is not there until the share comes to it)
+          const { runs, len } = lineOf(p.d);
+          const drawn = now.map((t) => { const got = points(partLine(p.d, t.from, t.to)); return runs.map((r) => (Math.min(t.to * len, r[r.length - 1][2]) - Math.max(t.from * len, r[0][2]) < 0.01 ? null : got.shift())); });
+          runs.forEach((_, i) => add([LINE_POINTS], drawn.map((g, j) => g[i] && [now[j].k[5] * 100, ...put(now[j].k, g[i])])));
+        } else {
+          const kept = pointsOf(p.d).map(fxEnough);
+          add(kept.map((k) => k.length), now.map((t) => [t.k[5] * 100, ...points(bentPath(e, p, t.f)).flatMap((run, i) => put(t.k, kept[i].map((j) => run[j])))]));
+        }
+      }
+    }
+  }
+  const used = Object.keys(out).filter((p) => out[p].length);
+  if (used.length > FX_PLACES) throw new Error(tooSpread(used));
+  return Object.entries(out).flatMap(([place, shapes]) => {
+    const paints = [], told = shapes.flatMap(({ e, p, w, a, n: rings, b, at }) => {
+      const whole = at.map((k) => k && k.map(Math.round)), seen = (k) => whole[k]?.[a] > 0;
+      if (!whole.some((_, k) => seen(k))) return [];
+      if (!paints.includes(p.color)) paints.push(p.color);
+      let last;
+      // (clear, it is told only beside where it is seen: it fades from there)
+      const k = whole.map((v, i) => { if (!v || !(seen(i) || seen(i - 1) || seen(i + 1))) return 0; const d = last ? v.map((x, j) => x - last[j]) : v; last = v; return d; });
+      if (rings.reduce((s, v) => s + v, 0) > FX_MOST) throw new Error(`「${e.label || e.name}」 효과의 윤곽이 너무 복잡해 앱에서 그릴 수 없습니다. 모양을 더 단순하게 해 달라고 부탁해 주세요`);
+      return [{ p: paints.indexOf(p.color), ...(e.on !== "stage" && e.kind !== "scatter" && { on: e.on }), ...(p.width && { w: +w.toFixed(3) }), ...(b && { b }), ...(rings.length > 1 && { n: rings }), k }];
+    });
+    if (told.length > FX_MOST) throw new Error(`효과의 조각이 너무 많아 앱에서 그릴 수 없습니다(${PLACES[place]} ${told.length}개, 한도 ${FX_MOST}개). 효과를 하나 빼거나 조각을 줄여 달라고 부탁해 주세요`);
+    return told.length ? [{ place, layer: { format: "avatar-fx", version: 1, fps: 30, frames: n, step, paints, shapes: told } }] : [];
+  });
+}
 // the effects of a drawing (st.effects: { list, f, n }; `mark`: where they go, said in their place) on one layer
 const FX_MARK = "<!--effects-->";
 function effectsSvg(st, W, layer) {
@@ -4237,8 +4326,8 @@ function effectsSvg(st, W, layer) {
   return list.map((e) => {
     let s = "";
     if (e.kind === "scatter") {
-      if (layer === "back" || e.scatter.front > 0) bitsAt(e, f).forEach((b, i) => {
-        if (b.front !== (layer === "front")) return;
+      if (placesOf([e]).includes(layer)) bitsAt(e, f).forEach((b, i) => {
+        if (bitPlace(e, b) !== layer) return;
         s += `<g data-v2="effect-${e.name}-${i}" opacity="${f3(b.a * all)}" transform="translate(${f3(b.x)} ${f3(b.y)}) rotate(${f3(b.turn)}) scale(${f3(b.size)} ${f3(b.size * b.flat)})">${e.shapes.map((p) => `<path d="${p.d}" ${paintOf(p)}/>`).join("")}</g>`;
       });
     } else if (e.layer !== layer) return "";
@@ -5001,8 +5090,8 @@ function drawMotionBtns() {
   if (!picked) $("motionMemo").close();
   $("btnMadeTrash").hidden = $("btnMadeRelease").hidden = !motionsView || !picked?.startsWith("m2_");
   $("btnMadeRelease").textContent = kept2[picked]?.release ? "출시에서 빼기" : "출시에 넣기";
-  $("btnMadeRelease").disabled = !!going || notYet();
-  $("btnMadeRelease").title = notYet() ? NOT_YET : "출시에 넣은 모션만 「출시」 탭에서 모든 아이템으로 내보낼 수 있고 앱의 엔진 데이터에 들어갑니다. 고쳐서 저장하면 다시 빠집니다";
+  $("btnMadeRelease").disabled = !!going;
+  $("btnMadeRelease").title = "출시에 넣은 모션만 「출시」 탭에서 모든 아이템으로 내보낼 수 있고 앱의 엔진 데이터에 들어갑니다. 고쳐서 저장하면 다시 빠집니다";
   // (every item's files are the 출시 tab's: a motion made here is put there first, the page's own are there, REST_GROUPS never)
   const group = picked ? motionGroupOf(picked, MOTIONS[picked]) : "";
   $("exportAll").hidden = !group || REST_GROUPS.includes(group);
@@ -5049,12 +5138,12 @@ $("motionSize").addEventListener("input", () => {
 // Lottie 내보내기: the motion picked, on the outfits worn here and in its 모션 크기, every frame as rigSvg draws it, sent to
 // the studio, which makes it one Lottie in output/ (pipeline/parts_v2_lottie.py). Opened as a file there is no studio
 let exporting = false;
-const NOT_YET = "일렁이거나 계속 나오는 효과는 아직 앱과 Lottie에서 그리지 못합니다. 지금은 스튜디오에서만 볼 수 있습니다";
+const NOT_YET = "일렁이거나 계속 나오거나 「몸 뒤」 · 「얼굴 위」에 놓은 효과는 Lottie로 저장할 수 없습니다. GIF로 저장하거나, 저장한 모션을 「출시에 넣기」로 앱에 보내세요";
 function exportReady() {
   const file = location.protocol === "file:";
   for (const [id, how] of [["btnExport", "Lottie 파일 하나로"], ["btnExportGif", "GIF로"], ["btnExportData", "엔진이 재생하는 몸 데이터(JSON)로"]]) {
     const ahead = id === "btnExportData" && (MOTIONS[picked]?.ownFace || MOTIONS[picked]?.effects);  // (this file is a body alone, bent beforehand: the 출시 tab's data has the face and the effects too)
-    const live = id !== "btnExportGif" && fxAhead(MOTIONS[picked]);  // (a GIF is the page's own pictures)
+    const live = id === "btnExport" && fxAhead(MOTIONS[picked]);  // (a GIF is the page's own pictures)
     $(id).disabled = !picked || exporting || file || !!ahead || live;
     $(id).title = live ? NOT_YET : ahead ? "시선이나 표정, 효과를 직접 만든 모션은 이 파일에 담기지 않습니다. 「출시」 탭의 「엔진 데이터 (JSON)」로 내보내세요" : file ? "스튜디오에서 열어야 내보낼 수 있습니다" : picked ? `지금 입은 옷과 고른 모션을 ${how} 저장합니다` : "모션을 고르면 내보낼 수 있어요";
   }
@@ -5149,7 +5238,7 @@ const isEdit = (w = made) => !!(w?.base || w?.name);
 const fromNow = () => made.versions[made.at]?.n ?? (isEdit() ? 0 : null);
 const nextN = (w = made) => Math.max(w.lastN || 0, ...w.versions.map((v) => v.n), ...(going?.work === w && !going.plan ? [going.n] : [])) + 1;  // (a number never used again)
 const fromSays = (from) => (from === 0 ? "원본에서 이어서" : from ? `시안 ${from}에서 이어서` : "");
-// 효과 조절: a version's effects by what they are called (its parts together), each with its dials in percent, or out (v.fx: {label: {size, force, fast, off}}).
+// 효과 조절: a version's effects by what they are called (its parts together), each with its dials in percent, or out (v.fx: {label: {size, force, fast, place, off}}; no place: 추천, where the AI put it).
 // The version keeps what the AI made; what is played, saved and gone on from has them worked in (motionOf)
 const DIALS = { size: ["크기", 50, 180], force: ["세기", 0, 250], fast: ["빠르기", 30, 220] };
 function fxGroups(effects) {
@@ -5171,11 +5260,11 @@ function tunedOne(e, t) {
   return { ...e, tracks: t.size === undefined ? e.tracks : { ...e.tracks, ...Object.fromEntries(size.map((ch) => [ch, times(e.tracks[ch] || [[0, 1]], k("size"))])) },
     ...(b && { bend: { ...b, sway: near(b.sway * k("force"), 120), lick: near(b.lick * k("force"), 2), speed: near(b.speed * k("fast"), 12) } }) };
 }
-const tuned = (effects, fx) => { const own = new Map([...fxGroups(effects)].flatMap(([name, list]) => list.map((e) => [e, fx[name]]))); return effects.filter((e) => !own.get(e)?.off).map((e) => (own.get(e) ? tunedOne(e, own.get(e)) : e)); };
+const placed = (e, at) => (!at ? e : e.kind === "scatter" ? { ...e, layer: at, scatter: { ...e.scatter, front: at === "front" ? 1 : 0 } } : { ...e, layer: at });
+const tuned = (effects, fx) => { const own = new Map([...fxGroups(effects)].flatMap(([name, list]) => list.map((e) => [e, fx[name]]))); return effects.filter((e) => !own.get(e)?.off).map((e) => (own.get(e) ? placed(tunedOne(e, own.get(e)), own.get(e).place) : e)); };
 const motionOf = (v) => (v?.motion && v.fx && Object.keys(v.fx).length && v.motion.effects ? { ...v.motion, effects: tuned(v.motion.effects, v.fx) } : v?.motion);
 const madeNow = () => motionOf(made?.versions[made.at]) || (made?.name && kept2[made.name]) || null;  // (a motion of the page's own as it is: none)
 const liveOf = (w) => w.versions.filter((v) => !v.gone);
-const notYet = () => fxAhead(MOTIONS[picked]) && !kept2[picked]?.release;
 const secsOf = (job) => `${Math.round((Date.now() - job.began) / 1000)}초`;
 const partsOf = (m) => [...new Set(Object.keys(m?.tracks || {}).map((c) => (c === "wind" ? "헤어" : isFace(c) ? "얼굴" : PART_OF[c.replace(/[LR]$/, "")])).filter(Boolean)), ...(m?.effects?.length ? ["효과"] : [])].join(" · ");
 // the versions from the first to the one numbered n, each the one it goes on from
@@ -5265,7 +5354,7 @@ function drawMade() {
   $("btnMake").hidden = mine; $("btnStop").hidden = !mine;
   if (mine) $("makeState").innerHTML = `${going.plan ? "연출안 쓰는 중" : `시안 ${going.n} 만드는 중`} · <span class="going-secs">${secsOf(going)}</span>`;
   for (const id of ["makeBase", "btnMadeSaveNew", "btnMadeDrop"]) $(id).disabled = mine;
-  $("btnMadeTrash").disabled = busy; $("btnMadeRelease").disabled = busy || notYet();  // (편집 opens a work while another is being made into: the result goes to the one it was asked in)
+  $("btnMadeTrash").disabled = busy; $("btnMadeRelease").disabled = busy;  // (편집 opens a work while another is being made into: the result goes to the one it was asked in)
   $("btnMadeSave").disabled = mine || !madeNow();
   $("btnMadeSave").textContent = made?.name ? "이 모션에 저장" : made?.base ? "새 모션으로 저장" : made?.at >= 0 ? `시안 ${made.versions[made.at].n} 저장` : "저장";
   $("btnMadeSave").title = made?.name ? "이전 모션은 휴지통에 남습니다. 저장하면 이 작업은 작업 내역에서 지워집니다" : "저장하면 이 작업은 작업 내역에서 지워집니다";
@@ -5298,13 +5387,14 @@ function drawBases() {
 const POLISH = "✨ AI가 보고 다듬기";
 const lookHtml = (d) => `${d.seen?.length ? `<div class="polish seen"><b>✨ AI가 고친 것</b><ul>${d.seen.map((x) => `<li>${escText(x)}</li>`).join("")}</ul></div>` : ""}<div class="polish"><div><b>${POLISH}</b>
   <span class="note">AI가 완성된 장면을 보고 약하거나 어색한 곳을 고쳐 새 시안을 만듭니다. 지금 시안은 남습니다 · 1분쯤</span></div><button type="button" data-do="polish"${going ? " disabled" : ""}>다듬기</button></div>`;
+const spreadSays = (d) => { const used = placesOf(motionOf(d).effects || []); return used.length > FX_PLACES ? escText(tooSpread(used)) : ""; };
 function fxHtml(d) {
   const groups = d.fit ? new Map() : fxGroups(d.motion.effects), fx = d.fx || {};
   if (!groups.size) return "";
   return `<div class="fx"><div class="fits-head"><b>효과 조절</b><span class="note">AI를 부르지 않고 바로 바뀝니다</span><button type="button" data-fx-reset${Object.keys(fx).length ? "" : " hidden"}>처음 값으로</button></div>${[...groups].map(([name, list]) => {
     const t = fx[name] || {}, colors = [...new Set(list.flatMap((e) => e.shapes.map((x) => x.color)))].slice(0, 4);
     return `<div class="fx-row${t.off ? " off" : ""}" data-fx="${escText(name)}"><span class="fx-name"><i aria-hidden="true">${colors.map((c) => `<u style="background:${escText(c)}"></u>`).join("")}</i><b>${escText(name)}</b><button type="button" class="link" data-fx-off>${t.off ? "되돌리기" : "빼기"}</button></span>${
-      t.off ? "" : dialsOf(list).map((k) => `<label>${DIALS[k][0]}<input type="range" min="${DIALS[k][1]}" max="${DIALS[k][2]}" value="${t[k] ?? 100}" data-dial="${k}" aria-label="${escText(name)} ${DIALS[k][0]}"></label>`).join("")}</div>`; }).join("")}</div>`;
+      t.off ? "" : dialsOf(list).map((k) => `<label>${DIALS[k][0]}<input type="range" min="${DIALS[k][1]}" max="${DIALS[k][2]}" value="${t[k] ?? 100}" data-dial="${k}" aria-label="${escText(name)} ${DIALS[k][0]}"></label>`).join("") + `<label class="fx-place">자리<select data-place aria-label="${escText(name)} 자리"><option value="">추천 (${placesOf(list).map((p) => PLACES[p]).join(" · ")})</option>${Object.entries(PLACES).map(([p, says]) => `<option value="${p}"${t.place === p ? " selected" : ""}>${says}</option>`).join("")}</select></label>`}</div>`; }).join("")}<div class="note" data-fx-spread role="status">${spreadSays(d)}</div></div>`;
 }
 function wireFx(box) {
   const v = made.versions[made.at], reset = box.querySelector("[data-fx-reset]");
@@ -5314,6 +5404,8 @@ function wireFx(box) {
   const change = (name, by) => { v.fx = { ...v.fx, [name]: { ...v.fx?.[name], ...by } }; show(); };
   box.querySelectorAll("[data-fx]").forEach((row) => {
     row.querySelectorAll("[data-dial]").forEach((r) => { r.oninput = () => { change(row.dataset.fx, { [r.dataset.dial]: Number(r.value) }); reset.hidden = false; }; r.onchange = () => keepWork(); });
+    const at = row.querySelector("[data-place]");
+    if (at) at.onchange = () => { change(row.dataset.fx, { place: at.value || undefined }); reset.hidden = false; box.querySelector("[data-fx-spread]").innerHTML = spreadSays(v); keepWork(); };
     row.querySelector("[data-fx-off]").onclick = () => { change(row.dataset.fx, { off: !v.fx?.[row.dataset.fx]?.off }); keepWork(); drawThread(); };
   });
   reset.onclick = () => { delete v.fx; show(); keepWork(); drawThread(); };
@@ -5654,7 +5746,7 @@ function closeUp(lists) {
   for (const list of lists) {
     const seen = [], n = looksFor(list);
     for (let k = 1; k < 7; k++) {
-      box.innerHTML = lookAtFrame(list, n * k / 7, "back") + lookAtFrame(list, n * k / 7, "front");
+      box.innerHTML = Object.keys(PLACES).map((p) => lookAtFrame(list, n * k / 7, p)).join("");
       for (const p of box.querySelectorAll("path")) { const q = p.getBoundingClientRect(); if (Number(p.closest("[opacity]").getAttribute("opacity")) > 0.05) seen.push([q.left - at.left, q.top - at.top, q.right - at.left, q.bottom - at.top]); }
     }
     const big = seen.filter(([l, t, r, b]) => (r - l) * (b - t) >= 60);  // (not wider for a few small bits flying off)
@@ -5673,8 +5765,8 @@ async function drawEffectPics(el, plan) {
   if (!el.isConnected) return;
   const parts = rigSvg({ ...clone(down), effects: { mark: true } }).split(FX_MARK), lists = places.map((e) => { const [i, k] = e.dataset.effects.split("-"); return plan.items[i].options[k].effects; });
   const view = closeUp(lists).join(" "), picture = (inner) => `<image width="200" height="280" href="data:image/svg+xml;charset=utf-8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 280" width="600" height="840">${inner}</svg>`)}"/>`;
-  places.forEach((e) => { e.innerHTML = `<svg viewBox="${view}" aria-hidden="true">${picture(parts[0])}<g></g>${picture(parts.slice(1).join(""))}<g></g></svg>`; });
-  const show = (ms) => places.forEach((e, i) => { const f = ms === null ? looksFor(lists[i]) / 2 : ms * 0.03 % looksFor(lists[i]), [back, front] = e.querySelectorAll("g"); back.innerHTML = lookAtFrame(lists[i], f, "back"); front.innerHTML = lookAtFrame(lists[i], f, "front"); });
+  places.forEach((e) => { e.innerHTML = `<svg viewBox="${view}" aria-hidden="true">${parts.map(picture).join("<g></g>")}</svg>`; });
+  const show = (ms) => places.forEach((e, i) => { const f = ms === null ? looksFor(lists[i]) / 2 : ms * 0.03 % looksFor(lists[i]), gs = e.querySelectorAll(":scope > svg > g"); Object.keys(PLACES).forEach((p, j) => { gs[j].innerHTML = lookAtFrame(lists[i], f, p); }); });
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return show(null);
   const began = performance.now(), timer = setInterval(() => (el.isConnected ? document.hidden || show(performance.now() - began) : clearInterval(timer)), LOOK_TICK);
   show(0);
@@ -6168,6 +6260,7 @@ $("btnMadeTrash").onclick = () => {
 $("btnMadeRelease").onclick = async () => {
   const m = kept2[picked], key = picked;
   if (!m) return;
+  try { if (!m.release && fxAhead(MOTIONS[key])) fxLayers(MOTIONS[key]); } catch (e) { barToast(e.message); return; }  // (more than the app draws)
   // (said over the bar, where it was pressed: the 출시 tab lists the motions released)
   const done = await trashDo({ do: m.release ? "test" : "release", name: m.name }, "");
   barToast(!done ? $("listSays").textContent : m.release ? `「${m.label}」 모션을 출시 탭에서 뺐습니다` : `「${m.label}」 모션을 출시 탭에 추가했습니다`);

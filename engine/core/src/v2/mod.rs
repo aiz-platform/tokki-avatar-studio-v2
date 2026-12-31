@@ -266,6 +266,15 @@ impl Wearing {
         let w = if m.effects.iter().any(|e| e.on().is_some()) { draw::placed(&self.kit, &self.outfit, &rig.state(m, frame)).1 } else { rig.rest_w };
         effects::shapes(&m.effects, frame, m.frames as f64, &|b| mul(&w[b], &inv(&rig.rest_w[b])))
     }
+    /// The FX layers of a motion.
+    pub(crate) fn fx(&self, motion: &str) -> &[(crate::FxPlace, crate::Fx)] { self.kit.rig.motions.get(motion).map_or(&[], |m| &m.fx) }
+    /// The head and the body in a motion at a frame, from where they rest.
+    pub(crate) fn moved(&self, motion: &str, frame: f64) -> [M; 2] {
+        let rig = &self.kit.rig;
+        let st = rig.motions.get(motion).map_or_else(|| rig.rest.clone(), |m| rig.state(m.fitted(&self.outfit.hold), frame));
+        let w = draw::placed(&self.kit, &self.outfit, &st).1;
+        [HEAD, TORSO].map(|b| mul(&w[b], &inv(&rig.rest_w[b])))
+    }
     /// What goes round by itself at a frame of its own (at the kit's fps): under the rest the engine draws, and over it.
     pub(crate) fn round(&self, f: f64) -> Option<[Vec<Leaf>; 2]> {
         let l = self.outfit.special.as_ref()?.round.as_ref()?;

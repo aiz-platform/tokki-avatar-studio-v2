@@ -16,7 +16,7 @@ SEEN_ALL = 240     # of all of them
 LABEL_MAX = 12
 NAME = re.compile(r"[a-z][a-z0-9]{0,19}(_[0-9]{1,2})?")
 COLOR = re.compile(r"#[0-9A-Fa-f]{6}")
-KINDS, LAYERS, ON = ("draw", "stream", "scatter"), ("back", "front"), ("stage", "body", "head")
+KINDS, LAYERS, ON = ("draw", "stream", "scatter"), ("back", "body", "face", "front"), ("stage", "body", "head")
 # channel of a drawing -> (lowest, highest, at rest)
 TRACKS = {"x": (-300, 300, 0), "y": (-350, 350, 0), "rotate": (-1440, 1440, 0), "scale": (0, 6, 1), "scaleX": (0, 6, 1), "scaleY": (0, 6, 1), "show": (0, 1, 1), "from": (0, 1, 0), "to": (0, 1, 1)}
 # a scatter's numbers -> (lowest, highest, whole)
@@ -35,7 +35,7 @@ They are flat: plain shapes, one colour each (#RRGGBB), no outlines, no gradient
 head x 48 to 150, the crown at 99 44 (hair or a hat may stand higher and wider: what comes out of the head begins behind it, its root at y 55 to 65, in the layer back), the hairline over the brow about y 66, the eyes at 80 104 and 101 104, the mouth at 98 122, \
 body x 65 to 135 down to the floor, y 238. Above the crown there are 44 px only; what the stage's edge cuts must look meant to go out of it. The eyes and the mouth stay seen.
 A strong act has a strong effect: large, one mass that reads at once with smaller parts coming off it, its peak on the body's own. A calm one is small and slow.
-Every effect: "name" (a to z), "label" what it is in Korean for the designer (불길, 불티, 김; at most 8 letters, the parts of one thing the same), "layer" back (behind the figure) or front, "on" stage (still), body or head (moves with it), "shapes": each "d" (absolute M L C Q Z), "color", "width" (0: filled; else a line of that width with round ends). \
+Every effect: "name" (a to z), "label" what it is in Korean for the designer (불길, 불티, 김; at most 8 letters, the parts of one thing the same), "layer" where it lies, the place that suits it best: back (behind all), body (over what is worn on the back, a bag or wings, and behind the body: what comes out from behind the shoulders), face (over the face, under glasses and hats: tears, a blush of steam, what clings to the face) or front (over all: what falls or flies past before the figure); of all the effects together at most two of the four, "on" stage (still), body or head (moves with it), "shapes": each "d" (absolute M L C Q Z), "color", "width" (0: filled; else a line of that width with round ends). \
 The first in the list is drawn first, furthest back in its layer. Of the fields of the other kinds give [].
 All is hidden at the first and the last frame by itself. An effect starts and stops with the motion's beat.
 - kind "draw": one drawing, for a few big things. "d" where it rests on the stage, "pivot" what it turns, sizes and bends about (its root). Its own "tracks" (never the figure's): x, y (moved by), rotate (degrees), scale (1 as drawn), scaleX, scaleY (stretch and squash apart: what grows out of a root grows by these), \
@@ -220,9 +220,9 @@ def stretched(effects, k):
 
 
 def ahead(effects):
-    """Whether some of them the engine and the Lottie do not draw yet (bend, scaleX, scaleY, stream): such a motion stays in the studio
-    (page.html fxAhead)."""
-    return any(e["kind"] == "stream" or e.get("bend") or any(c in e.get("tracks", {}) for c in ("scaleX", "scaleY")) for e in effects or [])
+    """Whether some of them no Lottie can hold (bend, scaleX, scaleY, stream, a place between the figure's own layers): the engine gets the effects of such a motion as
+    pictures (page.html fxAhead, fxLayers)."""
+    return any(e["kind"] == "stream" or e.get("layer") in ("body", "face") or e.get("bend") or any(c in e.get("tracks", {}) for c in ("scaleX", "scaleY")) for e in effects or [])
 
 
 def as_picked(answered, look):

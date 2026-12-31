@@ -36,6 +36,15 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
       res.root = JSON.stringify(p1[0]) === JSON.stringify([80, 60]) && JSON.stringify(p2[0]) === JSON.stringify([80, 60]); res.tip = Math.hypot(tip(p1)[0] - tip(p2)[0], tip(p1)[1] - tip(p2)[1]) > 2;
       res.stream = [5, 20, 58].map((f) => at(f, 'embers').length);
       res.ahead = [m, alive, madeMotion({ ...made, fits: { skirt: { tracks: {}, over: '', behind: '', about: '', cannot: '' } }, effects: [flame] })].map(fxAhead); res.marked = rigSvg(motionAt(alive, 20)).includes('data-ahead') && !rigSvg(motionAt(m, 20)).includes('data-ahead');
+      // for the engine: too many pieces are said; a bit whose way turns past the bottom goes on turning, not all the way back
+      try { fxLayers({ frames: 60, effects: Array.from({ length: 5 }, (_, i) => ({ ...embers, name: 'e_' + i, shapes: Array(6).fill(embers.shapes[0]) })) }); } catch (e) { res.fxMany = e.message; }
+      res.fxTurn = Math.max(...fxLayers({ frames: 60, effects: [{ ...embers, stream: { ...embers.stream, dir: 180, spread: 60, wobble: 0 } }] })[0].layer.shapes.flatMap((s) => { let on = false; return s.k.map((k) => { const d = k && on ? Math.abs(k[4]) / 10 : 0; on = !!k; return d; }); }));
+      // where they lie: 추천 as told, all of a scatter where it is put, more places than two said
+      const four = ['back', 'body', 'face', 'front'].map((layer, i) => ({ ...flame, name: 'p' + 'abcd'[i], layer })), svg = rigSvg(motionAt(madeMotion({ ...made, effects: four }), 30));
+      res.order = ['pa', 'pb', 'pc', 'pd'].map((n) => svg.split(`"effect-${n}"`).length - 1).concat(['pa', 'pb', 'pc', 'pd'].map((n) => svg.indexOf(`"effect-${n}"`)).every((x, i, l) => !i || x > l[i - 1]));
+      const set = (place) => tuned([effects[2]], { '효과 1': { place } });
+      res.places = [placesOf([effects[2]]), ...['back', 'face', 'front'].map((p) => placesOf(set(p)))];
+      try { fxLayers({ frames: 60, effects: four }); } catch (e) { res.spread = e.message; }
       const t = tuned([flame, embers, effects[1]], { 불길: { size: 150, force: 200, fast: 50 }, '효과 2': { off: true }, '효과 3': { size: 120 } });
       res.tuned = [t.map((e) => e.name), t[0].tracks.scaleX, t[0].tracks.scaleY[1], t[0].bend.sway, t[0].bend.lick, t[0].bend.speed, t[1].tracks.scale];
       box.remove(); res.frames = Array.from({ length: 61 }, (_, f) => rigSvg(motionAt(m, f)));
@@ -66,6 +75,7 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     await page.waitForFunction(() => made?.versions.length === 1 && !going, { timeout: 20000 });
     out.dials = await page.evaluate(() => { const rows = () => [...document.querySelectorAll('[data-fx]')], turn = (i, k, v) => { const r = rows()[i].querySelector(`[data-dial="${k}"]`); r.value = v; r.dispatchEvent(new Event('input')); r.dispatchEvent(new Event('change')); };
       const res = { names: rows().map((r) => [r.dataset.fx, r.querySelectorAll('[data-dial]').length]) }; turn(0, 'size', 150); rows()[1].querySelector('[data-fx-off]').click();
+      const at = rows()[0].querySelector('[data-place]'); res.place = [at.options[0].text, at.value]; at.value = 'body'; at.dispatchEvent(new Event('change')); res.place.push(MOTIONS.draft.effects[0].layer);
       return { ...res, playing: MOTIONS.draft.effects.map((e) => [e.name, e.tracks.scaleY[1][1]]), whole: made.versions[0].motion.effects.length, off: rows()[1].classList.contains('off'), kept: JSON.parse(workTexts.get(made.id)).versions[0].fx, blocked: $('btnExport').disabled }; });
     out.seenBefore = await page.evaluate(() => document.querySelectorAll('.polish.seen').length);
     await page.evaluate(() => { const was = window.fetch; window.fetch = (u, o) => { if (String(u).endsWith('/create')) window.sent = JSON.parse(o.body); return was(u, o); }; $('makeRequest').value = '쓰던 글'; document.querySelector('[data-do="polish"]').click(); });

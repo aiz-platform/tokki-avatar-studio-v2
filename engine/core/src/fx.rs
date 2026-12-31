@@ -6,7 +6,8 @@
 //!   paints: "#rrggbb", or {"g": "l" | "r", "at": the gradient's own space in the outline's box, "s": [[0..1, "#rrggbb", opacity], ...]}
 //!     l: from (0, 0) to (1, 0); r: the circle of 1 round (0, 0). `at` is a matrix [a b c d e f] onto the box (0..1 both ways)
 //!   shapes, back to front: {"p": paint, "k": a key every `step` frames, "b"?: an outline that is moved, "n"?: the points of
-//!     each of its rings, "w"?: a line of this width, not filled and not closed}
+//!     each of its rings, "w"?: a line of this width, not filled and not closed, "on"?: "head" | "body", drawn where that is at
+//!     rest and going with it (not said: it stays on the stage)}
 //!   a key: 0 (not shown), or what each number is more than in the last key shown:
 //!     with "b": [x, y (1/10), across, down (1/100), degrees (1/10), opacity (1/100)]; the outline is in units, its numbers as they are
 //!     without: [opacity (1/100), then the points, 6 numbers each (x y, the handle in, the handle out), 1/10]
@@ -45,16 +46,18 @@ struct FileJson { format: String, version: u32, fps: f64, frames: usize, step: u
 #[serde(untagged)]
 enum PaintJson { Flat(String), Shade { g: String, at: Mat, s: Vec<(f32, String, f32)> } }
 #[derive(Deserialize)]
-struct ShapeJson { p: usize, k: Vec<KeyJson>, b: Option<Vec<f32>>, n: Option<Vec<usize>>, w: Option<f32> }
+struct ShapeJson { p: usize, k: Vec<KeyJson>, b: Option<Vec<f32>>, n: Option<Vec<usize>>, w: Option<f32>, on: Option<String> }
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum KeyJson { Not(u8), At(Vec<i64>) }
 
 enum Paint { Flat([f32; 3]), Shade { radial: bool, at: Mat, stops: Vec<(f32, [f32; 3], f32)> } }
-struct Moving { paint: usize, base: Option<Vec<[f32; 6]>>, rings: Vec<usize>, line: Option<f32>, keys: Vec<Option<Vec<f32>>> }
+struct Moving { paint: usize, base: Option<Vec<[f32; 6]>>, rings: Vec<usize>, line: Option<f32>, /** which of the moved bones it goes with */ on: Option<usize>, keys: Vec<Option<Vec<f32>>> }
 
 /// A layer read and checked, to be shared by the avatars that show it.
 pub struct Fx { fps: f64, frames: usize, step: usize, paints: Vec<Paint>, shapes: Vec<Moving> }
+
+fn wrong<T: std::fmt::Display>(why: T) -> EngineError { EngineError::Format(format!("an FX layer: {why}")) }
 
 fn hex(s: &str) -> Option<[f32; 3]> {
     (s.len() == 7 && s.starts_with('#') && s[1..].bytes().all(|b| b.is_ascii_hexdigit())).then(|| hex_rgb(s))
@@ -62,8 +65,23 @@ fn hex(s: &str) -> Option<[f32; 3]> {
 
 impl Fx {
     pub fn from_json(bytes: &[u8]) -> Result<Fx, EngineError> {
-        let bad = |why: String| EngineError::Format(format!("an FX layer: {why}"));
-        let f: FileJson = serde_json::from_slice(bytes).map_err(|e| bad(e.to_string()))?;
+        Fx::of(serde_json::from_slice(bytes).map_err(wrong)?)
+    }
+
+    /// The layers a motion of the kit has of its own (`fx`: [{"place", "layer": an `avatar-fx`}]). One this engine cannot read
+    /// is left out: a newer studio's takes neither the motion nor the rest of the kit with it.
+    pub(crate) fn of_motion(told: Vec<serde_json::Value>) -> Vec<(FxPlace, Fx)> {
+        #[derive(Deserialize)]
+        struct Told { place: String, layer: FileJson }
+        told.into_iter().filter_map(|v| {
+            let t: Told = serde_json::from_value(v).ok()?;
+            let place = match &*t.place { "back" => FxPlace::Back, "body" => FxPlace::Body, "face" => FxPlace::Face, "front" => FxPlace::Front, _ => return None };
+            Some((place, Fx::of(t.layer).ok()?))
+        }).take(MAX_FX).collect()
+    }
+
+    fn of(f: FileJson) -> Result<Fx, EngineError> {
+        let bad = wrong::<String>;
         if f.format != "avatar-fx" || f.version != FX_FORMAT {
             return Err(bad(format!("{} version {} (this engine reads avatar-fx {FX_FORMAT})", f.format, f.version)));
         }
@@ -86,6 +104,7 @@ impl Fx {
             let paint = paints.get(s.p).ok_or_else(|| bad("its paint"))?;
             if s.w.is_some_and(|w| !(w > 0.0 && w <= 100.0) || matches!(paint, Paint::Shade { .. })) { return Err(bad("its line")) }
             if s.k.len() != keys { return Err(bad("its keys")) }
+            let on = match s.on.as_deref() { None => None, Some("head") => Some(0), Some("body") => Some(1), _ => return Err(bad("what it is on")) };
             let base = match s.b {
                 Some(b) if b.len() % 6 != 0 || b.iter().any(|v| !(v.abs() <= 1000.0)) => return Err(bad("its outline")),
                 b => b.map(|b| b.chunks(6).map(|c| std::array::from_fn(|k| c[k])).collect::<Vec<[f32; 6]>>()),
@@ -109,7 +128,7 @@ impl Fx {
                     Ok(Some(last.iter().enumerate().map(|(n, v)| (*v as f64 * unit(n)) as f32).collect()))
                 }
             }).collect::<Result<_, _>>()?;
-            Ok(Moving { paint: s.p, base, rings, line: s.w, keys })
+            Ok(Moving { paint: s.p, base, rings, line: s.w, on, keys })
         }).collect::<Result<_, EngineError>>()?;
         Ok(Fx { fps: f.fps, frames: f.frames, step: f.step, paints, shapes })
     }
@@ -118,8 +137,10 @@ impl Fx {
     pub fn duration(&self) -> f64 { self.frames as f64 / self.fps }
 
     /// Its shapes `seconds` after its start (none before it and after its end), the stage put on the canvas by `on`.
-    pub(crate) fn shapes(&self, seconds: f64, on: &Mat) -> Vec<Shape<'static>> {
+    /// `moved`: the head and the body from where they rest to where they are. `share`: how much of it shows.
+    pub(crate) fn shapes(&self, seconds: f64, on: &Mat, moved: &[Mat; 2], share: f32) -> Vec<Shape<'static>> {
         let f = seconds * self.fps;
+        let on = [*on, mul(on, &moved[0]), mul(on, &moved[1])];
         if !(f >= 0.0 && f < self.frames as f64) { return vec![] }
         let (at, part) = ((f / self.step as f64) as usize, (f / self.step as f64).fract() as f32);
         self.shapes.iter().filter_map(|s| {
@@ -127,10 +148,12 @@ impl Fx {
             // (the last key before it is gone holds)
             let b = s.keys.get(at + 1).and_then(Option::as_ref).unwrap_or(a);
             let v = |n: usize| a[n] + (b[n] - a[n]) * part;
+            let on = &on[s.on.map_or(0, |b| b + 1)];
             let (points, alpha, transform) = match &s.base {
                 Some(p) => (Cow::Borrowed(p), v(5), mul(on, &mul(&mul(&translate(v(0), v(1)), &rotate(v(4))), &scale(v(2), v(3))))),
                 None => (Cow::Owned((0..(a.len() - 1) / 6).map(|q| std::array::from_fn(|k| v(1 + q * 6 + k))).collect()), v(0), *on),
             };
+            let alpha = alpha * share;
             if alpha <= 0.0 { return None }
             let (rgb, shade) = match &self.paints[s.paint] {
                 Paint::Flat(c) => (*c, None),
@@ -170,8 +193,8 @@ fn boxed(points: &[[f32; 6]], rings: &[usize]) -> Option<Mat> {
 /// The layers shown, each with its place and the moment (s, of the app's clock) it began.
 pub(crate) type Showing = Vec<(std::sync::Arc<Fx>, FxPlace, f64)>;
 
-pub(crate) fn at_place(layers: &Showing, place: FxPlace, now: f64, on: &Mat) -> Vec<Shape<'static>> {
-    layers.iter().filter(|l| l.1 == place).flat_map(|(fx, _, start)| fx.shapes(now - start, on)).collect()
+pub(crate) fn at_place(layers: &Showing, place: FxPlace, now: f64, on: &Mat, moved: &[Mat; 2]) -> Vec<Shape<'static>> {
+    layers.iter().filter(|l| l.1 == place).flat_map(|(fx, _, start)| fx.shapes(now - start, on, moved, 1.0)).collect()
 }
 
 #[cfg(test)]
@@ -191,14 +214,14 @@ mod tests {
     #[test]
     fn between_two_keys_a_shape_is_between_them() {
         let fx = file(|_| {}).unwrap();
-        let s = fx.shapes(1.0 / 30.0, &IDENTITY);
+        let s = fx.shapes(1.0 / 30.0, &IDENTITY, &[IDENTITY; 2], 1.0);
         assert_eq!(s.len(), 1); // (the other comes at its first key)
         assert!((s[0].transform[4] - 15.0).abs() < 1e-3 && (s[0].fill.unwrap().1 - 0.75).abs() < 1e-3);
-        let s = fx.shapes(3.0 / 30.0, &IDENTITY);
+        let s = fx.shapes(3.0 / 30.0, &IDENTITY, &[IDENTITY; 2], 1.0);
         assert_eq!(s.len(), 2);
         assert!((s[0].transform[4] - 20.0).abs() < 1e-3); // (gone at the next key: it holds)
         assert!((s[1].subs[0].0[0][0] - 5.0).abs() < 1e-3);
-        assert!(fx.shapes(-0.01, &IDENTITY).is_empty() && fx.shapes(4.0 / 30.0, &IDENTITY).is_empty());
+        assert!(fx.shapes(-0.01, &IDENTITY, &[IDENTITY; 2], 1.0).is_empty() && fx.shapes(4.0 / 30.0, &IDENTITY, &[IDENTITY; 2], 1.0).is_empty());
     }
 
     #[test]

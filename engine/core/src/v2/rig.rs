@@ -80,6 +80,8 @@ struct MotionJson {
     /// the face it steers itself (motion_v2.FACE: channel -> keys), alone or over the look of `face`
     #[serde(default)] look: BTreeMap<String, Keys>,
     #[serde(default)] effects: Vec<super::effects::EffectJson>,
+    /// what is drawn round it as pictures (fx.rs), in place of `effects`: whatever outfit it is played in
+    #[serde(default)] fx: Vec<serde_json::Value>,
     /// what may go round as often as asked (page.html WALK): its first frame, a round's frames, how many are drawn
     #[serde(default)] round: Option<[usize; 3]>,
     /// a tail swings with the steps alone
@@ -89,7 +91,7 @@ struct MotionJson {
 pub(super) struct RigFile { rig: RigJson, rest: StateJson, #[serde(default)] rules: Option<HashMap<String, [f64; 2]>>, xform: M, eyes: P, motions: BTreeMap<String, MotionJson> }
 
 enum Track { Rx, Ry, Ra, Turn, Pitch, Face, Front, Raised, Foot(usize), Offset(usize, usize), Angle(usize) }
-pub struct Motion { pub frames: usize, pub face: Option<(String, f64)>, tracks: Vec<(Track, Keys)>, orders: Vec<(f64, Vec<usize>)>, front: Vec<usize>, raised: Vec<usize>, /** the frames an arm is off its hanging, first and last: left, right, either */ off: [Option<P>; 3], fits: HashMap<String, Motion>, pub look: Vec<(String, Keys)>, pub effects: Vec<super::effects::Effect>, pub round: Option<[usize; 3]>, still: bool }
+pub struct Motion { pub frames: usize, pub face: Option<(String, f64)>, tracks: Vec<(Track, Keys)>, orders: Vec<(f64, Vec<usize>)>, front: Vec<usize>, raised: Vec<usize>, /** the frames an arm is off its hanging, first and last: left, right, either */ off: [Option<P>; 3], fits: HashMap<String, Motion>, pub look: Vec<(String, Keys)>, pub effects: Vec<super::effects::Effect>, pub fx: Vec<(crate::FxPlace, crate::Fx)>, pub round: Option<[usize; 3]>, still: bool }
 /// An arm turned past this from its hanging lets go of what it holds; frames it takes to be gone.
 const ARM_OFF: f64 = 5.0;
 const HELD_FADE: f64 = 4.0;
@@ -212,7 +214,7 @@ impl Rig {
             let orders = m.orders.iter().map(|(f, o)| Ok((*f, order(o)?))).collect::<Result<_, String>>()?;
             let bones = |v: &Option<Vec<String>>| v.iter().flatten().map(|b| bone(b).ok_or_else(wrong)).collect::<Result<Vec<_>, _>>();
             let (front, raised) = (bones(&m.front)?, bones(&m.raised)?);
-            Ok(Motion { frames: m.frames, face: m.face, tracks, orders, front, raised, off: [None; 3], fits: HashMap::new(), look: m.look.into_iter().collect(), effects, round: m.round, still: m.still })
+            Ok(Motion { frames: m.frames, face: m.face, tracks, orders, front, raised, off: [None; 3], fits: HashMap::new(), look: m.look.into_iter().collect(), effects, fx: crate::Fx::of_motion(m.fx), round: m.round, still: m.still })
         };
         let mut motions = BTreeMap::new();
         for (name, mut m) in f.motions {

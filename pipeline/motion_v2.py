@@ -918,7 +918,7 @@ def record_of(r, name):
     if not isinstance(r, dict) or not NAME.fullmatch(name) or r.get("name") != name:
         raise ValueError("파일 이름과 모션 이름이 맞지 않습니다")
     return {**clean_motion(r)[0], "name": name, "request": str(r.get("request", ""))[:REQUEST_MAX], "created": str(r.get("created", ""))[:40],
-            **({"release": True} if r.get("release") is True and not motion_effects.ahead(r.get("effects")) else {})}
+            **({"release": True} if r.get("release") is True else {})}
 
 
 def _read(path, name):
@@ -996,8 +996,6 @@ def trash(body):
     elif do in ("release", "test"):
         path = _kept(body.get("name"))
         record = {k: v for k, v in _read(path, path.stem).items() if k != "release"}
-        if do == "release" and motion_effects.ahead(record.get("effects")):
-            raise ValueError("일렁이거나 계속 나오는 효과는 아직 앱에서 그리지 못해 출시에 넣을 수 없습니다")
         _write({**record, "release": True} if do == "release" else record)
     elif do == "restore":
         path = _trashed(body.get("id"))
@@ -1099,7 +1097,7 @@ def clean_work(raw, work_id):
         if v.get("seen"):  # (what AI가 보고 다듬기 says it mended)
             got["seen"] = clean_mended(v["seen"])
         if isinstance(v.get("fx"), dict):  # (효과 조절: by the effects' labels)
-            got["fx"] = {_cut(k, 20): {**{d: max(0, min(300, x[d])) for d in ("size", "force", "fast") if type(x.get(d)) is int}, **({"off": True} if x.get("off") is True else {})}
+            got["fx"] = {_cut(k, 20): {**{d: max(0, min(300, x[d])) for d in ("size", "force", "fast") if type(x.get(d)) is int}, **({"place": x["place"]} if x.get("place") in motion_effects.LAYERS else {}), **({"off": True} if x.get("off") is True else {})}
                          for k, x in list(v["fx"].items())[:motion_effects.MOST] if isinstance(x, dict)}
         for key, known in (("oldFits", FITS), ("left", (*FITS, "", "others"))):
             if key in v:

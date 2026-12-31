@@ -24,7 +24,7 @@ CASES = {
     "animal": ("sleeveless", "setup036", {"squat": "listen", "auto_thanks": "thanks"}),  # (a hat; a face not as long as its motion)
 }
 # (what it carries besides, by case: a swaying tail on the back and a water gun in the left hand; a barbell in both; a see-through wand, for the engine's own test)
-CARRIED = {"back": {"bditem": "backitem019", "bddeco": "item024"}, "barbell": {"bddeco": "item013"}, "wand": {"bddeco": "item005"}}
+CARRIED = {"back": {"bditem": "backitem019", "bddeco": "item024"}, "barbell": {"bddeco": "item013"}, "wand": {"bddeco": "item005"}, "placed": {"bditem": "backitem019"}}
 # (no motion whose face runs slower than it for the tail: the page sways it with the face, the engine by the app's clock)
 CASES |= {c: ("wind", {"top": "top/top002", "bottom": "bottom/bottom001", "shoes": "shoes/shoes001", "socks": ""}, {"st_wave": "wave", "auto_smile": "smile"} | more)
           for c, more in (("back", {}), ("barbell", {"lunge": "listen"}))}
@@ -54,9 +54,28 @@ MADE += [{"name": "m2_00000003", "label": "바람", "frames": 60, "face": "", "o
             {"name": "snow", "kind": "scatter", "layer": "back", "on": "stage", "shapes": [{"d": "M-2 0L2 0M0 -2L0 2", "color": "#7788FF", "width": 1}], "pivot": [], "tracks": {}, "scatter": _BITS | {"count": 20, "rise": 0, "spin": 0, "fall": 3}}]},
          {"name": "m2_00000004", "label": "둘러보기", "frames": 90, "face": "smile", "over": "", "tracks": {
             "lean": [[0, 0], [45, 4], [90, 0]], "gaze_x": [[0, 0], [20, 1], [60, -1], [90, 0]], "gaze_y": [[0, 0], [40, 0.8], [90, 0]]}}]
+# (what the engine draws as pictures alone, page.html fxLayers: tears springing from a head that nods, otherwise in a skirt; fire
+# growing on the body, its embers, a gust drawn along itself, squashed, and snow over them, all of one motion so)
+_TEARS = {"kind": "stream", "layer": "front", "on": "head", "shapes": [{"d": "M0 -7C3 -3 5 1 5 3C5 7 -5 7 -5 3C-5 1 -3 -3 0 -7Z", "color": "#6EC6F0", "width": 0}, {"d": "M-2 1C-2 -1 -1 -2 0 -3C0 -1 0 1 -2 1Z", "color": "#E6F6FF", "width": 0}]}
+_SPRING = {"x": 109, "y": 102, "width": 4, "dir": 30, "spread": 10, "fast": 5.5, "pull": 0.35, "drag": 0.01, "rate": 28, "puffs": 0, "life": 30, "born": 0.9, "grown": 0.5, "wobble": 1, "aim": 1, "start": 2, "stop": 52}
+_FLAME, _EMBERS = motion_v2.FAKE_FIRE
+MADE += [{"name": "m2_00000005", "label": "눈물", "frames": 60, "face": "", "over": "", "tracks": {"head": [[0, 0], [20, 12], [40, -12], [60, 0]], "lean": [[0, 0], [30, 5], [60, 0]], "gaze_x": [[0, 0], [30, 0.6], [60, 0]]},
+          "fits": {"skirt": {"over": "", "tracks": {"head": [[0, 0], [20, -10], [40, 6], [60, 0]]}}},
+          "effects": [{**_TEARS, "name": "b", "stream": _SPRING}, {**_TEARS, "name": "a", "stream": _SPRING | {"x": 67, "dir": -30, "start": 0}}]},
+         {"name": "m2_00000006", "label": "불길", "frames": 60, "face": "", "over": "", "tracks": {"lean": [[0, 0], [30, 6], [60, 0]], "gaze_x": [[0, 0], [30, 0.6], [60, 0]]},
+          "effects": [_FLAME | {"on": "body"}, _EMBERS,
+                      {"name": "gust", "kind": "draw", "layer": "front", "on": "stage", "shapes": [_LINE], "pivot": [90, 150], "tracks": {"from": [[0, 0], [20, 0], [45, 0.7], [60, 1]], "to": [[0, 0], [20, 0.8], [40, 1], [60, 1]], "rotate": [[0, 0], [60, 20]]}},
+                      {"name": "puddle", "kind": "draw", "layer": "back", "on": "stage", "shapes": [{"d": "M60 230Q100 215 140 230Q100 250 60 230Z", "color": "#55AAFF", "width": 0}], "pivot": [100, 232], "tracks": {"scaleX": [[0, 0.2], [30, 1.6], [60, 1.2]], "show": [[0, 1], [30, 0.6], [60, 1]]}},
+                      {"name": "snow", "kind": "scatter", "layer": "back", "on": "stage", "shapes": [{"d": "M-2 0L2 0M0 -2L0 2", "color": "#7788FF", "width": 1}], "scatter": _BITS | {"count": 20, "rise": 0, "spin": 0, "fall": 3}}]}]
+# (between the figure's own layers: over what is on the back and behind the body, over the face and under glasses)
+_BAND = {"kind": "draw", "on": "stage", "pivot": [100, 100], "tracks": {}}
+MADE += [{"name": "m2_00000007", "label": "사이", "frames": 60, "face": "", "over": "", "tracks": {"lean": [[0, 0], [30, 5], [60, 0]], "gaze_x": [[0, 0], [30, 0.6], [60, 0]]},
+          "effects": [{**_BAND, "name": "behind", "layer": "body", "shapes": [{"d": "M20 150L180 150L180 190L20 190Z", "color": "#FFB300", "width": 0}]},
+                      {**_BAND, "name": "over", "layer": "face", "shapes": [{"d": "M30 96L170 96L170 106L30 106Z", "color": "#FF4D6D", "width": 0}]}]}]
 # (motions with such: the engine bends their bodies itself, 데이터 내보내기 leaves them to it)
-CASES |= {"steered": ("wind", {"top": "top/top002", "bottom": "bottom/bottom001", "shoes": "shoes/shoes001", "socks": ""}, ["walk_left", "walk_right", "m2_00000003", "m2_00000004"]),
-          "steered_skirt": ("wind", {"top": "top/top001", "bottom": "bottom/bottom014", "shoes": "shoes/shoes001", "socks": ""}, ["walk_left"]),
+CASES |= {"steered": ("wind", {"top": "top/top002", "bottom": "bottom/bottom001", "shoes": "shoes/shoes001", "socks": ""}, ["walk_left", "walk_right", "m2_00000003", "m2_00000004", "m2_00000005", "m2_00000006"]),
+          "steered_skirt": ("wind", {"top": "top/top001", "bottom": "bottom/bottom014", "shoes": "shoes/shoes001", "socks": ""}, ["walk_left", "m2_00000005"]),
+          "placed": ("gloves", {"top": "top/top002", "bottom": "bottom/bottom001", "shoes": "shoes/shoes001", "socks": ""}, ["m2_00000007"]),
           "steered_long": ("gloves", "setup016", ["walk_right", "m2_00000003"])}
 FRAMES = (0, 3, 11, 23, 34, 47)  # (3: an arm on its way up, what it holds half gone)
 OUTFITS = {"shirt": ("긴팔 티셔츠와 바지", '{"top": "top/top001", "bottom": "bottom/bottom001", "shoes": "", "socks": ""}'),

@@ -507,7 +507,16 @@ pub(crate) fn compose<'a>(worn: &Worn<'a>, live: Vec<(usize, Place, Shape<'a>)>,
         }
     };
     let off = inv(on);
-    let fx = |place| crate::fx::at_place(worn.fx, place, worn.now, &lab);
+    let on_worn = body.rigged.as_ref().map(|r| &r.on);
+    let moved = |of: &str, f: f64| on_worn.map_or([crate::geom::IDENTITY; 2], |on| on.moved(of, f).map(|m| m.map(|v| v as f32)));
+    let own = worn.effects.zip(on_worn).map(|((of, f, share), on)| (on.fx(of), f / body.fps, share as f32, if on.fx(of).is_empty() { [crate::geom::IDENTITY; 2] } else { moved(of, f) }));
+    let theirs = if worn.fx.is_empty() { [crate::geom::IDENTITY; 2] } else { moved(name, frame as f64) };
+    // (the motion's own, then the app's over it)
+    let fx = |place| {
+        let mut out: Vec<Shape> = own.iter().flat_map(|(layers, at, share, moved)| layers.iter().filter(|l| l.0 == place).flat_map(|l| l.1.shapes(*at, &lab, moved, *share))).collect();
+        out.extend(crate::fx::at_place(worn.fx, place, worn.now, &lab, &theirs));
+        out
+    };
     let mut out;
     match &body.rigged {
         None => {

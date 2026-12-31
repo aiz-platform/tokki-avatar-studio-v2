@@ -126,19 +126,26 @@ def test_the_page_draws_them_and_the_plan_shows_them(server, tmp_path, monkeypat
     assert got["ahead"] == [False, True, True] and got["marked"], got["ahead"]
     assert got["tuned"] == [["flame", "cloud"], [[0, 1.5]], [10, 1.5], 20, 1, 0.75, [[0, 1.2]]], got["tuned"]
     assert got["looks"] == [1, True] and got["tried"] == ["draft", "#FFD23F", True], got
+    assert got["order"] == [1, 1, 1, 1, True] and got["places"] == [["back", "front"], ["back"], ["face"], ["front"]] and "2곳까지" in got["spread"], got
+    assert got["dials"].pop("place") == ["추천 (맨 뒤)", "", "body"]
     assert got["dials"] == {"names": [["불길", 3], ["불티", 3]], "playing": [["flame", 1.65]], "whole": 2, "off": True,
-                            "kept": {"불길": {"size": 150}, "불티": {"off": True}}, "blocked": True}, got["dials"]
+                            "kept": {"불길": {"size": 150, "place": "body"}, "불티": {"off": True}}, "blocked": True}, got["dials"]
     assert got["seenBefore"] == 0 and got["polished"] == {"asked": "불길", "size": [1257, 1392], "sent": ["flame"], "from": 1, "request": "✨ AI가 보고 다듬기",
                                                           "seen": 1, "box": "쓰던 글", "live": 2}, got["polished"]
     clean = motion_v2.clean_work(got["work"], got["work"]["id"])
     assert [(v.get("fx"), v.get("seen")) for v in clean["versions"]] == [(v.get("fx"), v.get("seen")) for v in got["work"]["versions"]]
     name, effects, *off = got["fireSaved"]
-    assert effects == [["flame", 1.65]] and off == [True, True, False], got["fireSaved"]  # (as the dials stood; not to be sent out yet)
+    assert effects == [["flame", 1.65]] and off == [False, True, False], got["fireSaved"]  # (as the dials stood; no Lottie can hold it)
     assert re.fullmatch(rf"output/[\d_-]+/v2_{name}\.gif", got["gif"]) and (tmp_path / got["gif"]).is_file(), got["gif"]  # (but as a GIF)
-    with pytest.raises(ValueError, match="출시에 넣을 수 없습니다"):
-        motion_v2.trash({"do": "release", "name": name})
-    record = motion_v2.mine(name)
-    assert "release" not in motion_v2.record_of({**record, "release": True}, name)  # (one brought in as released)
+    # in the release: the engine's data holds it as pictures, a Lottie of it is refused; one of too many pieces is not put there
+    assert got["fxMany"] and "너무 많아" in got["fxMany"] and got["fxTurn"] < 60, got
+    motion_v2.trash({"do": "release", "name": name})
+    with pytest.raises(ValueError, match="불길.*엔진 데이터"):
+        studio_server.start_item_lottie({"motions": [name], "kind": "lottie"})
+    (tmp_path / "made.json").write_text(json.dumps(motion_v2.released()))
+    subprocess.run(["node", str(ROOT / "tools" / "pose_rig_lab" / "v2_kit.js"), str(tmp_path / "kit"), str(tmp_path / "made.json"), json.dumps([name])], check=True, cwd=ROOT, timeout=60)
+    told = json.loads((tmp_path / "kit" / "kit.json").read_text())["motions"][name]
+    assert "effects" not in told and [x["place"] for x in told["fx"]] == ["body"] and told["fx"][0]["layer"]["format"] == "avatar-fx", told
     assert got["picked"] == "true" and got["made"] == [["bits", "#FFD23F"]], got
     assert got["saved"] == [[["bits", "#FFD23F"]], True], got
     # Lottie 내보내기 draws the same
