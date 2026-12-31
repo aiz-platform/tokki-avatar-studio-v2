@@ -8,6 +8,7 @@ mod flat;
 mod item;
 mod rig;
 mod svg;
+mod write;
 
 pub use effects::Effects;
 use crate::EngineError;
@@ -274,6 +275,15 @@ impl Wearing {
     }
 }
 
+/// The clothes for the studio's page: a frame as SVG text (write.rs). A trial: the page still draws them itself
+/// (docs/parts-v2.md 「엔진이 직접 그리기」); not in it yet: an item going round by itself (Loop).
+pub struct Page { kit: Arc<Kit>, worn: Option<Wearing> }
+impl Page {
+    pub fn new(kit: &[u8]) -> Result<Page, EngineError> { Ok(Page { kit: Arc::new(Kit::from_json(kit)?), worn: None }) }
+    pub fn wear(&mut self, items: &[&[u8]]) -> Result<(), EngineError> { self.worn = Some(Wearing::of(&self.kit, items)?); Ok(()) }
+    pub fn svg(&self, motion: &str, frame: f64) -> String { self.worn.as_ref().map_or_else(String::new, |w| write::frame(&w.drawn(motion, frame).0)) }
+}
+
 impl Outfit {
     fn of(kit: &Kit, p: &Parts) -> Result<Outfit, String> {
         let (rig, cx) = (&kit.rig, kit.rig.cx());
@@ -360,6 +370,29 @@ mod test {
             to.0 += 1;
             to.2 = to.2.max(worst);
             if let Some(e) = off { to.1.entry(p.items.join(",")).or_insert((0, format!("{} {}: {e}", p.motion, p.frame))).0 += 1 }
+        }
+    }
+
+    /// What write.rs writes, read again, is the drawing it was given.
+    #[test]
+    fn the_text_of_a_frame_is_the_frame() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures/out/worn/v2");
+        let file = |id: &str| std::fs::read(dir.join(format!("items/{id}.json"))).unwrap();
+        let mut page = Page::new(&std::fs::read(dir.join("kit.json")).expect("no fixtures: run engine/scripts/fixtures.sh")).unwrap();
+        for ids in [&["top/top001", "bottom/bottom001", "shoes/shoes001"][..], &["top/top020", "bottom/bottom013", "socks/socks001"], &["setup017"], &["setup036"]] {
+            page.wear(&ids.iter().map(|id| file(id)).collect::<Vec<_>>().iter().map(|f| &f[..]).collect::<Vec<_>>()).unwrap();
+            for (motion, frame) in [("lunge", 20.0), ("squat", 17.0), ("auto_think", 40.0), ("shy", 30.0)] {
+                let d = page.worn.as_ref().unwrap().drawn(motion, frame).0;
+                let none = HashMap::new();
+                let read = read(&page.svg(motion, frame)).unwrap();
+                let mut theirs = flat::Flat::new(&none).leaves(&read);
+                theirs.retain(|l| !l.what().is_some_and(|w| w.starts_with("live:")));
+                let mut f = flat::Flat::new(&d.names);
+                let mut ours: Vec<_> = d.runs.iter().flat_map(|r| f.leaves(r)).collect();
+                ours.retain(|l| l.item().is_none());
+                assert!(!ours.is_empty());
+                flat::test::apart_by(&theirs, &ours).unwrap_or_else(|e| panic!("{ids:?} {motion} {frame}: {e}"));
+            }
         }
     }
 
