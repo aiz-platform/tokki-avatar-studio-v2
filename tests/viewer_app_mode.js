@@ -19,6 +19,7 @@ const openTab = require('./open_tab');
     await page.goto(url, { waitUntil: 'networkidle0' });
     await page.evaluate(() => window.studioSetsReady);
     const app = await page.evaluate(() => window.AVATAR_APP);
+    const commit = await page.$eval('#commit', (s) => s.textContent);
     const modes = await page.$$eval('#modes button[data-mode]', (bs) => bs.map((b) => b.dataset.mode));
     const groups = await page.$$eval('#menus button', (ls) => ls.map((l) => l.textContent));
     // 「도움말」: the user guide in a window of its own, the same one when pressed again
@@ -82,7 +83,7 @@ const openTab = require('./open_tab');
     await signedIn.click('#btn-logout');
     await signedIn.click('#ask-yes-ok');
     logout.yes = await signedIn.evaluate(() => window.logouts);
-    process.stdout.write(JSON.stringify({ help, logout, poses, app, modes, groups, tabs, lab, checks, notFound, errors }));
+    process.stdout.write(JSON.stringify({ help, logout, poses, app, commit, modes, groups, tabs, lab, checks, notFound, errors }));
   } finally {
     await browser.close();
   }

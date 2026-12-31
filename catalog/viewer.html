@@ -53,6 +53,7 @@
   header { padding: 6px 20px; border-bottom: 1px solid var(--line); display: flex; gap: 2px; align-items: center; flex-wrap: wrap; }
   header h1 { font-size: 16px; margin: 0 8px 0 0; }
   header span { color: var(--muted); font-size: 13px; }
+  header .commit { font-size: 11px; margin-right: 8px; user-select: text; }
   .layout { display: grid; grid-template-columns: minmax(280px, 360px) 1fr; gap: 20px; padding: 20px; max-width: 1400px; margin: 0 auto; }
   @media (max-width: 760px) { .layout { grid-template-columns: 1fr; padding: 16px; } }
   .preview-col { position: sticky; top: 16px; align-self: start; display: flex; flex-direction: column; gap: 12px; }
@@ -593,7 +594,7 @@
 </style>
 </head>
 <body>
-<header><h1>Avatar Studio</h1>
+<header><h1>Avatar Studio</h1><span class="commit" id="commit" title="이 스튜디오의 커밋 번호"></span>
   <!-- the menu (main.js MENUS): what is worked on; its tabs under it (#modes), a menu of one tab showing none -->
   <nav class="menus" id="menus" aria-label="메뉴"><div>
   <button type="button" data-menu="items" aria-current="true">아이템</button>

@@ -254,7 +254,8 @@ API (JSON)
   POST /api/item-drafts/delete {"ids": [...]} -> {"deleted": n}: those versions' files gone, as the drafts' above
   GET  /api/item-drafts/<id>  a kept version with its plan (read_item_draft); 400 for an id that is none, 404 for one
                               not kept (both GETs: 403 for an Origin that is not this server's own)
-  GET  /app-mode.js           `window.AVATAR_APP = {"version": $APP_VERSION or ""};` in the app (AVATAR_APP=1), else
+  GET  /app-mode.js           `window.AVATAR_COMMIT = "<short hash>";` (COMMIT, by the page's title), then
+                              `window.AVATAR_APP = {"version": $APP_VERSION or ""};` in the app (AVATAR_APP=1), else
                               `window.AVATAR_APP = null;`, and `window.AVATAR_ENGINE_BUILD = true|false;` (ENGINE_BUILD):
                               the page (catalog/viewer.html) reads it before its scripts
 
@@ -1559,6 +1560,8 @@ APP_MODE = os.environ.get("AVATAR_APP") == "1"
 ENGINE_BUILD = os.environ.get("AVATAR_ENGINE_BUILD") == "1" and not APP_MODE
 ENGINE_BUILD_OFF = "엔진 빌드가 꺼져 있습니다. ./studio.sh --engine-build로 켜거나 .env.local에 AVATAR_ENGINE_BUILD=1을 둡니다"
 APP_VERSION = os.environ.get("APP_VERSION", "")  # (the app's own, `<YYYYMMDD>-<git short hash>`; none from a checkout)
+# what the page's title shows: the commit this server started at (read once: after a pull the old code runs till it is started again)
+COMMIT = APP_VERSION.partition("-")[2] or repository_commit()
 APP_LEFT_OUT = ("/api/outfit-drafts/adopt", "/api/rig-test/build", "/api/rig/reflect", "/api/acting", "/api/chat", "/api/models",
                 "/api/engine-package")
 # (of the 시안's only 반영, which writes git files; its checks are drawn by the app itself: app/page_script.js)
@@ -3862,7 +3865,8 @@ def app_blocked_job(body):
 
 def app_mode_script():
     """GET /app-mode.js: how the page learns it is the app's (the version) or not (null)."""
-    return (f"window.AVATAR_APP = {json.dumps({'version': APP_VERSION}) if APP_MODE else 'null'};\n"
+    return (f"window.AVATAR_COMMIT = {json.dumps(COMMIT)};\n"
+            f"window.AVATAR_APP = {json.dumps({'version': APP_VERSION}) if APP_MODE else 'null'};\n"
             f"window.AVATAR_ENGINE_BUILD = {'true' if ENGINE_BUILD else 'false'};\n").encode()
 
 

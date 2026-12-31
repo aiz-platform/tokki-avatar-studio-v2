@@ -8,6 +8,7 @@
 
   const STUDIO_SCRIPTS = ["studio/avatar-core.js", "studio/avatar.js", "studio/store.js", "studio/checks.js", "studio/jobs.js", "studio/settings.js",
     "studio/ask.js", "studio/history.js", "studio/package.js", "studio/items.js", "studio/itemedit.js", "studio/drafts.js", "studio/work.js", "studio/main.js"];
+  document.getElementById("commit").textContent = window.AVATAR_COMMIT || "";  // (app-mode.js; none: opened without the server)
   (() => {
     const put = (src, onload) => {
       const script = document.createElement("script");

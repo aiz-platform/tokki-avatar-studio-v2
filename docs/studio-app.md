@@ -101,7 +101,7 @@ xattr -dr com.apple.quarantine "/Applications/Avatar Studio v2.app"
 2. 새 `.dmg`를 열고 `Avatar Studio v2`를 `Applications`로 끌어 넣어 기존 앱을 바꾼다.
 3. 앱을 연다. 3절처럼 다시 막히면 같은 방법으로 연다.
 
-작업은 데이터 폴더에 있으므로 그대로 이어진다. 앱의 버전은 「Avatar Studio v2」 메뉴 → 「Avatar Studio v2 정보」에서 본다.
+작업은 데이터 폴더에 있으므로 그대로 이어진다. 앱의 버전은 「Avatar Studio v2」 메뉴 → 「Avatar Studio v2 정보」에서 본다. 커밋 번호는 화면 왼쪽 위 「Avatar Studio」 옆에도 작게 나온다.
 
 ### 7. 앱과 작업 지우기
 

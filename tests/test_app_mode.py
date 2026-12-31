@@ -134,10 +134,10 @@ def test_the_kept_features_answer_in_the_app(app_server):
 def test_app_mode_js(app_server, server):  # noqa: F811
     status, kind, cache, raw = app_server.call("GET", "/app-mode.js")
     assert status == 200 and kind.startswith("text/javascript") and cache == "no-store", (status, kind, cache)
-    assert raw.decode() == f'window.AVATAR_APP = {{"version": "{VERSION}"}};\nwindow.AVATAR_ENGINE_BUILD = false;\n'
+    assert raw.decode() == f'window.AVATAR_COMMIT = "{VERSION.partition("-")[2]}";\nwindow.AVATAR_APP = {{"version": "{VERSION}"}};\nwindow.AVATAR_ENGINE_BUILD = false;\n'
     status, kind, _, raw = Studio(server.base).call("GET", "/app-mode.js")  # (the studio without the app mode)
     assert status == 200 and kind.startswith("text/javascript"), (status, kind)
-    assert raw.decode() == "window.AVATAR_APP = null;\nwindow.AVATAR_ENGINE_BUILD = false;\n"
+    assert raw.decode() == f'window.AVATAR_COMMIT = "{studio_server.repository_commit()}";\n' "window.AVATAR_APP = null;\nwindow.AVATAR_ENGINE_BUILD = false;\n"
 
 
 def test_the_engine_build_is_off_unless_asked_for(server, monkeypatch):  # noqa: F811

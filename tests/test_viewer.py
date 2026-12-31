@@ -224,7 +224,7 @@ def test_the_app_page_opens_every_tab_and_saves_an_outfits_changes(store, tmp_pa
         assert done.returncode == 0, done.stderr[-3000:]
         out = json.loads(done.stdout)
     assert out["errors"] == [] and out["notFound"] == [], out
-    assert out["app"] == {"version": "20261124-abc1234"}, out["app"]
+    assert out["app"] == {"version": "20261124-abc1234"} and out["commit"] == "abc1234", out  # (the commit: by the title)
     assert out["help"] == ["사용 설명서"], out["help"]  # (one window, pressed twice)
     assert out["modes"] == ["edit", "saved", "motion", "rig", "lab", "check", "package"], out["modes"]
     assert out["groups"] == ["아이템", "모션", "리깅", "검수", "출시"], out["groups"]
