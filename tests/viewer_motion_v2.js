@@ -232,6 +232,11 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     await page.waitForFunction(() => works.length && $('btnWorks').offsetHeight, { timeout: 30000 });
     // (a second from the first, then one more from the first again: each says which it goes on from, the way to the one picked marked)
     for (let i = 0; i < 2; i++) { await page.evaluate(() => { if (!makerOpen()) { $('btnWorks').click(); document.querySelector('#worksList .work').click(); } made.at = 0; showMade(); $('makeState').textContent = ''; $('makeRequest').value = '덜'; $('btnMake').click(); }); await said('시안을 재생'); }
+    out.anew = await page.evaluate(() => { const work = made, keep = keepWork, m = made.versions[0].motion; keepWork = () => {};
+      made = newWork({ versions: [1, 2, 3].map((n) => ({ n, from: n - 1 || null, request: 'r', motion: m, fixes: [] })), at: 2 }); showMade();
+      const seg = () => [...$('makeFrom').querySelectorAll('button')].map((b) => [b.textContent, b.ariaPressed]), press = (d) => $('makeFrom').querySelector(`[data-do="${d}"]`).click(), out = [seg()];
+      press('fresh'); out.push(seg(), fromNow(), $('makeThread').textContent, $('makeHistory').querySelectorAll('.ver').length); press('on'); out.push(made.at, $('makeHistory').querySelectorAll('.ln.cv').length);
+      made = work; showMade(); keepWork = keep; return out; });
     out.linked = await page.evaluate(() => ({ done: !document.querySelector('.ver-card.pending'), about: made.versions[0].motion.about, refs: made.refs.length, from: $('makeFrom').textContent,
       thread: document.querySelectorAll('#makeThread .ask').length, bends: [$('makeHistory').querySelectorAll('.ln.cv').length, $('makeHistory').querySelectorAll('.ln.cv.way').length],
       rows: [...document.querySelectorAll('#makeHistory .trow')].map((r) => [r.querySelector('.ver span').textContent, r.style.paddingLeft, r.querySelector('.dot').classList.contains('way')]) }));

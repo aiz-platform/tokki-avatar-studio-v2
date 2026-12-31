@@ -134,7 +134,7 @@ def test_the_page_makes_plays_and_saves_one(server):  # noqa: F811
     got = json.loads(done.stdout)
     assert got["errors"] == [], got
     assert got["draft"] == {"playing": "draft", "group": False, "face": "smile", "kept": True, "again": True, "box": "",  # (the box emptied once it is made)
-                            "history": [["시안 1 · 손 흔들어 줘", "false", "18px"], ["시안 2 · 덜", "true", "34px"]],  # (the second under the first it goes on from)
+                            "history": [["시안 1 · 손 흔들어 줘", "false", "18px"], ["시안 2 · 덜", "true", "18px"]],  # (the second under the first it goes on from, on one edge)
                             "thread": ["손 흔들어 줘", "↳ 시안 1에서 이어서덜"]}, got
     assert got["screen"] == [[False, True], [True, False], "새 모션 만들기", True], got
     assert got["emptyGap"][0] < 30 and got["emptyGap"][1:] == [0, [0, True, True, 4, True]], got["emptyGap"]  # (nothing yet: the box right under the title, no hint; 「아직 시안이 없습니다」 after a small dot of its words' colour where the labels begin, in line with it)
@@ -183,10 +183,13 @@ def test_the_page_makes_plays_and_saves_one(server):  # noqa: F811
     assert "@이미지9" in got["gone"][0] and got["gone"][1] is False, got["gone"]
     assert got["going"] == ["", "시안 1 만드는 중", True, "시안 1 · 만드는 중…", False, True, True, True], got["going"]
     assert got["goingList"] == [False, True, True, True, True], got["goingList"]
+    # [시안 3에서 이어서 | 새로운 시안으로 시작하기]: anew, the record empty but a line, the 시안 all in the list; and back
+    on, fresh = "시안 3에서 이어서", "새로운 시안으로 시작하기"
+    assert got["anew"] == [[[on, "true"], [fresh, "false"]], [[on, "false"], [fresh, "true"]], None, "처음부터 새 시안을 만듭니다. 이전 시안 3개는 오른쪽 목록에 그대로 있습니다.", 3, 2, 0], got["anew"]
     linked = got["linked"]  # (what was attached sent with the first and gone from the box)
     assert linked["done"] and "@이미지1(그림), @로티1(그림), @이미지2(그림)" in linked["about"] and linked["refs"] == 0 and "시안 3에서 이어서" in linked["from"], linked
-    assert linked["rows"] == [["원본", "18px", True], ["시안 1 · 이렇게 @이미지1", "34px", True], ["시안 2 · 덜", "50px", False], ["시안 3 · 덜", "50px", True]], linked["rows"]
-    assert linked["thread"] == 2 and linked["bends"] == [3, 2], linked
+    assert linked["rows"] == [["원본", "34px", True], ["시안 1 · 이렇게 @이미지1", "34px", True], ["시안 2 · 덜", "34px", False], ["시안 3 · 덜", "34px", True]], linked["rows"]
+    assert linked["thread"] == 2 and linked["bends"] == [1, 0], linked  # (the cards on one edge; 시안 2 alone, a branch beside the way to 시안 3, off to the side)
     assert got["stopped"] == [False, "더 크게", "만들기를 멈췄습니다. 요청과 연출안을 만들기 전 그대로 되돌렸습니다.", True, False, False], got["stopped"]
     assert got["stoppedLater"] == [0, False], got["stoppedLater"]  # (the answer that came after thrown away)
     first, left, asked, n = got["deleted"]
