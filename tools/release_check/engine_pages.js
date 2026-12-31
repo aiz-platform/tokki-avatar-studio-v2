@@ -6,7 +6,7 @@ const puppeteer = require(R + '/tools/node_modules/puppeteer-core');
   const [out, names, k, of, seed = 0] = process.argv.slice(2), html = fs.readFileSync(R + '/catalog/rig_test/index.html');
   const server = http.createServer((q, r) => { if (q.url === '/') r.setHeader('Content-Type', 'text/html; charset=utf-8').end(html); else r.writeHead(404).end('{}'); });
   await new Promise((d) => server.listen(0, '127.0.0.1', d));
-  const browser = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new' });
+  const browser = await puppeteer.launch(require('../chrome_path'));
   try {
     const page = await browser.newPage(); await page.goto(`http://127.0.0.1:${server.address().port}/`);
     const count = await page.evaluate((names, k, of, seed) => {

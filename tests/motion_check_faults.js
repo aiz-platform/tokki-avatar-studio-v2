@@ -3,7 +3,7 @@ const fs = require('fs'), os = require('os'), path = require('path');
 const puppeteer = require('../tools/node_modules/puppeteer-core');
 const PAGE = path.join(__dirname, '..', 'catalog', 'rig_test', 'index.html');
 (async () => {
-  const browser = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true });
+  const browser = await puppeteer.launch(require('../tools/chrome_path'));
   let out;
   try {
     const page = await browser.newPage();

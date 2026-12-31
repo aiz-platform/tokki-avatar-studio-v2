@@ -9,7 +9,7 @@ const fs = require('fs');
 async function main() {
   process.exitCode = 1;  // (till it is done: node ends with 0 when a Chrome that is gone leaves it nothing to wait for)
   const [file, asked] = process.argv.slice(2), { made, jobs, avatars } = JSON.parse(fs.readFileSync(asked));
-  const browser = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true, protocolTimeout: 0 });
+  const browser = await puppeteer.launch({ ...require('../chrome_path'), protocolTimeout: 0 });
   try {
     const page = await browser.newPage();
     page.setDefaultTimeout(0);

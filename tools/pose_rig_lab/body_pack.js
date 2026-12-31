@@ -3,7 +3,7 @@
 const puppeteer = require('../node_modules/puppeteer-core'), fs = require('fs'), path = require('path');
 (async () => {
   const [out, outfit, names] = process.argv.slice(2);
-  const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new' });
+  const b = await puppeteer.launch(require('../chrome_path'));
   try {
     const p = await b.newPage();
     await p.goto('file://' + path.resolve(__dirname, '../../catalog/rig_test/index.html'));

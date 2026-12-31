@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools" / "pose_rig
 import outline_check as oc  # noqa: E402
 
 BOX = (0, 0, 40, 40)
-CHROME = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+CHROME = Path(__file__).resolve().parent.parent / "tools" / "chrome" / "current" / "chrome-headless-shell"
 
 
 def check(inner):

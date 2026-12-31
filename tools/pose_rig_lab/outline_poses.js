@@ -8,7 +8,7 @@
 // usage: node outline_poses.js <lab page .html> <outfit id, e.g. top/top001>  > poses.json
 const puppeteer = require('puppeteer-core');
 
-const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const CHROME = require('../chrome_path');
 const SHAPES = 'path,circle,ellipse,rect,polygon,polyline,line,use,text,image';
 // (a bottom's bones take the same greys: one outfit is checked at a time, the other the sample's)
 const BONE_GREY = { torso: 50, upperL: 90, upperR: 130, foreL: 170, foreR: 210,
@@ -20,7 +20,7 @@ async function main() {
     console.error('usage: node outline_poses.js <lab page .html> <outfit id>');
     process.exit(2);
   }
-  const browser = await puppeteer.launch({ executablePath: CHROME, headless: true });
+  const browser = await puppeteer.launch(CHROME);
   try {
     const page = await browser.newPage();
     const errors = [];

@@ -2,7 +2,7 @@
 // move, what has no v2 is said. usage: node tests/viewer_rig_test_avatar.js <page url>
 const puppeteer = require('../tools/node_modules/puppeteer-core');
 (async () => {
-  const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new' });
+  const b = await puppeteer.launch(require('../tools/chrome_path'));
   try {
     const p = await b.newPage(); const errors = [];
     p.on('pageerror', (e) => errors.push(e.message));

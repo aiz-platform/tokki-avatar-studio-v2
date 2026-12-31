@@ -13,7 +13,7 @@
 | 4. 내보낸 파일 | `.venv/bin/python tools/release_check/release_check.py` | 끝코드 0 |
 | 5. 시험 | `.venv/bin/python -m pytest tests/` | 실패 0개 |
 
-한 번에 하나씩 돌린다. 저마다 화면 없는 Chrome을 여러 개 띄워 느려지고, 3 · 4 · 5는 같은 임시 폴더(`build/rig_test_avatar`)를 써서 함께 돌리면 파일이 없다는 오류로 실패한다.
+한 번에 하나씩 돌린다. 저마다 화면 없는 Chrome(`tools/chrome`, `./run.sh`가 설치하는 전용 Chrome)을 여러 개 띄워 느려지고, 3 · 4 · 5는 같은 임시 폴더(`build/rig_test_avatar`)를 써서 함께 돌리면 파일이 없다는 오류로 실패한다.
 
 ## 출시 점검 도구 (`tools/release_check/release_check.py`)
 

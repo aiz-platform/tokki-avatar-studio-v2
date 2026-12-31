@@ -4,6 +4,7 @@
 # dependencies (installed by run.sh)
 .venv/
 tools/node_modules/
+tools/chrome/
 
 # intermediate + verification files
 build/

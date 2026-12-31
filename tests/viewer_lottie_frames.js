@@ -33,8 +33,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   });
   await new Promise((resolve) => other.listen(0, '127.0.0.1', resolve));
   const outside = `http://127.0.0.1:${other.address().port}`;
-  const browser = await puppeteer.launch({
-    executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new' });
+  const browser = await puppeteer.launch(require('../tools/chrome_path'));
   try {
     const page = await browser.newPage();
     await page.setViewport({ width: 1400, height: 1000 });

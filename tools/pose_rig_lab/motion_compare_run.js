@@ -118,7 +118,7 @@ async function main() {
     return { item, frames, written, changed };
   };
   await Promise.all(Array.from({ length: Math.min(+chromes, items.length) }, async () => {
-    const browser = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true, protocolTimeout: 0 });
+    const browser = await puppeteer.launch({ ...require('../chrome_path'), protocolTimeout: 0 });
     try {
       const pages = [];
       for (const f of files) { const p = await browser.newPage(); p.setDefaultTimeout(0); await p.goto('file://' + f, { waitUntil: 'load' }); pages.push(p); }

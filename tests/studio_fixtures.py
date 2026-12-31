@@ -26,7 +26,7 @@ import motion_v2  # noqa: E402
 import studio_server  # noqa: E402
 from catalog_scene import REFERENCE_SELECTION  # noqa: E402
 
-CHROME = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+CHROME = Path(__file__).resolve().parent.parent / "tools" / "chrome" / "current" / "chrome-headless-shell"
 SELECTIONS = {
     # glasses (tinted), halo (own pivot bone), cap over hair, outfit set
     "reference": REFERENCE_SELECTION,

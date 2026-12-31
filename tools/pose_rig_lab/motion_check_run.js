@@ -13,7 +13,7 @@ const OWN = /^const (PARTS_V2|SHOES_V2|SOCKS_V2|SPITEMS_V2|NECKS_V2|BELLIES_V2|P
 
 async function main() {
   const [file, items, shapes, known, one] = process.argv.slice(2);
-  const browser = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true, protocolTimeout: 0 });  // (모양이 튐 can take over puppeteer's 3 minutes)
+  const browser = await puppeteer.launch({ ...require('../chrome_path'), protocolTimeout: 0 });  // (모양이 튐 can take over puppeteer's 3 minutes)
   try {
     const page = await browser.newPage();
     page.setDefaultTimeout(0);

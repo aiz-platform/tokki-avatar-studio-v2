@@ -9,7 +9,7 @@ const SCALE = 5, VIEW = [20, 100, 160, 180];
 
 async function main() {
   const [page, out, items, poses] = process.argv.slice(2), left = Object.entries(JSON.parse(items));
-  const browser = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true });
+  const browser = await puppeteer.launch(require('../chrome_path'));
   try {
     await Promise.all([1, 2, 3, 4].map(async () => {
       const p = await browser.newPage(); let next;

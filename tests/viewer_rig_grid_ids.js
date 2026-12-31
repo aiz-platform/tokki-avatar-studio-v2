@@ -6,7 +6,7 @@
 const puppeteer = require('../tools/node_modules/puppeteer-core');
 const CELLS = [['top/top001', '동작04'], ['top/top001', '동작05'], ['top/top003', '동작05'], ['bottom/bottom001', '동작05']];
 (async () => {
-  const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new' });
+  const b = await puppeteer.launch(require('../tools/chrome_path'));
   const p = await b.newPage(); const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
   await p.setViewport({ width: 1400, height: 900 });

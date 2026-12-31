@@ -6,8 +6,7 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
 
 (async () => {
   const [url, ...want] = process.argv.slice(2);
-  const browser = await puppeteer.launch({
-    executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new' });
+  const browser = await puppeteer.launch(require('../tools/chrome_path'));
   try {
     const page = await browser.newPage();
     await page.goto(url, { waitUntil: 'networkidle0' });

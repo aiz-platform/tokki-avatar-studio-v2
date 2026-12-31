@@ -2,7 +2,7 @@
 //   -> {checked: the card's words, ok, stopped: the motion opened from a finding, memos: the list's rows, opened, errors}
 const puppeteer = require('../tools/node_modules/puppeteer-core');
 (async () => {
-  const browser = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true });
+  const browser = await puppeteer.launch(require('../tools/chrome_path'));
   const out = { errors: [] };
   try {
     const page = await browser.newPage();

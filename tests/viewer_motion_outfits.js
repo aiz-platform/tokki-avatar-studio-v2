@@ -4,7 +4,7 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
 const up = (...v) => v.map((x, i) => [i * 15, x]);
 const WALK = { label: '걷기', about: '', cannot: '', frames: 60, face: '', over: '', tracks: { legL: up(0, 30, 0, 30, 0), kneeL: up(0, -30, 0, -30, 0), legR: up(0, 30, 0, 30, 0), kneeR: up(0, 0, 0, 0, 0) } };
 (async () => {
-  const browser = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new' });
+  const browser = await puppeteer.launch(require('../tools/chrome_path'));
   try {
     const page = await browser.newPage(), errors = [], out = { errors };
     page.on('pageerror', (e) => errors.push(e.message));

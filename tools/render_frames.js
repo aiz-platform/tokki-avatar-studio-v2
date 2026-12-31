@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const puppeteer = require('puppeteer-core');
 
-const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const CHROME = require('./chrome_path');
 const LOTTIE_JS = require.resolve('lottie-web/build/player/lottie.min.js');
 
 async function main() {
@@ -19,7 +19,7 @@ async function main() {
   const fps = Number(fpsArg);
   fs.mkdirSync(outdir, { recursive: true });
 
-  const browser = await puppeteer.launch({ executablePath: CHROME, headless: true });
+  const browser = await puppeteer.launch(CHROME);
   try {
     const page = await browser.newPage();
     let width, height;

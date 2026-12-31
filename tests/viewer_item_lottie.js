@@ -6,7 +6,7 @@ const openTab = require('./open_tab');
 (async () => {
   const [url, motion, kind] = process.argv.slice(2);
   let out;
-  const browser = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true });
+  const browser = await puppeteer.launch(require('../tools/chrome_path'));
   try {
     const page = await browser.newPage(), errors = [];
     page.on('pageerror', (e) => errors.push(e.message));

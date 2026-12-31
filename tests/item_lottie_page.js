@@ -2,7 +2,7 @@
 const puppeteer = require('../tools/node_modules/puppeteer-core');
 
 (async () => {
-  const browser = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true });
+  const browser = await puppeteer.launch(require('../tools/chrome_path'));
   const page = await browser.newPage(), errors = [], parts = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('file://' + process.argv[2]);

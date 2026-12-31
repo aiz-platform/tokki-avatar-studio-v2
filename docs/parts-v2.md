@@ -1202,7 +1202,7 @@ AVATAR_CATALOG_DIR=tests/fixtures/catalog .venv/bin/python tools/pose_rig_lab/ou
 - 그리는 코드를 정리하면 그림은 같고 SVG 글자만 달라질 수 있다. 평소에는 모션마다 최대 8프레임만 그림으로 보므로 「눈에 보이는 차이를 못 찾았지만 그리는 내용이 달라짐」으로 따로 모아 말하고 통과로 치지 않는다. `--every-frame`은 모든 프레임을 그림으로 보고, 모두 같으면 바뀐 것에서 뺀다(한 벌에 몇 분 걸리므로 `--items`, `--motions`로 좁혀 본다).
 - 모션마다 가장 크게 달라진 프레임의 전후 그림이 `build/motion_compare/index.html`에 있다. 의도한 변화도 이 그림을 사용자가 보고 정한다.
 - 보지 않는 것: 디자이너가 저장한 모션(`user_motions/`), 머리 · 모자 · 든 것(`tools/output_hashes.py`가 본다), 옷 둘이 만나는 곳(조합 점검), 엔진의 그림(`cargo test`). 자세가 그대로인 채 3프레임 사이의 한두 프레임만 그림이 달라진 것은 `--every-frame`에서만 나온다.
-- git worktree에는 `tools/node_modules`가 없으니 `NODE_PATH`에 본 저장소의 것을 준다.
+- git worktree에는 `tools/node_modules`와 `tools/chrome`이 없으니 `NODE_PATH`에 본 저장소의 것을 주고, `tools/chrome`은 본 저장소의 것을 심볼릭 링크로 건다.
 - 시험은 `tests/test_motion_compare.py`: 일부러 바꾼 모션 · 한 프레임 · 앞뒤 순서 · 옷 색 · 없앤 모션을 찾고, 다른 것은 말하지 않는지 본다.
 
 ## 대표 점검 (2026-12-29 사용자 결정)

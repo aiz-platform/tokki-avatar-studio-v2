@@ -8,7 +8,7 @@ const puppeteer = require('../../tools/node_modules/puppeteer-core');
   // (a page opened as a file draws no avatar of 편집's)
   const server = http.createServer((q, r) => { if (q.url === '/') r.setHeader('Content-Type', 'text/html; charset=utf-8').end(html); else r.writeHead(404).end('{}'); });
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
-  const browser = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new' });
+  const browser = await puppeteer.launch(require('../../tools/chrome_path'));
   try {
     const page = await browser.newPage();
     await page.setViewport({ width: 545, height: 763 });

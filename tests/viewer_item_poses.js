@@ -2,7 +2,7 @@
 const puppeteer = require('../tools/node_modules/puppeteer-core');
 (async () => {
   const [server, shots] = process.argv.slice(2);
-  const browser = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true });
+  const browser = await puppeteer.launch(require('../tools/chrome_path'));
   try {
     const page = await browser.newPage(), errors = [], out = { errors };
     await page.setViewport({ width: 1400, height: 1000 });

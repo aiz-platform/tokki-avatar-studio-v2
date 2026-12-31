@@ -9,12 +9,12 @@ const path = require('path');
 const readline = require('readline');
 const puppeteer = require('puppeteer-core');
 
-const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const CHROME = require('./chrome_path');
 const LOTTIE_JS = path.join(__dirname, '..', 'catalog', 'vendor', 'lottie.min.js');  // (lottie-web's, as the studio plays it; the Mac app has no node_modules)
 const GRID = 12, COLS = 4;
 
 (async () => {
-  const browser = await puppeteer.launch({ executablePath: CHROME, headless: true });
+  const browser = await puppeteer.launch(CHROME);
   const page = await browser.newPage();
   await page.setContent('<html><body style="margin:0;background:transparent"><div id="g"></div></body></html>');
   await page.addScriptTag({ path: LOTTIE_JS });

@@ -58,7 +58,7 @@ const puppeteer = require('../../tools/node_modules/puppeteer-core');
 ${sheet}
 `);
   fs.mkdirSync(path.join(out, 'refs'), { recursive: true });
-  const browser = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new' });
+  const browser = await puppeteer.launch(require('../../tools/chrome_path'));
   try {
     const page = await browser.newPage();
     await page.evaluate(engineSrc);

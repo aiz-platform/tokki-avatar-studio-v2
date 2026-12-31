@@ -3,7 +3,7 @@
 // a pose keeps the face, 초기화 clears it. usage: node tests/viewer_rig_face.js <page url>
 const puppeteer = require('../tools/node_modules/puppeteer-core');
 (async () => {
-  const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new' });
+  const b = await puppeteer.launch(require('../tools/chrome_path'));
   const p = await b.newPage(); await p.setViewport({ width: 1280, height: 900 }); const errors = []; p.on('pageerror', (e) => errors.push(e.message));
   await p.goto(process.argv[2]);
   const r = {};

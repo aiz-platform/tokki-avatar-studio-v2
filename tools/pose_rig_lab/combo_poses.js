@@ -10,7 +10,7 @@ const PAINT = { back: '#000000', torso: '#ff0000', arm: '#ffff00', bottom: '#000
 
 async function main() {
   const [file, item, bottoms, poses, k, from, known, drawn] = process.argv.slice(2);
-  const browser = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true });
+  const browser = await puppeteer.launch(require('../chrome_path'));
   try {
     const page = await browser.newPage();
     page.on('pageerror', (e) => { throw e; });

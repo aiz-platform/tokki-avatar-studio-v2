@@ -208,8 +208,8 @@ def _kept(item):
 
 
 def _stamp():
-    chrome = Path("/Applications/Google Chrome.app/Contents/Info.plist")
-    return hashlib.sha1(b"".join(p.read_bytes() for p in (Path(__file__), POSES_JS, chrome) if p.exists())).hexdigest()
+    chrome = os.path.realpath(ROOT / "tools" / "chrome" / "current")  # (its folder's name has its version)
+    return hashlib.sha1(b"".join(p.read_bytes() for p in (Path(__file__), POSES_JS) if p.exists()) + Path(chrome).parent.name.encode()).hexdigest()
 
 
 def check_item(item, bottoms, page=PAGE, poses=POSES):

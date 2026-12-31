@@ -2,7 +2,7 @@
 // one, kept with the motion, saved. usage: node tests/viewer_motion_fits.js <url of rig_test/index.html?view=motions>
 const puppeteer = require('../tools/node_modules/puppeteer-core');
 (async () => {
-  const browser = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new' });
+  const browser = await puppeteer.launch(require('../tools/chrome_path'));
   try {
     const page = await browser.newPage(), errors = [], out = { errors };
     page.on('pageerror', (e) => errors.push(e.message));

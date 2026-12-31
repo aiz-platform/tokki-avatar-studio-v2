@@ -57,7 +57,7 @@ module.exports = { told };
 if (process.argv[1] === __filename) (async () => {
   const [out, made, only] = process.argv.slice(2);
   if (!out) throw new Error('usage: node tools/pose_rig_lab/v2_kit.js <out folder>');
-  const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new' });
+  const b = await puppeteer.launch(require('../chrome_path'));
   try {
     const p = await b.newPage();
     await p.goto('file://' + (process.env.AVATAR_RIG_PAGE || path.resolve(__dirname, '../../catalog/rig_test/index.html')));

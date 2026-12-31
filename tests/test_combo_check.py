@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools" / "pose_rig_lab"))
 import combo_check as cc  # noqa: E402
 
-CHROME = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+CHROME = Path(__file__).resolve().parent.parent / "tools" / "chrome" / "current" / "chrome-headless-shell"
 RED, BLUE, WHITE, PINK, YELLOW = (255, 0, 0), (0, 0, 255), (255, 255, 255), (255, 0, 255), (255, 255, 0)
 
 

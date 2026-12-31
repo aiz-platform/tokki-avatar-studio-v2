@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import engine_package  # noqa: E402
 import studio_server  # noqa: E402
 
-CHROME = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+CHROME = Path(__file__).resolve().parent.parent / "tools" / "chrome" / "current" / "chrome-headless-shell"
 BUILDS = ("engine_bundle.py", "v2_kit.js", "build-ios.sh", "build-llama-apple.sh", "build-android.sh")
 
 

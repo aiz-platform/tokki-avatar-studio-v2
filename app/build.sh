@@ -159,6 +159,7 @@ PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1 "$PY" -I -B -c \
 #   pipeline/                  every module (the server imports most, runs catalog_rig.py and catalog_store.py)
 #   tools/*.py                 studio_server.py and the tools it imports or runs (check_all, engine_package,
 #                              fetch_catalog, timing_report, ...; all the top-level ones: small, none left out by mistake)
+#   tools/chrome_path.js       read by the scripts of tools/pose_rig_lab (the Chrome it names is not in the app: Electron draws)
 #   catalog/                   the studio's page and scripts, the settings and the first-load settings
 #   tools/pose_rig_lab/        whole: draft.py (포즈별로 보기, a 시안 made and checked) uses most of it, and its two scripts that
 #                              draw the page are run by the app itself (page_script.js). Not its made/: it is in the
@@ -174,7 +175,7 @@ keep() {
     tools/pose_rig_lab/made/*) return 1 ;;
     tools/pose_rig_lab/*) return 0 ;;
     tools/*/*) return 1 ;;
-    tools/*.py) return 0 ;;
+    tools/*.py | tools/chrome_path.js) return 0 ;;
   esac
   return 1
 }

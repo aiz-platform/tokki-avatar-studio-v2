@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # engine/scripts/example-bundle.sh: the iOS example's data -> build/example: bundle/ (every item of the catalog this Mac uses,
 # another one: AVATAR_CATALOG_DIR=catalogs/<version>; the clothes in v2/) and motions.json (the studio's motions,
-# named and grouped as the studio lists them). Needs Chrome.
+# named and grouped as the studio lists them). Needs the tools' Chrome (./run.sh).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 OUT=build/example
@@ -12,7 +12,7 @@ node tools/pose_rig_lab/v2_kit.js "$OUT/bundle/v2"
 node - "$OUT" <<'JS'
 const puppeteer = require('./tools/node_modules/puppeteer-core'), fs = require('fs'), path = require('path');
 (async () => {
-  const out = process.argv[2], b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new' });
+  const out = process.argv[2], b = await puppeteer.launch(require('./tools/chrome_path'));
   try {
     const p = await b.newPage();
     await p.goto('file://' + path.resolve('catalog/rig_test/index.html'));
