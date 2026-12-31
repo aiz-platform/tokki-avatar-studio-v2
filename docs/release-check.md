@@ -34,6 +34,7 @@
 
 | 날짜 | 무엇이 보였나 | 원인 | 고친 방법 | 다시 안 생기게 막는 것 |
 |---|---|---|---|---|
+| 2026-12-31 | 점검이 틀린 경우: 출시 점검의 Android 재생이 `report.json`이 없다며 돌지 못함 | 받을 폴더(`in`)를 adb가 만들어 앱이 읽지 못하고 꺼짐(`EACCES`) | 앱이 폴더를 만든 뒤 파일을 넣음(`Main.kt`, `release_check.py`의 `android`) | 앱이 폴더나 결과를 만들지 못하면 `logcat`을 보라고 말하고 실패함. 출시 점검 `players`가 다시 확인한다 |
 | 2026-12-31 | FX 레이어: 선이 그려지며 나타나는 마법진이 앱에서 다 그려진 뒤에도 각짐(26~80프레임) | 그려지는 선을 늘 28개 점으로 나눠 보냄 | FX로 보내는 모션은 굽은 곳마다 점을 둠(`page.html`의 `partLine` `fine`) | `tests/test_motion_effects.py`의 `test_the_page_draws_them_and_the_plan_shows_them`(`left`의 둘째), 기준 모션 `m2_0000000a` |
 | 2026-12-31 | 만들어 둔 얼굴(「화남」)을 쓰는 모션에서, 머리에서 나와 남는 연기의 모양이 스튜디오와 앱에서 다름 | 스튜디오가 조각이 나온 때를 얼굴 모션의 길이로 바꾼 프레임으로 셈(엔진이 맞음) | 원래 프레임으로 셈(`page.html`의 `trackState` `ago`) | 같은 시험의 첫째, 같은 기준 모션 |
 | 2026-12-31 | 엔진 패키지의 묶음에 쓰지 않는 예전 파일 209개(v1 옷 188개, 휘지 않는 헤어 21개, 15.8MB)가 들어 있음 | 묶음을 만들 때 `build/engine_bundle`을 비우지 않아, 12-27에 만든 파일이 남음 | 만들기 전에 폴더를 비움(`engine_package.py`의 `bundle`) | `tests/test_engine_package.py`의 `test_what_an_earlier_bundle_left_is_not_in_the_package` |

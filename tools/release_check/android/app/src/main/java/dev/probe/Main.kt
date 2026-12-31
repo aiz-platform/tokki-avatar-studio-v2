@@ -11,7 +11,9 @@ import java.util.zip.ZipInputStream
 class Main : Activity() {
     override fun onCreate(b: Bundle?) { super.onCreate(b); Thread { run() }.start() }
     private fun run() {
-        val dir = File(getExternalFilesDir(null), "in"); val out = File(getExternalFilesDir(null), "out").apply { mkdirs() }
+        val dir = File(getExternalFilesDir(null), "in").apply { mkdirs() }  // (made by adb, the app may not read it)
+        while (!File(dir, "ready").exists()) Thread.sleep(200)
+        val out = File(getExternalFilesDir(null), "out").apply { mkdirs() }
         val frames = JSONObject(File(dir, "frames.json").readText()); val report = JSONObject()
         for (name in frames.keys()) {
             val row = JSONObject(); report.put(name, row)
