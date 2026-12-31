@@ -20,7 +20,7 @@ async function main() {
       $('outfitSocks').add(new Option('맨발', 'socks/none'));
       for (const r of made) MOTIONS[r.name] = { ...madeMotion(r), group: 'released' };
       sampleOn = ownMarks = true;
-      return motionsInOrder().filter(([, m]) => m.tracks && m.group !== 'made').map(([name, m]) => ({ name, label: m.label, group: m.group === 'released' ? '내가 만든 모션' : motionGroupOf(name, m), frames: motionEnd(m), face: m.studioFace || null, turns: [m, ...Object.values(m.fits || {})].some((m) => m.tracks.footL || m.tracks.footR) }));
+      return motionsInOrder().filter(([, m]) => m.tracks && m.group !== 'made' && !m.ownFace && !m.effects).map(([name, m]) => ({ name, label: m.label, group: m.group === 'released' ? '내가 만든 모션' : motionGroupOf(name, m), frames: motionEnd(m), face: m.studioFace || null, turns: [m, ...Object.values(m.fits || {})].some((m) => m.tracks.footL || m.tracks.footR) }));
     }, made, avatars || {});
     if (!jobs) process.stdout.write(JSON.stringify(motions) + '\n' + JSON.stringify(await page.evaluate(() => Object.fromEntries(Object.entries(SOCKS_V2).filter(([id]) => id !== 'socks/none').map(([id, s]) => [id, s.fill])))) + '\n' + JSON.stringify(await page.evaluate(() => Object.fromEntries(Object.entries(FEET_SIDE).filter(([id]) => id.startsWith('shoes/')).map(([id, s]) => [id, s.shows])))) + '\n');
     for (const job of jobs || []) {

@@ -36,7 +36,7 @@ function told(made = []) {
   // (a hundred-thousandth of a degree or a lab unit: the digits after it were a sixth of the file)
   const motions = {}, short = (v) => typeof v === 'number' ? +v.toFixed(5) : Array.isArray(v) ? v.map(short) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, short(x)])) : v;
   for (const [name, m] of Object.entries(MOTIONS)) {
-    if (!m.tracks || m.group === 'made') continue;
+    if (!m.tracks || m.group === 'made' || m.ownFace || m.effects) continue;  // (the engine plays no face steered and no effect yet: 왼쪽 · 오른쪽으로 이동)
     const sf = m.studioFace && STUDIO_FACE.motions[m.studioFace];
     const one = (m) => ({ frames: m.frames, face: sf ? [m.studioFace, m.group === 'studio' ? 1 : sf.frames / m.frames] : null, tracks: short(m.tracks), ...some(m, ['orders', 'front', 'raised']) });
     motions[name] = { ...one(m), ...(m.fits && { fits: Object.fromEntries(Object.entries(m.fits).map(([kind, own]) => [kind, one(own)])) }) };

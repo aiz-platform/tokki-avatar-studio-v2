@@ -133,6 +133,15 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
         const off = Math.max(...Array.from({ length: m.frames + 1 }, (_, i) => d(trackState(m, i), trackState(all, i))));
         if (JSON.stringify(motionAt(m, f)) !== JSON.stringify(motionAt(plain, f)) || rigSvg(motionAt(m, f)) !== rigSvg(motionAt(plain, f)) ) bad.push(k); told_ = Math.max(told_, off); }
       return { n, bad, told: told_ < 15 }; });
+    out.walk = await page.evaluate(() => { const [l, r] = [MOTIONS.walk_left, MOTIONS.walk_right], near = (a, b) => Math.abs(a - b) < 0.02, angles = (m, f) => motionState(m, f).angles, other = (b) => b.replace(/[LR]$/, (x) => (x === 'L' ? 'R' : 'L'));
+      const all = [[l, r], ...['skirt', 'long'].map((k) => [l.fits[k], r.fits[k]])], frames = Array.from({ length: l.frames + 1 }, (_, f) => f);
+      const kept = madeMotion({ base: 'walk_left', label: '', frames: l.frames, face: '', over: '', tracks: { head: [[0, 0], [30, 5], [l.frames, 0]] } });
+      const rounds = [1, 2, 3, 4].map((i) => WALK.out + WALK.round * i), foot = (m, f, sd) => apply(worlds(trackState(m, f), true)['calf' + sd], [RIG.pivots['calf' + sd][0], FLOOR_Y])[0];
+      return { rest: all.flat().every((m) => [0, m.frames].every((f) => BONES.every((b) => near(angles(m, f)[b] || 0, down.angles[b] || 0)) && near(motionState(m, f).root.move[0], 0))),
+        mirror: all.every(([a, b]) => frames.every((f) => BONES.every((x) => Math.abs((angles(a, f)[x] || 0) + (angles(b, f)[other(x)] || 0)) < 0.1))),
+        floor: all.flat().every((m) => lowest(m).every((low, f) => low + curve(m.tracks.ry, f) <= FLOOR_Y + 0.02)), fits: Object.keys(l.fits), round: rounds.every((f) => all.flat().every((m) => BONES.every((b) => near(angles(m, f)[b] || 0, angles(m, WALK.out)[b] || 0))) && Object.values(l.faceTracks).every((k) => Math.abs(curve(k, f) - curve(k, WALK.out)) < 0.05)),
+        stands: Array.from({ length: WALK.round }, (_, u) => WALK.out + u).every((f) => { const sd = f < WALK.out + WALK.round / 2 ? 'R' : 'L'; return near(foot(l, f + 1, sd) - foot(l, f, sd), WALK.way[''] / WALK.round); }),
+        kept: [!!kept.ownFace, kept.effects.length, Object.keys(kept.fits)] }; });
     // 편집 of one: only what the answer changes, its face, order and joints' offsets kept; twice as long, all of it stretched
     out.laid = await page.evaluate(() => { const b = MOTIONS.auto_celebrate, told = channelsOf(b), n = b.frames * 2;
       const m = madeMotion({ base: 'auto_celebrate', label: '', frames: n, face: told.face, over: told.over, tracks: { head: [[0, 0], [n / 2, 9], [n, 0]] } });
@@ -302,4 +311,5 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     out.wholeWork = await page.evaluate(() => wholeWork);
     console.log(JSON.stringify(out));
   } finally { await browser.close(); }
+  process.exit(0);  // (all said and the browser closed, node stayed on at times till the test gave it up)
 })().catch((e) => { console.error(e); process.exit(1); });
