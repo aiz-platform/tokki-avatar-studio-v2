@@ -155,8 +155,9 @@ v2로 변환한 옷과 모션은 git의 데이터다(`tools/pose_rig_lab/made/`)
 페이지의 그림에 새 태그나 필터를 쓰면 「Lottie 내보내기」(`pipeline/parts_v2_lottie.py`)도 읽게 한다. 모르는 것은 거절한다(`docs/parts-v2.md` 「Lottie 내보내기」).
 「출시」의 「Lottie 파일」 내보내기(`tools/pose_rig_lab/item_lottie.py`)를 고치기 전에 `docs/item-lottie-v2.md`를 읽는다. 페이지가 그리는 순서를 바꾸면 이 도구의 `--check`로 겹친 그림이 같은지 본다.
 페이지의 휘는 규칙(`rigSvg`와 그 아래 함수)은 스튜디오에서 먼저 고친다. 보며 고치는 동안에는 Rust를 건드리지 않고, 사용자가 괜찮다고 하면 커밋하기 전에
-`.venv/bin/python tools/release_check/release_check.py engine`(약 30초, 몸만 본다)을 돌려 다르다고 나온 것만 같은 커밋에서 `engine/core/src/v2`에 맞춘다. 얼굴 · 헤어 · 효과를 고쳤으면 `engine/scripts/fixtures.sh` → `cd engine && cargo test`로 본다.
-앱에 아직 필요 없는 새 효과는 Rust 없이 커밋해도 된다. 그것을 쓴 모션은 출시되지 않게 `motion_effects.ahead`(페이지는 `aheadFx`)에 더한다(`docs/parts-v2.md` 「엔진이 직접 그리기」). 조각이나 모션만 고쳤으면 `tools/pose_rig_lab/v2_kit.js`로 다시 내보낸다.
+`.venv/bin/python tools/release_check/release_check.py engine`(약 30초, 몸만 본다)을 돌려 다르다고 나온 것만 같은 커밋에서 `engine/core/src/v2`에 맞춘다. 얼굴 · 헤어를 고쳤으면 `engine/scripts/fixtures.sh` → `cd engine && cargo test`로 본다.
+**효과(`effectsSvg`)의 규칙은 Rust 한 곳에만 있다**(`engine/core/src/v2/effects.rs`). 고치고 `build.py --page-only`를 돌리면 페이지에도 들어간다(wasm-pack 필요, 약 12초). 만든 파일 `tools/pose_rig_lab/effects_wasm.js`도 함께 커밋한다.
+앱이나 Lottie가 아직 그리지 못하는 새 효과를 쓴 모션은 출시되지 않게 `motion_effects.ahead`(페이지는 `aheadFx`)에 더한다(`docs/parts-v2.md` 「엔진이 직접 그리기」). 조각이나 모션만 고쳤으면 `tools/pose_rig_lab/v2_kit.js`로 다시 내보낸다.
 바꾸거나 고친 조각은 「Claude 검사」(`pipeline/part_check.py`, AI 작업 큐 `partcheck`)가 리포트 카드와 수정 제안을 준다. AI의 수정 제안은 숫자 데이터(옮기기·크기·색·되돌리기·
 M/L/C/Z 경로)로만 받고 `part_check.clean_report`를 거친다. 화면은 AI의 글을 `esc`로만 넣는다.
 

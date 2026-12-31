@@ -38,6 +38,7 @@ Rust + tiny-skia로 아이템별 묶음을 조립해 계산하고 그린다. 글
 | 카탈로그 전체 묶음 | `.venv/bin/python pipeline/engine_bundle.py --all` → `build/engine_bundle` (약 1분 30초). 고른 아이템만: `--items top/top003 hair/hair001 --out 폴더` |
 | 전체 묶음 확인 | `cd engine && cargo test -p avatar-engine --release --test whole -- --ignored --nocapture` (모든 아이템을 읽고, 기본 아바타에 입혀 팔·다리를 움직여 그린다. 전체 묶음을 먼저 만든다) |
 | 웹 | `engine/scripts/build-web.sh`, `engine/scripts/serve-web.sh` → http://127.0.0.1:8790 (묶음 `bundle`과 샘플 대화 `chat_samples.json`을 함께 내준다) |
+| 스튜디오 페이지의 효과 | `.venv/bin/python tools/pose_rig_lab/build.py --page-only` (`ffi/page`를 wasm으로 만들어 페이지에 넣는다. `core/src/v2`의 `effects.rs` · `rig.rs` · `svg.rs`를 고쳤으면 돌리고, 바뀐 `effects_wasm.js`를 함께 커밋한다) |
 | 웹 맥과 같은 계획·그림 확인 | `node engine/web/test/parity.mjs` (`build-web.sh`가 만든 `pkg-node`와, `cd engine && cargo test`가 쓰는 `engine/fixtures/out/native/*`가 필요하다. 맥의 기준 파일은 커밋하지 않고 `cargo test`가 쓰므로 `cargo test`를 먼저 돌린다) |
 | 웹 예제 시험 | `node engine/web/test/example_smoke.mjs` (가짜 시계로 메시지·샘플·30초 재계획·autodemo를 돌린다) |
 | iOS | 순서대로: `engine/scripts/example-bundle.sh`(이 맥의 지금 카탈로그 전체, v2 옷, 모션 이름, 다른 버전은 `AVATAR_CATALOG_DIR=catalogs/<버전>`), `engine/scripts/build-ios.sh`, `cd engine/apple/Example && xcodegen generate`, Xcode에서 서명 팀을 골라 실행 |

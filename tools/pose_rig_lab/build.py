@@ -13,9 +13,12 @@ the page does not change with the catalog loaded on this Mac. The outfits are re
 AVATAR_CATALOG_DIR), which has to have them all: top035-037 are new in 0.54. The page embeds the base's parts, the skeleton (bones,
 pivots), each pose's angles/offsets/draw order, and each pose file's own SVG for comparison."""
 import argparse
+import base64
+import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -45,6 +48,8 @@ SETUPS_V2 = HERE / "setups_v2"  # the one-piece outfits: top and bottom as drawn
 PART_OVERRIDES = HERE / "part_overrides.json"  # the pieces the designer replaced (the page's 조각 card, PUT /api/rig-test/parts)
 PARTS_EDIT = HERE / "parts_edit.js"            # the 조각 card's script, put into the page
 MOTION_CHECK = HERE / "motion_check.js"        # 모션 점검, put into the page (check_all.py runs the same: motion_check.py)
+EFFECTS_JS = HERE / "effects_wasm.js"          # the engine's effects (효과) as the page runs them, built (effects_js): in git, for a Mac without Rust
+EFFECTS_SOURCES = [ROOT / "engine" / f for f in ("core/src/v2/effects.rs", "core/src/v2/rig.rs", "core/src/v2/svg.rs", "ffi/page/src/lib.rs")]
 JOINT_RULES_V2 = HERE / "joint_rules_v2.json"  # the 각도 룰 saved on the page (PUT /api/rig-test/rules); none: joints free
 ITEM_RULES = HERE / "item_rules.json"  # each outfit's own 다리 허용 범위 (a skirt's; PUT /api/rig-test/item-rules); none: the default
 TOP_FITS = HERE / "top_fits.json"  # each top's own 길이 · 밑단 폭 · 치마와 입을 때 (의상 조정; PUT /api/rig-test/top-fits); none: length as drawn, width by itself, tucked
@@ -210,6 +215,32 @@ def one_line(made):
     return made.read_text().replace("\n", "")
 
 
+def effects_stamp():
+    return "// built by build.py from " + hashlib.sha256(b"".join(f.read_bytes() for f in EFFECTS_SOURCES)).hexdigest()
+
+
+def effects_js():
+    """EFFECTS_JS, built anew when its Rust has changed (a Mac without wasm-pack: the one in git, said)."""
+    if all(f.exists() for f in EFFECTS_SOURCES) and not (EFFECTS_JS.exists() and EFFECTS_JS.read_text().startswith(effects_stamp() + "\n")):
+        if not shutil.which("wasm-pack"):
+            print("효과의 Rust 코드가 바뀌었지만 wasm-pack이 없어 git에 있는 것을 씁니다 (cargo install wasm-pack)", file=sys.stderr)
+        else:
+            stamp = effects_stamp()
+            with tempfile.TemporaryDirectory() as out:
+                # (the paths of this Mac stay out of the file: it goes into git)
+                subprocess.run(["wasm-pack", "build", str(ROOT / "engine" / "ffi" / "page"), "--release", "--target", "no-modules", "--no-typescript", "--out-dir", out], check=True,
+                               env={**os.environ, "RUSTFLAGS": f"--remap-path-prefix={ROOT}=. --remap-path-prefix={Path.home()}=~"})
+                glue, wasm = (Path(out) / "avatar_page.js").read_text(), base64.b64encode((Path(out) / "avatar_page_bg.wasm").read_bytes()).decode()
+            EFFECTS_JS.write_text(f"""{stamp}
+const EngineEffects = (() => {{
+{glue}
+wasm_bindgen.initSync({{ module: Uint8Array.from(atob("{wasm}"), (c) => c.charCodeAt(0)) }});
+return wasm_bindgen.Effects;
+}})();
+""")
+    return EFFECTS_JS.read_text()
+
+
 def main():
     base = POSES / f"{BASE}.svg"
     poses = sorted(p for p in POSES.glob("*.svg") if p != base)
@@ -233,6 +264,7 @@ def main():
                    .replace("/*BELLIES_V2*/null", json.dumps(bellies_v2()))
                    .replace("/*SPITEMS_V2*/null", json.dumps(spitems_v2()))
                    .replace("/*TOP_FITS*/null", TOP_FITS.read_text() if TOP_FITS.exists() else "{}")
+                   .replace("/*EFFECTS_JS*/", effects_js())
                    .replace("/*PARTS_EDIT_JS*/", PARTS_EDIT.read_text())
                    .replace("/*MOTION_CHECK_JS*/", MOTION_CHECK.read_text()))
     V2_LIST.write_text(json.dumps([*V2_ITEMS, *(f"{slot}/{f.stem}" for slot, at in (("setup", SETUPS_V2), ("shoes", SHOES_V2), ("socks", SOCKS_V2), ("spitem", SPITEMS_V2)) for f in sorted(at.glob("*.svg"))), *(f"spitem/{f.stem}" for f in sorted(SPITEMS_V2.glob("*.json")))]) + "\n")

@@ -1,6 +1,6 @@
-//! What a motion draws round the figure (효과: a gust, dust at the feet, confetti, fire, steam): effectsSvg, partLine, bitsAt,
-//! bentPath and streamAt of tools/pose_rig_lab/page.html, by the same names. pipeline/motion_effects.py says what one may be.
-//! Worked out once (`puts`) and written two ways: as shapes for the app, as the page's own SVG text for the studio (`Effects`).
+//! What a motion draws round the figure (효과: a gust, dust at the feet, confetti, fire, steam). pipeline/motion_effects.py says what one may be.
+//! The one place their rules are: worked out once (`puts`) and written two ways, as shapes for the app and as SVG text for the
+//! studio's page (`Effects`, engine/ffi/page), which tools/pose_rig_lab/build.py builds into it.
 use super::flat::Leaf;
 use super::rig::*;
 use super::svg::*;
@@ -51,7 +51,7 @@ enum Outlined { Told, Now(D), Unseen }
 
 struct Bit { x: f64, y: f64, turn: f64, size: f64, flat: f64, a: f64, front: bool }
 
-/// lineOf
+/// A path as points along it.
 fn along(d: &[Seg]) -> Line {
     let (mut runs, mut start, mut len): (Vec<Vec<(P, f64)>>, P, f64) = (vec![], [0.0; 2], 0.0);
     for s in d {
@@ -73,7 +73,7 @@ fn along(d: &[Seg]) -> Line {
     (runs, len)
 }
 
-/// partLine: the share a..b of a line
+/// The share a..b of a line
 fn part((runs, len): &Line, a: f64, b: f64) -> D {
     let (from, to, mut out) = (a * len, b * len, vec![]);
     for run in runs {
@@ -92,7 +92,7 @@ fn part((runs, len): &Line, a: f64, b: f64) -> D {
     Arc::new(out)
 }
 
-/// The same chances for a scatter each time it is drawn (the page's `chances`, its 32-bit sums).
+/// The same chances for a scatter each time it is drawn (32-bit sums).
 struct Chances(u32);
 impl Chances {
     fn of(name: &str) -> Chances { Chances(name.encode_utf16().fold(2166136261, |h: u32, c| (h ^ u32::from(c)).wrapping_mul(16777619))) }
@@ -112,7 +112,7 @@ impl Chances {
     }
 }
 
-/// bitsAt
+/// A scatter's bits at a frame, each its own place in the area (spread evenly), start, fall and sway.
 fn bits(name: &str, s: &Scatter, f: f64) -> Vec<Bit> {
     let (n, mut r) = (s.count, Chances::of(name));
     let (xs, ys) = (r.places(n), r.places(n));
@@ -144,7 +144,7 @@ fn bits(name: &str, s: &Scatter, f: f64) -> Vec<Bit> {
     }).collect()
 }
 
-/// pointsOf
+/// A line's points 4 px apart at most, a run each, to be bent.
 fn close((runs, _): &Line) -> Vec<Vec<P>> {
     runs.iter().map(|run| {
         let mut out = vec![run[0].0];
@@ -157,7 +157,7 @@ fn close((runs, _): &Line) -> Vec<Vec<P>> {
     }).collect()
 }
 
-/// bentPath, of every shape of a drawing
+/// Every shape of a drawing alive at a frame: waves from the pivot out along `dir`, more the further out.
 fn bent(shapes: &[Drawn], b: &Bend, [px, py]: P, f: f64) -> Vec<Outlined> {
     let (a, t) = (b.dir * PI / 180.0, f / 30.0);
     let u = [a.sin(), -a.cos()];
@@ -178,7 +178,7 @@ fn bent(shapes: &[Drawn], b: &Bend, [px, py]: P, f: f64) -> Vec<Outlined> {
     }).collect()))).collect()
 }
 
-/// streamAt: (its number, x, y, turn, size) of each seen
+/// A stream's bits seen at a frame: the number, place, turn and size of each.
 fn stream(name: &str, s: &Stream, f: f64) -> Vec<(usize, P, f64, f64)> {
     let z = name.chars().fold(7u32, |a, c| (a * 31 + c as u32) % 997) as f64;
     let rnd = |n: f64| { let x = (n * 127.1 + 311.7).sin() * 43758.5453; x - x.floor() };
@@ -278,7 +278,7 @@ impl Effect {
         out
     }
 
-    /// The same as the page's SVG, on one layer.
+    /// It as SVG text, on one layer.
     fn text(&self, f: f64, all: f64, front: bool) -> String {
         let (mut out, ahead) = (String::new(), if self.ahead() { " data-ahead=\"\"" } else { "" });
         for p in self.puts(f, all).into_iter().filter(|p| p.front == front) {
@@ -314,7 +314,7 @@ fn written(d: &[Seg]) -> String {
     })
 }
 
-/// A motion's effects for the studio's page: its effectsSvg.
+/// A motion's effects for the studio's page.
 pub struct Effects(Vec<Effect>);
 impl Effects {
     pub fn from_json(json: &str) -> Option<Effects> { Effect::all(serde_json::from_str(json).ok()?).map(Effects) }
@@ -343,7 +343,7 @@ pub fn shapes(list: &[Effect], f: f64, frames: f64, put: &dyn Fn(usize) -> M) ->
 mod test {
     use super::*;
 
-    /// (what the page's f3 and effectsSvg write)
+    /// (what the page is given)
     #[test]
     fn the_text_is_the_pages() {
         for (v, t) in [(0.0625, "0.063"), (-0.0625, "-0.063"), (1.0005, "1"), (-0.0001, "0"), (12.0, "12"), (2.34567, "2.346")] { assert_eq!(f3(v), t, "{v}") }

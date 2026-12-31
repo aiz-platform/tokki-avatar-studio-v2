@@ -4131,125 +4131,19 @@ function curve(keys, f) {
 const mirror = (keys) => keys.map(([f, v]) => [f, -v]);
 // 효과 (pipeline/motion_effects.py): what a motion made by words draws round the figure, a "draw" moved by its keys (alive by its
 // "bend"), a "scatter" of bits or a "stream" of them that keeps coming. All but a stream is always there, clear while it is not seen: Lottie 내보내기 follows each through the frames.
-const EFFECT_REST = { x: 0, y: 0, rotate: 0, scale: 1, scaleX: 1, scaleY: 1, show: 1, from: 0, to: 1 }, EFFECT_IN = 5, EFFECT_OUT = 8, LINE_POINTS = 28;
-const linesOf = new Map();  // a path's d -> its points along it [[x, y, length so far]] a run each
-function lineOf(d) {
-  if (linesOf.has(d)) return linesOf.get(d);
-  const runs = []; let run, start, len = 0;
-  const to = (p) => { const q = run[run.length - 1]; len += Math.hypot(p[0] - q[0], p[1] - q[1]); run.push([...p, len]); };
-  for (const [, c, nums] of d.matchAll(/([MLCQZ])([^MLCQZ]*)/g)) {
-    const v = (nums.match(/-?[\d.]+(?:e-?\d+)?/g) || []).map(Number), pts = []; for (let i = 0; i + 1 < v.length; i += 2) pts.push([v[i], v[i + 1]]);
-    if (c === "M") { start = pts[0]; run = [[...start, len]]; runs.push(run); }
-    else if (c === "Z") to(start);
-    else if (c === "L") to(pts[0]);
-    else { const all = [run[run.length - 1].slice(0, 2), ...pts]; for (let i = 1; i <= 12; i++) { let q = all; while (q.length > 1) q = q.slice(1).map((b, j) => [q[j][0] + (b[0] - q[j][0]) * i / 12, q[j][1] + (b[1] - q[j][1]) * i / 12]); to(q[0]); } }
-  }
-  linesOf.set(d, { runs, len });
-  return linesOf.get(d);
-}
-// the share a..b of a line, as many points at any share
-function partLine(d, a, b) {
-  const { runs, len } = lineOf(d), from = a * len, to = b * len;
-  return runs.map((run) => {
-    const lo = Math.max(from, run[0][2]), hi = Math.min(to, run[run.length - 1][2]);
-    if (hi - lo < 0.01) return "";
-    let i = 0;
-    return "M" + Array.from({ length: LINE_POINTS }, (_, k) => {
-      const s = lo + (hi - lo) * k / (LINE_POINTS - 1);
-      while (i < run.length - 2 && run[i + 1][2] < s) i++;
-      const [p, q] = [run[i], run[i + 1]], u = clampV((s - p[2]) / ((q[2] - p[2]) || 1), 0, 1);
-      return `${f3(p[0] + (q[0] - p[0]) * u)} ${f3(p[1] + (q[1] - p[1]) * u)}`;
-    }).join("L");
-  }).join("");
-}
-const paintOf = (s) => (s.width ? `fill="none" stroke="${s.color}" stroke-width="${s.width}" stroke-linecap="round" stroke-linejoin="round"` : `fill="${s.color}"`);
-// the same chances for a scatter each time it is drawn
-const chances = (name) => { let a = [...name].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261) >>> 0;
-  return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
-const BESIDE = [46, 154];  // (a bit in front of the figure falls beside its head)
-// a scatter's bits at frame f: [{ x, y, turn, size, flat, a, front }], each its own place in the area (spread evenly), start, fall and sway
-function bitsAt(e, f) {
-  const s = e.scatter, n = s.count, r = chances(e.name), out = [], places = () => { const v = Array.from({ length: n }, (_, i) => (i + r()) / n); for (let i = n - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [v[i], v[j]] = [v[j], v[i]]; } return v; };
-  const xs = places(), ys = places(), between = (a, b) => a + (b - a) * r();
-  for (let i = 0; i < n; i++) {
-    const t = f - (s.start + s.over * i / n), fall = s.fall * between(0.7, 1.3), drift = s.drift * between(0.8, 1.2), ph = between(0, 6.283), beat = between(18, 32), rise = s.rise * between(0.8, 1.2);
-    const spin = s.spin * between(0.3, 1) * (r() < 0.5 ? -1 : 1), tilt = s.spin ? between(0, 360) : 0, size = between(s.small, s.large), front = r() < s.front, on = Math.max(0, t);
-    let tx = s.left + (s.right - s.left) * xs[i];
-    if (front && s.spin && tx > BESIDE[0] && tx < BESIDE[1]) tx = tx < 100 ? s.left + (BESIDE[0] - s.left) * (tx - BESIDE[0]) / (100 - BESIDE[0]) : BESIDE[1] + (s.right - BESIDE[1]) * (tx - 100) / (BESIDE[1] - 100);
-    const ty = s.top + (s.bottom - s.top) * ys[i], u = rise > 2 ? 1 - Math.exp(-3.5 * on / rise) : 1, late = rise > 2 ? Math.max(0, on - rise * 0.5) : on, down = rise > 2 ? late * late / (late + 8) : late;
-    out.push({ x: (rise > 2 ? s.x + (tx - s.x) * u : tx) + drift * down + s.flutter * Math.min(1, on / 12) * Math.sin(ph + on * 6.283 / beat), y: (rise > 2 ? s.y + (ty - s.y) * u : s.top) + fall * down,
-      turn: tilt + spin * on, size, flat: s.spin ? 0.35 + 0.65 * Math.abs(Math.cos(ph + on * 5 / beat)) : 1, a: t < 0 ? 0 : Math.min(1, t / 2) * clampV((s.gone - (i % 6) - f) / EFFECT_OUT, 0, 1), front });
-  }
-  return out;
-}
+// Drawn by the engine's own code (engine/core/src/v2/effects.rs), so the app and the studio cannot differ: a change is made there, then build.py.
+/*EFFECTS_JS*/
 // what the engine and Lottie 내보내기 do not draw yet (motion_effects.ahead)
 const aheadFx = (e) => e.kind === "stream" || !!e.bend || !!(e.tracks?.scaleX || e.tracks?.scaleY);
 const fxAhead = (m) => [m, ...Object.values(m?.fits || {})].some((x) => x?.effects?.some(aheadFx));
-// a path as points 4 px apart at most, a run each, to be bent
-const closeRuns = new Map();
-function pointsOf(d) {
-  if (!closeRuns.has(d)) closeRuns.set(d, lineOf(d).runs.map((run) => run.flatMap(([x, y, len], i) => {
-    if (!i) return [[x, y]];
-    const [a, b, was] = run[i - 1], n = Math.max(1, Math.ceil((len - was) / 4));
-    return Array.from({ length: n }, (_, k) => [a + (x - a) * (k + 1) / n, b + (y - b) * (k + 1) / n]);
-  })));
-  return closeRuns.get(d);
-}
-// a drawing alive (its "bend") at frame f: waves run from the pivot out along `dir`, more the further out, its tips each reaching at their own time
-function bentPath(e, p, f) {
-  const { dir, sway, length, speed, lick } = e.bend, a = dir * Math.PI / 180, u = [Math.sin(a), -Math.cos(a)], [px, py] = e.pivot, t = f / 30, w = 2 * Math.PI;
-  const out = ([x, y]) => (x - px) * u[0] + (y - py) * u[1], far = Math.max(1, ...e.shapes.flatMap((q) => pointsOf(q.d).flat()).map(out));
-  return pointsOf(p.d).map((run) => "M" + run.map(([x, y]) => {
-    const d = out([x, y]);
-    if (d <= 0) return `${f3(x)} ${f3(y)}`;
-    const r = d / far, at = w * ((y - py) * u[0] - (x - px) * u[1]) / (length * 0.8), side = sway * r * Math.sin(w * (d / length - speed * t));
-    const more = d * lick * r * (0.32 * Math.sin(at + w * speed * t * 1.1) + 0.2 * Math.sin(at * 2.3 - w * speed * t * 1.7 + 2));
-    return `${f3(x + u[0] * more - u[1] * side)} ${f3(y + u[1] * more + u[0] * side)}`;
-  }).join("L")).join(p.width ? "" : "Z") + (p.width ? "" : "Z");
-}
-// a stream's bits seen at frame f: [{ i, x, y, turn, size }], each on its own way since it came out
-function streamAt(e, f) {
-  const s = e.stream, z = [...e.name].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 997, 7), rnd = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
-  const out = [], n = Math.floor((s.stop - s.start) / 30 * s.rate) + 1, D = s.dir * Math.PI / 180, keep = 1 - s.drag;
-  for (let i = 0; i < n; i++) {
-    let at = (i + rnd(z + i) * 0.8) / s.rate;
-    if (s.puffs > 0) { const q = at * s.puffs; at = (Math.floor(q) + (q % 1) * 0.3) / s.puffs; }
-    const age = f - s.start - at * 30, life = Math.max(4, s.life * (0.8 + 0.4 * rnd(z + i * 3.3)));
-    if (age < 0 || age >= life) continue;
-    const u = age / life, way = (s.dir + s.spread * (2 * rnd(z + i * 5.1) - 1)) * Math.PI / 180, fast = s.fast * (0.8 + 0.4 * rnd(z + i * 7.7)), vx = Math.sin(way) * fast, vy = -Math.cos(way) * fast;
-    const gone = keep < 1 ? (1 - keep ** age) / (1 - keep) : age, mouth = (rnd(z + i * 9.2) - 0.5) * s.width, wob = s.wobble * Math.sin(age * 0.22 + i * 2) * u;
-    const size = (s.born + (s.grown - s.born) * u) * (0.8 + 0.4 * rnd(z + i * 2.2)) * Math.min(1, age / 3 + 0.2) * Math.min(1, (1 - u) * 5);
-    if (size < 0.02) continue;
-    out.push({ i, x: s.x + mouth * Math.cos(D) + vx * gone + wob * Math.cos(way), y: s.y + mouth * Math.sin(D) + vy * gone + s.pull * age * age / 2 + wob * Math.sin(way),
-      turn: s.aim ? Math.atan2(vx * keep ** age, -(vy * keep ** age + s.pull * age)) * 180 / Math.PI : 0, size });
-  }
-  return out;
-}
 // the effects of a drawing (st.effects: { list, f, n }; `mark`: where they go, said in their place) on one layer
-const FX_MARK = "<!--effects-->";
+const FX_MARK = "<!--effects-->", effectsRead = new WeakMap();  // (a list of effects -> as the engine reads it)
 function effectsSvg(st, W, layer) {
   if (!st.effects) return "";
   if (st.effects.mark) return FX_MARK;
-  const { list, f, n } = st.effects, all = clampV(Math.min(f / EFFECT_IN, (n - f) / EFFECT_OUT), 0, 1), rest = worlds(down);
-  return list.map((e) => {
-    let s = "";
-    if (e.kind === "scatter") {
-      if (layer === "back" || e.scatter.front > 0) bitsAt(e, f).forEach((b, i) => {
-        if (b.front !== (layer === "front")) return;
-        s += `<g data-v2="effect-${e.name}-${i}" opacity="${f3(b.a * all)}" transform="translate(${f3(b.x)} ${f3(b.y)}) rotate(${f3(b.turn)}) scale(${f3(b.size)} ${f3(b.size * b.flat)})">${e.shapes.map((p) => `<path d="${p.d}" ${paintOf(p)}/>`).join("")}</g>`;
-      });
-    } else if (e.layer !== layer) return "";
-    else if (e.kind === "stream") {
-      s = streamAt(e, f).map((b) => `<g data-v2="effect-${e.name}-${b.i}" data-ahead="" opacity="${f3(all)}" transform="translate(${f3(b.x)} ${f3(b.y)}) rotate(${f3(b.turn)}) scale(${f3(b.size)})">${e.shapes.map((p) => `<path d="${p.d}" ${paintOf(p)}/>`).join("")}</g>`).join("");
-    } else {
-      const v = Object.fromEntries(Object.entries(EFFECT_REST).map(([ch, r]) => [ch, e.tracks[ch] ? curve(e.tracks[ch], f) : r])), [x, y] = e.pivot, a = clampV(v.from, 0, 1), b = clampV(v.to, 0, 1);
-      const bends = e.bend && !e.tracks.from && !e.tracks.to, wide = (k) => f3(Math.max(0.001, v.scale * v["scale" + k])), squashed = e.tracks.scaleX || e.tracks.scaleY;
-      const drawn = e.shapes.map((p) => { const d = bends ? bentPath(e, p, f) : p.width ? (a > 0 || b < 1 ? partLine(p.d, a, b) : p.d) : p.d; return d && `<path d="${d}" ${paintOf(p)}/>`; }).join("");
-      s = drawn && `<g data-v2="effect-${e.name}"${aheadFx(e) ? ' data-ahead=""' : ""} opacity="${f3(clampV(v.show, 0, 1) * all)}" transform="translate(${f3(x + v.x)} ${f3(y + v.y)}) rotate(${f3(v.rotate)}) scale(${squashed ? `${wide("X")} ${wide("Y")}` : f3(Math.max(0.001, v.scale))}) translate(${f3(-x)} ${f3(-y)})">${drawn}</g>`;
-    }
-    const bone = { head: "head", body: "torso" }[e.on];
-    return s && bone ? `<g transform="${mat(mul(W[bone], inv(rest[bone])))}">${s}</g>` : s;
-  }).join("");
+  const { list, f, n } = st.effects, rest = worlds(down), moved = (b) => mat(mul(W[b], inv(rest[b])));
+  if (!effectsRead.has(list)) effectsRead.set(list, new EngineEffects(JSON.stringify(list)));
+  return effectsRead.get(list).svg(f, n, layer === "front", moved("head"), moved("torso"));
 }
 // what a motion's face is asked of the studio by (askAvatar): the motion's it wears, or the one it steers itself
 const faceOf = (m) => m.ownFace || m.studioFace || "";

@@ -711,12 +711,18 @@
   | 값(모션의 키, 조각, 색, 각도 범위) | 고치지 않는다. `v2_kit.js`로 다시 내보낸다 |
   | 화면을 보며 고치는 중인 규칙 | 고치지 않는다 |
   | 사용자가 괜찮다고 한 규칙 | 커밋하기 전에 비교하고, 다르면 같은 커밋에서 맞춘다 |
-  | 앱에 아직 필요 없는 새 효과 | 나중에. `motion_effects.ahead`(페이지는 `aheadFx`)에 더해 그것을 쓴 모션의 출시를 막는다 |
+  | 효과의 규칙(뿌리기 · 그리기 · 계속 나오기 · 일렁임) | 처음부터 Rust만 고친다. 페이지에는 JS로 된 규칙이 없다(아래) |
+  | 앱이나 Lottie가 아직 그리지 못하는 새 효과 | `motion_effects.ahead`(페이지는 `aheadFx`)에 더해 그것을 쓴 모션의 출시를 막는다 |
 
   - 비교: `.venv/bin/python tools/release_check/release_check.py engine`(약 30초). 지금 페이지에서 새로 그려 모든 옷 × 출시 모션을 견주고 다른 옷 · 모션 · 프레임을 알려 준다. 몸만 본다.
-  - 얼굴 · 헤어 · 바람 · 효과는 `engine/scripts/fixtures.sh` 뒤 `cd engine && cargo test`. 페이지를 고치고 `cargo test`만 돌리면 옛 그림과 비교해 통과한다(`sources` 시험은 페이지를 보지 않는다).
+  - 얼굴 · 헤어 · 바람은 `engine/scripts/fixtures.sh` 뒤 `cd engine && cargo test`. 페이지를 고치고 `cargo test`만 돌리면 옛 그림과 비교해 통과한다(`sources` 시험은 페이지를 보지 않는다).
   - 「엔진 빌드」는 이 비교를 먼저 하고 다르면 만들지 않는다(`tools/engine_package.py`의 `check`). 「엔진 데이터 (JSON)」 내보내기는 비교하지 않으므로 넘기기 전에 위 명령을 돌린다.
-- 모션이 직접 만든 얼굴(`look`: 채널마다의 키)과 효과(`effects`)도 `kit.json`에 있다. 얼굴은 `worn.rs`의 `made_face` · `looked`(파이썬 `parts_v2_avatar.made_face`), 바람은 `hair.rs`의 `moved`(`blown`), 효과는 `v2/effects.rs`(페이지의 `effectsSvg` · `partLine` · `bitsAt`)가 같은 식으로 계산한다.
+- 모션이 직접 만든 얼굴(`look`: 채널마다의 키)과 효과(`effects`)도 `kit.json`에 있다. 얼굴은 `worn.rs`의 `made_face` · `looked`(파이썬 `parts_v2_avatar.made_face`), 바람은 `hair.rs`의 `moved`(`blown`), 효과는 `v2/effects.rs`가 계산한다.
+- **효과는 페이지도 엔진의 코드로 그린다**(2026-12-31 사용자 결정, 규칙을 두 번 고치지 않게). `v2/effects.rs`가 한 번 계산해 앱에는 도형으로, 페이지에는 SVG 글자로 준다(`Effects::svg`, 웹용은 `engine/ffi/page`).
+  - 고치는 순서: `effects.rs`를 고친다 → `build.py --page-only`(Rust가 바뀌었으면 wasm을 다시 만든다, 약 12초) → 스튜디오를 새로 고쳐 본다.
+  - 만든 파일 `tools/pose_rig_lab/effects_wasm.js`는 git에 둔다. Rust가 없는 맥은 이것을 쓴다. 낡으면 `tests/test_motion_effects.py`의 `test_the_page_draws_effects_by_the_engine_as_it_is_now`가 실패한다.
+  - `rig.rs`나 `svg.rs`를 고쳐도 다시 만든다(효과가 두 파일의 함수를 쓴다).
+  - 바꿀 때 예전 JS와 비교했다: 모션 63개의 전체 그림과 무작위 효과 3,000개가 글자까지 같았다.
   맞추는 때는 위 표와 같다. 예전 엔진은 이 두 항목을 읽지 않고 몸만 움직인다. `cargo test --test worn`의 `steered…`가 페이지와 비교한다.
 - 파일 형식을 바꿔 예전 엔진이 읽을 수 없게 되면 `V2_FORMAT`(엔진)과 `version`(`v2_kit.js`)을 함께 올린다. 엔진은 다른 버전을 거절한다.
 - 옷 색은 그려진 색이다. 리깅 테스트의 시험용 「색」은 내보내지 않는다.
@@ -762,10 +768,10 @@
   - 샘플 얼굴로 볼 때는 시선과 깜빡임만 보인다. 옷 전용 움직임(`fits`)은 모션의 얼굴을 그대로 쓴다.
   - 앱의 엔진도 이 얼굴을 그린다. 그래서 「출시에 넣기」를 할 수 있다. 모션 탭의 「엔진 데이터 (JSON)」만 막는다: 그 파일은 미리 휘어 둔 몸이라 직접 만든 얼굴과 효과를 담지 않는다. 출시 탭의 「엔진 데이터 (JSON)」로 내보낸다.
 - **효과**(2026-12-31, `pipeline/motion_effects.py`): 바람 · 나뭇잎 · 비구름 · 색종이처럼 몸 둘레에 그리는 것을 AI가 데이터로 그린다(모션의 `effects`). 화면에는 「효과」라는 이름만 쓴다.
-  - 세 종류다. `draw`는 그림 하나를 키로 움직이고(`x` · `y` · `rotate` · `scale` · `scaleX` · `scaleY` · `show`, 선은 `from` · `to`로 그려지는 만큼), `scatter`는 조각의 개수 · 퍼지는 범위 · 떨어지는 빠르기만 받아 조각마다의 길을 페이지가 계산한다(`bitsAt`, 같은 이름이면 늘 같은 그림).
+  - 세 종류다. `draw`는 그림 하나를 키로 움직이고(`x` · `y` · `rotate` · `scale` · `scaleX` · `scaleY` · `show`, 선은 `from` · `to`로 그려지는 만큼), `scatter`는 조각의 개수 · 퍼지는 범위 · 떨어지는 빠르기만 받아 조각마다의 길을 엔진의 코드가 계산한다(`effects.rs`의 `bits`, 같은 이름이면 늘 같은 그림).
     조각 하나는 `shapes` 전체다. 단색 도형만 되고 경로는 M L C Q Z만 남긴다(`motion_effects.path`).
-    `stream`은 한곳에서 조각이 계속 나온다(김 · 눈물 · 불티: 나오는 자리와 폭, 방향, 빠르기, 1초에 몇 개, 조각의 수명 · 크기, `streamAt`. 한 번에 60개까지 보이게 `rate`를 줄인다).
-  - **일렁임**(`draw`의 `bend`): 뿌리(`pivot`)는 두고 끝으로 갈수록 크게 휘는 물결(`sway` · `length` · `speed`)과 끝마다 따로 늘어나는 `lick`. 불길처럼 살아 있는 그림에 쓴다(`bentPath`: 경로를 4px 간격 점으로 나눠 옮긴다).
+    `stream`은 한곳에서 조각이 계속 나온다(김 · 눈물 · 불티: 나오는 자리와 폭, 방향, 빠르기, 1초에 몇 개, 조각의 수명 · 크기, `effects.rs`의 `stream`. 한 번에 60개까지 보이게 `rate`를 줄인다).
+  - **일렁임**(`draw`의 `bend`): 뿌리(`pivot`)는 두고 끝으로 갈수록 크게 휘는 물결(`sway` · `length` · `speed`)과 끝마다 따로 늘어나는 `lick`. 불길처럼 살아 있는 그림에 쓴다(`effects.rs`의 `bent`: 경로를 4px 간격 점으로 나눠 옮긴다).
   - `label`은 AI가 붙인 한국어 이름이다(불길 · 불티). 효과 조절의 줄 이름이고, 이름이 같은 것은 한 줄로 묶인다.
   - **효과 조절**(시안 카드): 크기 · 세기 · 빠르기와 「빼기」. AI를 부르지 않는다. 값은 시안의 `fx`에만 있고 AI가 만든 원래 효과는 남는다. 재생 · 저장 · 이어 고치기 · 점검은 값을 적용한 효과로 한다(`motionOf` · `tuned`).
     저장한 모션에는 적용한 결과만 남는다. 옷 전용 움직임의 시안에는 나오지 않는다(효과는 모션 자체에만 있다).
@@ -775,7 +781,7 @@
     AI는 선택지의 효과를 0프레임부터 60~75프레임짜리로 준다. 고른 그림의 모양과 색은 만들 때 그대로 쓴다(`as_picked`). 그 항목에 코멘트를 적었으면 AI가 바꿀 수 있다.
   - 첨부한 이미지는 AI가 보고 단색 도형으로 다시 그린다. 똑같지는 않다. SVG를 그대로 쓰는 것은 아직 없다.
   - `wind` 채널은 헤어의 끝을 바람 쪽으로 보낸다(`parts_v2_avatar.blown`, 늘어진 헤어만). 샘플 얼굴로 볼 때는 움직이지 않는다.
-  - 엔진과 Lottie는 `bend` · `scaleX` · `scaleY` · `stream`을 아직 그리지 못한다. 그런 효과가 있는 모션은 「출시에 넣기」와 내보내기를 막는다(`motion_effects.ahead`, 페이지의 `fxAhead`, 그림의 `data-ahead`).
+  - Lottie는 `bend` · `scaleX` · `scaleY` · `stream`을 아직 그리지 못한다. 엔진에는 코드가 있지만 앱 화면으로 확인하지 않았다. 그런 효과가 있는 모션은 「출시에 넣기」와 내보내기를 막는다(`motion_effects.ahead`, 페이지의 `fxAhead`, 그림의 `data-ahead`).
     그 밖의 효과는 엔진과 Lottie에 들어간다(조각이 많으면 Lottie가 1MB쯤). 「엔진 데이터 (JSON)」는 효과가 있으면 막는다.
 - **요청의 세기**: 안내문이 잔잔한 요청 · 보통 · 격한 요청의 움직임 크기를 따로 말한다(`system_text`의 「How much it moves goes by」). 작게 움직이라고만 하던 때는 「폭발」도 몸이 거의 움직이지 않았다.
 - **AI가 보고 다듬기**(시안 카드의 「다듬기」): 재생하는 시안의 12장면을 그림 하나로 만들어 `POST /api/motion-v2/create`의 `drawn`으로 보내고(`polish`), AI가 보고 고친 것을 새 시안으로 더한다. 앞 시안은 남는다. 누를 때만 AI를 한 번 부른다.
