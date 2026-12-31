@@ -108,7 +108,7 @@ API (JSON)
                               drawn the same (adopt_draft: git files written);
                               GET /memos?key=<key>: the memos and their drawings, a zip
   GET  /api/memos             every memo, an outfit's or a motion's (pipeline/memos.py); POST {"motion", "label", "frame", "worn", "memo"}: one on
-                              a motion's frame; POST /done {"id", "done", "answer"?}: 처리함, the developer's line;
+                              a motion's frame;
                               GET /kept, POST /keep {"motion", "frame", "kind", "says", "worn", "on"}: 모션 점검's findings fine as they are
                               (the app: 404; GET /rig_test/index.html?draft=<key>&v=<version>: the page with it in)
   GET  /api/motion-v2         [the 파츠 v2 motions made by words (motion_v2.saved)]
@@ -1548,7 +1548,7 @@ MOTION_POSTS = ("/api/motion-ai/settings", "/api/motion-create/export-gif",
                 "/api/rig-test/parts/check", "/api/rig-test/build", "/api/rig-test/export", "/api/rig-test/export-data", "/api/rig-test/avatar",
                 "/api/motion-v2/create", "/api/motion-v2/plan", "/api/motion-v2/save", "/api/motion-v2/trash", "/api/motion-v2/works", "/api/motion-v2/link",
                 "/api/motion-v2/cancel", "/api/motion-v2/outfits", "/api/motion-v2/tips", "/api/motion-v2/fix", "/api/outfit-drafts", "/api/outfit-drafts/again", "/api/outfit-drafts/note", "/api/outfit-drafts/parts",
-                "/api/outfit-drafts/trash", "/api/outfit-drafts/confirm", "/api/outfit-drafts/adopt", "/api/memos", "/api/memos/done", "/api/memos/keep",
+                "/api/outfit-drafts/trash", "/api/outfit-drafts/confirm", "/api/outfit-drafts/adopt", "/api/memos", "/api/memos/keep",
                 "/api/item-drafts/delete")
 CREATE_ACTIONS = ("itemplan", "partcheck", "motionv2", "motionv2plan", "motionv2tips", "motionv2fix")  # the jobs that ask the AI: a queue of their own, one at a time
 CATALOG_POSTS = ("/api/catalogs/load", "/api/catalogs/refetch", "/api/catalogs/switch", "/api/catalogs/delete")
@@ -4206,7 +4206,7 @@ class Handler(SimpleHTTPRequestHandler):
                    "/api/rig-test/avatar": rig_test_avatar,
                    "/api/outfit-drafts/trash": outfit_drafts.trash, "/api/outfit-drafts/note": outfit_drafts.note,
                    "/api/outfit-drafts/confirm": outfit_drafts.confirm,
-                   "/api/memos": memos.save, "/api/memos/done": memos.set_done, "/api/memos/keep": memos.keep,
+                   "/api/memos": memos.save, "/api/memos/keep": memos.keep,
                    "/api/motion-v2/save": save_motion_v2, "/api/motion-v2/trash": trash_motion_v2, "/api/motion-v2/works": motion_v2.keep_work,
                    "/api/motion-v2/link": link_motion_v2, "/api/motion-v2/cancel": cancel_motion_v2,
                    "/api/export/work": lambda body: export_work(only_memos=isinstance(body, dict) and body.get("only") == "memos"),

@@ -92,20 +92,20 @@ def test_an_outfit_as_it_was_is_not_checked_again(tmp_path, monkeypatch):
 @pytest.mark.parametrize("app", ["", "1"])
 def test_the_card_checks_and_a_memo_is_kept_listed_and_opened(tmp_path, app):
     from studio_fixtures import run_server
-    for url in run_server(tmp_path / "rigged", {"AVATAR_OUTFIT_DRAFTS_DIR": str(tmp_path / "drafts"), "AVATAR_APP": app, "AVATAR_DATA_DIR": str(tmp_path / "data") if app else ""}):
+    for url in run_server(tmp_path / "rigged", {"AVATAR_OUTFIT_DRAFTS_DIR": str(tmp_path / "drafts"), "AVATAR_APP": app, "AVATAR_USER": "mina", "AVATAR_DATA_DIR": str(tmp_path / "data") if app else ""}):
         got = node("motion_check_page.js", url)
     assert got["errors"] == []
     assert "꼭 고칠 것 0" in got["checked"] and got["ok"] > 0
     assert got["stopped"] == ["disco", None, True] and got["saved"].startswith("메모를 등록했습니다") and got["closing"] == [1, True, True]
     assert got["solid"] == "rgb(255, 255, 255)"  # (the box was see-through)
-    assert got["memos"] == [["모션 디스코 포인트 · 0.7초", "팔이 너무 빨라요 <b>"]]
-    assert got["count"] == "메모 1" and got["countAfter"] == "메모"  # (those to do)
+    assert got["memos"] == [["모션 디스코 포인트 · 0.7초", "팔이 너무 빨라요 <b>", "작성자: mina", ["복사하기", "열기"]]]
+    assert got["count"] == "메모 1"
     said = got["copied"][0].split("\n")
-    assert said[0] == "[모션 디스코 포인트 (disco)] 0.7초 (20프레임)" and said[1].startswith("입은 것: ") and said[2] == "메모: 팔이 너무 빨라요 <b>"
+    assert said[:3] == ["작성자: mina", "메모: 팔이 너무 빨라요 <b>", "대상: 모션 디스코 포인트 (disco) · 0.7초 (20프레임)"] and said[3].startswith("입은 것: ") and len(said) == 4
     assert got["copied"][1] == got["copied"][0]
     kind = got["finding"].split(" · ", 1)[1]
     assert got["drafted"].startswith("[") and got["drafted"].endswith(kind)
     look = got["fine"][0][0]
     assert look > 0 and got["fine"] == [[look, 0], [look - 1, 1], [look, 0], [look - 1, 1], [look - 1, 1]], got["fine"]
-    assert got["answer"] == got["stays"] == "답: 느리게 했어요 <b>"
-    assert got["opened"] == ["disco", 20, "팔이 너무 빨라요 <b>"] and got["done"] == "할 것 0개 · 처리함 1개"
+    assert got["opened"] == ["disco", 20, "팔이 너무 빨라요 <b>"]
+    assert got["wornOpened"] == got["worn"] and got["wornFresh"] == got["wornAgain"] == ["top/top002", "bottom/bottom002"]

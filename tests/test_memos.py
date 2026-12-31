@@ -2,6 +2,7 @@
 studio and back in the work zip."""
 import base64
 import io
+import json
 import sys
 import zipfile
 from pathlib import Path
@@ -32,36 +33,40 @@ def states(body):
     return [(e["name"], e["state"]) for e in studio_server.work_import_check(body)["entries"] if e["group"] in ("memo", "kept")]
 
 
-def test_memos_go_to_the_developer_and_what_is_done_comes_back(desks):
+def test_memos_go_to_another_studio_with_who_wrote_them(desks, monkeypatch):
     desks("designer")
+    monkeypatch.setenv("AVATAR_USER", "mina")
     outfit_drafts.note({"key": "top001", "pose": "동작01", "with": "", "memo": "소매 끝이 어긋나 보여요", "worn": "bottom/bottom002"})
     memos.save({"motion": "dance_combo", "label": "춤 이어 추기", "frame": 79, "worn": ["setup/setup027"], "memo": "손이 비쳐 보여요\n허리에서"})
     assert [m["id"] for m in memos.listed()] == ["outfit/top001/동작01/", "motion/dance_combo/79"]
     files, z, body = sent()
     assert files == ["manifest.json", "memos/memos.json", "memos/메모.md"]
     words = z.read("memos/메모.md").decode()
-    assert "## 모션 춤 이어 추기 (`dance_combo`) 79프레임" in words and "  > 손이 비쳐 보여요\n  > 허리에서" in words and "## 옷 top001, 동작01" in words
+    assert "## 모션 춤 이어 추기 (`dance_combo`) 79프레임" in words and "  > 손이 비쳐 보여요\n  > 허리에서" in words and "## 옷 top001, 동작01" in words and words.count("- 작성자: mina") == 2
+    assert all(m["done"] is False for m in json.loads(z.read("memos/memos.json")))  # (a studio from before leaves out a memo without it)
 
     desks("developer")
+    monkeypatch.setenv("AVATAR_USER", "joel")
     assert [s for _, s in states(body)] == ["new", "new"]
     assert studio_server.work_import_apply(body)["added"]["memo"] == 2
     assert [s for _, s in states(body)] == ["same", "same"]
     assert outfit_drafts.item_memos() == {"top/top001": 1}  # (its 아이템's badge)
-    for m in memos.listed():
-        memos.set_done({"id": m["id"], "done": True})
-    assert outfit_drafts.item_memos() == {}
-    _, z, back = sent()
-    assert "##" not in z.read("memos/메모.md").decode()  # (nothing left to do)
-
-    desks("designer")
-    assert states(back) == [("top001 동작01: 소매 끝이 어긋나 보여요 (처리함)", "new"), ("춤 이어 추기 79프레임: 손이 비쳐 보여요 허리에서 (처리함)", "new")]
-    studio_server.work_import_apply(back)
-    assert [m["done"] for m in memos.listed()] == [True, True]
+    assert [m["author"] for m in memos.listed()] == ["mina", "mina"]  # (not who brought them in)
     memos.save({"motion": "dance_combo", "label": "춤 이어 추기", "frame": 79, "worn": [], "memo": "아직 조금 보여요"})
-    assert [m["done"] for m in memos.listed()] == [False, True]  # (said again: to do again)
-    assert states(back)[0][1] == "same" and states(back)[1][1] == "differs"  # (the zip's takes its place)
+    assert [m["author"] for m in memos.listed()] == ["mina", "joel"]
+    assert [s for _, s in states(body)] == ["same", "differs"]  # (the zip's takes its place)
     memos.save({"motion": "dance_combo", "label": "춤 이어 추기", "frame": 79, "worn": [], "memo": " "})
     assert len(memos.listed()) == 1
+
+
+def test_a_memo_with_no_sign_in_has_no_author_and_one_of_before_is_read(desks, monkeypatch):
+    desks("me")
+    for who in ("", "<b>"):
+        monkeypatch.setenv("AVATAR_USER", who)
+        memos.save({"motion": "disco", "label": "디스코", "frame": 3, "worn": [], "memo": "x", "author": "someone"})
+        assert [m["author"] for m in memos.listed()] == [""]
+    old = {"kind": "motion", "target": "disco", "label": "디스코", "place": 4, "worn": [], "memo": "x", "done": True, "answer": "고침"}
+    assert [(s, m and m["author"]) for *_, s, _, m in memos.against([old, {**old, "author": "<b>"}, {**old, "author": 3}])] == [("new", ""), ("skip", None), ("skip", None)]
 
 
 @pytest.mark.parametrize("wrong", [
@@ -78,35 +83,6 @@ def test_a_zips_memo_that_cannot_be_read_is_left_out(desks):
     good = {"kind": "motion", "target": "disco", "label": "디스코", "place": 3, "worn": [], "memo": "x", "done": False}
     said = memos.against([good, {**good, "target": "../../x"}, {**good, "kind": "outfit", "target": "../x", "place": "대기", "with": ""}, 3])
     assert [s for _, _, s, _, _ in said] == ["new", "skip", "skip", "skip"]
-
-
-def test_the_developers_answer_comes_back_and_goes_when_it_is_said_again(desks):
-    desks("designer")
-    here = lambda text: memos.save({"motion": "disco", "label": "디스코", "frame": 3, "worn": [], "memo": text})  # noqa: E731
-    here("팔이 빨라요")
-    outfit_drafts.note({"key": "top001", "pose": "동작01", "with": "", "memo": "소매", "worn": ""})
-    _, _, body = sent()
-    desks("developer")
-    studio_server.work_import_apply(body)
-    for m in memos.listed():
-        memos.set_done({"id": m["id"], "done": False, "answer": " 어느 팔인가요? "})
-    _, z, back = sent()
-    assert z.read("memos/메모.md").decode().count("- 개발자의 답: 어느 팔인가요?") == 2
-    with pytest.raises(ValueError):
-        memos.set_done({"id": "motion/disco/3", "done": True, "answer": "x" * 201})
-
-    desks("designer")
-    memos.set_done({"id": "motion/disco/3", "done": True})
-    assert {s for _, s in states(back)} == {"new"}
-    studio_server.work_import_apply(back)
-    assert {m["id"]: (m["done"], m["answer"]) for m in memos.listed()} == {
-        "motion/disco/3": (True, "어느 팔인가요?"), "outfit/top001/동작01/": (False, "어느 팔인가요?")}  # (what I marked stays)
-    assert {s for _, s in states(back)} == {"same"} and {s for _, s in states(body)} == {"same"}  # (an older zip takes no answer away)
-    memos.set_done({"id": "motion/disco/3", "done": True, "answer": "왼팔"})
-    assert dict(states(back))["디스코 3프레임: 팔이 빨라요 · 답: 어느 팔인가요?"] == "differs"
-    here("왼팔이요")
-    outfit_drafts.note({"key": "top001", "pose": "동작01", "with": "", "memo": "소매 끝", "worn": ""})
-    assert [(m["done"], m["answer"]) for m in memos.listed()] == [(False, "")] * 2
 
 
 FOUND = {"motion": "disco", "frame": 3, "kind": "swap", "says": "폭 2.6의 조각이 비쳐 보입니다", "worn": ["top/top001", "bottom/bottom002"]}

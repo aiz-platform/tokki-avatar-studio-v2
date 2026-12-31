@@ -64,7 +64,7 @@
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") workMenuShut(); });
 
   // ---------------------------------------------------------------- 메모 (pipeline/memos.py): the designer's words to the
-  // developer, an outfit's pose or a motion's frame each, in one list: opened where it was written, marked 처리함
+  // developer, an outfit's pose or a motion's frame each, in one list: copied, or opened where it was written
   function memoMenuShow(open) {
     $("memo-list").hidden = !open;
     $("btn-memo-menu").setAttribute("aria-expanded", String(open));
@@ -73,8 +73,8 @@
   $("btn-memo-menu").onclick = () => memoMenuShow($("memo-list").hidden);
   document.addEventListener("click", (e) => { if (!$("memo-menu").contains(e.target)) memoMenuShow(false); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") memoMenuShow(false); });
-  // the button's count: those to do (also called by the 파츠 v2 motions' page as it saves one: motion_check.js)
-  const showMemoCount = (list) => { const n = list.filter((m) => !m.done).length; $("btn-memo-menu").textContent = n ? `메모 ${n}` : "메모"; };
+  // the button's count (also called by the 파츠 v2 motions' page as it saves one: motion_check.js)
+  const showMemoCount = (list) => { $("btn-memo-menu").textContent = list.length ? `메모 ${list.length}` : "메모"; };
   async function countMemos() {
     if (!SERVER) return;
     try { showMemoCount(await fetchJson("api/memos")); } catch { /* the count as it was */ }
@@ -107,9 +107,10 @@
   const memoWorn = (m) => m.worn.map((w) => memoOutfit(w.split("/").pop())).join(", ") || "샘플";
   const memoTitle = (m) => (m.kind === "motion" ? `모션 ${m.label} · ${(m.place / 30).toFixed(1)}초` : `${memoOutfit(m.target)} · ${poseLabel(m.place)}`);
   const memoText = (m) => [
-    m.kind === "motion" ? `[모션 ${m.label} (${m.target})] ${(m.place / 30).toFixed(1)}초 (${m.place}프레임)`
-      : `[${memoOutfit(m.target)}] ${poseLabel(m.place)}${poseLabel(m.place) === m.place ? "" : ` (${m.place})`}`,
-    `입은 것: ${memoWorn(m)}`, `메모: ${m.memo}`, ...(m.answer ? [`답: ${m.answer}`] : []), ...(m.done ? ["상태: 처리함"] : [])].join("\n");
+    `작성자: ${m.author || "기록 없음"}`, `메모: ${m.memo}`,
+    `대상: ${m.kind === "motion" ? `모션 ${m.label} (${m.target}) · ${(m.place / 30).toFixed(1)}초 (${m.place}프레임)`
+      : `${memoOutfit(m.target)} · ${poseLabel(m.place)}${poseLabel(m.place) === m.place ? "" : ` (${m.place})`}`}`,
+    `입은 것: ${memoWorn(m)}`].join("\n");
   async function memoCopy(list) {
     try { await navigator.clipboard.writeText(list.map(memoText).join("\n\n")); toast(`메모 ${list.length}개를 복사했습니다`); }
     catch { toast("복사하지 못했습니다"); }
@@ -123,42 +124,33 @@
     catch (e) { toast(`메모를 읽지 못했습니다: ${e.message}`); }
   }
   function renderMemos(list) {
-    const open = list.filter((m) => !m.done).length, shown = $("memos-body").querySelector(".memo-done")?.open;
     showMemoCount(list);
     $("memos-copy").hidden = !list.length;
     $("memos-copy").onclick = () => memoCopy(list);
-    $("memos-meta").textContent = list.length ? (memosBrought === null ? "" : `불러온 메모 ${memosBrought}개 · `) + `할 것 ${open}개 · 처리함 ${list.length - open}개` : "아직 메모가 없습니다. 아이템의 「포즈별로 보기」나 모션(파츠 v2)의 「메모」에서 남깁니다.";
-    const typed = new Map([...$("memos-body").querySelectorAll("input")].filter((i) => i.value !== i.defaultValue).map((i) => [i.dataset.id, i.value]));  // (answers not saved yet)
-    const rows = list.map((m) => {
-      const row = workEl("div", "memo-row" + (m.done ? " done" : ""), null, { "data-id": m.id }), acts = workEl("form", "memo-acts");
-      const go = workEl("button", "", "열기", { type: "button" }), done = workEl("button", "", m.done ? "다시 할 것으로" : "처리함", { type: "button" });
-      const head = workEl("div", "memo-head"), copy = workEl("button", "memo-copy", "복사하기", { type: "button" });
+    $("memos-meta").textContent = list.length ? (memosBrought === null ? "" : `불러온 메모 ${memosBrought}개 · `) + `모두 ${list.length}개` : "아직 메모가 없습니다. 아이템의 「포즈별로 보기」나 모션(파츠 v2)의 「메모」에서 남깁니다.";
+    $("memos-body").replaceChildren(...list.map((m) => {
+      const row = workEl("div", "memo-row", null, { "data-id": m.id }), head = workEl("div", "memo-head");
+      const copy = workEl("button", "memo-copy", "복사하기", { type: "button" }), go = workEl("button", "memo-open", "열기", { type: "button" });
       copy.onclick = () => memoCopy([m]);
-      head.append(workEl("b", "", memoTitle(m)), copy);
       go.onclick = () => { if (mode === "itemedit" && !itemEditLeaveOk()) return; $("memos").hidden = true; if (m.kind === "motion") openMotionMemo(m); else openDraft(m.target, null, "poses"); };
-      const answer = workEl("input", "", null, { type: "text", maxlength: 200, value: m.answer, placeholder: "개발자의 답 한 줄", "aria-label": "개발자의 답", "data-id": m.id });
-      if (typed.has(m.id)) answer.value = typed.get(m.id);
-      const keep = async (to) => {
-        answer.defaultValue = answer.value;
-        try { renderMemos(await fetchJson("api/memos/done", workPost({ id: m.id, done: to, answer: answer.value }))); readDrafts(); }
-        catch (e) { answer.defaultValue = m.answer; toast(`저장하지 못했습니다: ${e.message}`); }
-      };
-      done.onclick = () => keep(!m.done);
-      acts.onsubmit = (e) => { e.preventDefault(); keep(m.done); };
-      acts.append(go, done, answer, workEl("button", "", "답 저장", { type: "submit" }));
-      row.append(head, workEl("div", "note", `입은 것: ${memoWorn(m)}`), workEl("p", "", m.memo), ...(m.answer ? [workEl("p", "memo-answer", `답: ${m.answer}`)] : []), acts);
+      head.append(workEl("b", "", memoTitle(m)), copy, go);
+      row.append(head, workEl("div", "note", `작성자: ${m.author || "기록 없음"} · 입은 것: ${memoWorn(m)}`), workEl("p", "", m.memo));
       return row;
-    });
-    const done = workEl("details", "memo-done");  // (those done folded away, after those to do: the server's order)
-    done.open = !!shown;
-    done.append(workEl("summary", "", `처리함 ${list.length - open}개`), ...rows.slice(open));
-    $("memos-body").replaceChildren(...rows.slice(0, open), ...(open < list.length ? [done] : []));
+    }));
   }
-  // (the page of the 파츠 v2 motions may not be loaded yet: shown once it is)
+  // the motion at its frame in the outfit it was worn with. Sent, not called: after the avatar's own outfit (main.js's
+  // rigTestSend, as the tab opens or its page says it is ready), which would take its place
   function openMotionMemo(m) {
+    const frame = $("motionv2-frame"), loaded = !!frame.contentWindow?.showMotionAt;
+    const show = () => frame.contentWindow.postMessage({ type: "rig-test:memo", motion: m.target, frame: m.place, memo: m.memo, worn: m.worn }, location.origin);
     setMode("motionv2");
-    const frame = $("motionv2-frame"), show = () => frame.contentWindow.showMotionAt?.(m.target, m.place, m.memo);
-    if (frame.contentWindow?.showMotionAt) show(); else frame.addEventListener("load", show, { once: true });
+    if (loaded) return show();
+    const ready = (e) => {
+      if (e.origin !== location.origin || e.data?.type !== "rig-test:ready" || e.source !== frame.contentWindow) return;
+      window.removeEventListener("message", ready);
+      show();
+    };
+    window.addEventListener("message", ready);
   }
   $("btn-memos").onclick = () => openMemos();
   $("memos-close").onclick = () => { $("memos").hidden = true; };

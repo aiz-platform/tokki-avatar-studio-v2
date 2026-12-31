@@ -34,6 +34,7 @@ V2_LIST = ROOT / "catalog" / "rig_test" / "v2_items.json"  # (build.py: those th
 MAX_SVG = 1 << 20
 MAX_NAME = 40
 MAX_MEMO = 1000
+AUTHOR = re.compile(r"[^\x00-\x1f\x7f\u2028\u2029<>]{0,64}")
 # where a top or a bottom is on the canvas: the catalog's tops begin at y 131-156, its bottoms at 171-182, all round x 100
 MIDDLE, OFF, WAIST, HIGHEST, LOWEST = 100, 5, 165, 125, 190
 WORN = re.compile(r"(top|bottom|shoes)/[a-z]+\d{3}|")
@@ -180,9 +181,9 @@ def _item(key):
 
 
 def item_memos():
-    """GET /api/outfit-drafts/items: {"top/top001": how many memos not done yet}, the catalog's outfits with one."""
+    """GET /api/outfit-drafts/items: {"top/top001": how many memos}, the catalog's outfits with one."""
     return {f"{p.parent.name[:-3]}/{p.parent.name}": n for p in sorted((folder() / "catalog").glob("*/notes.json"))
-            if (n := sum(not m.get("done") for m in json.loads(p.read_text())))}
+            if (n := len(json.loads(p.read_text())))}
 
 
 def _info(path):
@@ -366,10 +367,17 @@ def set_parts(key, v, item, pieces):
     return parts
 
 
-def note(body):
+def author():
+    """Who writes a memo: the id of the account signed in to the app (app/main.js), "" with no sign-in."""
+    who = os.environ.get("AVATAR_USER", "")
+    return who if AUTHOR.fullmatch(who) else ""
+
+
+def note(body, by=None):
     """POST /api/outfit-drafts/note {"key", "v", "pose", "with", "ok"?: bool, "memo"?: text ("" takes it away), "worn"?}: what
     the designer says of one picture (a pose and what its finding was worn with, "" for none): that it is fine as it is, a
-    memo for the developer (worn: the bottom or top on in the picture then) -> {"notes": the version's}."""
+    memo for the developer (worn: the bottom or top on in the picture then) -> {"notes": the version's}. by: a zip's memo's
+    own author; else who is signed in."""
     body = body if isinstance(body, dict) else {}
     of_item = _item(body.get("key"))
     path, v, pose, other, worn = of_item or _dir(body.get("key")), body.get("v"), body.get("pose"), body.get("with"), body.get("worn", "")
@@ -397,8 +405,7 @@ def note(body):
         if ok is not None:
             one.update(ok=ok, says=[s for p in _spots(at) if (p["pose"], p["with"]) == (pose, other) for s in p["says"]])
         if memo is not None:
-            one.update(memo=memo.strip(), worn=worn, done=False)  # (처리함: memos.py)
-            one.pop("answer", None)
+            one.update(memo=memo.strip(), worn=worn, done=False, author=author() if by is None else by)  # (done: no longer used, kept in the form of a work zip)
         notes = [n for n in notes if n["ok"] or n["memo"]]
         if len(notes) > 200:
             raise ValueError("메모가 너무 많습니다")
@@ -623,10 +630,10 @@ def _clean_note(n):
     ok = isinstance(n, dict) and isinstance(n.get("pose"), str) and re.fullmatch(r"[^\x00-\x1f<>]{1,60}", n["pose"]) \
         and all(isinstance(n.get(k, ""), str) and WORN.fullmatch(n.get(k, "")) for k in ("with", "worn")) and isinstance(n.get("ok"), bool) \
         and isinstance(n.get("memo"), str) and len(n["memo"]) <= MAX_MEMO and isinstance(n.get("says"), list) and all(isinstance(x, str) and len(x) <= 200 for x in n["says"]) \
-        and isinstance(n.get("done", False), bool) and isinstance(n.get("answer", ""), str) and len(n.get("answer", "")) <= 200
+        and isinstance(n.get("done", False), bool) and isinstance(n.get("author", ""), str) and AUTHOR.fullmatch(n.get("author", ""))
     if not ok:
         raise ValueError("메모를 읽을 수 없습니다")
-    return {k: n[k] for k in ("pose", "with", "ok", "says", "memo", "worn", "done", "answer") if k in n}
+    return {k: n[k] for k in ("pose", "with", "ok", "says", "memo", "worn", "done", "author") if k in n}
 
 
 def clean_files(key, files, clean_pieces):

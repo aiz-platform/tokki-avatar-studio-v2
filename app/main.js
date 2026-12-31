@@ -61,11 +61,19 @@ app.setPath('userData', DEV ? path.join(DEV_BUILD, 'dev-electron') : path.join(l
 
 function serverEnvironment() {
   const env = lib.serverEnv(HOME, process.env, VERSION, DEV ? [process.execPath, __dirname] : [process.execPath]);
+  env.AVATAR_USER = account;
   if (DEV) {
     env.AVATAR_DATA_DIR = path.join(DEV_BUILD, 'dev-data');
     env.AVATAR_OUTPUT_DIR = path.join(DEV_BUILD, 'dev-exports');
   }
   return env;
+}
+
+let account = '';  // the id of the account signed in (its email up to the @): the author of a memo (AVATAR_USER)
+// what a sign-in or the check of a saved one gave, its account remembered for the server started next
+function withAccount(got) {
+  if (got && got.email) account = got.email.split('@')[0];
+  return got;
 }
 
 let win = null;
@@ -269,8 +277,8 @@ function createStartGate() {
     required: true,
     loadConfig: () => auth.loadConfig(path.join(__dirname, 'auth.config.json')),
     store,
-    check: (config) => auth.startupCheck({ config, store, fetch: electronFetch, now, log: logAuth }),
-    loginWithBrowser: (config) => auth.loginWithBrowser({ config, openBrowser: (url) => shell.openExternal(url), fetch: electronFetch, now }),
+    check: async (config) => withAccount(await auth.startupCheck({ config, store, fetch: electronFetch, now, log: logAuth })),
+    loginWithBrowser: async (config) => withAccount(await auth.loginWithBrowser({ config, openBrowser: (url) => shell.openExternal(url), fetch: electronFetch, now })),
     startServer, stopServer, restartServer, show, now, sessionMs: auth.SESSION_MS, log: logAuth,
   });
 }

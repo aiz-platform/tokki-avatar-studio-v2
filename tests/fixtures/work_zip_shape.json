@@ -21,6 +21,7 @@
   ],
   "drafts/top901/v1/drawing.svg": "text",
   "drafts/top901/v1/notes.json": [
+   "[].author str",
    "[].done bool",
    "[].memo str",
    "[].ok bool",
@@ -62,6 +63,7 @@
   ],
   "memos/memos.json": [
    "[].answer str",
+   "[].author str",
    "[].done bool",
    "[].id str",
    "[].kind str",

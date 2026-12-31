@@ -357,6 +357,18 @@ function showMotionAt(key, at, memo) {
   play(key); pause(); frame = Math.min(at, motionEnd(cur)); renderFrame();
   if (memo != null) memoOpen(memo);
 }
+// a memo opened from the studio's list (work.js): what was worn put on, then its frame (none kept, the sample or the inner wear: what is on stays)
+window.addEventListener("message", (e) => {
+  if (e.source !== parent || e.origin !== location.origin || e.data?.type !== "rig-test:memo") return;
+  const { motion, frame: at, memo, worn } = e.data, of = (slot) => worn.find((w) => w.startsWith(`${slot}/`)) || "";
+  const whole = (of("setup") || of("spitem")).split("/")[1] || "";
+  if (worn.length) {
+    $("outfitSetup").value = whole;
+    wear(whole ? setupWorn(whole) : { top: of("top"), bottom: of("bottom"), shoes: of("shoes"), socks: of("socks") });
+    $("avatarNote").hidden = true; wornChanged();
+  }
+  showMotionAt(motion, at, memo);
+});
 let memoAt = null, memoKept = "", memoFirst = "";  // (the memo as kept, and the words the window opened with)
 const memoReady = () => { $("motionMemoSave").disabled = $("motionMemoText").value.trim() === memoKept; };
 function memoOpen(text = "", worn, kept = text) {

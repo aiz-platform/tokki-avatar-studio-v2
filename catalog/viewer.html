@@ -408,14 +408,9 @@
   .work-import-skips summary { font-size: 13px; color: var(--muted); cursor: pointer; }
   .memo-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
   .memo-head > button { flex: none; }
-  .memo-done { display: grid; gap: 8px; }
-  .memo-done > summary { font-size: 13px; color: var(--muted); cursor: pointer; }
+  .memo-head > b { flex: 1; min-width: 0; }
   .memo-row { padding: 10px 12px; border: 1px solid var(--border, var(--line)); border-radius: 8px; font-size: 13px; }
   .memo-row p { margin: 6px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .memo-row.done { color: var(--muted); }
-  .memo-acts { display: flex; gap: 6px; flex-wrap: wrap; }
-  .memo-acts input { flex: 1 1 160px; min-width: 0; }
-  .memo-answer { font-weight: 600; }
   #ask-yes { z-index: 1600; }  /* (asked over another dialog) */
   /* 설정 (settings.js): the AI connection of 모션 만들기 */
   .ask > .settings-form { width: min(480px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto; }
@@ -613,11 +608,11 @@
     <!-- 작업 ▾ (work.js): the designer's work out to others (작업 내보내기) and in from them (작업 불러오기), the exports made -->
     <!-- 메모 ▾ (work.js): the memos listed, out to the developer and in from them -->
     <div class="work-menu" id="memo-menu">
-      <button type="button" id="btn-memo-menu" aria-expanded="false" aria-controls="memo-list" title="옷과 모션에 남긴 메모. 숫자는 아직 처리하지 않은 메모입니다" class="dd">메모</button>
+      <button type="button" id="btn-memo-menu" aria-expanded="false" aria-controls="memo-list" title="옷과 모션에 남긴 메모. 숫자는 메모의 수입니다" class="dd">메모</button>
       <div class="catalog-list work-list" id="memo-list" hidden>
-        <button type="button" class="catalog-pick" id="btn-memos" title="옷과 모션에 남긴 메모를 모두 보고, 복사하고, 그 자리를 열고, 처리함을 표시합니다">메모 보기</button>
-        <button type="button" class="catalog-pick" id="btn-memo-export" title="메모와 답만 파일 하나로 저장하고 Finder에서 보여 줍니다. 이 파일을 개발자나 디자이너에게 보냅니다">메모 내보내기</button>
-        <button type="button" class="catalog-pick" id="btn-memo-import" title="받은 메모 파일에서 메모와 답만 불러옵니다. 다른 설정은 바뀌지 않습니다">메모 불러오기</button>
+        <button type="button" class="catalog-pick" id="btn-memos" title="옷과 모션에 남긴 메모를 모두 보고, 복사하고, 그 자리를 엽니다">메모 보기</button>
+        <button type="button" class="catalog-pick" id="btn-memo-export" title="메모만 파일 하나로 저장하고 Finder에서 보여 줍니다. 이 파일을 개발자나 디자이너에게 보냅니다">메모 내보내기</button>
+        <button type="button" class="catalog-pick" id="btn-memo-import" title="받은 메모 파일에서 메모만 불러옵니다. 다른 설정은 바뀌지 않습니다">메모 불러오기</button>
       </div>
       <input type="file" id="memo-import-file" accept=".zip,application/zip" hidden>
     </div>

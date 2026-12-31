@@ -60,8 +60,8 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     const memoItems = await page.evaluate(() => [...document.querySelectorAll('#memo-list > button')].map((b) => b.textContent));
     await (await page.$('#memo-import-file')).uploadFile(process.argv[4]);
     await page.waitForFunction(() => !document.getElementById('memos').hidden, { timeout: 20000 });
-    const memo = await page.evaluate(() => ({ rows: [...document.querySelectorAll('.memo-row')].map((r) => [r.querySelector('b').textContent, !!r.closest('details')]),
-      count: document.getElementById('btn-memo-menu').textContent, meta: document.getElementById('memos-meta').textContent, done: document.querySelector('.memo-done > summary').textContent }));
+    const memo = await page.evaluate(() => ({ rows: [...document.querySelectorAll('.memo-row')].map((r) => r.querySelector('b').textContent),
+      count: document.getElementById('btn-memo-menu').textContent, meta: document.getElementById('memos-meta').textContent }));
     process.stdout.write(JSON.stringify({ memoItems, memo, first, afterExport, second, shut, dialog,
                                           toasts, v2, sets, errors }));
   } finally {
