@@ -21,13 +21,13 @@ from motions import ALL  # noqa: E402
 CASES = {
     "plain": ("wind", {"top": "top/top001", "bottom": "bottom/bottom001", "shoes": "", "socks": ""}, {"st_wave": "wave", "auto_think": "think"}),
     "dress": ("gloves", "setup045", {"auto_celebrate": "celebrate"}),       # (gloves in its hands, glasses, confetti)
-    "animal": ("sleeveless", "setup036", {"squat": "nervous", "auto_thanks": "thanks"}),  # (a hat; a face not as long as its motion)
+    "animal": ("sleeveless", "setup036", {"squat": "listen", "auto_thanks": "thanks"}),  # (a hat; a face not as long as its motion)
 }
 # (what it carries besides, by case: a swaying tail on the back and a water gun in the left hand; a barbell in both; a see-through wand, for the engine's own test)
 CARRIED = {"back": {"bditem": "backitem019", "bddeco": "item024"}, "barbell": {"bddeco": "item013"}, "wand": {"bddeco": "item005"}}
 # (no motion whose face runs slower than it for the tail: the page sways it with the face, the engine by the app's clock)
 CASES |= {c: ("wind", {"top": "top/top002", "bottom": "bottom/bottom001", "shoes": "shoes/shoes001", "socks": ""}, {"st_wave": "wave", "auto_smile": "smile"} | more)
-          for c, more in (("back", {}), ("barbell", {"lunge": "nervous"}))}
+          for c, more in (("back", {}), ("barbell", {"lunge": "listen"}))}
 # a designer's motion (pipeline/motion_v2.py) with a movement of its own for a skirt and for a robe
 MADE = [{"name": "m2_00000001", "label": "걷기", "frames": 60, "face": "smile", "over": "", "tracks": {
     "legR": [[0, 0], [12, 30], [30, 0], [60, 0]], "kneeR": [[0, 0], [12, -4], [30, 0], [60, 0]], "armR": [[0, 0], [12, 30], [30, 0], [60, 0]]}, "fits": {
