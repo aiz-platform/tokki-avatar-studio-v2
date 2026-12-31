@@ -1,4 +1,6 @@
 """The 리깅 테스트's frames made one Lottie (pipeline/parts_v2_lottie.py) and written by the studio's Lottie 내보내기."""
+import base64
+import io
 import json
 import math
 import re
@@ -7,6 +9,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from PIL import Image, ImageChops
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "pipeline")]
@@ -148,7 +151,19 @@ def test_the_page_exports_the_motion_picked(server, tmp_path, monkeypatch):  # n
     out = got["out"]
     assert got["errors"] == [] and out["start"]["off"] and not out["picked"]["off"], got
     assert out["done"]["note"].startswith("저장함"), out
-    data, file = sorted((tmp_path / "output").rglob("*.*"), key=lambda f: "_data" not in f.name)
+    data, file = sorted((tmp_path / "output").rglob("*.json"), key=lambda f: "_data" not in f.name)
+    gif, = (tmp_path / "output").rglob("*.gif")
+    assert gif.name == "v2_st_wave.gif" and out["gif"]["note"].startswith("저장함"), out
+    with Image.open(gif) as im:
+        assert im.size == (400, 560) and im.info["loop"] == 0
+        shots, lasts = [], 0
+        for n in range(im.n_frames):
+            im.seek(n)
+            shots.append(im.convert("RGB"))
+            lasts += im.info["duration"]
+    assert lasts == 2000 and len({s.tobytes() for s in shots}) > 20  # (60 frames at 30 a second: it moves)
+    x0, y0, x1, y1 = ImageChops.difference(shots[0], Image.new("RGB", (400, 560), shots[0].getpixel((0, 0)))).getbbox()  # (the avatar on one colour, to the corners)
+    assert 0 < x0 and x1 < 400 and 0 < y0 < 150 and 440 < y1 < 560, (x0, y0, x1, y1)
     link, path = out["link"], f"output/{file.relative_to(tmp_path / 'output')}"
     assert link["name"] == path and link["look"] == ["rgb(59, 111, 245)", "underline", "pointer"], link
     assert link["asked"] == [["/api/export/reveal", path]] * 2 and link["good"] == out["done"]["note"] and link["bad"].endswith("· 없습니다"), link
@@ -198,6 +213,28 @@ def test_only_the_studios_own_page_and_a_motions_frames_are_taken(server, tmp_pa
     assert not (tmp_path / "output").exists()
     code, said = send(good)
     assert code == 200 and said["path"].endswith("/v2_x.json"), said
+
+
+def test_a_gif_is_made_of_a_motions_pictures_alone(server, tmp_path, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(studio_server, "OUTPUT_DIR", tmp_path / "output")
+    assert "/api/rig-test/export-gif" in studio_server.MOTION_POSTS
+
+    def png(size=(40, 56), kind="PNG"):
+        got = io.BytesIO()
+        Image.new("RGB", size, "red").save(got, kind)
+        return base64.b64encode(got.getvalue()).decode()
+
+    def send(body):
+        return _raw(server, "POST", "/api/rig-test/export-gif", json.dumps(body).encode(), {"Content-Type": "application/json"})
+    good = {"motion": "x", "pictures": [png()] * 3}
+    for bad in ({**good, "motion": "../x"}, {**good, "pictures": [png()]}, {**good, "pictures": [png()] * 302}, {**good, "pictures": [1, 2]},
+                {**good, "pictures": ["%%"] * 2}, {**good, "pictures": [png(), png((41, 56))]}, {**good, "pictures": [png((401, 56))] * 2},
+                {**good, "pictures": [png(kind="JPEG")] * 2}, {**good, "pictures": [png()[:60]] * 2}, []):
+        code, said = send(bad)
+        assert code == 400, said
+    assert not (tmp_path / "output").exists()
+    code, said = send(good)
+    assert code == 200 and said["path"].endswith("/v2_x.gif") and said["frames"] == 3, said
 
 
 def test_an_eased_turn_with_a_bend_is_a_few_keys():

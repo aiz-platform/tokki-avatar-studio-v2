@@ -92,6 +92,7 @@ API (JSON)
   POST /api/rig-test/export   {"motion", "frames": [the page's drawing of each, SVG]} -> as /api/export/lottie: the
                               리깅 테스트's motion on the v2 outfits worn there, output/<YYYY-MM-DD_NN>/v2_<motion>.json
                               (export_rig_test; some seconds, up to 512 MB of body; the app has it too)
+  POST /api/rig-test/export-gif {"motion", "pictures": [each frame, a PNG in base64]} -> as /api/motion-create/export-gif: v2_<motion>.gif
   POST /api/rig-test/export-data {"motion", "data"} -> as /api/export/lottie: the motion as data (v2_<motion>_data.json)
   POST /api/rig-test/avatar   {"selection", "motion": a name, or {"face", "frames", "tracks"} steered} -> {"frames", "skin", "layers"}: the face, hair, hats, glasses and
                               what is on the back and in the hands of 편집's avatar, by that motion, for the page to lay
@@ -335,6 +336,7 @@ SET_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 MAX_BODY = 1 << 20
 LOG_LINES = 200
 OUTPUT_DIR = Path(os.environ.get("AVATAR_OUTPUT_DIR") or app_paths.data_path("output"))  # env: a separate folder (tests)
+RIG_TEST_FPS = 30
 RIG_TEST_FRAMES = 301  # a motion of the 리깅 테스트 (10 seconds; its longest is far under)
 RIG_TEST_EXPORT_MAX = 512 << 20  # its frames as the page draws them (a checked skirt: 1 MB a frame)
 MAX_EXPORT = 64 << 20  # a Lottie exported (a knit skirt flaring with the legs was 18 MB)
@@ -703,10 +705,37 @@ def export_gif(body):
     Lottie is what the page sent for export_lottie, but need not be what iOS / Android play (lottie_compat is not asked).
     -> {"path", "folder", "folderName", "bytes", "frames"}."""
     motion, data = export_body(body)
-    made = body.get("folder") is None
-    folder = None if made else export_folder(body["folder"])  # (a folder that is none is refused before any frame is drawn)
+    folder = None if body.get("folder") is None else export_folder(body["folder"])  # (a folder that is none is refused before any frame is drawn)
     drawn = gif_frames(data)  # (before a new folder is made: a Lottie that cannot be drawn leaves no empty one)
-    delays = gif_delays(len(drawn), data["fr"])
+    return write_gif(motion, drawn, data["fr"], folder)
+
+
+def export_rig_test_gif(body):
+    """POST /api/rig-test/export-gif {"motion", "pictures"}: a motion of the 리깅 테스트 page, each frame a PNG in base64 as
+    the browser drew it (so the effects a Lottie cannot hold are in it), written as v2_<motion>.gif -> as write_gif."""
+    motion, pictures = (body.get("motion"), body.get("pictures")) if isinstance(body, dict) else (None, None)
+    if not isinstance(motion, str) or not MOTION_NAME.fullmatch(f"v2_{motion}"):
+        raise ValueError("motion: letters, digits, - and _ only (at most 61)")
+    if not isinstance(pictures, list) or not 2 <= len(pictures) <= RIG_TEST_FRAMES or not all(isinstance(p, str) for p in pictures):
+        raise ValueError(f"pictures: 2 to {RIG_TEST_FRAMES} of them expected")
+    from PIL import Image
+    drawn = []
+    for p in pictures:
+        try:
+            with Image.open(io.BytesIO(base64.b64decode(p, validate=True)), formats=["PNG"]) as im:
+                if im.width > GIF_MAX_WIDTH or im.height > GIF_MAX_SIDE or drawn and im.size != drawn[0].size:  # (told by its head, before it is unpacked)
+                    raise ValueError
+                drawn.append(im.convert("RGB").convert("P", palette=Image.Palette.ADAPTIVE))
+        except (ValueError, OSError, SyntaxError):  # (what Pillow says of a broken PNG)
+            raise ValueError("pictures: 같은 크기의 PNG 그림이 아닙니다") from None
+    return write_gif(f"v2_{motion}", drawn, RIG_TEST_FPS)
+
+
+def write_gif(motion, drawn, fr, folder=None):
+    """The frames (palette pictures) as output/<folder>/<motion>.gif, `fr` a second, looping for ever (no folder: the day's
+    next one, export_folder) -> {"path", "folder", "folderName", "bytes", "frames"}."""
+    made = folder is None
+    delays = gif_delays(len(drawn), fr)
     folder = folder or export_folder()
     out = OUTPUT_DIR / folder
     tmp = out / f".{motion}.gif.tmp"
@@ -1546,7 +1575,7 @@ MOTION_POSTS = ("/api/motion-ai/settings", "/api/motion-create/export-gif",
                 "/api/export/reveal", "/api/export/work", "/api/catalogs/load", "/api/catalogs/refetch",
                 "/api/catalogs/switch", "/api/catalogs/delete", "/api/item-lottie", "/api/import/work/check",
                 "/api/import/work", "/api/models/acting",
-                "/api/rig-test/parts/check", "/api/rig-test/build", "/api/rig-test/export", "/api/rig-test/export-data", "/api/rig-test/avatar",
+                "/api/rig-test/parts/check", "/api/rig-test/build", "/api/rig-test/export", "/api/rig-test/export-gif", "/api/rig-test/export-data", "/api/rig-test/avatar",
                 "/api/motion-v2/create", "/api/motion-v2/plan", "/api/motion-v2/save", "/api/motion-v2/trash", "/api/motion-v2/works", "/api/motion-v2/link",
                 "/api/motion-v2/cancel", "/api/motion-v2/outfits", "/api/motion-v2/tips", "/api/motion-v2/fix", "/api/outfit-drafts", "/api/outfit-drafts/again", "/api/outfit-drafts/note", "/api/outfit-drafts/parts",
                 "/api/outfit-drafts/trash", "/api/outfit-drafts/confirm", "/api/outfit-drafts/adopt", "/api/memos", "/api/memos/keep",
@@ -4136,6 +4165,7 @@ class Handler(SimpleHTTPRequestHandler):
                                   HTTPStatus.UNSUPPORTED_MEDIA_TYPE)
         limit = {"/api/motion-v2/create": CREATE_BODY_MAX, "/api/motion-v2/plan": CREATE_BODY_MAX, "/api/motion-v2/works": CREATE_BODY_MAX,  # (what is attached)
                  "/api/rig-test/export": RIG_TEST_EXPORT_MAX, "/api/rig-test/export-data": RIG_TEST_EXPORT_MAX,
+                 "/api/rig-test/export-gif": MAX_EXPORT,         # (a motion's PNGs: 100 KB each at most)
                  "/api/motion-create/export-gif": MAX_EXPORT,    # (the Lottie the Lottie export takes)
                  "/api/import/work/check": WORK_IMPORT_BODY_MAX, "/api/import/work": WORK_IMPORT_BODY_MAX,
                  "/api/outfit-drafts": PART_BODY, "/api/outfit-drafts/parts": PART_BODY,
@@ -4206,7 +4236,7 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json(summary(job), HTTPStatus.ACCEPTED)
             act = {"/api/motion-ai/settings": save_ai_settings,
                    "/api/motion-create/export-gif": export_gif, "/api/export/reveal": reveal_export,
-                   "/api/rig-test/export": export_rig_test, "/api/rig-test/export-data": export_rig_test_data,
+                   "/api/rig-test/export": export_rig_test, "/api/rig-test/export-gif": export_rig_test_gif, "/api/rig-test/export-data": export_rig_test_data,
                    "/api/rig-test/avatar": rig_test_avatar,
                    "/api/outfit-drafts/trash": outfit_drafts.trash, "/api/outfit-drafts/note": outfit_drafts.note,
                    "/api/outfit-drafts/confirm": outfit_drafts.confirm,

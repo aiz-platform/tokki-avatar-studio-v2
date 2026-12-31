@@ -75,7 +75,11 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     out.work = await page.evaluate(() => JSON.parse(workTexts.get(made.id)));
     await page.evaluate(() => { document.querySelector('#makeHistory .ver').click(); $('madeName').value = '불길'; $('btnMadeSave').click(); });
     await page.waitForFunction(() => picked?.startsWith('m2_') && kept2[picked].label === '불길', { timeout: 20000 });
-    out.fireSaved = await page.evaluate(() => [picked, kept2[picked].effects.map((e) => [e.name, e.tracks.scaleY[1][1]]), $('btnMadeRelease').disabled, $('btnExport').disabled]);
+    out.fireSaved = await page.evaluate(() => [picked, kept2[picked].effects.map((e) => [e.name, e.tracks.scaleY[1][1]]), $('btnMadeRelease').disabled, $('btnExport').disabled, $('btnExportPick').disabled]);
+    // what the Lottie cannot hold goes in a GIF
+    await page.evaluate(() => $('btnExportGif').click());
+    await page.waitForFunction(() => /\.gif|^내보내지/.test($('exportNote').textContent), { timeout: 60000 });
+    out.gif = await page.evaluate(() => $('exportNote').querySelector('.filelink')?.textContent || $('exportNote').textContent);
     process.stdout.write(JSON.stringify({ errors, ...out }));
   } finally { await browser.close(); }
 })().catch((e) => { console.error(e); process.exit(1); });

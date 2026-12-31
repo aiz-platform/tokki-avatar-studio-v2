@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "pipeline")]
 import motion_effects  # noqa: E402
 import motion_v2  # noqa: E402
+import studio_server  # noqa: E402
 from studio_fixtures import lottie_web_frames, server  # noqa: E402,F401
 
 LEAF = {"name": "leaf", "kind": "draw", "layer": "front", "on": "stage", "shapes": [{"d": "m0 0h5v5z", "color": "#7dbb6a", "width": 0}], "pivot": [2, 2],
@@ -113,7 +114,8 @@ def test_the_wind_takes_the_hair_its_way_and_lets_it_rest():
     assert (left[1] - left[0]).min() < -5 and (right[1] - right[0]).max() > 5
 
 
-def test_the_page_draws_them_and_the_plan_shows_them(server, tmp_path):  # noqa: F811
+def test_the_page_draws_them_and_the_plan_shows_them(server, tmp_path, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(studio_server, "OUTPUT_DIR", tmp_path / "output")
     done = subprocess.run(["node", str(ROOT / "tests" / "viewer_effects.js"), f"{server.base}/rig_test/index.html?view=motions"], capture_output=True, text=True, cwd=ROOT, timeout=120)
     assert done.returncode == 0, done.stderr
     got = json.loads(done.stdout)
@@ -131,7 +133,8 @@ def test_the_page_draws_them_and_the_plan_shows_them(server, tmp_path):  # noqa:
     clean = motion_v2.clean_work(got["work"], got["work"]["id"])
     assert [(v.get("fx"), v.get("seen")) for v in clean["versions"]] == [(v.get("fx"), v.get("seen")) for v in got["work"]["versions"]]
     name, effects, *off = got["fireSaved"]
-    assert effects == [["flame", 1.65]] and off == [True, True], got["fireSaved"]  # (as the dials stood; not to be sent out yet)
+    assert effects == [["flame", 1.65]] and off == [True, True, False], got["fireSaved"]  # (as the dials stood; not to be sent out yet)
+    assert re.fullmatch(rf"output/[\d_-]+/v2_{name}\.gif", got["gif"]) and (tmp_path / got["gif"]).is_file(), got["gif"]  # (but as a GIF)
     with pytest.raises(ValueError, match="출시에 넣을 수 없습니다"):
         motion_v2.trash({"do": "release", "name": name})
     record = motion_v2.mine(name)

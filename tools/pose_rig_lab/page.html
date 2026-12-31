@@ -193,7 +193,7 @@
   body.motions-view .export-bar :is(b, .note) { order: -1; }  /* (the motion's name first, as v1's bar) */
   body.motions-view .export-bar .note { flex: 1; }
   body:not(.motions-view) #motionName { display: none; }
-  /* 내보내기 ▾: the two kinds over their button */
+  /* 내보내기 ▾: the kinds over their button */
   .export-pick { position: relative; display: inline-block; }
   .export-pick button { margin: 0; }
   #exportList { position: absolute; bottom: calc(100% + 8px); left: 0; z-index: 5; width: 310px; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, .16); }
@@ -587,6 +587,7 @@
           <span class="export-pick"><button type="button" id="btnExportPick" aria-expanded="false" aria-controls="exportList" disabled>내보내기 ▾</button>
             <span id="exportList" hidden><small class="export-what"><strong>지금 보이는 아바타 하나를 저장합니다</strong>옷을 바꾸면 다시 내보내야 합니다.</small>
               <button type="button" id="btnExport" disabled>Lottie 파일<small>얼굴 · 헤어 · 옷이 모두 합쳐진 파일 하나</small></button>
+              <button type="button" id="btnExportGif" disabled>GIF<small>공유해서 보는 용도 · 보이는 배경색과 모든 효과 포함</small></button>
               <button type="button" id="btnExportData" disabled>엔진 데이터 (JSON)<small>앱 엔진용 · 몸과 옷만 (얼굴 · 헤어 · 모자 없음)</small></button>
               <small id="exportAll" hidden></small></span></span>
           <button type="button" id="btnMadeRelease" hidden></button>
@@ -5048,14 +5049,14 @@ let exporting = false;
 const NOT_YET = "일렁이거나 계속 나오는 효과는 아직 앱과 Lottie에서 그리지 못합니다. 지금은 스튜디오에서만 볼 수 있습니다";
 function exportReady() {
   const file = location.protocol === "file:";
-  for (const [id, how] of [["btnExport", "Lottie 파일 하나로"], ["btnExportData", "엔진이 재생하는 몸 데이터(JSON)로"]]) {
+  for (const [id, how] of [["btnExport", "Lottie 파일 하나로"], ["btnExportGif", "GIF로"], ["btnExportData", "엔진이 재생하는 몸 데이터(JSON)로"]]) {
     const ahead = id === "btnExportData" && (MOTIONS[picked]?.ownFace || MOTIONS[picked]?.effects);  // (this file is a body alone, bent beforehand: the 출시 tab's data has the face and the effects too)
-    const live = fxAhead(MOTIONS[picked]);
+    const live = id !== "btnExportGif" && fxAhead(MOTIONS[picked]);  // (a GIF is the page's own pictures)
     $(id).disabled = !picked || exporting || file || !!ahead || live;
     $(id).title = live ? NOT_YET : ahead ? "시선이나 표정, 효과를 직접 만든 모션은 이 파일에 담기지 않습니다. 「출시」 탭의 「엔진 데이터 (JSON)」로 내보내세요" : file ? "스튜디오에서 열어야 내보낼 수 있습니다" : picked ? `지금 입은 옷과 고른 모션을 ${how} 저장합니다` : "모션을 고르면 내보낼 수 있어요";
   }
-  $("btnExportPick").disabled = $("btnExport").disabled;
-  $("btnExportPick").title = $("btnExport").disabled ? $("btnExport").title : "";
+  $("btnExportPick").disabled = $("btnExportGif").disabled;
+  $("btnExportPick").title = $("btnExportGif").disabled ? $("btnExportGif").title : "";
 }
 function exportPick(open) { $("exportList").hidden = !open; $("btnExportPick").setAttribute("aria-expanded", String(open)); }
 $("btnExportPick").onclick = () => exportPick($("exportList").hidden);
@@ -5074,6 +5075,18 @@ function motionFrames(m, of = rigSvg, at = Array.from({ length: motionEnd(m) + 1
   } finally { state = was; shown.forEach((id) => { $(id).checked = true; }); }
   return out;
 }
+// GIF: every frame as the browser draws it, its corners filled with the backdrop's colour, a PNG each (400 px wide, the most the studio's GIFs are: studio_server.GIF_MAX_WIDTH)
+async function motionPictures(m) {
+  const c = Object.assign(document.createElement("canvas"), { width: 400, height: 560 }), g = c.getContext("2d"), out = [];
+  g.fillStyle = MARKUP["-"]?.match(/fill="(#[0-9A-Fa-f]{3,8})"/)?.[1] || "#fff";  // (paintBack)
+  for (const svg of motionFrames(m).slice(0, -1)) {  // (its last is its rest again, as its first)
+    const source = new Image(), url = URL.createObjectURL(cardSvg(svg));
+    try { source.src = url; await source.decode(); } finally { URL.revokeObjectURL(url); }
+    g.fillRect(0, 0, c.width, c.height); g.drawImage(source, 0, 0, c.width, c.height);
+    out.push(c.toDataURL("image/png").split(",")[1]);
+  }
+  return out;
+}
 // 데이터 내보내기: the motion's body for the engine (docs/parts-v2.md 「데이터 내보내기」): a frame's drawing of the body alone,
 // where the head, what turns with the face and what goes with the chest are put (the studio's canvas -> here), and
 // which studio motion's face goes with it, at how many of its frames a frame
@@ -5089,6 +5102,7 @@ function motionData(name) {
   } finally { bodyOnly = false; }
 }
 $("btnExport").onclick = () => exportMotion("/api/rig-test/export", (motion, m) => ({ motion, frames: motionFrames(m) }));
+$("btnExportGif").onclick = () => exportMotion("/api/rig-test/export-gif", async (motion, m) => ({ motion, pictures: await motionPictures(m) }));
 $("btnExportData").onclick = () => exportMotion("/api/rig-test/export-data", (motion) => ({ motion, data: motionData(motion) }));
 async function exportMotion(path, body) {
   const motion = picked, m = MOTIONS[motion], note = $("exportNote");
@@ -5098,7 +5112,7 @@ async function exportMotion(path, body) {
   if (!sampleOn && editSelection) await Promise.all(["idle", ...(faceOf(m) ? [faceOf(m)] : [])].map(askAvatar));
   await new Promise((r) => setTimeout(r, 30));  // (the words drawn before the frames are: some seconds)
   try {
-    const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body(motion, m)) });
+    const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(await body(motion, m)) });
     const got = await res.json();
     if (!res.ok) throw new Error(got.error);
     // (the path as a link: pressed, the studio shows the file selected in the Finder)
