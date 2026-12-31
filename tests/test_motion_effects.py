@@ -164,6 +164,7 @@ def test_the_page_draws_them_and_the_plan_shows_them(server, tmp_path, monkeypat
     assert got["root"] and got["tip"] and got["stream"][0] == 0 < got["stream"][1] and got["stream"][2] == 0, got["stream"]
     assert got["ahead"] == [False, True, True] and got["marked"], got["ahead"]
     assert got["tuned"] == [["flame", "cloud"], [[0, 1.5]], [10, 1.5], 20, 1, 0.75, [[0, 1.2]]], got["tuned"]
+    assert got["left"] == [True, True], got["left"]
     assert got["looks"] == [1, True] and got["tried"] == ["draft", "#FFD23F", True], got
     assert got["order"] == [1, 1, 1, 1, True] and got["places"] == [["back", "front"], ["back"], ["face"], ["front"]] and "2곳까지" in got["spread"], got
     assert got["dials"].pop("place") == ["추천 (맨 뒤)", "", "body"]

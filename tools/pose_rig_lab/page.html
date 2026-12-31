@@ -4153,14 +4153,18 @@ function lineOf(d) {
   return linesOf.get(d);
 }
 // the share a..b of a line, as many points at any share
-function partLine(d, a, b) {
+// (`fine`: at its own corners and bends, as many points however much of it is drawn, for a motion that goes to the app as FX layers;
+// else evenly, as the engine's effects.rs has it)
+const linePoints = (run) => { const kept = fxEnough(run); return kept.length <= FX_MOST ? kept : null; };
+function partLine(d, a, b, fine) {
   const { runs, len } = lineOf(d), from = a * len, to = b * len;
   return runs.map((run) => {
     const lo = Math.max(from, run[0][2]), hi = Math.min(to, run[run.length - 1][2]);
     if (hi - lo < 0.01) return "";
+    const kept = fine && linePoints(run);
     let i = 0;
-    return "M" + Array.from({ length: LINE_POINTS }, (_, k) => {
-      const s = lo + (hi - lo) * k / (LINE_POINTS - 1);
+    return "M" + Array.from({ length: kept ? kept.length : LINE_POINTS }, (_, k) => {
+      const s = kept ? clampV(run[kept[k]][2], lo, hi) : lo + (hi - lo) * k / (LINE_POINTS - 1);
       while (i < run.length - 2 && run[i + 1][2] < s) i++;
       const [p, q] = [run[i], run[i + 1]], u = clampV((s - p[2]) / ((q[2] - p[2]) || 1), 0, 1);
       return `${f3(p[0] + (q[0] - p[0]) * u)} ${f3(p[1] + (q[1] - p[1]) * u)}`;
@@ -4310,8 +4314,8 @@ function fxLayers(m) {
         const add = (n, at) => out[e.layer].push({ e, p, w: p.width, a: 5, n, m: true, at });
         if (part) {  // (each run of its own: it is not there until the share comes to it)
           const { runs, len } = lineOf(p.d);
-          const drawn = now.map((t) => { const got = points(partLine(p.d, t.from, t.to)); return runs.map((r) => (Math.min(t.to * len, r[r.length - 1][2]) - Math.max(t.from * len, r[0][2]) < 0.01 ? null : got.shift())); });
-          runs.forEach((_, i) => add([LINE_POINTS], drawn.map((g, j) => g[i] && [...head(now[j].k), ...put(g[i])])));
+          const drawn = now.map((t) => { const got = points(partLine(p.d, t.from, t.to, true)); return runs.map((r) => (Math.min(t.to * len, r[r.length - 1][2]) - Math.max(t.from * len, r[0][2]) < 0.01 ? null : got.shift())); });
+          runs.forEach((run, i) => add([linePoints(run)?.length || LINE_POINTS], drawn.map((g, j) => g[i] && [...head(now[j].k), ...put(g[i])])));
         } else {
           const kept = pointsOf(p.d).map(fxEnough);
           add(kept.map((k) => k.length), now.map((t) => [...head(t.k), ...points(bentPath(e, p, t.f)).flatMap((run, i) => put(kept[i].map((j) => run[j])))]));
@@ -4344,7 +4348,7 @@ const FX_MARK = "<!--effects-->";
 function effectsSvg(st, W, layer) {
   if (!st.effects) return "";
   if (st.effects.mark) return FX_MARK;
-  const { list, f, n } = st.effects, all = clampV(Math.min(f / EFFECT_IN, (n - f) / EFFECT_OUT), 0, 1);
+  const { list, f, n } = st.effects, fine = list.some(aheadFx), all = clampV(Math.min(f / EFFECT_IN, (n - f) / EFFECT_OUT), 0, 1);
   // (light: each shape for itself, added to those before it. engine/core/src/draw.rs)
   const put = (e, about, seen, d) => (e.lit ? e.shapes.map((p) => [p, d(p)]).filter(([, x]) => x).map(([p, x]) => `<g ${about(seen)} style="mix-blend-mode:plus-lighter">${drawnOf(p, x)}</g>`).join("")
     : ((s) => s && `<g ${about(seen)}>${s}</g>`)(e.shapes.map((p) => [p, d(p)]).map(([p, x]) => x && drawnOf(p, x)).join("")));
@@ -4369,7 +4373,7 @@ function effectsSvg(st, W, layer) {
     } else {
       const v = Object.fromEntries(Object.entries(EFFECT_REST).map(([ch, r]) => [ch, e.tracks[ch] ? curve(e.tracks[ch], f) : r])), [x, y] = e.pivot, a = clampV(v.from, 0, 1), b = clampV(v.to, 0, 1);
       const bends = e.bend && !e.tracks.from && !e.tracks.to, wide = (k) => f3(Math.max(0.001, v.scale * v["scale" + k])), squashed = e.tracks.scaleX || e.tracks.scaleY;
-      s = put(e, (seen) => `data-v2="effect-${e.name}"${aheadFx(e) ? ' data-ahead=""' : ""} opacity="${f3(seen)}" transform="translate(${f3(x + v.x)} ${f3(y + v.y)}) rotate(${f3(v.rotate)}) scale(${squashed ? `${wide("X")} ${wide("Y")}` : f3(Math.max(0.001, v.scale))}) translate(${f3(-x)} ${f3(-y)})"`, clampV(v.show, 0, 1) * all, (p) => (bends ? bentPath(e, p, f) : p.width && (a > 0 || b < 1) ? partLine(p.d, a, b) : p.d));
+      s = put(e, (seen) => `data-v2="effect-${e.name}"${aheadFx(e) ? ' data-ahead=""' : ""} opacity="${f3(seen)}" transform="translate(${f3(x + v.x)} ${f3(y + v.y)}) rotate(${f3(v.rotate)}) scale(${squashed ? `${wide("X")} ${wide("Y")}` : f3(Math.max(0.001, v.scale))}) translate(${f3(-x)} ${f3(-y)})"`, clampV(v.show, 0, 1) * all, (p) => (bends ? bentPath(e, p, f) : p.width && (a > 0 || b < 1) ? partLine(p.d, a, b, fine) : p.d));
     }
     return [e, s && e.on !== "stage" && e.kind !== "scatter" ? `<g transform="${mat(goesWith(e.on, st, W))}">${s}</g>` : s];
   }).filter(([, s]) => s);
@@ -4380,7 +4384,7 @@ function effectsSvg(st, W, layer) {
 const faceOf = (m) => m.ownFace || m.studioFace || "";
 function trackState(m, f) {
   const s = clone(down); s.moving = true; s.clock = f / 30;
-  if (m.effects) s.effects = { list: m.effects, f: m.effectsOver ? f % m.effectsOver : f, n: m.effectsOver || m.frames, ago: (a) => trackState(m, Math.max(0, f - a)) };
+  if (m.effects) s.effects = { list: m.effects, f: m.effectsOver ? f % m.effectsOver : f, n: m.effectsOver || m.frames, ago: ((now) => (a) => trackState(m, Math.max(0, now - a)))(f) };  // (f itself goes on to be its face's)
   for (const [ch, keys] of Object.entries(m.tracks)) {
     const v = curve(keys, f);
     if (ch === "rx") s.root.move[0] = v; else if (ch === "ry") s.root.move[1] = v; else if (ch === "ra") s.root.angle = v;

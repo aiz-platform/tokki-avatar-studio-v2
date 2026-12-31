@@ -92,9 +92,14 @@ MADE += [{"name": "m2_00000009", "label": "빛", "frames": 60, "face": "", "over
                       {"name": "breath", "kind": "stream", "layer": "front", "on": "mouth", "shapes": [_MIST | _soft("#FFFFFF", "#DFE9FF", 0.8)], "stream": _OUT | {"x": 98, "y": 119, "dir": -80, "fast": 2.5, "grown": 2, "rate": 10, "stay": 1}},
                       {"name": "glow", "kind": "draw", "layer": "back", "on": "handL", "lit": True, "shapes": [_BAND_GLOW := {"d": "M41 197C41 180 101 180 101 197C101 214 41 214 41 197Z", "color": "#3366FF", "width": 0} | _soft("#66CCFF", "#3366FF", 0.9), _BAND_GLOW],
                        "pivot": [71, 197], "tracks": {"scale": [[0, 0.5], [30, 1.3], [60, 1]]}}]}]
+# (what the studio and the engine once drew apart, with a face of the studio's own: steam a shaking head leaves behind; a ring drawn on, corners where it bends)
+MADE += [{"name": "m2_0000000a", "label": "김", "frames": 60, "face": "angry", "over": "", "tracks": {"head": [[0, 0], *[[f, 6 if f % 8 else -6] for f in range(4, 56, 4)], [60, 0]], "shiftX": [[0, 0], [10, 4], [20, -4], [30, 4], [60, 0]]},
+          "effects": [{"name": "steam", "kind": "stream", "layer": "front", "on": "head", "shapes": [_MIST | _soft("#FFFFFF", "#8899AA", 0.9)], "stream": _OUT | {"x": 46, "y": 106, "dir": -70, "fast": 3, "grown": 1, "stay": 1}},
+                      {"name": "ring", "kind": "draw", "layer": "back", "on": "stage", "lit": True, "shapes": [{"d": "M30 236C30 227 61 221 100 221C139 221 170 227 170 236C170 245 139 251 100 251C61 251 30 245 30 236Z", "color": "#3366FF", "width": 3}],
+                       "pivot": [100, 236], "tracks": {"to": [[0, 0], [30, 1], [60, 1]]}}]}]
 # (motions with such: the engine bends their bodies itself, 데이터 내보내기 leaves them to it)
 CASES |= {"steered": ("wind", {"top": "top/top002", "bottom": "bottom/bottom001", "shoes": "shoes/shoes001", "socks": ""}, ["walk_left", "walk_right", "m2_00000003", "m2_00000004", "m2_00000005", "m2_00000006", "m2_00000008", "m2_00000009"]),
-          "steered_skirt": ("wind", {"top": "top/top001", "bottom": "bottom/bottom014", "shoes": "shoes/shoes001", "socks": ""}, ["walk_left", "m2_00000005", "m2_00000009"]),
+          "steered_skirt": ("wind", {"top": "top/top001", "bottom": "bottom/bottom014", "shoes": "shoes/shoes001", "socks": ""}, ["walk_left", "m2_00000005", "m2_00000009", "m2_0000000a"]),
           "eyes": ("sleeveless", {"top": "top/top002", "bottom": "bottom/bottom001", "shoes": "shoes/shoes001", "socks": ""}, ["m2_00000009"]),  # (another face; the two whose eyes are none but dots, or tall)
           "eyes_3": ("wind", {"top": "top/top002", "bottom": "bottom/bottom001", "shoes": "shoes/shoes001", "socks": ""}, ["m2_00000009"]),
           "eyes_4": ("wind", {"top": "top/top002", "bottom": "bottom/bottom001", "shoes": "shoes/shoes001", "socks": ""}, ["m2_00000009"]),
@@ -119,7 +124,7 @@ def main(out):
     def face(selection, name, studio_name):
         """What the page lays on the head in a motion: of the studio's motion, or as it steers its own."""
         if not kit.get(name, {}).get("look"):
-            return parts_v2_avatar.avatar(catalog, selection, studio[studio_name], box, rigs)
+            return parts_v2_avatar.avatar(catalog, selection, studio[studio_name or kit[name]["face"][0]], box, rigs)
         made = motion_v2.clean_face({"face": (kit[name]["face"] or [""])[0], "frames": kit[name]["frames"], "tracks": kit[name]["look"]})
         motion = parts_v2_avatar.made_face(made, studio)
         return parts_v2_avatar.avatar(catalog, selection, motion, box, rigs, parts_v2_avatar.made_wind(made, motion.frames))
