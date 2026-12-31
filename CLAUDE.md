@@ -40,7 +40,7 @@
   - **메모**(`pipeline/memos.py`): 디자이너가 옷의 포즈와 v2 모션의 프레임에 남긴 말. 상단 「메모 ▾ → 메모 보기」에 모이고(하나씩 · 전체 복사), 「메모 내보내기 · 불러오기」의 메모만 담은 파일(`memo-….zip`)로 오간다. 메모대로 고쳤으면 「처리함」을 누른다.
   - 걸린 시간: 스튜디오 서버가 요청·작업·화면 단계마다 걸린 시간을 `build/studio_timing.jsonl`에 남긴다.
     `.venv/bin/python tools/timing_report.py`로 어디서 시간이 드는지 본다(`--since HH:MM`, `--last N`).
-  - 시험과 점검이 켜는 Chrome은 `tools/chrome_path.js`의 전용 Chrome이다(`./run.sh`가 설치, 버전도 거기에). 맥의 Google Chrome을 화면 없이 켜지 않는다: 남으면 맥이 이미 켜진 것으로 봐서 사용자의 Chrome이 열리지 않는다.
+  - 시험과 점검이 켜는 Chrome은 `tools/chrome_path.js`의 전용 Chrome이다(`./run.sh`가 설치, 버전도 거기에; `./studio.sh`도 켤 때 부른다). 맥의 Google Chrome을 화면 없이 켜지 않는다: 남으면 맥이 이미 켜진 것으로 봐서 사용자의 Chrome이 열리지 않는다.
   - 테스트: `.venv/bin/python -m pytest tests/`. 여러 시험이 쓰는 도우미(스튜디오 서버 · 조각 저장소)는 `tests/studio_fixtures.py`에 두고 다른 시험 파일에서 가져오지 않는다.
   - **모션 전후 비교**(`tools/pose_rig_lab/motion_compare.py --expect <바꾸려던 모션·옷>`): 모션 · 그리는 규칙 · 옷 데이터를 고쳤으면 커밋하기 전에 돌린다. 바꾸려던 것 말고
     달라진 모션이 없어야 하고(끝코드 0), 보지 못한 옷이 없어야 한다. 예상하지 않은 변화와 전후 그림(`build/motion_compare/index.html`)은 사용자에게 알리고, 통과시키려고 `--expect`에 더하지 않는다. 결함은 「모션 점검」이 따로 찾는다(`docs/parts-v2.md`).

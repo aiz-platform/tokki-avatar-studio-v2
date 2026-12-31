@@ -96,14 +96,8 @@ if [[ $WRITER == 1 && -n "${WRITER_URL:-}" ]]; then
 fi
 
 PY=.venv/bin/python
-if [[ ! -x "$PY" ]]; then
-  echo "[setup] creating .venv"
-  python3 -m venv .venv
-fi
-if ! "$PY" -c "import numpy, scipy, cv2, PIL, resvg_py, rlottie_python, svgpathtools, pathops, anthropic" 2>/dev/null; then
-  echo "[setup] installing Python packages"
-  .venv/bin/pip install -q -r requirements.txt
-fi
+# (what is not installed yet, as after a pull; offline the studio still starts)
+./run.sh || echo "[setup] not everything could be installed (see above): the checks and the exports that draw in Chrome may fail; ./run.sh tries again" >&2
 
 answers() {  # whether a llama-server on port $1 is up and loaded
   "$PY" -c "import sys, urllib.request; urllib.request.urlopen('http://127.0.0.1:$1/health', timeout=1)" 2>/dev/null

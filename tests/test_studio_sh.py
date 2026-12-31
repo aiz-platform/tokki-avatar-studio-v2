@@ -24,6 +24,8 @@ MODEL = "ACTING_MODEL=models/a.gguf\n"
 ])
 def test_the_studio_starts_with_the_model_there_is(tmp_path, env, args, files, starts):
     shutil.copy(ROOT / "studio.sh", tmp_path / "studio.sh")
+    (tmp_path / "run.sh").write_text("#!/bin/sh\necho SETUP\nexit 1\n")  # (an install that fails, as offline: the studio starts all the same)
+    (tmp_path / "run.sh").chmod(0o755)
     python, llama = tmp_path / ".venv/bin/python", tmp_path / "llama-server"
     python.parent.mkdir(parents=True)
     # (its health checks answered yes: a server is taken as already up, none is started)
@@ -41,4 +43,4 @@ def test_the_studio_starts_with_the_model_there_is(tmp_path, env, args, files, s
     if starts is None:
         assert out.returncode != 0 and "SERVER" not in out.stdout, out
     else:
-        assert out.returncode == 0 and f"SERVER {'none' if starts == 'none' else 'http://127.0.0.1:8092'}" in out.stdout, out
+        assert "SETUP" in out.stdout and out.returncode == 0 and f"SERVER {'none' if starts == 'none' else 'http://127.0.0.1:8092'}" in out.stdout, out
