@@ -37,7 +37,7 @@ ITEMS = {
     "headwear/hat": ({"covers": ["back_hair", "front_hair"]}, [({"with": None}, {1675: "hat"})]),
     "top/t1": ({}, [({"with": ["bottom/b1"]}, {0: "t1.arm", 100: "t1.over", 4000: "t1.hand"}), ({"with": ["bottom/b2"]}, {100: "t1.tucked"})]),
     "bottom/b1": ({}, [({"with": ["top/t1"], "shoes": ["shoes/s1"]}, {3: "b1.shod"}), ({"with": ["top/t1"], "shoes": ["none"]}, {3: "b1.bare"})]),
-    "bottom/b2": ({}, [({"with": ["top/t1"]}, {3: "b2", 199: "b2.waist"})]),
+    "bottom/b2": ({}, [({"with": ["top/t1"]}, {3: "b2", 100.25: "b2.waist"})]),
     "shoes/s1": ({}, [({"with": ["bottom/b1", "bottom/b2"]}, {11: "s1.foot", 12: "s1"})]),
     "socks/k1": ({"colour": "#FF8000"}, [({"with": ["bottom/b1", "bottom/b2"], "alone": alone}, {10: f"k1.{alone}"}) for alone in (False, True)]),
     "setup/w1": ({}, [({"with": None}, {100: "w1"})]),

@@ -5,6 +5,7 @@ import os
 import shutil
 import subprocess
 import sys
+import zlib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -33,7 +34,7 @@ def test_each_piece_goes_to_its_item_and_band():
         '<g data-v2="foreL">' + box.format(90, 99) + "</g>"])
     got = item_lottie.split(markup, ("head", *item_lottie.SLOTS), ())
     assert {band: round(leaves[0]["p"].bounds[0]) for band, leaves in got.items()} == \
-        {-1: 1, 300: 80, 0: 5, 100: 50, 200: 70, 4000: 90, 1: 10, 9: 30, 199: 60, 6: 20, 12: 40}
+        {-1: 1, 300: 80, 0: 5, 100: 50, 200: 70, 4000: 90, 1: 10, 9: 30, 100.25: 60, 6: 20, 12: 40}
     assert set(item_lottie.split(markup, ("shoes",), ())) == {6, 12}
 
 
@@ -75,6 +76,12 @@ def test_a_leg_lifted_in_front_of_the_body_lies_between_it_and_the_arms():
     assert {band: [round(leaf["p"].bounds[0]) for leaf in leaves] for band, leaves in got.items()} == {1: [10], 6: [20], 100: [30, 40], 109: [50], 112: [60], 115: [70], 200: [80]}
 
 
+@pytest.mark.skipif(not CHROME.exists() or not shutil.which("node"), reason="needs Chrome and node")
+def test_two_items_are_tried_at_the_rest_too():
+    """The arms swing all through a walk: what a hand holds shows at its first and last frame alone, before a toilet with no hands."""
+    assert item_lottie.samples_of((), 104, "top/top001", "bottom/bottom001", "shoes/shoes001", "walk_left", 0)[0] == 0
+
+
 def test_what_is_on_the_head_keeps_the_catalog_s_order():
     """A hat's file holds the hat alone, between the hair and the raised arm; confetti lies on the body, behind it or over."""
     box = '<path fill="#123456" d="M{0} 50H{1}V60H{0}Z"/>'
@@ -97,6 +104,9 @@ def test_what_is_in_a_hand_lies_by_its_arm():
     assert bands(False) == {"wings": {-1910: [10]}, "wand": {-0.219975: [30], 0.217525: [50], 200.8701: [100], 4000.8701: [130]}, "sash": {102: [70]}}
     assert bands(True) == bands(False)  # (a one-piece outfit's arms are apart from its body for this)
     assert set(item_lottie.split(markup, ("setup",), ())) == {0, 100, 200, 4000}
+    markup = piece(0, "torso") + piece(1, "own-tuck") + piece(2, "own-worn~bddeco~sash~torso")  # (a skirt's waist over the top, a sash over both)
+    (tuck,), (sash,) = item_lottie.split(markup, ("bottom",), ()), bands(False)["sash"]
+    assert 100 < tuck < sash
     late = lambda *of: '<g id="own-late">' + "".join(of) + "</g>"  # (hands put together: the right forearm over the left's glove)
     markup = piece(0, "torso") + piece(1, "foreL") + piece(2, glove) + late(piece(3, "foreR"), piece(4, glove))
     assert bands(False) == bands(True) == {"wand": {200.8701: [30], 250.8701: [50]}}
@@ -119,6 +129,17 @@ def test_the_bowl_of_noodles_plays_round_by_itself(tmp_path):
     for _, data in made:
         first, later, last = item_lottie.drawn(data, [0, 50, 100])
         assert item_lottie.apart(first[None], last[None]) == 0 < item_lottie.apart(first[None], later[None])
+
+
+def test_a_sock_of_another_leg_is_not_shared_though_it_looks_the_same():
+    sock = '<g id="own-sock"><path fill="#123456" d="M50 200H80V230H50Z"/></g>'
+    leg = '<g id="own-legs"><path fill="#F39F8D" d="M50 180H80V230H50Z"/></g>'
+    shoe = '<g data-shoe="L"><path fill="#222222" d="M10 230H40V240H10Z"/></g>'
+    worn = lambda *drawing: item_lottie.pieces(json.dumps(["".join(drawing)]), (), ("top", "bottom", "socks"))  # (as build compares them: the shoe left out)
+    one, same, other = worn(shoe, leg, sock), worn(shoe, leg, sock), worn(leg, sock, shoe)
+    bands = [{band for band in json.loads(zlib.decompress(p))[0] if item_lottie.slot_at(json.loads(band)) == "socks"} for p in (one, other)]
+    assert bands[0] != bands[1]  # (the first's sock, worn with the other's shoe, would lie over it)
+    assert item_lottie.alike("socks", [("a", one), ("b", same), ("c", other)]) == [["a", "b"], ["c"]]
 
 
 def test_only_a_place_as_wide_as_it_is_seen_counts():
@@ -165,7 +186,7 @@ def test_a_release_put_together_draws_what_the_page_draws(tmp_path):
     assert kinds["setup/setup034"] == kinds["spitem/spitem001"] == kinds["spitem/spitem004"] == [None]
     assert [k for k in kinds["head/sample"] if "setup/setup034" in k][0] != [k for k in kinds["head/sample"] if "bottom/bottom006" in k][0]  # (a robe leans less)
     assert kinds["shoes/shoes003"] == [["bottom/bottom006"], ["bottom/bottom032"]]
-    assert [k.get("shoes") for i in release["items"] if i["item"] == "bottom006" for k in i["motions"]["auto_celebrate"]] == [["shoes/shoes003", "none"], ["shoes/shoes014"]]  # (none: socks alone)
+    assert [k.get("shoes") for i in release["items"] if i["item"] == "bottom006" for k in i["motions"]["auto_celebrate"]] == [["shoes/shoes003"], ["shoes/shoes014"], ["none"]]  # (none: socks alone, which lie between other legs of it than a boot does)
     assert [k["alone"] for i in release["items"] if (i["slot"], i["item"]) == ("socks", "none") for k in i["motions"]["auto_celebrate"] if k["parts"]] and "colour" not in next(i for i in release["items"] if i["item"] == "none")
     assert {i["item"]: i["covers"] for i in release["items"] if i["slot"] == "headwear"} == {"headwear001": ["front_hair"], "headwear002": ["front_hair", "back_hair"]}
     assert all({p["band"] for k in i["motions"]["auto_celebrate"] for p in k["parts"]} == {1675 if i["item"] == "headwear001" else 1630} for i in release["items"] if i["slot"] == "headwear")

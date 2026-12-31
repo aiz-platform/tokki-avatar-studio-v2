@@ -367,9 +367,14 @@ pub(super) mod test {
     use super::*;
     /// How far two frames' leaves are apart: what differs, or the widest strip between two outlines. A crumb (of less than
     /// a pixel of the studio's canvas) one of them has alone is passed over.
+    /// (one that differs is looked at again as it shows: skin whole under a sleeve is cut a little otherwise by the page's rounded clip)
     pub fn apart_by(ours: &[Leaf], page: &[Leaf]) -> Result<f64, String> {
+        leaves_apart(ours, page).or_else(|e| leaves_apart(&apart(ours.to_vec()), &apart(page.to_vec())).map_err(|_| e))
+    }
+
+    fn leaves_apart(ours: &[Leaf], page: &[Leaf]) -> Result<f64, String> {
         const CRUMB: f64 = 0.15;
-        let seen = |l: &&Leaf| l.alpha > 2e-3 && (l.line.is_some() || size(&l.area()) > 5e-3);
+        let seen = |l: &&Leaf| l.alpha > 2e-3;  // (the smallest crumbs too: one dropped on one side alone put the next off by one)
         let (ours, page): (Vec<_>, Vec<_>) = (ours.iter().filter(seen).collect(), page.iter().filter(seen).collect());
         let told = |l: Option<&&Leaf>| l.map_or("nothing".into(), |l| { let b = bounds(l.area().into_iter().flatten()); format!("{:?} {} {:.2} {:?} [{:.2} {:.2} {:.2} {:.2}]", l.what, l.fill, l.alpha, l.line, b[0], b[1], b[2], b[3]) });
         let round = |r: &Vec<P>| (0..r.len()).map(|k| hyp(r[k], r[(k + 1) % r.len()])).sum::<f64>();
@@ -389,6 +394,17 @@ pub(super) mod test {
             return Err(format!("shape {i}: {} | page: {} (off {off:.3}, {thick:.3} thick)", told(a), told(b)));
         }
         Ok(worst)
+    }
+
+    #[test]
+    fn a_frame_is_compared_as_it_shows() {
+        let of = |fill: &str, x: f64, w: f64| Leaf { shape: Outline::Flat(vec![vec![[x, 0.0], [x + w, 0.0], [x + w, 10.0], [x, 10.0]]]), fill: fill.into(), alpha: 1.0, line: None, what: None };
+        let (skin, thin, shirt) = (of("#F39F8D", 0.0, 10.0), of("#F39F8D", 0.0, 9.0), of("#444444", 0.0, 20.0));
+        assert!(apart_by(&[skin.clone(), shirt.clone()], &[thin.clone(), shirt.clone()]).is_ok()); // (hidden)
+        assert!(apart_by(&[shirt.clone(), skin.clone()], &[shirt.clone(), thin]).is_err());
+        assert!(apart_by(&[skin.clone(), shirt.clone()], &[shirt.clone(), skin]).is_err()); // (the other over)
+        let crumb = |by: f64| of("#444444", 30.0, by);
+        assert!(apart_by(&[crumb(0.0004), of("#444444", 40.0, 0.01), shirt.clone()], &[crumb(0.0006), of("#444444", 40.0, 0.01), shirt]).is_ok());
     }
 
     #[test]

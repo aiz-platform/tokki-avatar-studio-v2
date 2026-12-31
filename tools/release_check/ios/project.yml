@@ -1,0 +1,11 @@
+name: LottieProbe
+options: { bundleIdPrefix: dev.avatar, deploymentTarget: { iOS: "16.4" } }
+packages:
+  Lottie: { url: "https://github.com/airbnb/lottie-spm.git", from: "4.5.0" }
+targets:
+  LottieProbe:
+    type: application
+    platform: iOS
+    sources: [Sources]
+    dependencies: [{ package: Lottie }]
+    settings: { GENERATE_INFOPLIST_FILE: YES, INFOPLIST_KEY_UILaunchScreen_Generation: YES, CODE_SIGNING_ALLOWED: NO }

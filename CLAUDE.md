@@ -45,6 +45,16 @@
     달라진 모션이 없어야 하고(끝코드 0), 보지 못한 옷이 없어야 한다. 예상하지 않은 변화와 전후 그림(`build/motion_compare/index.html`)은 사용자에게 알리고, 통과시키려고 `--expect`에 더하지 않는다. 결함은 「모션 점검」이 따로 찾는다(`docs/parts-v2.md`).
   - **출력 해시**(`tools/output_hashes.py`, 약 1분): 모든 아이템 조각과 코드 모션, v2의 얼굴·헤어·모자·든 것을 `tests/fixtures/output_hashes.json`과 비교해 바뀐 아이템과 모션의 이름을 보여 준다(`tests/test_output_hashes.py`).
     실패하면 나온 이름을 스튜디오에서 보고 사용자에게 알린다. 의도한 변경이고 사용자가 괜찮다고 할 때만 `--accept`로 다시 쓴다. 통과시키려고 다시 쓰지 않는다.
+  - **출시 점검**(`tools/release_check/release_check.py`): 맥 앱이나 앱 개발 쪽에 넘길 파일을 만들기 전에 돌린다. 내보낸 엔진 데이터와 Lottie를 엔진 · iOS · Android에서 재생해
+    스튜디오 그림과 비교한다. 출시 전에 할 점검의 순서와 통과 기준은 `docs/release-check.md`에 있다.
+  - **점검 뒤 결함 기록**: 점검에서 찾은 결함은 고치든 안 고치든 그 작업 안에서 기록한다.
+    1. 적는 곳: 스튜디오 화면에서 보이는 결함은 `catalog/check_fixed.json`에 적고 `tools/check_all.py --checklist`로 `docs/check-checklist.md`를 다시 만든다.
+       내보낸 파일(Lottie · 엔진 데이터)이나 점검 도구에서만 생기는 결함은 `docs/release-check.md`의 「결함과 고친 방법」에 한 줄을 더한다.
+    2. 적는 것: 날짜, 무엇이 보였나(옷 · 모션 · 프레임), 원인, 고친 방법(파일과 함수), 다시 안 생기게 막는 것(시험이나 점검의 이름).
+    3. 고치면 그 결함을 다시 찾아낼 시험이나 점검을 하나 더하고, 고치기 전 코드에서 실패하는지 본다. 기계가 판정하지 못하는 것(표정이 어울리는지)은 그렇게 적고 사람이 볼 화면을 쓴다.
+    4. 고치지 않은 것은 `docs/release-check.md`의 「남은 것」에 크기와 이유를 적고 사용자에게 알린다.
+    5. 점검이 틀린 경우(문제가 아닌데 걸림)도 원인을 적는다. 통과시키려고 기준이나 허용 오차를 넓히지 않는다.
+    6. 새 결함을 고치기 전에 두 문서에서 같은 증상과 「해 봤다가 뺀 방법」을 먼저 찾아본다.
   - 맥 앱(`app/`): 빌드 `./app/build.sh`(커밋하지 않은 변경이 있으면 멈춤, `--dirty`로 허용), 확인 `./app/verify.sh`, 셸 시험 `cd app && npm test`. 앱의 Python 패키지 버전은 `app/python-constraints.txt`로 고정한다(`requirements.txt`를 바꾸면 함께 고친다, `app/README.md`). 설치·사용·빌드 설명은 `docs/studio-app.md`.
   - git worktree(`catalogs/`가 없음)에서는 도구(`tools/face_sheet.py`, `output_hashes.py` 등)에
     `AVATAR_CATALOG_DIR=tests/fixtures/catalog`를 준다. 안 주면 「카탈로그를 먼저 불러오세요」로 멈춘다.

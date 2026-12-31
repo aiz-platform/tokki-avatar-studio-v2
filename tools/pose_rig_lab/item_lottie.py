@@ -46,7 +46,7 @@ UNDER = 0.5  # over a foot's band: what shows of a sock in a shoe seen from the 
 BARE = "socks/none"  # a bare foot (item_frames.js): a sock worn without shoes alone
 LEG_OF = ("bottom", "socks", "bottom", "socks", "shoes", "shoes")
 EFFECTS_BACK, EFFECTS_FRONT = -3000, 6000  # a motion's effects: behind all there is, over it
-BACK, ARMS_BEHIND, BODY, TUCK, ARMS, FRONT, ARMS_OVER, FRONT_OVER = -1, 0, 100, 199, 200, 300, 4000, 5000
+BACK, ARMS_BEHIND, BODY, TUCK, ARMS, FRONT, ARMS_OVER, FRONT_OVER = -1, 0, 100, 100.25, 200, 300, 4000, 5000  # (the waist a top is tucked into: under what is on the body)
 WORN_BACK, WORN_FRONT = -1000, 1000  # of what is on the head, + the catalog's band: behind the body, over it; what is on the back is as far again behind
 ON_BODY = {"bditem": 101, "bddeco": 102}  # on the body itself; confetti: 103
 LATE = 50            # over its band: the forearm drawn last, for what the other hand holds to lie under it
@@ -54,7 +54,7 @@ LATE = 50            # over its band: the forearm drawn last, for what the other
 BEHIND = 0.25        # the arms behind the body, under the legs' 1: each upper arm drawn after its own hand is so much over it, and the other hand after that again (what is in a hand is / 4 there)
 BODY_BAND = 135      # the page's: a layer of the catalog under it lies behind the body
 SPITEM_BACK = 45     # the catalog's: what a special item has behind the head, over the back hair
-SAMPLES = 5          # drawings of a motion two items are tried together in, and one of each order the pieces are drawn in
+SAMPLES = 11         # drawings of a motion two items are tried together in, and one of each order the pieces are drawn in (five missed the bottom of a squat)
 OFF, WIDE = 40, 3    # 0-255: a pixel is another colour; px: a place that wide off is seen, a thinner one is an edge
 SLIGHT = 20          # so many such places are let be (a hem 1-2 px lower): under it a top was split in 3.6 kinds for 2.1, over it in no fewer
 WORKERS = max(2, min(8, (os.cpu_count() or 4) - 2))
@@ -83,11 +83,13 @@ def slot_at(band):
     """Whose a band is (a one-piece outfit's are the top's)."""
     if band in (BACK, FRONT, FRONT_OVER, EFFECTS_BACK, EFFECTS_FRONT):
         return "head"
+    if band == TUCK:
+        return "bottom"
     if band > 1 and band % 1 == UNDER:
         return SOCKS
     if band < BACK or band % 1 and band % BEHIND or BODY < band <= BODY + len(LEG) or WORN_FRONT <= band < ARMS_OVER:
         return "worn"
-    return "top" if band % 100 == 0 or 0 < band < 1 or band in (ARMS + LATE, ARMS_OVER + LATE) else "bottom" if band == TUCK else LEG_OF[(band - 1) % 100 % len(LEG)]
+    return "top" if band % 100 == 0 or 0 < band < 1 or band in (ARMS + LATE, ARMS_OVER + LATE) else LEG_OF[(band - 1) % 100 % len(LEG)]
 
 
 def split(markup, slots, roles, worn=None):
@@ -232,6 +234,7 @@ def alike(slot, worn):
     """[(partner, pieces of the item worn with it)] -> [[partners the item is drawn alike with]]: with each it is tried
     as it is drawn with the first of a kind, the rest of the outfit on it: what the rest hides is no difference."""
     its = lambda band: slot_at(json.loads(band)) == slot
+    legs = lambda now: [{band for band in n if its(band) and 1 <= float(band) < BODY} for n in now]  # (a sock and a shoe find each other by these: put alike in another leg's, the sock lay over the shoe)
 
     def picture(drawings):
         data = file_of([], len(drawings), "tried")
@@ -247,7 +250,7 @@ def alike(slot, worn):
         now = json.loads(zlib.decompress(packed))
         true = picture(now)
         for first, partners in kinds:
-            if apart(true, picture([{**{k: g for k, g in n.items() if not its(k)}, **{k: g for k, g in f.items() if its(k)}} for n, f in zip(now, first)])) <= SLIGHT:
+            if legs(now) == legs(first) and apart(true, picture([{**{k: g for k, g in n.items() if not its(k)}, **{k: g for k, g in f.items() if its(k)}} for n, f in zip(now, first)])) <= SLIGHT:
                 partners.append(partner)
                 break
         else:
@@ -384,7 +387,8 @@ def samples_of(made, frames, *outfit):
     drawn_in = {}
     for i, markup in enumerate(json.loads(next(page_lines(made, [outfit])))[:-1]):
         drawn_in.setdefault(tuple(split(markup, ("head", *SLOTS, SOCKS), ())), []).append(i)
-    return sorted({round(frames * (i + 1) / (SAMPLES + 1)) for i in range(SAMPLES)} | {of[len(of) // 2] for of in drawn_in.values()})
+    # (the first too: what a hand holds may show at the rest alone, gone while the arms move)
+    return sorted({0} | {round(frames * (i + 1) / (SAMPLES + 1)) for i in range(SAMPLES)} | {of[len(of) // 2] for of in drawn_in.values()})
 
 
 def worn_of(worn):
@@ -481,9 +485,9 @@ def build(motions, out, made=(), items=None, check=0, tell=print):
                     shares[onhead[name][:2]].append(name)
                 shares = [[name for names in list(shares.values())[n::3 * WORKERS] for name in names] for n in range(3 * WORKERS)]
                 shares = shared[on] = [names for names in shares if names]
-                for n, of in enumerate(pool.map(avatars_of, [{**{name: (onhead[name][2], onhead[name][0]) for name in names}, "": ({}, "base")} for names in shares], [face] * len(shares))):
+                for share, of in enumerate(pool.map(avatars_of, [{**{name: (onhead[name][2], onhead[name][0]) for name in names}, "": ({}, "base")} for names in shares], [face] * len(shares))):
                     (moved, first), = of.pop("").items()  # (a share is drawn at once, one body and, for what is raised over it, one face under all of it)
-                    avatars[f"{on}{n}"] = {moved: {**first, "layers": [layer for got in ({"": {moved: first}}, of) for g in got.values() for layer in g[moved]["layers"]]}}
+                    avatars[f"{on}{share}"] = {moved: {**first, "layers": [layer for got in ({"": {moved: first}}, of) for g in got.values() for layer in g[moved]["layers"]]}}
             if onhead:
                 avatars["marks"] = {face or "idle": {"frames": 0, "skin": None, "layers": []}}
             if shared["body"]:  # (one of each way a thing is held, to see where the outfits have their hands)
