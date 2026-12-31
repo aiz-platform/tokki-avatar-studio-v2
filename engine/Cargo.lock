@@ -175,6 +175,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "avatar-page"
+version = "0.1.0"
+dependencies = [
+ "avatar-engine",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "avatar-web"
 version = "0.1.0"
 dependencies = [

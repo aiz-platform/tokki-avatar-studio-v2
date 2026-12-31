@@ -9,6 +9,7 @@ mod item;
 mod rig;
 mod svg;
 
+pub use effects::Effects;
 use crate::EngineError;
 use item::*;
 use rig::*;

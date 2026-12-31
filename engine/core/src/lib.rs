@@ -38,7 +38,7 @@ pub use controls::Controls;
 pub use draw::{Frame, Line, Shape};
 pub use engine::{AvatarEngine, Side, MAX_BLEND, MAX_ROUNDS};
 pub use pose::Pose;
-pub use v2::{Kit as V2Kit, V2_FORMAT};
+pub use v2::{Effects as V2Effects, Kit as V2Kit, V2_FORMAT};
 pub use worn::{WornBody, BODY_FORMAT};
 
 #[derive(Debug, thiserror::Error)]

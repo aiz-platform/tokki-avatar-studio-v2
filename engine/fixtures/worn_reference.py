@@ -51,7 +51,7 @@ MADE += [{"name": "m2_00000003", "label": "바람", "frames": 60, "face": "", "o
             {"name": "drop", "kind": "draw", "layer": "back", "on": "head", "shapes": [{"d": "M150 40Q165 60 150 65Q135 60 150 40Z", "color": "#55AAFF", "width": 0}, {"d": "M146 55L150 60", "color": "#FFFFFF", "width": 2}],
              "pivot": [150, 55], "scatter": [], "tracks": {"scale": [[0, 0.4], [20, 1.4], [60, 1]], "y": [[0, 0], [60, 12]], "show": [[0, 1], [30, 0.5], [60, 1]]}},
             {"name": "bits", "kind": "scatter", "layer": "back", "on": "stage", "shapes": [{"d": "M-3 -2L3 -2L3 2L-3 2Z", "color": "#FF4D6D", "width": 0}], "pivot": [], "tracks": {}, "scatter": _BITS},
-            {"name": "snow", "kind": "scatter", "layer": "back", "on": "stage", "shapes": [{"d": "M-2 0L2 0M0 -2L0 2", "color": "#7788FF", "width": 1}], "pivot": [], "tracks": {}, "scatter": _BITS | {"count": 20, "rise": 0, "spin": 0, "fall": 3}}]},
+            {"name": "snow", "kind": "scatter", "layer": "back", "on": "body", "shapes": [{"d": "M-2 0L2 0M0 -2L0 2", "color": "#7788FF", "width": 1}], "pivot": [], "tracks": {}, "scatter": _BITS | {"count": 20, "rise": 0, "spin": 0, "fall": 3}}]},
          {"name": "m2_00000004", "label": "둘러보기", "frames": 90, "face": "smile", "over": "", "tracks": {
             "lean": [[0, 0], [45, 4], [90, 0]], "gaze_x": [[0, 0], [20, 1], [60, -1], [90, 0]], "gaze_y": [[0, 0], [40, 0.8], [90, 0]]}}]
 # (motions with such: the engine bends their bodies itself, 데이터 내보내기 leaves them to it)
