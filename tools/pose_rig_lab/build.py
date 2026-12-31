@@ -246,7 +246,24 @@ def engine_js(quick=False):
     return ENGINE_JS.read_text()
 
 
+def engine_swapped(page, js):
+    """The page built before with `js` in place of its ENGINE_JS (engine_built's text, from its stamp to its end)."""
+    page, n = re.subn(r"^// built (?:quick )?by build\.py.*?^return wasm_bindgen;\n\}\)\(\);\n", lambda _: js, page, flags=re.S | re.M)
+    if n != 1:
+        raise ValueError(f"ENGINE_JS: {n} in the page")
+    return page
+
+
+def only_engine_changed():
+    """Whether the page was built after all it is made from but the engine was last changed (a folder: a file added or gone)."""
+    made_from = [HERE, *(f for f in HERE.rglob("*") if f != ENGINE_JS and "__pycache__" not in f.parts), *(ROOT / "pipeline").glob("*.py")]
+    return OUT.exists() and OUT.stat().st_mtime > max(f.stat().st_mtime for f in made_from)
+
+
 def main(quick=False):
+    if quick and only_engine_changed():
+        OUT.write_text(engine_swapped(OUT.read_text(), engine_js(quick)))
+        return print(OUT, "그리기의 Rust만 바꿈")
     base = POSES / f"{BASE}.svg"
     poses = sorted(p for p in POSES.glob("*.svg") if p != base)
     rig = solve(str(base), [str(p) for p in poses])

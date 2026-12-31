@@ -12,10 +12,10 @@ tiny-skia = { version = "0.11", default-features = false, features = ["std", "si
 opt-level = 3
 lto = true
 
-# a rule being looked at on the studio's page (tools/pose_rig_lab/build.py --engine): built in 3 s, drawn about as fast as released
+# a rule being looked at on the studio's page (tools/pose_rig_lab/build.py --quick): not optimised, built in 1.3 s for 2.8 and
+# a frame drawn in 5-11 ms for 4-6
 [profile.quick]
 inherits = "dev"
-opt-level = 1
 debug = false
 [profile.quick.package."*"]
 opt-level = 3

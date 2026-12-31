@@ -1,6 +1,7 @@
 """The 리깅 테스트's 조각 card: a converted v2 outfit's pieces replaced by the designer's, kept in
 tools/pose_rig_lab/part_overrides.json (GET / PUT /api/rig-test/parts) and built into the page."""
 import json
+import os
 import re
 import subprocess
 import sys
@@ -539,3 +540,23 @@ def test_items_of_one_type_are_made_alike():
     made = {p["id"]: bool(p.get("skirt")) for p in json.loads(re.search(r"^const PARTS_V2 = (.*);", page, re.M)[1])}
     for t in types["bottom"]:
         assert {made[f"bottom/{i}"] for i in t["items"]} == {bool(t.get("skirt"))}, t["name"]
+
+
+def test_a_quick_build_puts_only_the_engine_in_anew(monkeypatch, tmp_path):
+    """build.py --quick: the page's engine code alone is changed while nothing else of the page was, else all of it is made."""
+    monkeypatch.syspath_prepend(str(ROOT / "tools" / "pose_rig_lab"))
+    import build
+    page, js = build.OUT.read_text(), build.ENGINE_JS.read_text()
+    other = "// built quick by build.py\nlet it = '\\1';\nreturn wasm_bindgen;\n})();\n"
+    swapped = build.engine_swapped(page, other)
+    assert page.count(js) == 1 and swapped == page.replace(js, other) and build.engine_swapped(swapped, js) == page
+    with pytest.raises(ValueError):
+        build.engine_swapped(page.replace(js, ""), other)
+    out = tmp_path / "index.html"
+    monkeypatch.setattr(build, "OUT", out)
+    assert not build.only_engine_changed()  # (no page yet)
+    out.write_text(page)
+    os.utime(out, (4e9, 4e9))
+    assert build.only_engine_changed()
+    os.utime(out, (1e9, 1e9))
+    assert not build.only_engine_changed()  # (a file of the page's changed since)

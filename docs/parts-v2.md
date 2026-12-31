@@ -720,7 +720,7 @@
 - 모션이 직접 만든 얼굴(`look`: 채널마다의 키)과 효과(`effects`)도 `kit.json`에 있다. 얼굴은 `worn.rs`의 `made_face` · `looked`(파이썬 `parts_v2_avatar.made_face`), 바람은 `hair.rs`의 `moved`(`blown`), 효과는 `v2/effects.rs`가 계산한다.
   맞추는 때는 위 표와 같다. 예전 엔진은 이 두 항목을 읽지 않고 몸만 움직인다. `cargo test --test worn`의 `steered…`가 페이지와 비교한다.
 - **옷과 효과는 페이지도 엔진의 코드로 그린다**(2026-12-31 사용자 결정, 규칙을 두 번 고치지 않게). Rust가 한 번 계산해 앱에는 도형으로, 페이지에는 SVG 글자로 준다(옷은 `v2/write.rs`, 효과는 `Effects::svg`, 웹용은 `engine/ffi/page`).
-  - 보며 고치기: `engine/core/src/v2`를 고친다 → `.venv/bin/python tools/pose_rig_lab/build.py --quick`(약 5초, wasm-pack 필요) → 화면을 새로 고친다.
+  - 보며 고치기: `engine/core/src/v2`를 고친다 → `.venv/bin/python tools/pose_rig_lab/build.py --quick`(약 2초, 페이지나 옷 데이터도 바뀌었으면 약 3초, wasm-pack 필요) → 화면을 새로 고친다. 최적화하지 않은 것이라 그림이 1.5배쯤 느리게 그려진다(모아보기 전체 7초 → 11초). 점검과 내보내기는 `--page-only`로 만든 뒤에 한다.
   - 커밋하기 전: `build.py --page-only`(Rust가 바뀌었으면 약 20초). `--quick`으로 만든 페이지는 커밋하지 않는다.
   - 만든 파일 `tools/pose_rig_lab/engine_wasm.js`는 git에 둔다. Rust가 없는 맥은 이것을 쓴다. 낡으면 `tests/test_motion_effects.py`의 `test_the_page_draws_by_the_engine_as_it_is_now`가 실패한다.
   - 페이지가 주는 것: 입은 옷의 데이터(`engineFiles`: 저장 전의 조각 · 맞춤 · 엉덩이 폭 · 색, 시안도), 지금 자세(슬라이더나 저장 전 모션의 상태), 관절 허용 범위. Rust가 주는 것: 옷의 SVG 글자, 뼈의 위치, 몸통이 휜 값(`torsoBend`, 외곽선 점검이 읽는다).
