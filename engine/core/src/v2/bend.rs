@@ -1,5 +1,6 @@
 //! How a point of the clothes goes as the skeleton is posed: pelvisMove, hipFill, stripeMove, v2Torso, hemFit, skirtShape
-//! and sockRing in tools/pose_rig_lab/page.html, by the same names and numbers (their reasons are written there).
+//! and sockRing, by the names and numbers they had in the studio's page. Why each is as it is: docs/parts-v2.md, and what was
+//! written by them there (git show 63c3eb20:tools/pose_rig_lab/page.html).
 use super::item::*;
 use super::rig::*;
 use super::svg::*;

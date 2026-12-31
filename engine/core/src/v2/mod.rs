@@ -1,6 +1,6 @@
 //! The clothes of parts v2 bent by the engine itself, as those of v1 are: the kit (the skeleton, its motions, the body's own
-//! skin: one file for all) and an item's drawing (a file each), as tools/pose_rig_lab/v2_kit.js writes them. The page
-//! (tools/pose_rig_lab/page.html) is what this must draw alike: docs/parts-v2.md 「엔진이 직접 그리기」.
+//! skin: one file for all) and an item's drawing (a file each), as tools/pose_rig_lab/v2_kit.js writes them. The studio's
+//! page (tools/pose_rig_lab/page.html) draws by this too: docs/parts-v2.md 「엔진이 직접 그리기」.
 mod bend;
 mod draw;
 mod effects;

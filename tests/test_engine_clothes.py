@@ -1,6 +1,5 @@
-"""The clothes on the 리깅 테스트 page, drawn by the engine's own Rust: as the page's JS drew them (?draw=js)."""
-import copy
-import importlib.util
+"""The clothes on the 리깅 테스트 page are drawn by the engine's own Rust, which keeps what is worn: what is changed on the page
+and not saved yet is drawn at once, and gone again as it is taken back."""
 import json
 import shutil
 import subprocess
@@ -9,24 +8,10 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-LAB = ROOT / "tools" / "pose_rig_lab"
-
-
-def module(name):
-    spec = importlib.util.spec_from_file_location("lab_" + name, LAB / f"{name}.py")
-    m = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(m)
-    return m
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")
-def test_the_engine_draws_the_pages_clothes_as_the_page_does(tmp_path):
-    build = module("build")
-    mine = copy.deepcopy(next(it for it in json.loads(build.PARTS_V2.read_text()) if it["id"] == "top/top011"))
-    mine["id"] = "top/draft1"  # (a 시안: an outfit only this page has)
-    page = tmp_path / "index.html"
-    page.write_text(module("draft").page_with({"id": mine["id"], "key": "draft1", "slot": "top", "name": "시안", "items": [mine]}))
-    p = subprocess.run(["node", str(ROOT / "tests" / "viewer_engine_clothes.js"), str(page)], capture_output=True, text=True, timeout=300)
+def test_what_is_not_saved_yet_is_drawn():
+    p = subprocess.run(["node", str(ROOT / "tests" / "viewer_engine_clothes.js"), str(ROOT / "catalog/rig_test/index.html")], capture_output=True, text=True, timeout=120)
     assert p.returncode == 0, p.stderr
-    got = json.loads(p.stdout)
-    assert got["drawn"] == 72 and got["off"] == []
+    assert json.loads(p.stdout) == {k: [True, True] for k in ("piece", "colour", "length", "hips", "joints", "worn")}

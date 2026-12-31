@@ -174,7 +174,7 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
           const g = clip.closest('defs').nextElementSibling, svg = clip.ownerSVGElement;
           const p = clip.getAttribute('d').match(/-?[\d.]+/g).map(Number), pts = p.filter((_, i) => i % 2 === 0).map((x, i) => [x, p[2 * i + 1]]), half = pts.length / 2;
           const has = ([x, y]) => [...g.querySelectorAll('path')].some((q) => { const m = q.getCTM().inverse().multiply(svg.getCTM()), o = new DOMPoint(x, y).matrixTransform(m); return q.isPointInFill(o); });
-          for (let i = 4; i <= Math.min(8, half - 4); i++) for (const [q, to] of [[pts[i], 1], [pts[pts.length - 1 - i], -1]]) { n++; if (!has([q[0] + to * (TUCK_EDGE + 0.05), q[1]])) bad.push([skirt.slice(-3), id.slice(-3), pose, i, to].join(' ')); }
+          for (let i = 4; i <= Math.min(8, half - 4); i++) for (const [q, to] of [[pts[i], 1], [pts[pts.length - 1 - i], -1]]) { n++; if (!has([q[0] + to * 0.65, q[1]])) bad.push([skirt.slice(-3), id.slice(-3), pose, i, to].join(' ')); }
         }
       }
       r.belt = { n, bad: bad.length, first: bad.slice(0, 12), bare }; set('outfitV2Bottom', kept); set('outfitV2', 'top/top001'); }

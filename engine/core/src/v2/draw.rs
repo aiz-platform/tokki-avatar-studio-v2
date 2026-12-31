@@ -1,5 +1,5 @@
-//! A frame of an outfit: rigSvg of tools/pose_rig_lab/page.html, its pieces by the same names, as a tree (svg.rs) instead
-//! of markup.
+//! A frame of an outfit, for the apps and the studio's page alike, as a tree (svg.rs). Its pieces have the names they had in
+//! the page's rigSvg (git show 63c3eb20:tools/pose_rig_lab/page.html, with what was written by each).
 use super::bend::*;
 use super::flat::ITEM;
 use super::item::*;
