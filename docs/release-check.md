@@ -34,6 +34,7 @@
 
 | 날짜 | 무엇이 보였나 | 원인 | 고친 방법 | 다시 안 생기게 막는 것 |
 |---|---|---|---|---|
+| 2026-12-31 | 엔진 패키지의 묶음에 쓰지 않는 예전 파일 209개(v1 옷 188개, 휘지 않는 헤어 21개, 15.8MB)가 들어 있음 | 묶음을 만들 때 `build/engine_bundle`을 비우지 않아, 12-27에 만든 파일이 남음 | 만들기 전에 폴더를 비움(`engine_package.py`의 `bundle`) | `tests/test_engine_package.py`의 `test_what_an_earlier_bundle_left_is_not_in_the_package` |
 | 2026-12-31 | 스쿼트 · 점프 스쿼트 · 런지에서 눈이 두리번거리고 땀이 나며 표정이 시무룩함 | 운동 모션에 「긴장」 얼굴을 넣음 | 차분히 듣는 얼굴(`listen`)로 바꿈(`page.html`의 `POSE_FACES`) | 모션마다 얼굴을 고른 이유를 `docs/parts-v2.md`에 적음. 얼굴이 어울리는지는 기계가 판정하지 못하므로 모션 탭에서 사람이 본다 |
 | 2026-12-31 | 「흔들흔들」에서 이목구비가 어지럽게 움직임 | 몸이 흔들리는데 얼굴 방향과 깜빡임도 따로 움직임 | 얼굴을 고정함(`face.turn` · `face.blink` 없앰) | 위와 같음 |
 | 2026-12-31 | Lottie: 양말이 신발 위로 올라옴 | 하의에 따라 양말의 층 번호가 다른데 그림이 같다는 이유로 한 파일로 묶음 | 층 번호까지 같을 때만 묶음(`item_lottie.py`의 `alike`) | `tests/test_item_lottie.py`의 `test_a_sock_of_another_leg_is_not_shared_though_it_looks_the_same` |

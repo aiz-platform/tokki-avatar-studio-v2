@@ -145,6 +145,12 @@ def test_the_v2_motions_marked_go_into_the_kit_and_v1s_clothes_stay_out(built, m
     assert record in engine_package.info()["released"]
 
 
+def test_what_an_earlier_bundle_left_is_not_in_the_package(built):
+    write(engine_package.BUNDLE / "items" / "top" / "top001.json")  # (v1's clothes, from before they were left out)
+    engine_package.run(["ios"])
+    assert [p.name for p in (built["out"] / "ios" / "bundle" / "items").rglob("*.json")] == ["top003.json"]
+
+
 def test_the_guide_for_an_apps_developers_comes_with_the_package_as_it_is_now(built):
     """Who gets the package reads how to use it and what changed (docs/engine-app-guide.md): beside the platforms,
     and the guide of now even when only one platform is made again."""

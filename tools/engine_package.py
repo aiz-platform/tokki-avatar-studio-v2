@@ -160,6 +160,7 @@ def run(platforms, model=False, model_file=None, progress=None):
         def item(line):
             at = BUNDLE_ITEM.match(line)
             say(line, int(at[1]) / int(at[2]) if at and int(at[2]) else 0.0)
+        shutil.rmtree(BUNDLE, ignore_errors=True)  # (the export only writes: an item no longer in it would stay)
         command([sys.executable, ROOT / "pipeline" / "engine_bundle.py", "--all", "--no-outfits", "--out", BUNDLE], item)
         say("파츠 v2 옷", 1.0)
         kit = ["node", ROOT / "tools" / "pose_rig_lab" / "v2_kit.js", BUNDLE / "v2"]
