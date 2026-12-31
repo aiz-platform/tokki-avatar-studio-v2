@@ -65,6 +65,8 @@ def late(v, n):
 # the hands at the chest, the screen-right one a little higher, over the other (on one spot they were one square band, and bare arms one hose)
 CLASP_CHEST = {"upperL": -49, "foreL": -113, "upperR": 54, "foreR": 127, "front": ["foreL", "foreR"]}
 CLASP_LOW = {"upperL": -36, "foreL": -110, "upperR": 36, "foreR": 110, "front": ["foreL", "foreR"]}      # hands together low in front
+# hands laid one over the other with the elbows by the body, one lower than the other: with both arms alike and the elbows out (CLASP_LOW) they were a diamond
+FOLD_LOW = {"upperL": -60, "foreL": -95, "upperR": 54, "foreR": 112, "front": ["foreL", "foreR"]}
 HIPS = {"upperL": -35, "foreL": -98, "upperR": 35, "foreR": 98}                                         # hands on the hips
 CROSSED = {"upperL": -58, "foreL": -118, "upperR": 62, "foreR": 128, "front": ["foreL", "foreR"]}        # arms crossed: the lab's pose 팔짱 (folded past ~140° the hands only rose to the chest)
 DEFEND = {"upperL": -48, "foreL": -136, "upperR": 52, "foreR": 154, "front": ["foreL", "foreR"]}         # hands up before the chest, the screen-right one higher (as CLASP_CHEST: on one spot they were one lump)
@@ -124,7 +126,7 @@ SULK_LEAN = {"rx": -1.5, "thighR": -2.5, "calfR": 4.5}           # the weight on
 
 POSES = {
     "talk": P(EXPLAIN_R, wig=[("foreR", 9, 15)], label="오른손을 들어 말에 맞춰 흔듦"),
-    "smile": P(CLASP_LOW, label="손을 앞에 모음"),
+    "smile": P({**FOLD_LOW, "upperL": -62, "foreL": -99, "upperR": 50, "foreR": 123}, label="두 손을 높이가 어긋나게 배와 가슴에 얹음"),
     "hop": P(HOORAY, keep=["foreL", "foreR"], label="뛸 때 팔을 V로 벌림"),
     "cry": P(LIMP, label="팔이 축 늘어짐"),
     "tired": P(LIMP, dip=3, label="팔이 축 늘어지고 무릎이 풀림"),
@@ -135,7 +137,9 @@ POSES = {
                       says="8프레임에 확 움츠림, 몸을 낮추고 목을 움츠리며 몸통·얼굴을 화면 왼쪽으로 피함")),
     "think": P(PROP_L, keep=["upperR", "foreR"], label="왼팔로 턱 괸 팔꿈치를 받침"),
     "wink": P(HIP_L, {"upperR": 56, "foreR": -128}, label="한 손은 허리, 한 손은 얼굴 옆으로"),
-    "shy": P(CLASP_LOW, label="손을 앞에 모음"),
+    "shy": P(BEHIND, label="뒷짐을 지고 수줍어함", behind=True,
+             act=A(tin=10, tout=12, lead="R", lag=2, live=0.5, body={"torso": 1.5, "thighR": -3, "calfR": 5},
+                   says="오른팔 먼저, 왼팔이 2프레임 뒤 따라 뒷짐, 한쪽 무릎을 살짝 풀고 몸을 좌우로 천천히 비틂")),
     "love": P(CLASP_CHEST, label="가슴 앞에서 손을 맞잡음"),
     "bored": P(HIP_L, {"upperR": 70}, wig=[("upperR", 3, 30)], label="한 손은 허리, 한 팔은 축 늘어져 흔들림"),
     "sulky": P(CROSSED, label="팔짱",
@@ -147,7 +151,7 @@ POSES = {
                    act=A(tin=6, tout=12, over=0.18, lead="R", lag=2, lift="R", live=0,
                          antic={"upperL": -12, "upperR": 12, "ry": 2, "thighL": 4, "calfL": -6, "thighR": -4, "calfR": 6},
                          says="들기 전 팔과 무릎을 살짝 내렸다가 팔을 튕기듯 V로(지나쳤다 멈춤), 오른 무릎을 들어 올림")),
-    "touched": P(CLASP_CHEST, wig=[("foreL", 2, 4), ("foreR", -2, 4)], label="가슴 앞에서 손을 맞잡고 떪"),
+    "touched": P(CLASP_CHEST, wig=[("foreL", 1.2, 34), ("foreR", -1.2, 34)], label="가슴 앞에서 손을 맞잡고 천천히 숨 쉼"),
     "doubt": P(CHIN_L, PROP_R, label="턱을 괴고 다른 팔로 받침"),
     "unamused": P(HIPS, label="허리에 손"),
     "disgust": P({**DEFEND, "foreL": -106, "foreR": 121, "upperL": -52, "upperR": 56}, label="손을 앞으로 내밀어 밀어냄"),
@@ -158,7 +162,7 @@ POSES = {
     "realize": P(IDEA_R, label="손을 번쩍 듦"),
     "nod": P({**CLASP_LOW, "upperL": -57, "foreL": -89, "upperR": 57, "foreR": 101}, label="손을 앞에 모으고 끄덕임"),
     "shake": P({"upperR": 46, "foreR": 135, "front": ["foreR"]}, wig=[("foreR", 12, 8)], label="손을 가슴 앞에서 저음"),
-    "expect": P(CLASP_CHEST, wig=[("ry", -1, 10)], label="가슴 앞에서 손을 맞잡고 들썩임"),
+    "expect": P({**FOLD_LOW}, wig=[("ry", -1, 10)], label="심장이 보이게 배 앞에서 손을 모으고 들썩임"),
     "look_around": P({**HIP_L, "front": ["foreL"]}, label="한 손은 허리(손이 몸 앞)",
                      act=A(lead=None, live=0.5, says="허리에 얹은 손이 몸통 앞에 보임")),
     "sorry": P(CLASP_CHEST, label="손을 모아 사과",
@@ -166,7 +170,7 @@ POSES = {
                      body={"face.pitch": 0.55, "head.oy": 2.5, "ry": 2.0, "head": -2,
                            "thighL": 3, "calfL": -4.5, "thighR": -3, "calfR": 4.5},
                      says="천천히 손을 모으며 고개를 숙이고 몸을 낮추고 무릎을 굽혀 꾸벅")),
-    "listen": P(CLASP_LOW, label="손을 앞에 모으고 들음"),
+    "listen": P(FOLD_LOW, label="팔꿈치를 몸에 붙이고 배 앞에 손을 포개어 들음"),
     "ponder": P(CHIN_R, PROP_L, label="턱을 괴고 다른 팔로 받침"),
     "thanks": P(CHEST_L, keep=["upperR", "foreR"], label="두 손을 가슴에"),
     "sway": P({"upperL": -48, "upperR": 48}, wig=[("upperL", 6, 30), ("upperR", 6, 30)], label="팔을 벌려 흔듦"),
@@ -303,7 +307,7 @@ def body(m):
         added.insert(0, "팔 자세: " + spec["label"])
         note_behind(m, spec, w)
     # hang: the arms keep hanging as the hips tilt
-    if np.abs(ra).max() > 0.3:
+    if np.abs(ra).max() > 0.3 and not (spec and spec["behind"]):  # (hands behind the back keep to it: hanging, they showed between the legs)
         for side in "LR":
             ch[f"upper{side}"] = ch[f"upper{side}"] - 0.5 * late(ra, 3)
             ch[f"fore{side}"] = ch[f"fore{side}"] - 0.3 * late(ra, 5)

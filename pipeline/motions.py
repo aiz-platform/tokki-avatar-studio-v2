@@ -1808,7 +1808,7 @@ LISTEN_HUH = (56, 82)  # a "hm?" between them: the head tilting and turning a li
 def listen(fps=30, frames=120):
     """4 s of listening (while the other types): the eyes on the one talking, small nods now and then, unevenly
     spaced (pitch), a "hm?" between them (the head tilts and turns a little, the brows lift), leaning in a little,
-    a faint smile, two blinks. Rest to rest: it plays again and again while the other is typing."""
+    a warm smile (the cheeks up a little), the head tilted toward them, two blinks. Rest to rest: it plays again and again while the other is typing."""
     m = Motion("listen", fps, frames)
     on, off = 4, 112
     keys = [(0, 0)]
@@ -1817,10 +1817,11 @@ def listen(fps=30, frames=120):
     pitch(m, Track(keys + [(frames, 0)]))
     a, b = LISTEN_HUH
     turn(m, Track([(0, 0), (a, 0), (a + 6, 0.15), (b - 8, 0.15), (b, 0), (frames, 0)]))
-    m.bones["head"].rotate = Track([(0, 0), (a, 0), (a + 6, 4), (b - 8, 4), (b, 0), (frames, 0)])
-    brows(m, {"raise": Track([(0, 0), (a, 0), (a + 4, 0.45), (b - 8, 0.45), (b - 2, 0), (frames, 0)])})
+    m.bones["head"].rotate = Track([(0, 0), (on + 10, 2), (a, 2), (a + 6, 4.5), (b - 8, 4.5), (b, 2), (off - 6, 2), (frames, 0)])
+    brows(m, {"raise": Track([(0, 0), (on + 6, 0.2), (a, 0.2), (a + 4, 0.55), (b - 8, 0.55), (b - 2, 0.2), (off - 4, 0.2), (frames, 0)])})
     blink(m, [30, 100], frames)
-    mouth(m, smile=hold(on + 6, off, frames, 0.15, 0))
+    mouth(m, smile=hold(on + 6, off, frames, 0.4, 0))  # (at 0.15 the face looked blank)
+    m.bones["cheeks"] = BoneMotion(translate=hold(on + 6, off, frames, [0, -2], [0, 0]))
     made_teeth(m, frames)
     m.bones["root"] = BoneMotion(scale=hold(on + 6, off, frames, [100.8, 100.8], [100, 100]))  # leaning in
     breathe(m)  # one slow breath: still otherwise, it looked frozen
