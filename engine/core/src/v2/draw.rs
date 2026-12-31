@@ -85,8 +85,8 @@ fn faded(opacity: f64, kids: Nodes) -> Node { group(Group { opacity, kids, ..Gro
 
 /// elbowFillet: what is added where two halves of a limb meet, and what is cut of them (in the world)
 #[derive(Default)]
-struct Fillet { fill: Vec<D>, trim: Vec<Seg> }
-fn fillet(rig: &Rig, w: &Worlds, edges: Option<&Elbow>) -> Fillet {
+pub(super) struct Fillet { pub(super) fill: Vec<D>, pub(super) trim: Vec<Seg> }
+pub(super) fn fillet(rig: &Rig, w: &Worlds, edges: Option<&Elbow>) -> Fillet {
     let Some(edges) = edges else { return Fillet::default() };
     let (u_, f_) = (&w[edges.up], &w[edges.down]);
     let (mut d, mut trim): (Vec<D>, Vec<Seg>) = (vec![], vec![]);
@@ -236,7 +236,7 @@ impl Sleeves {
 
 type Done = (&'static str, usize);
 /// A frame's drawing: under the engine's back hair, under the rest it draws of its own, and over them.
-pub struct Drawn { pub runs: [Nodes; 3], pub names: HashMap<Name, Arc<Clip>> }
+pub struct Drawn { pub runs: [Nodes; 3], pub names: HashMap<Name, Arc<Clip>>, /** how the top's body bends (none: it does not), for the outline check */ pub bend: Option<TorsoMove> }
 
 struct Draw<'a> {
     k: &'a Kit, o: &'a Outfit, /** the shoe (or the sock alone) worn, as its feet are turned */ shoe: Option<&'a Shoe>, w: Worlds, st: State,
@@ -314,7 +314,7 @@ pub fn draw(k: &Kit, o: &Outfit, posed: &State) -> (Drawn, Worlds) {
         }
         runs[2].push(faded((a.min(1.0) * 1e3).round() / 1e3, kids));
     }
-    (Drawn { runs, names: d.names }, w)
+    (Drawn { runs, names: d.names, bend: d.mv }, w)
 }
 /// shortToe (page.html)
 fn short_toe(nodes: &[Node], x0: f64, g: f64) -> Nodes {
@@ -452,7 +452,7 @@ impl<'a> Draw<'a> {
                 let c = ap(&into, f.e);
                 let wider = mul(&tr(c[0], c[1]), &mul(&[1.03, 0.0, 0.0, 1.03, 0.0, 0.0], &tr(-c[0], -c[1])));
                 let q = |u: f64, v: f64| ap(&into, on(on(f.e, f.t, u), f.n, v));
-                let cut = Clip::of(poly(&[q(-60.0, -0.2), q(60.0, -0.2), q(60.0, 60.0), q(-60.0, 60.0)]));
+                let cut = called("cut-", Clip::of(poly(&[q(-60.0, -0.2), q(60.0, -0.2), q(60.0, 60.0), q(-60.0, 60.0)])));
                 let all: Vec<_> = shapes(&v.base[b], &wider).chain(round).collect();
                 Arc::new(Clip { shapes: all, and: Some(cut), ..Clip::default() })
             };
@@ -543,7 +543,7 @@ impl<'a> Draw<'a> {
         let a = [self.hangs(0), self.hangs(1)];
         let mut all = vec![(Arc::new(off), place, true)];
         for side in 0..2 { if a[side] == 1.0 { all.extend(arm(side)) } }
-        let mut clips = vec![(clip_of(all), 1.0)];
+        let mut clips = vec![(called("outline-", clip_of(all)), 1.0)];
         for side in 0..2 {
             if a[side] > 0.0 && a[side] < 1.0 { clips.push((Arc::new(Clip { shapes: arm(side), and: Some(clip_of(vec![(strips.clone(), place, false)])), ..Clip::default() }), a[side])) }
         }
@@ -600,7 +600,7 @@ impl<'a> Draw<'a> {
         d.push(Seg::L(on(e, n, -1.0)));
         arc(on(e, n, -1.0), k.half, k.half, 0.0, false, false, on(e, n, 1.0), &mut d);
         d.push(Seg::Z);
-        self.o.told(["data-skin=\"upperL\"", "data-skin=\"upperR\""][s], vec![drawn(d, Paint::fill(SKIN))])
+        vec![drawn(d, Paint::fill(SKIN))]
     }
 
     fn body_skin(&self) -> Nodes {
@@ -683,7 +683,7 @@ impl<'a> Draw<'a> {
             if rise > 0.0 { p = on(p, u, rise) }
         }
         let Some((h, paint)) = &seam.line else {
-            let clip = Clip::of(poly(&[on(p, d, -1.0), on(p, d, 1.0), on(on(p, d, 1.0), n, 1.0), on(on(p, d, -1.0), n, 1.0)]));
+            let clip = called(["seam-upperL-", "seam-upperR-"][s], Clip::of(poly(&[on(p, d, -1.0), on(p, d, 1.0), on(on(p, d, 1.0), n, 1.0), on(on(p, d, -1.0), n, 1.0)])));
             return each_path(&own, &mut |p| if p.tag.seam { vec![clipped(clip.clone(), vec![Node::Path(p.clone())])] } else { vec![Node::Path(p.clone())] });
         };
         if let Some(mv) = &self.mv { p = ap(&inv(&w[b]), mv.go(ap(&mul(&inv(&w[TORSO]), &w[b]), p))) }
@@ -693,9 +693,9 @@ impl<'a> Draw<'a> {
         let from = |k: f64| on2(k, (h * if side > 0.0 { 1.0 } else if side < 0.0 { -1.0 } else { 0.0 } - k * h * cross(a, v)) / side);
         let i = if dot(u, v) > 0.0 { 1.0 } else { -1.0 };
         let z = |k: f64, l: f64| ap(&w[b], on2(k, l));
-        let edge = Clip::of(poly(&[z(i, -200.0), z(i, 200.0), z(-i * 800.0, 200.0), z(-i * 800.0, -200.0)]));
+        let edge = called(["edge-L-", "edge-R-"][s], Clip::of(poly(&[z(i, -200.0), z(i, 200.0), z(-i * 800.0, 200.0), z(-i * 800.0, -200.0)])));
         let d = vec![Seg::M(from(-1.0)), Seg::L(on2(-1.0, l)), Seg::C(on2(-1.0, l + h * 4.0 / 3.0), on2(1.0, l + h * 4.0 / 3.0), on2(1.0, l)), Seg::L(from(1.0)), Seg::Z];
-        let line = clipped(clip_of(shapes(&own, &ID).collect()), vec![drawn(d, paint.clone())]);
+        let line = clipped(called(["seam-upperL-", "seam-upperR-"][s], clip_of(shapes(&own, &ID).collect())), vec![drawn(d, paint.clone())]);
         self.names.insert(Name::Edge(s), edge);
         own.into_iter().chain([line]).collect()
     }
@@ -709,7 +709,7 @@ impl<'a> Draw<'a> {
         if self.st.front.as_ref().is_some_and(|f| f.1 > 0.001 && f.0.contains(&fore(s))) { return vec![] }
         let mut under: Vec<_> = shapes(self.sleeve(b), &self.w[b]).collect();
         if self.done.contains(&("sleeve", if is_fore(b) { upper(s) } else { fore(s) })) { under.extend(fillet(&self.k.rig, &self.w, v.elbow[s].as_ref()).fill.into_iter().map(|d| (d, ID, false))) }
-        let ring = clipped(clip_of(under), vec![Node::Ring { of: self.whole_torso(), width: BEHIND_LINE, alpha: v.behind }]);
+        let ring = clipped(called("behind-", clip_of(under)), vec![Node::Ring { of: self.whole_torso(), width: BEHIND_LINE, alpha: v.behind }]);
         self.behind = true;
         if !is_upper(b) { return vec![if over != 0.0 { faded(over, vec![ring]) } else { ring }] }
         let (s0, e) = (ap(&self.w[b], self.k.rig.pivots[b]), ap(&self.w[fore(s)], self.k.rig.pivots[fore(s)]));
@@ -804,7 +804,7 @@ impl<'a> Draw<'a> {
     }
     fn cap_clip(&self, span: [f64; 3], lift: f64) -> Arc<Clip> {
         let rx = (span[1] - span[0]) / 2.0;
-        Clip::of(Arc::new(ellipse((span[0] + span[1]) / 2.0, span[2], rx, lift.min(rx * KNEE_CAP))))
+        called("cap-calf-", Clip::of(Arc::new(ellipse((span[0] + span[1]) / 2.0, span[2], rx, lift.min(rx * KNEE_CAP)))))
     }
 
     /// legLayer. `skin`: the bare leg's; `hem`: only under it; `cut`: a sock's part of the bare leg
@@ -836,7 +836,7 @@ impl<'a> Draw<'a> {
             let less = if lift > KNEE_LIFT { 0.0 } else { SKIN_LESS - (SKIN_KNEE - (hem - l.knee_y[s].unwrap_or(0.0))).max(0.0) * if l.bare { self.moved(skin).corner[s] } else { 0.0 } };
             let mut kids = l.bone[b].nodes();
             if let Some((p, r)) = knee_end { kids.push(Node::Path(Path { m: l.rest[b], ..Path::new(Arc::new(ellipse(p[0], p[1], r, r)), Paint::fill(SKIN)) })) }
-            half.extend(self.at(b, vec![clipped(below(l.rest[b], hem + less), kids)]));
+            half.extend(self.at(b, vec![clipped(called(["hem-L-", "hem-R-"][s], below(l.rest[b], hem + less)), kids)]));
         } else if !l.raw[b].is_empty() {
             let (cap, pat) = (!half.is_empty(), &l.pat[thigh(s)]);
             half.extend(self.thigh(skin, l, b, false));
@@ -874,7 +874,7 @@ impl<'a> Draw<'a> {
         let ([x0, x1, _], knee, m) = (l.knee_span[s].unwrap_or_default(), l.knee_y[s].unwrap_or(0.0), self.moved(skin));
         let (x0, x1, y0, y1) = (x0 - HEM_CLIP_PAD, x1 + HEM_CLIP_PAD, hem.max(self.k.rig.pivots[HEAD][1]), knee + HEM_CLIP_DOWN);
         let c = cut_path(&Path::new(poly(&[[x0, y0], [x1, y0], [x1, y1], [x0, y1]]), Paint::default()), ALL, FINE, false);
-        called("hem-", Clip::of(moved_d(&c, &|q| m.go(q, Some(s), Some(q[1] > knee)))))
+        called(["hem-L-", "hem-R-"][s], Clip::of(moved_d(&c, &|q| m.go(q, Some(s), Some(q[1] > knee)))))
     }
 
     /// v2Thigh
@@ -1030,7 +1030,7 @@ impl<'a> Draw<'a> {
         let r = match toe { Some((dir, tip)) if dir > 0.0 => end(x1, tip.max(x1 + 1.0)), _ => end(x1.min(s1), s1) };
         let l = match toe { Some((dir, tip)) if dir < 0.0 => end(x0, tip.min(x0 - 1.0)), _ => end(x0.max(s0), s0) };
         let d = vec![Seg::M(l[0]), Seg::L(r[0]), Seg::C(r[1], r[2], r[3]), Seg::L([1000.0, r[3][1]]), Seg::L([1000.0, 1000.0]), Seg::L([-1000.0, 1000.0]), Seg::L([-1000.0, l[3][1]]), Seg::L(l[3]), Seg::C(l[2], l[1], l[0]), Seg::Z];
-        self.at(calf(s), vec![clipped(called("boot-", Clip::of(Arc::new(d))), vec![at(&tr(go, 0.0), kids)])])
+        self.at(calf(s), vec![clipped(called(["boot-L-", "boot-R-"][s], Clip::of(Arc::new(d))), vec![at(&tr(go, 0.0), kids)])])
     }
     /// a sock that bends with the leg
     fn sock_bends(&self, s: usize) -> bool {
@@ -1045,7 +1045,7 @@ impl<'a> Draw<'a> {
     fn sock_leg(&self, s: usize, hem: f64, sock: &Shoe) -> Nodes {
         let Some(l) = self.legs() else { return vec![] };
         let low = self.shoe.filter(|k| k.toe[s].is_some()).map_or(SOCK_IN, |k| k.join);
-        let cut = |m: M, kids: Nodes| vec![clipped(clip_of(vec![(poly(&[[-1000.0, -1000.0], [1000.0, -1000.0], [1000.0, low], [-1000.0, low]]), m, false)]), kids)];
+        let cut = |m: M, kids: Nodes| vec![clipped(called("sock-", clip_of(vec![(poly(&[[-1000.0, -1000.0], [1000.0, -1000.0], [1000.0, low], [-1000.0, low]]), m, false)])), kids)];
         if self.sock_bends(s) { return self.under_hem(cut(mul(&self.w[calf(s)], &l.skin.rest[calf(s)]), self.sock_at(s))) }
         let own = cut(ID, sock.sides[s].clone());
         if self.boot_over(s, sock) { self.under_hem(self.at(calf(s), own)) } else { self.boot_under(s, hem + HEM_LOW, sock, own) }
@@ -1237,7 +1237,7 @@ impl<'a> Draw<'a> {
         let (s, w) = (side_of(b), self.w);
         let Some(v) = self.placed() else { return vec![] };
         let mut out = vec![];
-        if is_upper(b) && self.done.insert(("skinUpper", s)) { out = self.skin_upper(s, self.top.as_ref().and_then(|t| t.1.skin_from[s])) }
+        if is_upper(b) && self.done.insert(("skinUpper", s)) { out = self.o.told(["data-skin=\"upperL\"", "data-skin=\"upperR\""][s], self.skin_upper(s, self.top.as_ref().and_then(|t| t.1.skin_from[s]))) }
         if b == TORSO {
             if v.bone[TORSO].is_empty() || !self.done.insert(("torso", 0)) { return out }
             let whole = group(Group { what: Some(BONES[b].into()), kids: self.whole_torso().to_vec(), ..Group::default() });
@@ -1248,10 +1248,10 @@ impl<'a> Draw<'a> {
         let el = v.elbow[s].as_ref();
         let mut kids = vec![];
         if is_fore(b) && (self.in_front || self.done.contains(&("torso", 0))) && !v.line[b].is_empty() {
-            let over = |os: &[usize]| clipped(clip_of(os.iter().flat_map(|o| shapes(if *o == TORSO { &v.bone[TORSO] } else { self.sleeve(*o) }, &w[*o]).collect::<Vec<_>>()).collect()), self.at(b, v.line[b].clone()));
-            kids.push(over(&order_of(&[1, 3, 5, 4, 6], |o| *o != b && *o != upper(s))));
+            let over = |name: &'static str, os: &[usize]| clipped(called(name, clip_of(os.iter().flat_map(|o| shapes(if *o == TORSO { &v.bone[TORSO] } else { self.sleeve(*o) }, &w[*o]).collect::<Vec<_>>()).collect())), self.at(b, v.line[b].clone()));
+            kids.push(over(["over-foreL-", "over-foreR-"][s], &order_of(&[1, 3, 5, 4, 6], |o| *o != b && *o != upper(s))));
             let up = el.map_or(1.0, |el| ramp(fold_of(&w, el, b).bend, OWN_LINE_BEND));
-            if up != 0.0 { kids.push(faded(up, vec![over(&[upper(s)])])) }
+            if up != 0.0 { kids.push(faded(up, vec![over(["over-foreL-own-", "over-foreR-own-"][s], &[upper(s)])])) }
         }
         let round = fillet(&self.k.rig, &w, el);
         let fill: Nodes = round.fill.iter().map(|d| Node::Path(Path::new(d.clone(), v.paint[s].clone()))).collect();
@@ -1267,7 +1267,7 @@ impl<'a> Draw<'a> {
             let (u, off) = ([-m[1], m[0]], (1.0 - k) * FOLD_PAST);
             let q = |x: f64, y: f64| on(on(f.e, u, x), m, y + off);
             half = if k != 0.0 { self.at(b, self.top.as_ref().map_or(vec![], |t| t.1.cap[b].clone())) } else { vec![] };
-            half.push(clipped(Clip::of(poly(&[q(-60.0, 0.0), q(60.0, 0.0), q(60.0, -90.0), q(-60.0, -90.0)])), fill.iter().cloned().chain(self.at(b, met)).collect()));
+            half.push(clipped(called(if is_upper(b) { "fold-upper-" } else { "fold-fore-" }, Clip::of(poly(&[q(-60.0, 0.0), q(60.0, 0.0), q(60.0, -90.0), q(-60.0, -90.0)]))), fill.iter().cloned().chain(self.at(b, met)).collect()));
         }
         if !round.trim.is_empty() {
             let mut d = path("M-1000 -1000H2000V2000H-1000Z").unwrap_or_default();
@@ -1321,10 +1321,11 @@ impl<'a> Draw<'a> {
         self.done.remove(&("skinUpper", s));
         let ring = [[cx + d * 200.0, p[1]], p, q, [q[0], 400.0], [cx + d * 200.0, 400.0]].map(|x| ap(&w[TORSO], x));
         let kids = order_of(&self.st.order, |i| self.k.rig.elements[*i].bone == Some(upper(s))).into_iter().flat_map(|i| self.part_of(i)).collect();
-        let mut out = vec![clipped(Clip::of(poly(&ring)), kids)];
+        let name = ["upper-L-", "upper-R-"][s];
+        let mut out = vec![clipped(called(name, Clip::of(poly(&ring))), kids)];
         if let Some(from) = from {
             let line = drawn([from, q].iter().enumerate().map(|(i, x)| { let x = ap(&w[TORSO], *x); if i == 0 { Seg::M(x) } else { Seg::L(x) } }).collect(), black(BEHIND_LINE, v.behind));
-            out.push(clipped(clip_of(shapes(self.sleeve(upper(s)), &w[upper(s)]).collect()), vec![line]));
+            out.push(clipped(called(name, clip_of(shapes(self.sleeve(upper(s)), &w[upper(s)]).collect())), vec![line]));
         }
         out
     }

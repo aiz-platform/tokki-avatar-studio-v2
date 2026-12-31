@@ -34,6 +34,8 @@
 
 | 날짜 | 무엇이 보였나 | 원인 | 고친 방법 | 다시 안 생기게 막는 것 |
 |---|---|---|---|---|
+| 2026-12-31 | 페이지의 옷을 엔진 코드로 바꾸는 중에: 민소매 `setup051` · `setup055` · `top029`의 몸통 옆선 끝이 페이지에서만 0.5쯤 짧음(앱은 맞았음, 배포 전에 고침) | 어깨 살을 점검용 표시 묶음으로 싸 두어, 옆선을 자르는 계산이 그 살을 못 봄(클립은 묶음 안의 도형을 읽지 않음) | 표시는 살을 그리는 자리에서만 붙임(`engine/core/src/v2/draw.rs`의 `skin_upper`를 쓰는 곳) | `engine/core/src/v2/mod.rs`의 `the_pages_marks_change_nothing_drawn` |
+| 2026-12-31 | 페이지의 옷을 엔진 코드로 바꾸는 중에: 모션 점검의 「뒤로 숨긴 손」 · 「발목」이 결함이 있어도 찾지 못함(배포 전에 고침) | 두 점검이 JS 그림의 재료(`MARKUP`)를 색칠해 찾았는데, 엔진은 그 재료를 읽지 않음. 배경을 빼 달라는 요청도 페이지가 무시함 | 그려진 SVG의 이름표로 손과 신발을 찾아 칠함(`motion_check.js`의 `mcPainted`), 배경은 요청대로 뺌(`page.html`의 `engineSvg`) | `tests/test_motion_check.py`의 `test_a_motion_broken_on_purpose_is_found_and_a_calm_one_is_not` |
 | 2026-12-31 | 엔진: 온몸을 덮는 특수 의상(`spitem001`~`004`)을 입으면 몸 앞에 그리는 바디템이 보이지 않음. 스튜디오에서는 보임 | 옷 그림에서 몸통 자리를 알려 주는 표시를 특수 의상일 때 넣지 않음 | 특수 의상 바로 뒤에 표시를 넣음(`engine/core/src/v2/draw.rs`의 `draw`) | `engine/core/src/v2/mod.rs`의 `what_is_on_the_body_has_its_place_over_an_item_worn_whole` |
 | 2026-12-31 | 엔진: 몸이나 머리에 붙인 「뿌리기」 효과(`scatter`, `on`이 `body` · `head`)가 몸을 따라가지 않고 제자리에 있음. 스튜디오에서는 따라감. 지금 있는 모션에는 이런 효과가 없음 | 같은 규칙이 페이지와 Rust에 따로 있는데, Rust는 「그리기」 효과만 뼈에 붙임 | 효과의 종류와 상관없이 뼈에 붙임(`engine/core/src/v2/effects.rs`의 `Effect::at`) | `engine/fixtures/worn_reference.py`의 `snow`를 몸에 붙임. `cargo test --test worn`의 `a_worn_bodys_motions_are_the_pages`가 고치기 전 코드에서 6장면 실패함 |
 | 2026-12-31 | 엔진 패키지의 묶음에 쓰지 않는 예전 파일 209개(v1 옷 188개, 휘지 않는 헤어 21개, 15.8MB)가 들어 있음 | 묶음을 만들 때 `build/engine_bundle`을 비우지 않아, 12-27에 만든 파일이 남음 | 만들기 전에 폴더를 비움(`engine_package.py`의 `bundle`) | `tests/test_engine_package.py`의 `test_what_an_earlier_bundle_left_is_not_in_the_package` |

@@ -383,7 +383,7 @@ def test_the_worn_top_fits_the_bottom():
     (a, b), (_, calf) = c["behind"]
     assert b < calf and b - a < 60, c["behind"]
     # a long skirt's side goes out over a leg kicked past it, left as drawn while the legs are inside
-    assert c["cover"]["rest"] and not c["cover"]["same"] and 4 < c["cover"]["more"] < 8, c["cover"]
+    assert abs(c["cover"]["rest"]) < 0.3 and 4 < c["cover"]["more"] < 8, c["cover"]
     # 동작01's lifted leg goes under a skirt, the shoe over the leg, a long skirt's lifted less; over trousers as posed
     assert c["lift"] == {"014": [22.4, True, True], "005": [6, True, True], "002": [32.4, False, False]}, c["lift"]
     # 밑단 폭 자동: over v2 trousers only. Sat down the hem goes up to the waist (3px at most in a motion, an open jacket's no
@@ -399,14 +399,12 @@ def test_the_worn_top_fits_the_bottom():
     # a bottom's hips none picked: half, the top's hem fitted to that width; one with replaced pieces too
     h = c["hips"]
     assert h["none"] == ["half", "#half", True] and h["now"] == ["", True] and h["replaced"] == "half" and h["back"] == "half" and h["half"] < h["wide"], h
-    # a drawn side line shows over the arms only as they hang down; a straight elbow's cut is painted under
+    # a drawn side line shows over the arms only as they hang down
     assert c["side"]["out"] == 1 and c["side"]["down"] > 4, c
     # by it the upper arm's edge is drawn only from where the arm covers it, else from the armpit: one line, not two
     assert [v[0] for v in c["edge"].values()] == [2, 2] and c["edge"]["top016"][1] > c["edge"]["top034"][1] + 1, c["edge"]
     # a long one's crossed arms: a line each, and the forearms not turned up with the upper arms hung in (178.8, -164.0)
     assert c["crossed"][0] == 2 and -176 < c["crossed"][1] < -174 and -172.5 < c["crossed"][2] < -170, c["crossed"]
-    assert min(c["seam"]) >= 3, c
-    assert min(c["teeth"]["top013"] + c["teeth"]["top034"]) > max(c["teeth"]["top001"]), c["teeth"]
     # a raglan's seam keeps its drawn slant (~36 from upright) whatever the arm does, turned on only by an arm raised high
     for name, slants in c["raglan"].items():
         for slant in slants[:1] if name == "동작03" else slants:

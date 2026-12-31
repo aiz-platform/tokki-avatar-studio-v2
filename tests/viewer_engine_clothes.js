@@ -1,14 +1,13 @@
-// The clothes drawn by the page's own JS and by the engine's Rust (?draw=engine), the same states of the body: what is off by
+// The clothes drawn by the page's own JS and by the engine's Rust, the same states of the body: what is off by
 // pixels, whose each painted piece is, or its colour's name. For test_engine_clothes.py.
-// usage: node viewer_engine_clothes.js <page .html, engine_clothes.js beside it> -> {drawn, off: [...]}
+// usage: node viewer_engine_clothes.js <page .html> -> {drawn, off: [...]}
 const puppeteer = require('../tools/node_modules/puppeteer-core');
 (async () => {
   const browser = await puppeteer.launch(require('../tools/chrome_path'));
   try {
     const page = await browser.newPage();
-    await page.goto('file://' + process.argv[2] + '?draw=engine');
+    await page.goto('file://' + process.argv[2]);
     console.log(JSON.stringify(await page.evaluate(async () => {
-      if (!byEngine) throw new Error('the page has no engine');
       stopMotion();
       const K = 2.7, W = 540, H = 756, ctx = () => new OffscreenCanvas(W, H).getContext('2d', { willReadFrequently: true }), two = [ctx(), ctx()];
       const paint = async (x, svg) => { const im = new Image(); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 200 280">${svg}</svg>`);

@@ -35,6 +35,17 @@ const mcBody = (st) => {
   bodyOnly = true;
   try { return rigSvg({ ...st, foot: undefined, order: st.order.filter((id) => id !== "-" && BONE_OF[id] !== "head") }); } finally { bodyOnly = was; }
 };
+// a drawing with what lies under `of` (a selector) painted magenta, the bare skin of it taken out (`bare`): to find it in the pixels
+function mcPainted(svg, of, bare) {
+  const box = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  box.innerHTML = svg;
+  for (const e of box.querySelectorAll(of)) for (const p of [e, ...e.querySelectorAll("*")]) if (!p.closest("defs")) {
+    if (bare && p.getAttribute("fill") === "#F39F8D") p.setAttribute("fill", "none");
+    else for (const a of ["fill", "stroke"]) if (/^#/.test(p.getAttribute(a) || "")) p.setAttribute(a, "#ff00ff");
+  }
+  return box.innerHTML;
+}
+const mcIds = (ids) => ids.map((id) => `[id="${id}"],[id^="${id}-"]`).join();  // (ownIds: a drawing's ids its own)
 // the largest square of the picture that changed: {side, at} in lab (a line that moved is long but thin); with `c`, only
 // where that differs from b too
 function mcSquare(a, b, c) {
@@ -145,18 +156,12 @@ async function mcLayers(key) {
   }
   if (pop) out.push(pop);
   const behind = (st) => { const i = (b) => st.order.findIndex((id) => BONE_OF[id] === b); return i("foreL") < i("torso") && !(st.front?.a > 0.001); };
-  const kept = { L: MARKUP[SKIN_FORE.L], R: MARKUP[SKIN_FORE.R] };
   let seen = null;
   for (let f = 4; f <= end - 4; f += 4) {
     const st = motionAt(m, f), W = mcDraws(st), hands = ["L", "R"].map((sd) => mcHand(W, sd)), next = mcDraws(motionAt(m, f + 1));
     // (held still, both by the body's middle: on their way there they are seen, as they should be)
     if (!m.orders || !behind(st) || hands.some((h, i) => Math.abs(h[0] - 100) > 16 || Math.hypot(h[0] - mcHand(next, "LR"[i])[0], h[1] - mcHand(next, "LR"[i])[1]) > 0.5)) continue;
-    let px;
-    try {
-      for (const sd of ["L", "R"]) MARKUP[SKIN_FORE[sd]] = kept[sd].replace(/fill="#[0-9A-Fa-f]{3,8}"/g, 'fill="#ff00ff"');
-      px = mcBody(st);
-    } finally { for (const sd of ["L", "R"]) MARKUP[SKIN_FORE[sd]] = kept[sd]; }
-    px = await mcPixels(px);
+    const px = await mcPixels(mcPainted(mcBody(st), mcIds(Object.values(SKIN_FORE))));
     let n = 0;
     for (const [hx, hy] of hands) for (let y = Math.round((hy - MC.HAND) * MC.SCALE); y < (hy + MC.HAND) * MC.SCALE; y++) for (let x = Math.round((hx - MC.HAND) * MC.SCALE); x < (hx + MC.HAND) * MC.SCALE; x++) {
       const i = (y * mcCanvas.width + x) * 4;
@@ -180,17 +185,15 @@ async function mcAnkles(keys) {
     if (!poses.has(id)) poses.set(id, { st: { ...st, order, foot: undefined }, at: {}, tops: {} });
     poses.get(id).at[key] ??= f;
   }
-  const paint = (s) => s.replace(FOOT_SKIN, "").replace(/(fill|stroke)="#[0-9A-Fa-f]{3,8}"/g, '$1="#ff00ff"'), was = bodyOnly, skirt = bottomV2()?.bottom.skirt;
-  const kept = Object.fromEntries(Object.keys(SHOE_SIDE).map((id) => [id, MARKUP[id]])), own = foot && { L: foot.L, R: foot.R }, k = 2.5 * MC.SCALE;
+  const was = bodyOnly, skirt = bottomV2()?.bottom.skirt, k = 2.5 * MC.SCALE;
+  const feet = foot ? ($("outfitShoes").value === "none" ? "[data-sock]" : "[data-shoe]") : mcIds(Object.keys(SHOE_SIDE));
   for (const p of poses.values()) {
     const W = mcDraws(p.st);
     let s;
     try {
       bodyOnly = true;
-      for (const id in kept) MARKUP[id] = paint(kept[id]);
-      if (foot) for (const sd of ["L", "R"]) foot[sd] = paint(own[sd]);
-      s = rigSvg(p.st);
-    } finally { bodyOnly = was; Object.assign(MARKUP, kept); if (foot) Object.assign(foot, own); }
+      s = mcPainted(rigSvg(p.st), feet, true);
+    } finally { bodyOnly = was; }
     const px = await mcPixels(["L", "R"].map((sd, i) => `<svg x="${i * 100}" width="100" height="105" viewBox="${RIG.pivots["calf" + sd][0] - 20} 200 40 42"><g transform="matrix(${inv(W["calf" + sd]).map(f6).join(" ")})">${s}</g></svg>`).join(""));
     ["L", "R"].forEach((sd, i) => {
       const x = (i * 100 + 50) * MC.SCALE, at = (y) => (y * mcCanvas.width + x) * 4;

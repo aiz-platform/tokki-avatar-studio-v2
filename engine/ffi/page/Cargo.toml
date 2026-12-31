@@ -7,10 +7,6 @@ edition = "2021"
 name = "avatar_page"
 crate-type = ["cdylib"]
 
-[features]
-# the clothes too (a trial: not in the page)
-clothes = []
-
 [dependencies]
 avatar-engine = { path = "../../core" }
 wasm-bindgen = "0.2"

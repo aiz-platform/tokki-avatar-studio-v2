@@ -159,11 +159,11 @@ def test_the_page_draws_them_and_the_plan_shows_them(server, tmp_path, monkeypat
     assert all(apart["effects", f] - apart["bare", f] < 0.002 for f in (20, 40)), apart  # (the figure's own edges aside)
 
 
-def test_the_page_draws_effects_by_the_engine_as_it_is_now():
+def test_the_page_draws_by_the_engine_as_it_is_now():
     """The built Rust in git is of the Rust in git, and the page has it: tools/pose_rig_lab/build.py --page-only makes both."""
     import importlib.util
     spec = importlib.util.spec_from_file_location("lab_build", ROOT / "tools" / "pose_rig_lab" / "build.py")
     lab = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(lab)
-    built = lab.EFFECTS_JS.read_text()
-    assert built.startswith(lab.effects_stamp() + "\n") and built in lab.OUT.read_text()
+    built = lab.ENGINE_JS.read_text()
+    assert built.startswith(lab.engine_stamp() + "\n") and built in lab.OUT.read_text()

@@ -663,7 +663,6 @@ document.querySelectorAll("#labNav button[data-pane]").forEach((b) => b.onclick 
       <label for="draftMemo">개발자에게 메모</label><textarea id="draftMemo" rows="3" maxlength="1000" placeholder="예: 팔을 들면 소매 끝 줄무늬가 어긋나 보여요"></textarea>
       <div><button type="button" id="draftMemoSave">메모 저장</button><span id="draftNoteSays" role="status"></span></div></div></div></div>
 </div>
-<script>if (/[?&]draw=engine\b/.test(location.search)) document.write('<script src="engine_clothes.js"><\/script>');</script>
 <script>
 const RIG = /*RIG*/null;
 // the studio's face 인상 1 (faceexpression001-01) per studio motion: its own parts (eyes, lids, pupils, mouth, nose,
@@ -1177,14 +1176,14 @@ function engineFiles(named = false) {
   const kit = (motions) => ({ format: "avatar-v2-kit", version: 1, fps: 30,
     rig: { bones: Object.fromEntries(BONES.map((b) => [b, { parent: RIG.bones[b].parent }])), boneOf: BONE_OF, pivots: RIG.pivots, root_pivot: RIG.root_pivot,
       elements: RIG.elements.map((e) => ({ id: e.id, markup: live(e) ? "" : e.markup })) },
-    rest: { angles: down.angles, offsets: down.offsets, root: down.root, order: down.order }, rules: rulesSaved, gripLeft: GRIP_LEFT, feet: { skin: FEET_SIDE.skin, sample: FEET_SIDE["shoes/shoes002"] },
+    waist: samplePelvis(), rest: { angles: down.angles, offsets: down.offsets, root: down.root, order: down.order }, rules: rulesSaved, gripLeft: GRIP_LEFT, feet: { skin: FEET_SIDE.skin, sample: FEET_SIDE["shoes/shoes002"] },
     xform: STUDIO_FACE.xform, eyes: [(EYES[0].c[0] + EYES[1].c[0]) / 2, EYES[0].c[1]], motions,
     body: top("base/body"), legs: Object.fromEntries(PARTS_V2.filter((it) => it.id.split("#")[0] === "base/legs").map((it) => [it.id.slice(9), legs(it.id)])) });
   return { some, found, top, legs, bottom, kit };
 }
-// ---- 시험: the clothes drawn by the engine's own code (engine/core/src/v2/draw.rs) in place of all that rigSvg bends here:
-// the page opened with ?draw=engine, once `build.py --engine` has made engine_clothes.js. The head, what is carried, the effects are put in here
-const byEngine = typeof EngineClothes === "undefined" ? null : { of: null, worn: "", rules: "" };
+// ---- the clothes are drawn by the engine's own code (engine/core/src/v2, by engine_wasm.js); the head, what is carried and the
+// effects are put in here. ?draw=js: by this page's own rules, as before (rigSvg), to compare
+const byEngine = { of: null, worn: "", rules: "", off: /[?&]draw=js\b/.test(location.search) };
 let engineRevision = 0;  // (an item's pieces changed: replacePieces)
 function engineWorn() {
   const v = (id) => $(id)?.value || "", one = (id, parts) => ({ format: "avatar-v2-item", version: 1, id, parts });
@@ -1225,16 +1224,21 @@ function engineSvg(st) {
     "live:back": () => (bodyOnly ? liveMark("back") : "") + worn("head", false), "live:head": head,
     "item:1": () => worn("torso", true), "item:2": () => worn("foreL", false), "item:3": () => worn("foreL", true), "item:4": () => worn("foreR", false), "item:5": () => worn("foreR", true), "item:7": () => worn("both", true),
   };
-  let s = MARKUP["-"] + drawn.replace(/<(?:g|path) data-v2="((?:item|live):\w+)"[^>]*\/>/g, (_, k) => (marks[k] ? marks[k]() : ""));
+  let s = (st.order.includes("-") ? MARKUP["-"] : "") + drawn.replace(/<(?:g|path) data-v2="((?:item|live):\w+)"[^>]*\/>/g, (_, k) => (marks[k] ? marks[k]() : ""));
   if (st.face && !bodyOnly) s += ownedBy("head", `<g transform="matrix(${W.head.map(f6).join(" ")})">${faceMarks(st.face)}</g>`);
   if (!bodyOnly) s += effectsSvg(st, W, "front");
   if ($("ghost").checked && shownPose && RIG.originals[shownPose]) s += `<g opacity="0.45">${inner(RIG.originals[shownPose])}</g>`;
   if ($("showBones").checked) s += bonesSvg(W);
   return ownIds(bodyOnly ? s : s.replace(/fill="#F39F8D"(?![^>]*data-color)/g, '$& data-color="body"').replaceAll("#F39F8D", av?.skin || "#F39F8D"));
 }
+// how the last drawing's torso bends down to the hem (engine bend.rs TorsoMove; null: it does not), for the outline check; fit: the hem's sides out and up, all of it up
+function torsoBend() {
+  const [Y0, hem, ...fit] = byEngine.of.bend(), at = [...byEngine.of.at()];
+  return Y0 === undefined ? null : { Y0, hem, pelvis: at.slice(0, 6), torso: at.slice(6, 12), fit: fit.length ? fit : null };
+}
 const ENGINE_BONES = ["pelvis", "torso", "head", "upperL", "foreL", "upperR", "foreR", "thighL", "calfL", "thighR", "calfR"];  // (rig.rs BONES)
 function rigSvg(st) {
-  if (byEngine && !byEngine.off) return engineSvg(st);
+  if (!byEngine.off) return engineSvg(st);
   st = ruled(st);  // (the 관절 허용 범위: every drawing, the poses, the motions, the grid, within the joints' ranges)
   const W = worlds(st, $("useOffsets").checked);
   if (special()?.loop) W.head = inBowl(W.head);
@@ -4211,7 +4215,7 @@ const mirror = (keys) => keys.map(([f, v]) => [f, -v]);
 // 효과 (pipeline/motion_effects.py): what a motion made by words draws round the figure, a "draw" moved by its keys (alive by its
 // "bend"), a "scatter" of bits or a "stream" of them that keeps coming. All but a stream is always there, clear while it is not seen: Lottie 내보내기 follows each through the frames.
 // Drawn by the engine's own code (engine/core/src/v2/effects.rs), so the app and the studio cannot differ: a change is made there, then build.py.
-/*EFFECTS_JS*/
+/*ENGINE_JS*/
 // what the engine and Lottie 내보내기 do not draw yet (motion_effects.ahead)
 const aheadFx = (e) => e.kind === "stream" || !!e.bend || !!(e.tracks?.scaleX || e.tracks?.scaleY);
 const fxAhead = (m) => [m, ...Object.values(m?.fits || {})].some((x) => x?.effects?.some(aheadFx));

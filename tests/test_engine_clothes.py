@@ -1,4 +1,4 @@
-"""The clothes drawn by the engine's own Rust on the 리깅 테스트 page (?draw=engine, a trial): as the page's JS draws them."""
+"""The clothes on the 리깅 테스트 page, drawn by the engine's own Rust: as the page's JS drew them (?draw=js)."""
 import copy
 import importlib.util
 import json
@@ -19,11 +19,9 @@ def module(name):
     return m
 
 
-@pytest.mark.skipif(not shutil.which("wasm-pack"), reason="wasm-pack (cargo install wasm-pack)")
+@pytest.mark.skipif(not shutil.which("node"), reason="needs node")
 def test_the_engine_draws_the_pages_clothes_as_the_page_does(tmp_path):
     build = module("build")
-    build.ENGINE_CLOTHES = tmp_path / "engine_clothes.js"
-    build.engine_clothes()
     mine = copy.deepcopy(next(it for it in json.loads(build.PARTS_V2.read_text()) if it["id"] == "top/top011"))
     mine["id"] = "top/draft1"  # (a 시안: an outfit only this page has)
     page = tmp_path / "index.html"

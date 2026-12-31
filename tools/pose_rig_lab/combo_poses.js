@@ -58,7 +58,7 @@ async function main() {
           if (clear) { el.setAttribute('fill', 'none'); el.setAttribute('stroke', 'none'); continue; }
           el.setAttribute('fill', PAINT[kind(el)]); el.setAttribute('stroke', 'none'); el.setAttribute('shape-rendering', 'crispEdges'); el.removeAttribute('style');
         }
-        for (const g of svg.querySelectorAll('[filter*="v2-edge-"]')) g.removeAttribute('filter');
+        for (const g of svg.querySelectorAll('[filter*="v2-edge-"]')) g.remove();  // (the line round the torso on the arms behind it)
         const img = new Image();
         img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg));
         await img.decode();

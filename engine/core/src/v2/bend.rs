@@ -408,6 +408,12 @@ impl TorsoMove {
         let out = f.pull[s] * u * (x - self.cx) / (self.ends[s][0] - self.cx);
         [p[0] + f.e[0] * out + f.e[1] * lift, p[1] + f.e[1] * out - f.e[0] * lift]
     }
+    /// for the page's checks: from where, to where it bends; is it fitted: the sides out, up, the whole hem up
+    pub fn told(&self) -> Vec<f64> {
+        let mut out = vec![self.y0, self.held];
+        if let Some(f) = &self.fit { out.extend([f.pull[0], f.pull[1], f.rise[0], f.rise[1], f.lift]) }
+        out
+    }
     pub fn fitted(&self) -> bool { self.fit.is_some() }
 }
 

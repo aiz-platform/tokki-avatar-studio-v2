@@ -82,7 +82,7 @@ impl Writer<'_> {
                 let g = self.id("fade");
                 for (k, v) in [("x1", a[0]), ("y1", a[1]), ("x2", b[0]), ("y2", b[1])] { self.attr(k, Some(v)) }
                 self.s("><stop offset=\"0\" stop-color=\"#fff\" stop-opacity=\"0\"/><stop offset=\"1\" stop-color=\"#fff\"/></linearGradient><mask");
-                let n = self.id("mask");
+                let n = self.id("behind-half-");
                 self.s(BOX).s("<path");
                 self.url("fill", "fade", Some(g));
                 self.d(d);
@@ -121,6 +121,7 @@ impl Writer<'_> {
                     self.word("fill", q.fill.as_ref());
                     self.word("data-color", q.name.as_ref());
                     if p.tag.outline { self.s(" data-outline=\"1\""); }
+                    if p.tag.band { self.s(" data-band=\"1\""); }
                     self.attr("fill-opacity", q.fill_opacity);
                     self.attr("opacity", q.opacity);
                     self.word("stroke", q.stroke.as_ref());
@@ -136,7 +137,7 @@ impl Writer<'_> {
                     if g.opacity <= 0.002 || g.kids.is_empty() { continue }
                     let clip = match &g.clip { Some(ClipRef::Here(c)) => Some(c.clone()), Some(ClipRef::Named(n)) => self.names.get(n).cloned(), None => None };
                     let (kind, clip) = (clip.as_ref().map_or("clip", Self::kind), clip.map(|c| self.clip(&c)));
-                    let mask = g.mask.as_ref().map(|m| self.mask(m));
+                    let (of, mask) = (if matches!(g.mask.as_deref(), Some(Mask::Fade(..))) { "behind-half-" } else { "mask" }, g.mask.as_ref().map(|m| self.mask(m)));
                     let grow = (!g.grow.is_empty()).then(|| self.grown(&g.grow));
                     self.s("<g");
                     self.word("data-v2", g.what.as_ref());
@@ -145,7 +146,7 @@ impl Writer<'_> {
                     self.word("fill", g.fill.as_ref());
                     if g.opacity < 1.0 { self.attr("opacity", Some(g.opacity)) }
                     self.url("clip-path", kind, clip);
-                    self.url("mask", "mask", mask);
+                    self.url("mask", of, mask);
                     self.url("filter", "skin-open-", grow);
                     self.s(">");
                     self.nodes(&g.kids);
@@ -154,9 +155,9 @@ impl Writer<'_> {
                 Node::Ring { of, width, alpha } => {
                     let key = Arc::as_ptr(of) as usize;
                     let n = match self.rings.get(&key) { Some(n) => *n, None => {
-                        self.s("<defs><filter filterUnits=\"userSpaceOnUse\" x=\"-50\" y=\"-50\" width=\"300\" height=\"380\"");
-                        let n = self.id("ring");
-                        self.s("><feMorphology in=\"SourceAlpha\" operator=\"dilate\"");
+                        self.s("<defs><filter");
+                        let n = self.id("edge-");  // (outline_check.py looks for it, and for body)
+                        self.s(" filterUnits=\"userSpaceOnUse\" x=\"-50\" y=\"-50\" width=\"300\" height=\"380\"><feMorphology in=\"SourceAlpha\" operator=\"dilate\"");
                         self.attr("radius", Some(*width));
                         self.s(" result=\"grown\"/><feComposite in=\"grown\" in2=\"SourceAlpha\" operator=\"out\" result=\"ring\"/><feFlood flood-color=\"#000\"");
                         self.attr("flood-opacity", Some(*alpha));
@@ -166,7 +167,7 @@ impl Writer<'_> {
                     } };
                     let k = match self.drawn.get(&key) { Some(k) => *k, None => {
                         self.s("<defs><g");
-                        let k = self.id("of");
+                        let k = self.id("body");
                         self.s(">");
                         self.nodes(of);
                         self.s("</g></defs>");
@@ -174,8 +175,8 @@ impl Writer<'_> {
                         k
                     } };
                     let k = k.to_string();
-                    self.s("<use href=\"#v2-of").s(&k).s("\"");
-                    self.url("filter", "ring", Some(n));
+                    self.s("<use href=\"#v2-body").s(&k).s("\"");
+                    self.url("filter", "edge-", Some(n));
                     self.s("/>");
                 }
             }

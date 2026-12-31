@@ -1,5 +1,5 @@
 //! What the studio's page (tools/pose_rig_lab/page.html) draws by the engine's own rules, as SVG text:
-//! the effects of a motion. A small wasm of its own, without the avatars the web engine draws.
+//! the clothes on the body and the effects of a motion. A wasm of its own, without the avatars the web engine draws.
 use avatar_engine::V2Effects;
 use wasm_bindgen::prelude::*;
 
@@ -16,11 +16,9 @@ impl Effects {
     pub fn svg(&self, f: f64, n: f64, front: bool, head: &str, body: &str) -> String { self.inner.svg(f, n, front, head, body) }
 }
 
-#[cfg(feature = "clothes")]
 #[wasm_bindgen]
 pub struct Clothes { inner: avatar_engine::V2Page }
 
-#[cfg(feature = "clothes")]
 #[wasm_bindgen]
 impl Clothes {
     #[wasm_bindgen(constructor)]
@@ -31,4 +29,7 @@ impl Clothes {
     pub fn svg(&mut self, state: &str) -> Result<String, JsError> { Ok(self.inner.svg(state.as_bytes())?) }
     /// Where the last drawing's bones are: six numbers a bone, then each one's angle.
     pub fn at(&self) -> Vec<f64> { self.inner.at() }
+    /// How its top's body bends, and where a point of it goes (empty: it does not bend).
+    pub fn bend(&self) -> Vec<f64> { self.inner.bend() }
+    pub fn bent(&self, x: f64, y: f64) -> Vec<f64> { self.inner.bent(x, y) }
 }

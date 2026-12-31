@@ -55,10 +55,10 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     // 밑단 폭 자동: fitted to v2 trousers as posed (hemFit): [out left, right, up left, right, the whole hem up], and how much wider at rest
     { r.auto = {};
       const fitAt = (t, b, pose, moving) => { set('outfitV2', 'top/' + t); set('outfitV2Bottom', b && 'bottom/' + b);
-        const st = ruled(clone(POSES[pose])); if (moving) st.moving = true; v2Torso(st, worlds(st, true), outfitV2().torso);
-        const f = v2Torso.bend && v2Torso.bend.fit; return f && [...f.pull, ...f.rise, f.lift].map((v) => +v.toFixed(2)); };
+        const st = ruled(clone(POSES[pose])); if (moving) st.moving = true; rigSvg(st);
+        return torsoBend()?.fit?.map((v) => +v.toFixed(2)) ?? null; };
       r.auto.sit = fitAt('top026', 'bottom002', '양반다리'); r.auto.moving = fitAt('top026', 'bottom002', '양반다리', true);
-      r.auto.open = fitAt('top013', 'bottom002', '양반다리'); r.auto.openRoom = v2Torso.bend.hem - r.waist - 1; r.auto.raised = fitAt('top026', 'bottom002', '동작02');
+      r.auto.open = fitAt('top013', 'bottom002', '양반다리'); r.auto.openRoom = torsoBend().hem - r.waist - 1; r.auto.raised = fitAt('top026', 'bottom002', '동작02');
       r.auto.lean = fitAt('top026', 'bottom002', '동작06'); r.auto.none = [fitAt('top026', 'bottom005', '동작02'), fitAt('top026', '', '동작02')];
       set('outfitV2Bottom', 'bottom/bottom002'); r.auto.wider = [topWarp().side.L, topWarp().side.R].map((v) => +v.toFixed(3)); }
     // 치마와 입을 때: tucked in, the body goes with the pelvis from the skirt's waist down and the skirt lies over it in every
@@ -69,8 +69,8 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
       const drawn = (n) => { const m = rigSvg(pose(n)); return [m.includes('v2-tuck-'), m.lastIndexOf('data-v2="torso"') > m.lastIndexOf('data-v2="pelvis"')]; };
       wear('top012', '');
       r.skirt.tucked = ['대기', '동작05'].map(drawn);
-      const st = pose('동작05'), W = worlds(st, true), y = skirtRows(tuckedInto()).sides.L[0][0]; v2Torso(st, W, outfitV2().torso);
-      r.skirt.off = Math.max(...[90, 110].flatMap((x) => { const a = v2Torso.move([x, y + 1]), b = apply(W.pelvis, [x, y + 1]); return [Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])]; }));
+      const st = pose('동작05'), W = worlds(st, true), y = skirtRows(tuckedInto()).sides.L[0][0]; rigSvg(st);
+      r.skirt.off = Math.max(...[90, 110].flatMap((x) => { const a = byEngine.of.bent(x, y + 1), b = apply(W.pelvis, [x, y + 1]); return [Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])]; }));
       r.skirt.tie = [tieLow(), y];
       wear('top012', 'out');
       r.skirt.out = ['베이직', '대기'].map(drawn); r.skirt.tieOut = tieLow(); r.skirt.side = topWarp().side.L;
@@ -84,7 +84,7 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
       set('outfitV2Bottom', 'bottom/bottom002'); r.shoes.under = (own().match(/clipPath id="v2-boot/g) || []).length;
       // (in every pose over the bare ankle below cropped trousers)
       set('outfitV2Bottom', 'bottom/bottom019'); r.shoes.ankle = Object.keys(POSES).filter((q) => { state = clone(POSES[q]); draw(); const m = own();
-        return ['L', 'R'].some((s) => !(m.indexOf('id="v2-boot-' + s) > Math.max(m.lastIndexOf('id="v2-hem-thigh' + s), m.lastIndexOf('id="v2-hem-calf' + s)))); });
+        return ['L', 'R'].some((s) => !(m.indexOf('id="v2-boot-' + s) > m.lastIndexOf('id="v2-hem-' + s))); });
       state = clone(POSES['대기']);
       set('outfitV2Bottom', 'bottom/bottom017'); set('outfitShoes', ''); r.shoes.back = own() === sample; set('outfitV2Bottom', kept); }
     // 양말: alone in the shoes' place, under a shoe on the calf before it, a sandal's bare toes in its colour, cut at a long
@@ -104,7 +104,7 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
         r.socks.knee = ['대기', '동작04', '동작01'].map((q) => { state = clone(POSES[q]); set('outfitSocks', 'socks/socks004'); return own().split(grey).length > 6; });
         // a short one on a leg bent deep goes in with the leg's side: its rightmost point further in than straight on the shin
         { const it = SOCKS_V2['socks/socks010'], bend = it.bend; state = clone(POSES['동작02']); set('outfitSocks', 'socks/socks010');
-          const right = () => document.querySelector('#rig [data-sock="R"]').getBoundingClientRect().right, bent = right(); it.bend = null; draw(); r.socks.short = right() > bent; it.bend = bend; }
+          const right = () => document.querySelector('#rig [data-sock="R"]').getBoundingClientRect().right, bent = right(); it.bend = null; engineRevision++; draw(); r.socks.short = right() > bent; it.bend = bend; engineRevision++; }
         state = kept; set('outfitSocks', ''); r.socks.back = own() === plain; set('outfitSocks', 'socks/socks015'); }
       sampleOn = false; r.socks.worn = [{ socks: 'socks003' }, { socks: 'socks003', shoes: 'shoes001' }, { socks: 'socks099' }].map((a) => { editAvatar = a; wearAvatar(); return [val('outfitShoes'), val('outfitSocks')]; });
       [sampleOn, editAvatar] = was; set('outfitShoes', ''); set('outfitSocks', ''); set('outfitV2Bottom', kept); }
@@ -119,7 +119,7 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
       [sampleOn, editAvatar] = was;
       // an animal suit's round belly: with the body, not with a sleeve; its line on over the forearm hanging by it, none over one folded in front
       set('outfitSetup', 'setup040'); r.setup.belly = ['대기', '동작04'].map((q) => { const d = new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg">${rigSvg(clone(POSES[q]))}</svg>`, 'image/svg+xml'), n = BELLIES_V2['top/setup040'].match(/ d="([^"]+)"/)[1];
-        return [[...d.querySelectorAll('path')].filter((x) => x.getAttribute('d') === n).map((x) => x.closest('[data-v2]').getAttribute('data-v2')).join(), d.querySelectorAll('[data-v2^="fore"] use').length]; });
+        return [[...d.querySelectorAll('path')].filter((x) => x.getAttribute('d') === n && !x.closest('defs')).map((x) => x.closest('[data-v2]').getAttribute('data-v2')).join(), d.querySelectorAll('[data-v2^="fore"] use').length]; });
       // 특수 의상: drawn whole over the body, no arm or leg of its own beside it
       set('outfitSetup', 'spitem001'); const m = rigSvg(clone(POSES['동작01'])); r.setup.special = [!!special(), /data-(sock|shoe)=/.test(m), four().join('')]; set('outfitSetup', ''); r.setup.special.push(!!special()); }
     // 엉덩이 폭 none picked: 2 절반, the top's 밑단 폭 read from it too; replaced pieces leave the width as it is
@@ -140,10 +140,14 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
       } }
     // a leg turned out past a skirt's side (bottom005 동작03): that side goes out over it to the hem; at rest as drawn
     { set('outfitV2Bottom', 'bottom/bottom005');
-      const over = (pose) => { const L = bottomV2(), W = worlds(ruled(clone(POSES[pose])), true), m = skirtOver(W, L.bottom, L.skin);
-        const xs = cutRings(m, -1e9, 1e9).flatMap((p) => p.rings.flat()).map((q) => q[0]);
-        return [m === L.bottom.pelvis, Math.max(...cutRings(L.bottom.skirtRaw, -1e9, 1e9).flatMap((p) => p.rings.flat()).map((q) => q[0])), Math.max(...xs)]; };
-      const [same, drawn, wide] = over('동작03'); r.cover = { rest: over('베이직')[0], same, more: +(wide - drawn).toFixed(1) }; }
+      const wide = (pose) => { const box = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); document.body.append(box);  // (the skirt's right end, in the pelvis's own space)
+        const st = clone(POSES[pose]); box.innerHTML = rigSvg(st);
+        const into = inv(worlds(ruled(st), true).pelvis), page = box.getScreenCTM().inverse();
+        const x = Math.max(...[...box.querySelectorAll('[data-v2="pelvis"] path')].filter((e) => !e.closest('defs')).flatMap((e) => { const m = page.multiply(e.getScreenCTM()), l = e.getTotalLength();
+          return Array.from({ length: 401 }, (_, k) => { const q = e.getPointAtLength(l * k / 400).matrixTransform(m); return apply(into, [q.x, q.y])[0]; }); }));
+        box.remove(); return x; };
+      const drawn = Math.max(...cutRings(bottomV2().bottom.skirtRaw, -1e9, 1e9).flatMap((p) => p.rings.flat()).map((q) => q[0]));
+      r.cover = { rest: +(wide('베이직') - drawn).toFixed(1), more: +(wide('동작03') - drawn).toFixed(1) }; }
     // a top no longer than that is left as drawn
     { const worn = val('outfitV2Bottom');  // (over the sample's trousers: a skirt's waist narrows a tucked top)
       set('outfitV2Bottom', ''); set('outfitV2', 'top/top001'); set('topLength', 'normal'); r.short = topWarp(); set('topLength', '');
@@ -190,17 +194,12 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
       return d.querySelector('clipPath[id*="v2-outline-"]').children.length; };
     r.side = { out: clip('동작01'), down: clip('뒷짐') };
     // the upper arm's edge by a drawn side line (top016) or by none (top034): [its lines, where the first starts]
-    r.edge = Object.fromEntries(['top016', 'top034'].map((p) => { set('outfitV2', 'top/' + p); const d = [...rigSvg(motionState(MOTIONS.sulk, 50)).matchAll(/clip-path="url\(#v2-upper-[LR][^>]* d="M([-\d.]+) ([-\d.]+)L/g)]; return [p, [d.length, d.length ? +d[0][2] : 0]]; }));
+    r.edge = Object.fromEntries(['top016', 'top034'].map((p) => { set('outfitV2', 'top/' + p); const d = [...rigSvg(motionState(MOTIONS.sulk, 50)).matchAll(/<g clip-path="url\(#v2-upper-[LR][^>]*><path fill="none"[^>]* d="M([-\d.]+) ([-\d.]+)L/g)]; return [p, [d.length, d.length ? +d[0][2] : 0]]; }));
     // a long one's arms crossed: one line by each armpit (the drawing's short one, or the arm's own edge); where its forearms point
     { const was = $('outfitV2').value, low = $('outfitV2Bottom').value; set('outfitV2', 'top/setup034'); set('outfitV2Bottom', 'bottom/setup034');
       const s = rigSvg(POSES['팔짱']), W = worlds(ruled(POSES['팔짱']), true);
-      r.crossed = [(s.match(/data-v2="crease"|<path clip-path="url\(#v2-upper-/g) || []).length, ...['foreL', 'foreR'].map((b) => Math.atan2(W[b][1], W[b][0]) * 180 / Math.PI)];
+      r.crossed = [(s.match(/data-v2="crease"|<g clip-path="url\(#v2-upper-[^>]*><path fill="none"/g) || []).length, ...['foreL', 'foreR'].map((b) => Math.atan2(W[b][1], W[b][0]) * 180 / Math.PI)];
       set('outfitV2Bottom', low); set('outfitV2', was); }
-    // the elbow's cut painted under both halves, the arm straight too (top034's hairline)
-    set('outfitV2', 'top/top034'); { const W = worlds(clone(POSES['베이직']), true); r.seam = ['L', 'R'].map((sd) => elbowFillet(W, outfitV2()['elbow' + sd]).fill.length); }
-    // folded past a right angle, a half's corner past the other's outer edge cut off (and none on sleeves of one width)
-    r.teeth = Object.fromEntries(['top013', 'top034', 'top001'].map((n) => { set('outfitV2', 'top/' + n);
-      const W = worlds(clone(POSES['동작04']), true); return [n, ['L', 'R'].map((sd) => elbowFillet(W, outfitV2()['elbow' + sd]).trim.length)]; }));
     // a raglan's seam (top013): its slant from upright on the screen, in the poses with the arms down, level and raised
     set('outfitV2', 'top/top013'); r.raglan = {};
     for (const pose of ['뒷짐', '동작01', '베이직', '동작03']) {
@@ -226,7 +225,7 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     // a striped sleeve's halves met in one line at a bent elbow (top005, top020), a paint along the arm left as it was
     // (top032's check); a bare arm's shoulder skin no wider than the arm (top019); the skin forearm in from the sleeve (top013)
     const ids = (top, pose, start) => { set('outfitV2', top);
-      return (rigSvg(clone(POSES[pose])).match(new RegExp(`<clipPath id="${start}`, 'g')) || []).length; };
+      return new Set([...rigSvg(clone(POSES[pose])).matchAll(new RegExp(`<clipPath id="${start}[^>]*>(.*?)</clipPath>`, 'g'))].map((m) => m[1])).size; };  // (each shape once: the engine writes one again where it is used again)
     r.stripes = ['top/top005', 'top/top020', 'top/top032'].map((id) => ids(id, '동작01', 'v2-cut-'));
     r.folds = ['top/top020', 'top/top032'].map((id) => ids(id, '동작06', 'v2-fold-upper'));  // (the upper arm over: cut in the fold)
     r.bare = ids('top/top019', '동작01', 'v2-skin-upper'); r.cuffs = ['top/top013', 'top/top019'].map((id) => ids(id, '베이직', 'v2-arm-fore'));

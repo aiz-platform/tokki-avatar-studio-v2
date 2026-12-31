@@ -604,6 +604,9 @@ const TUCK_OVER: f64 = 1.0;
 pub const WAIST_IN: f64 = 1.0;
 const TOP_LENGTH: f64 = 183.43;
 pub const HEM_FROM: f64 = 143.0;
+/// The sample's trousers from the waist down to the crotch ([height, left, right]): what a top with no bottom is tucked into (samplePelvis).
+#[derive(Deserialize)]
+pub(super) struct Waist { rows: Vec<P3>, crotch: f64 }
 struct Warp { cx: f64, y0: f64, from: f64, k: f64, even: f64, reach: Option<[Reach; 2]>, side: Option<(P, f64)>, auto: bool, hem: Option<P3> }
 impl Warp {
     fn y(&self, y: f64) -> f64 { if y <= self.from { y } else { self.from + (y - self.from) * self.k } }
@@ -627,13 +630,13 @@ impl Warp {
         let m = self.at(c);
         warped(d, &|p| [p[0] + m[0] - c[0], p[1] + m[1] - c[1]])
     }
-    fn of(rig: &Rig, top: &TopJson, pieces: &[Piece], legs: Option<&Leg>) -> Result<Option<Warp>, String> {
+    fn of(rig: &Rig, top: &TopJson, pieces: &[Piece], legs: Option<&Leg>, sample: Option<&Waist>) -> Result<Option<Warp>, String> {
         let (fit, cx) = (&top.fit, rig.cx());
         let auto = fit.width.is_empty() && legs.is_some();
         if fit.width.is_empty() && fit.length.is_empty() && !auto { return Ok(None) }
         let skirt = legs.filter(|l| l.skirt).map(|l| l.skirt_rows());
-        let rows: Vec<P3> = match (&skirt, legs) { (Some(r), _) => if fit.skirt == "out" { r.1.clone() } else { vec![] }, (None, Some(l)) => l.rows.clone(), _ => vec![] };
-        let crotch = legs.map_or(f64::INFINITY, |l| l.crotch);
+        let rows: Vec<P3> = match (&skirt, legs) { (Some(r), _) => if fit.skirt == "out" { r.1.clone() } else { vec![] }, (None, Some(l)) => l.rows.clone(), _ => sample.map_or(vec![], |s| s.rows.clone()) };
+        let crotch = legs.map(|l| l.crotch).or(sample.map(|s| s.crotch)).unwrap_or(f64::INFINITY);
         let waist = rows.first().map(|r| r[0]);
         let j = top.joints.both();
         let y0 = j.iter().flatten().map(|j| j.shoulder[1]).fold(f64::MIN, f64::max);
@@ -837,12 +840,12 @@ fn hip_fit(cx: f64, hem: Option<P3>, rows: &[P3], crotch: f64) -> Option<LegFit>
 pub(super) fn body_skin(rig: &Rig, arms: &[Arm; 2], item: &TopJson) -> Result<Placed, String> { placed(rig, arms, item, &pieces(&item.pieces)?, None) }
 
 /// A top put on over a bottom (which is fitted to it in turn).
-pub(super) fn put_on(rig: &Rig, arms: &[Arm; 2], top: &TopJson, legs: Option<&mut Leg>) -> Result<Top, String> {
+pub(super) fn put_on(rig: &Rig, arms: &[Arm; 2], top: &TopJson, legs: Option<&mut Leg>, sample: Option<&Waist>) -> Result<Top, String> {
     let cx = rig.cx();
     let own = pieces(&top.pieces)?;
     let out = top.fit.skirt == "out";
     let bottom = legs.as_deref();
-    let warp = Warp::of(rig, top, &own, bottom)?;
+    let warp = Warp::of(rig, top, &own, bottom, sample)?;
     let mut worn = own.clone();
     if let Some(b) = bottom.filter(|b| b.skirt && !out) { ties_up(cx, &mut worn, b) }
     let placed = placed(rig, arms, top, &worn, warp.as_ref())?;

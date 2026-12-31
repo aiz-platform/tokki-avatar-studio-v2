@@ -29,7 +29,7 @@ const LOOP_MOST: usize = 1800;
 const SAMPLE_BOOT: f64 = 226.2;
 
 #[derive(Deserialize)]
-struct KitFile { format: String, version: u32, fps: f64, #[serde(default, rename = "gripLeft")] grip_left: Vec<String>, #[serde(default)] feet: FeetJson, #[serde(flatten)] rig: RigFile, body: TopJson, legs: HashMap<String, LegsJson> }
+struct KitFile { format: String, version: u32, fps: f64, #[serde(default, rename = "gripLeft")] grip_left: Vec<String>, #[serde(default)] waist: Option<Waist>, #[serde(default)] feet: FeetJson, #[serde(flatten)] rig: RigFile, body: TopJson, legs: HashMap<String, LegsJson> }
 #[derive(Deserialize)]
 struct ItemFile { format: String, version: u32, id: String, parts: Parts }
 #[derive(Deserialize, Default)]
@@ -61,7 +61,7 @@ struct LoopPiece { svg: Markups, m: Option<Vec<M>>, o: Option<Vec<f64>> }
 enum Markups { One(String), Each(Vec<String>) }
 
 /// What every outfit of parts v2 is put on.
-pub struct Kit { rig: Rig, arms: [Arm; 2], joints: [Joints; 2], skin: Placed, legs: HashMap<String, LegsJson>, sample_calf: [Markup; 2], sample_span: [P; 2], /** the sample's shoes as an item, for a turned foot */ sample_feet: Shoe, side_skin: Vec<Nodes>, sample_ring: Vec<P>, pub(crate) fps: f64, /** what both hands hold that is open where the left one is */ pub(crate) grip_left: Vec<String> }
+pub struct Kit { rig: Rig, waist: Option<Waist>, arms: [Arm; 2], joints: [Joints; 2], skin: Placed, legs: HashMap<String, LegsJson>, sample_calf: [Markup; 2], sample_span: [P; 2], /** the sample's shoes as an item, for a turned foot */ sample_feet: Shoe, side_skin: Vec<Nodes>, sample_ring: Vec<P>, pub(crate) fps: f64, /** what both hands hold that is open where the left one is */ pub(crate) grip_left: Vec<String> }
 
 struct Legs { bottom: Leg, skin: Leg }
 #[derive(Clone)]
@@ -112,7 +112,7 @@ struct Outfit { top: Option<Top>, legs: Option<Legs>, shoe: Option<Shoe>, shoe_i
 impl Outfit {
     /// ownedBy (page.html)
     fn owned(&self, whose: &str, kids: Nodes) -> Nodes { if self.page == Some(true) { marked(&format!("id=\"own-{whose}\""), kids) } else { kids } }
-    /// marked for the page alone: a group more in a mask, and the app's shapes were cut a hair otherwise
+    /// marked for the page alone, where it is drawn (a clip made of the shapes takes none from within a group)
     fn told(&self, mark: &str, kids: Nodes) -> Nodes { if self.page.is_some() { marked(mark, kids) } else { kids } }
     fn sock(&self) -> Option<&Shoe> { self.socks.as_ref().filter(|_| !self.shoe_is_sock) }
 }
@@ -211,7 +211,7 @@ impl Kit {
         let sample_feet = Shoe { sides: [feet(0), feet(1)], bare: [feet(0), feet(1)], span: [span(0), span(1)], boot: Some(SAMPLE_BOOT), boot_r: None, over: false, fill: None, colour: None, up: None, bend: None,
                                  side, toe: [None; 2], sock_foot: [None, None], join: SIDE_JOIN };
         let sample_ring = item::body_ring(&f.body, l.shoulder[1]).map_err(|e| bad(&e))?;
-        Ok(Kit { sample_feet, side_skin, sample_ring, arms, joints: [l, r], skin, legs: f.legs, sample_calf: [calf(0), calf(1)], sample_span: [span(0), span(1)], rig, fps: f.fps, grip_left: f.grip_left })
+        Ok(Kit { waist: f.waist, sample_feet, side_skin, sample_ring, arms, joints: [l, r], skin, legs: f.legs, sample_calf: [calf(0), calf(1)], sample_span: [span(0), span(1)], rig, fps: f.fps, grip_left: f.grip_left })
     }
     /// heldPlace: from the studio's drawing of what a hand holds to the forearm's space
     fn held(&self, s: usize) -> M {
@@ -297,9 +297,9 @@ impl Wearing {
 
 /// The clothes for the studio's page: the body as it is posed there, as SVG text (write.rs). A trial: the page still draws
 /// them itself but for `?draw=engine` (docs/parts-v2.md 「엔진이 직접 그리기」).
-pub struct Page { kit: Arc<Kit>, worn: Option<Wearing>, at: Vec<f64> }
+pub struct Page { kit: Arc<Kit>, worn: Option<Wearing>, at: Vec<f64>, bend: Option<bend::TorsoMove> }
 impl Page {
-    pub fn new(kit: &[u8]) -> Result<Page, EngineError> { Ok(Page { kit: Arc::new(Kit::from_json(kit)?), worn: None, at: vec![] }) }
+    pub fn new(kit: &[u8]) -> Result<Page, EngineError> { Ok(Page { kit: Arc::new(Kit::from_json(kit)?), worn: None, at: vec![], bend: None }) }
     /// The items' files; `own`: each piece says whose it is (the page's ownMarks).
     pub fn wear(&mut self, items: &[&[u8]], own: bool) -> Result<(), EngineError> { self.worn = Some(Wearing::shown(&self.kit, items, Some(own))?); Ok(()) }
     /// The joints' ranges as they are on the page now ({bone: [least, most]}).
@@ -324,8 +324,13 @@ impl Page {
                 d.runs[i + 1].splice(0..0, kids);
             }
         }
-        Ok(write::frame(&d))
+        let svg = write::frame(&d);
+        self.bend = d.bend;
+        Ok(svg)
     }
+    /// How the top's body bends in the last drawing (TorsoMove::told; empty: it does not), and where a point of it goes.
+    pub fn bend(&self) -> Vec<f64> { self.bend.as_ref().map_or_else(Vec::new, |b| b.told()) }
+    pub fn bent(&self, x: f64, y: f64) -> Vec<f64> { self.bend.as_ref().map_or_else(Vec::new, |b| b.go([x, y]).to_vec()) }
     /// Where the bones of the last drawing are, in the order of BONES: six numbers each, then each one's angle.
     pub fn at(&self) -> Vec<f64> { self.at.clone() }
 }
@@ -354,7 +359,7 @@ impl Outfit {
         let skirt = legs.as_ref().map(|l| &l.bottom).filter(|l| l.skirt);
         let hold = Hold { skirt: skirt.is_some(), long: skirt.is_some_and(|l| l.dress && l.skirt_hem >= DRESS_LONG), special: special.is_some(), rules: legs.as_ref().and_then(|l| l.bottom.rules.clone()), skirt_low: skirt.map_or(0.0, |l| l.skirt_hem) };
         if let Some(l) = legs.as_mut() { let long = hold.long || hold.special; (l.bottom.long, l.skin.long) = (long, long) }
-        let top = match &p.top { None => None, Some(t) => Some(put_on(rig, &kit.arms, t, legs.as_mut().map(|l| &mut l.bottom))?) };
+        let top = match &p.top { None => None, Some(t) => Some(put_on(rig, &kit.arms, t, legs.as_mut().map(|l| &mut l.bottom), kit.waist.as_ref())?) };
         let as_worn = |s: &ShoeJson, whose: &str, of: fn(&Paint) -> bool| Shoe::of(s).map(|k| if own { k.marked(whose, of) } else { k });
         let socks = p.socks.as_ref().map(|s| as_worn(s, "sock", |_| true)).transpose()?;
         let shoe = p.shoes.as_ref().map(|s| as_worn(s, "foot", Paint::skin)).transpose()?;
@@ -446,6 +451,28 @@ mod test {
         }
     }
 
+    /// The marks the page asks for change nothing drawn: a bare shoulder in a marked group was left out of the clip of the body's side.
+    #[test]
+    fn the_pages_marks_change_nothing_drawn() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures/out/worn/v2");
+        let kit = std::fs::read(dir.join("kit.json")).expect("no fixtures: run engine/scripts/fixtures.sh");
+        let app = Arc::new(Kit::from_json(&kit).unwrap());
+        let mut page = super::Page::new(&kit).unwrap();
+        for (ids, motion, frame) in [(&["setup051"][..], "auto_scared", 17.0), (&["setup055"], "auto_celebrate", 59.0), (&["top/top029", "bottom/bottom027", "socks/socks012"], "surprise", 40.0)] {
+            let files: Vec<_> = ids.iter().map(|id| std::fs::read(dir.join(format!("items/{id}.json"))).unwrap()).collect();
+            let files: Vec<_> = files.iter().map(|f| &f[..]).collect();
+            page.wear(&files, true).unwrap();
+            let [ours, theirs] = [&Wearing::of(&app, &files).unwrap(), page.worn.as_ref().unwrap()].map(|worn| {
+                let d = worn.drawn(motion, frame).0;
+                let mut f = flat::Flat::new(&d.names);
+                let mut all: Vec<_> = d.runs.iter().flat_map(|r| f.leaves(r)).collect();
+                all.retain(|l| l.item().is_none() && !l.what().is_some_and(|w| w.starts_with("live:")));
+                all
+            });
+            flat::test::apart_by(&ours, &theirs).unwrap_or_else(|e| panic!("{ids:?}: {e}"));
+        }
+    }
+
     /// 색종이 on the body, over an item worn whole: the app was given no place for it, and it was not drawn.
     #[test]
     fn what_is_on_the_body_has_its_place_over_an_item_worn_whole() {
@@ -456,6 +483,23 @@ mod test {
             let marks: Vec<_> = worn.frame("squat", 17.0).runs.iter().flatten().filter_map(Leaf::item).collect();
             assert_eq!(marks, [(draw::ON_TORSO, false), (draw::ON_TORSO, true)], "{id}");
         }
+    }
+
+    /// A straight elbow's cut is painted under both halves (top034's hairline); folded past a right angle, a half's corner past
+    /// the other's outer edge is cut off, and none on sleeves of one width.
+    #[test]
+    fn an_elbow_is_filled_and_its_teeth_are_cut() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures/out/worn/v2");
+        let kit = Arc::new(Kit::from_json(&std::fs::read(dir.join("kit.json")).expect("no fixtures: run engine/scripts/fixtures.sh")).unwrap());
+        let elbows = |id: &str, bent: f64| {
+            let worn = Wearing::of(&kit, &[&std::fs::read(dir.join(format!("items/top/{id}.json"))).unwrap()]).unwrap();
+            let mut st = kit.rig.rest.clone();
+            for (s, way) in [(0, 1.0), (1, -1.0)] { st.angles[fore(s)] += way * bent }
+            let w = kit.rig.worlds(&st);
+            [0, 1].map(|s| { let f = draw::fillet(&kit.rig, &w, worn.outfit.top.as_ref().unwrap().placed.elbow[s].as_ref()); (f.fill.len(), f.trim.iter().filter(|s| matches!(s, Seg::Z)).count()) })
+        };
+        assert!(elbows("top034", 0.0).iter().all(|e| e.0 >= 3));
+        for (id, teeth) in [("top013", 2), ("top034", 2), ("top001", 0)] { assert_eq!(elbows(id, -150.0).map(|e| e.1), [teeth; 2], "{id}") }
     }
 
     #[test]

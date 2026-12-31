@@ -49,5 +49,3 @@ app/build-flags.json
 app/auth.config.json
 dist/
 
-# the page's clothes drawn by the engine, a trial (tools/pose_rig_lab/build.py --engine)
-/catalog/rig_test/engine_clothes.js

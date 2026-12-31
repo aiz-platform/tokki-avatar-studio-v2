@@ -85,7 +85,7 @@ async function main() {
         res[name] = { drawn: rig.innerHTML, visible: mask(false), alone: mask(true), bones: mask(true, true),
           arms: typeof armLines === 'function' ? armLines(state) : null,  // (a page from before armLines: none)
           torso: colors('torso'), torsoM: worlds(ruled(clone(state)), document.getElementById('useOffsets').checked).torso,
-          bend: typeof v2Torso === 'function' ? v2Torso.bend || null : null };  // (a page from before: none)
+          bend: torsoBend() };
       }
       // and the outfit alone in its paint as it stands at rest, the arms down as its asset is drawn (기본 대기, the
       // idle's first frame: 무늬 빠짐 reads it against the asset; not a pose to check)

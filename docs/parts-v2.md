@@ -709,9 +709,8 @@
   | 바꾼 것 | Rust는 언제 |
   |---|---|
   | 값(모션의 키, 조각, 색, 각도 범위) | 고치지 않는다. `v2_kit.js`로 다시 내보낸다 |
-  | 화면을 보며 고치는 중인 규칙 | 고치지 않는다 |
-  | 사용자가 괜찮다고 한 규칙 | 커밋하기 전에 비교하고, 다르면 같은 커밋에서 맞춘다 |
-  | 효과의 규칙(뿌리기 · 그리기 · 계속 나오기 · 일렁임) | 처음부터 Rust만 고친다. 페이지에는 JS로 된 규칙이 없다(아래) |
+  | 옷이 휘는 규칙, 효과의 규칙(뿌리기 · 그리기 · 계속 나오기 · 일렁임) | 처음부터 Rust를 고친다. 페이지도 그 코드로 그린다(아래) |
+  | 얼굴 · 헤어 · 바람의 규칙 | 사용자가 괜찮다고 하면 커밋하기 전에 비교하고, 다르면 같은 커밋에서 맞춘다 |
   | 앱이나 Lottie가 아직 그리지 못하는 새 효과 | `motion_effects.ahead`(페이지는 `aheadFx`)에 더해 그것을 쓴 모션의 출시를 막는다 |
 
   - 비교: `.venv/bin/python tools/release_check/release_check.py engine`(약 30초). 지금 페이지에서 새로 그려 모든 옷 × 출시 모션을 견주고 다른 옷 · 모션 · 프레임을 알려 준다. 몸만 본다.
@@ -719,18 +718,14 @@
   - 「엔진 빌드」는 이 비교를 먼저 하고 다르면 만들지 않는다(`tools/engine_package.py`의 `check`). 「엔진 데이터 (JSON)」 내보내기는 비교하지 않으므로 넘기기 전에 위 명령을 돌린다.
 - 모션이 직접 만든 얼굴(`look`: 채널마다의 키)과 효과(`effects`)도 `kit.json`에 있다. 얼굴은 `worn.rs`의 `made_face` · `looked`(파이썬 `parts_v2_avatar.made_face`), 바람은 `hair.rs`의 `moved`(`blown`), 효과는 `v2/effects.rs`가 계산한다.
   맞추는 때는 위 표와 같다. 예전 엔진은 이 두 항목을 읽지 않고 몸만 움직인다. `cargo test --test worn`의 `steered…`가 페이지와 비교한다.
-- **효과는 페이지도 엔진의 코드로 그린다**(2026-12-31 사용자 결정, 규칙을 두 번 고치지 않게). `v2/effects.rs`가 한 번 계산해 앱에는 도형으로, 페이지에는 SVG 글자로 준다(`Effects::svg`, 웹용은 `engine/ffi/page`).
-  - 고치는 순서: `effects.rs`를 고친다 → `build.py --page-only`(Rust가 바뀌었으면 wasm을 다시 만든다, 약 12초) → 스튜디오를 새로 고쳐 본다.
-  - 만든 파일 `tools/pose_rig_lab/effects_wasm.js`는 git에 둔다. Rust가 없는 맥은 이것을 쓴다. 낡으면 `tests/test_motion_effects.py`의 `test_the_page_draws_effects_by_the_engine_as_it_is_now`가 실패한다.
-  - `rig.rs`나 `svg.rs`를 고쳐도 다시 만든다(효과가 두 파일의 함수를 쓴다).
-  - 바꿀 때 예전 JS와 비교했다: 모션 63개의 전체 그림과 무작위 효과 3,000개가 글자까지 같았다.
-- **옷도 엔진의 코드로 그리는 시험**(2026-12-31). 평소의 페이지는 아직 JS(`rigSvg`)로 그린다. 주소에 `?draw=engine`을 붙이면 옷을 Rust가 그린다(`engineSvg`).
-  - 만들기: `.venv/bin/python tools/pose_rig_lab/build.py --engine`(처음 약 25초, 그다음부터 약 5초, wasm-pack 필요) → `catalog/rig_test/engine_clothes.js`(git 제외). 규칙(`v2/draw.rs` 등)을 고치면 다시 만들고 화면을 새로 고친다.
-  - 페이지가 주는 것: 입은 옷의 데이터(`engineFiles`: 저장 전의 조각 · 맞춤 · 엉덩이 폭 · 색, 시안도), 지금 자세(슬라이더나 저장 전 모션의 상태), 관절 허용 범위. Rust가 주는 것: 옷의 SVG 글자(`v2/write.rs`)와 뼈의 위치.
+- **옷과 효과는 페이지도 엔진의 코드로 그린다**(2026-12-31 사용자 결정, 규칙을 두 번 고치지 않게). Rust가 한 번 계산해 앱에는 도형으로, 페이지에는 SVG 글자로 준다(옷은 `v2/write.rs`, 효과는 `Effects::svg`, 웹용은 `engine/ffi/page`).
+  - 보며 고치기: `engine/core/src/v2`를 고친다 → `.venv/bin/python tools/pose_rig_lab/build.py --quick`(약 5초, wasm-pack 필요) → 화면을 새로 고친다.
+  - 커밋하기 전: `build.py --page-only`(Rust가 바뀌었으면 약 20초). `--quick`으로 만든 페이지는 커밋하지 않는다.
+  - 만든 파일 `tools/pose_rig_lab/engine_wasm.js`는 git에 둔다. Rust가 없는 맥은 이것을 쓴다. 낡으면 `tests/test_motion_effects.py`의 `test_the_page_draws_by_the_engine_as_it_is_now`가 실패한다.
+  - 페이지가 주는 것: 입은 옷의 데이터(`engineFiles`: 저장 전의 조각 · 맞춤 · 엉덩이 폭 · 색, 시안도), 지금 자세(슬라이더나 저장 전 모션의 상태), 관절 허용 범위. Rust가 주는 것: 옷의 SVG 글자, 뼈의 위치, 몸통이 휜 값(`torsoBend`, 외곽선 점검이 읽는다).
   - 머리 · 얼굴 · 든 것 · 효과는 Rust가 남긴 자리 표시(`item:N`, `live:back`, `live:head`)에 페이지가 끼운다.
-  - 색 이름(`data-color`), 신발 · 양말 · 피부 표시, 조각의 주인(`own-…`)도 JS와 같게 쓴다. 점검 도구와 Lottie가 읽는다.
-  - 비교하는 시험: `tests/test_engine_clothes.py`(픽셀과 표시, wasm-pack이 없으면 건너뜀).
-  - 남은 것: 평소의 페이지를 이것으로 바꾸고 JS 규칙을 지우기. 그때 `v2Torso.bend` · `v2Torso.move`를 읽는 외곽선 점검과 `tests/viewer_rig_fit.js`를 함께 고친다. `engine_clothes.js`는 배포용으로 만들어 git에 둔다.
+  - 색 이름(`data-color`), 신발 · 양말 · 피부 표시, 조각의 주인(`own-…`), 클립의 이름(`v2-hem-`, `v2-behind-` 등)은 점검 도구 · 시험 · Lottie가 읽는다. 바꾸면 그쪽도 고친다.
+  - 바꿀 때 예전 JS와 비교했다: 옷 그림 2,862장에서 보이는 차이가 없었고, 효과는 모션 63개와 무작위 3,000개가 글자까지 같았다.
 - 파일 형식을 바꿔 예전 엔진이 읽을 수 없게 되면 `V2_FORMAT`(엔진)과 `version`(`v2_kit.js`)을 함께 올린다. 엔진은 다른 버전을 거절한다.
 - 옷 색은 그려진 색이다. 리깅 테스트의 시험용 「색」은 내보내지 않는다.
 - 엔진에서 부르는 방법과 속도는 `engine/README.md` 「파츠 v2 옷」.
