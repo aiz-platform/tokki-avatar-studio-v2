@@ -5,7 +5,7 @@
 
 | 엔진·묶음의 변경 가운데 이 문서가 반영한 마지막 커밋 | 날짜 |
 |---|---|
-| `a2f9978` (`a2f99781257a1725110502e1eb89496060497135`, 브랜치 `main`) | 2026-12-31 |
+| `eceae9a` (`eceae9a535ed3ea56dbd99bb6de7d6ca42b9ecac`, 브랜치 `main`) | 2026-12-31 |
 
 받은 패키지의 `package.json`에 적힌 커밋이 이 커밋보다 앞이면 이 문서의 일부가 그 패키지에 없을 수 있고, 뒤면 이 문서가 낡았을 수 있다.
 엔진이나 묶음을 고쳐 이 문서를 고칠 때마다 이 칸의 해시와 날짜도 함께 바꾼다.
@@ -226,6 +226,32 @@ if !rendering, let surface = view.surface {
   두 번 보이면 걷는다. 그동안 CPU는 레이어와 같은 픽셀 크기로 그린다(바뀔 때 선명도가 같게).
 - GPU와 CPU를 바꿔 그리는 예제는 `engine/apple/Example`의 `Face.swift`, `Stage.swift`다(「CPU」 스위치). 모델이 도는 동안 CPU로 넘기는 부분은 저장소 커밋 `7836c1e`의 같은 파일에 있다.
 - GPU를 넣은 엔진은 앱 실행 파일을 약 5.2 MB 키운다. Android는 아직 GPU로 그리지 않는다(`GpuContext()`가 언제나 던진다).
+
+#### FX 레이어
+
+효과 하나가 파일 하나(`avatar-fx`)다. 파일을 한 번 읽어 두고, 모션을 시작할 때 같은 시각으로 켠다.
+
+```swift
+let aurora = try Fx(file: Data(contentsOf: auroraURL)), snow = try Fx(file: Data(contentsOf: snowURL))   // 아바타끼리 나눠 써도 된다
+try engine.playMotion(name: "auto_hop", at: now, blend: 0.2)
+try engine.setFx(layers: [FxLayer(fx: aurora, place: .back), FxLayer(fx: snow, place: .front)], at: now)
+try engine.setFx(layers: [], at: now)            // 끄기. 아바타와 모션은 그대로다
+```
+
+| `FxPlace` | 자리 |
+|---|---|
+| `back` | 맨 뒤 |
+| `body` | 등에 멘 것 앞, 몸 뒤 |
+| `face` | 얼굴 위, 안경 · 모자 아래(얼굴을 감싸는 탈과 후드는 덮는다) |
+| `front` | 맨 앞 |
+
+- 한 번 재생하고 끝나면 스스로 사라진다(`fx.duration()`초). 되풀이하려면 끝날 때 `setFx`를 다시 부른다.
+- v2 옷을 입은(`wear`) 아바타에서만 보인다.
+- 모션을 멈추거나 바꿔도 FX는 남는다. 함께 끝내려면 빈 목록을 준다.
+- 느린 기기에서는 FX만 끈다. iPhone 18 Pro에서 오로라와 불꽃을 켜고 CPU로 그리면 545×763은 6.7 ms, 1174×1644는 18 ms였다(FX가 없으면 2.3 ms).
+  CPU로 그릴 때는 545×763 정도로 그린다. GPU에서는 아바타 한 명일 때 초당 60프레임을 모두 보였다. 더 오래된 기기와 Android에서는 재지 않았다.
+- **두 아바타를 GPU로 그리면 그리기 스레드를 아바타마다 하나씩 둔다.** 한 스레드에서 차례로 그리면 화면을 기다리는 시간이 쌓인다. iPhone 18 Pro에서
+  FX를 켠 두 아바타를 한 스레드로 그렸을 때 180장 가운데 최대 45장이 빠졌고, 따로 그리면 빠진 것이 없었다.
 
 대화가 없는 화면(꾸미기 등)에서는 재생할 계획이 없으므로 `seek` 대신 다이얼을 쓴다.
 
@@ -604,6 +630,7 @@ try otherEngine.playBlended(performance: others, blend: 0.2)
 - [ ] iOS에서 GPU로 그리면 CPU 그리기를 지우지 않는다. `MobileError.Gpu`가 나면 그 자리에서 `renderInto`로 넘어간다.
 - [ ] GPU로 그리면 포그라운드가 아닐 때 `surface.draw`를 부르지 않는다. 떠날 때 그리던 프레임이 끝나기를 기다린다.
 - [ ] `surface.draw`는 메인 스레드 밖에서 부른다.
+- [ ] 두 아바타를 GPU로 그리면 그리기 스레드(`DispatchQueue`)를 아바타마다 하나씩 둔다.
 - [ ] 연기 모델이 판정하는 동안은 GPU 화면이어도 CPU로 그린다.
 - [ ] 다이얼(`setLook`·`setFeeling`·`setChannel`)을 쓰면 매 프레임 `tick(dt:)`을 부른다. 계획 없이 그리는 아바타도 `tick(dt:)`을 불러야 아이템의 보조 모션(날개, 꼬리 등)이 움직인다.
 - [ ] Kotlin: `ChatPlans`는 `destroy()`, `Chat`·`Performance`·`AvatarEngine`은 `close()`.
@@ -622,6 +649,7 @@ try otherEngine.playBlended(performance: others, blend: 0.2)
 | 말 빠르기 | 1~40 음절/초 (0은 거절) | `Chat`을 만들 때 `Refused` |
 | 섞는 시간 | 0~10초 | `playBlended`가 `Refused` |
 | `labelsJson` | 100,000바이트 | `say`가 `Refused` |
+| FX 레이어 | 아바타마다 2장 | `setFx`가 `Engine`(바뀌는 것 없음) |
 | 그림 크기 | 4096×4096 | 그리지 않는다(`renderInto`가 `false`) |
 | 모델 판정의 앞 대화 | 마지막 3개만 쓴다 | 더 줘도 된다 |
 | 한 메시지에서 모델이 판정하는 문장 | 8개 | 그 뒤 문장은 모델에게 묻지 않는다 |
@@ -643,6 +671,7 @@ try otherEngine.playBlended(performance: others, blend: 0.2)
 
 | 날짜 · 커밋 | 바뀐 것 | 앱이 할 일 |
 |---|---|---|
+| 2026-12-31 · `eceae9a` | **FX 레이어가 생겼다**(`Fx`, `FxPlace`, `FxLayer`, `setFx`). 오로라 · 불꽃 · 눈 같은 효과를 아바타의 뒤나 앞에 최대 2장 겹친다. 효과는 데이터 파일이라, 이 엔진부터는 새 효과가 나와도 파일만 받으면 된다(3.2절 「FX 레이어」) | 쓰려면 엔진을 바꾼다. 쓰지 않으면 할 일이 없고 그림도 같다. **두 아바타를 GPU로 그리면 그리기 스레드를 아바타마다 하나씩 둔다** |
 | 2026-12-31 | **묶음에서 쓰지 않는 예전 파일 209개를 뺐다**(v1 옷 188개, 이제 휘지 않는 헤어의 `hair/` 21개. 묶음 27.8MB → 12.0MB). `manifest.json`의 목록에 없어 엔진이 읽지 않던 파일이다. 옷은 `v2/items/`에 있고, `shoes002`는 `v2/kit.json`의 샘플 신발이다 | 코드와 엔진은 그대로다. 묶음을 덮어쓰지 말고 **폴더를 지운 뒤 새 것을 넣는다**(덮어쓰면 예전 파일이 남는다) |
 | 2026-12-31 · `a2f9978` | **모션 5개의 손과 얼굴이 바뀌었다.** 경청 · 기쁨 · 기대는 두 손을 포개고, 부끄러움은 뒷짐을 지고, 감동은 몸이 떨리지 않고, 기대의 뛰는 심장은 더 크고 손 위에 있다. 경청은 미소가 조금 커졌고, 그 얼굴을 쓰는 스쿼트 · 점프 스쿼트 · 런지도 같다. 모션의 이름은 같다 | 코드와 엔진은 그대로다. 묶음을 바꾼다(`v2/kit.json`, `motions/`). 아이템별 Lottie를 쓰면 다시 내보낸 것으로 바꾼다 |
 | 2026-12-31 · `4967cbb` | **`playMotionRounds`가 생겼다.** 「왼쪽 · 오른쪽으로 이동」의 걸음을 갈 거리만큼 되풀이한다(3.3절 「거리에 맞춘 이동」). `playMotion`은 전과 같이 네 번 걷는다 | **엔진과 묶음을 함께 바꾼다**(되풀이할 구간이 새 `v2/kit.json`에 있다. 이전 묶음에서는 `Refused`). 먼 거리를 갈 때 `playMotion` 대신 부른다 |
