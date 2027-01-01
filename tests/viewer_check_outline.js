@@ -20,7 +20,8 @@ const openTab = require('./open_tab');
       const first = document.querySelector('.check-group'); first.click(); const menuSome = menu.textContent; first.click();
       const card = [...document.querySelectorAll('.check-issue')].find((c) => c.dataset.id.startsWith('outline'));
       const where = card.querySelectorAll('.where');
-      return { groups, menu: [menuAll, menuSome, menu.textContent], cards: document.querySelectorAll('.check-issue').length,
+      const size = document.getElementById('check-size');
+      return { changed: document.querySelector('.check-changed')?.textContent, sizes: [...size.options].map((o) => o.value), groups, menu: [menuAll, menuSome, menu.textContent], cards: document.querySelectorAll('.check-issue').length,
                summary: document.querySelector('#check-sum').textContent,
                tags: card.querySelector('.tags').textContent, where: where[0]?.textContent,
                also: card.querySelector('.where.also')?.textContent || '', measure: card.querySelector('.measure').textContent };

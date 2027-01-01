@@ -21,6 +21,7 @@ SEL = {"faceexpression": "faceexpression001-01", "hair": "hair001", "top": "top0
 def runs(tmp_path, monkeypatch):
     monkeypatch.setattr(check_all, "RUNS", tmp_path / "runs")
     monkeypatch.setattr(check_all, "KEPT", tmp_path / "kept")
+    monkeypatch.setattr(check_all, "KEYS", tmp_path / "keys.json")
     monkeypatch.setattr(check_all, "BASE", tmp_path / "base")
     monkeypatch.setattr(check_all, "IGNORES", tmp_path / "ignores.json")
     monkeypatch.setattr(check_all, "FIXED", tmp_path / "fixed.json")
@@ -105,8 +106,8 @@ def test_how_big_a_finding_is_is_read_from_what_every_kind_says():
         (one,) = check_all.mark([{"id": "a|b|c", "group": "outline", "target": "top/top001", "pose": "대기", "kind": check_all.OUTLINE_KINDS[kind], "message": said}], "r", {}, [])
         return one["size"], one["level"]
     assert {k: level(k)[0] for k, v in check_all.OUTLINE_KINDS.items() if v in check_all.MEASURE} == {
-        "꺾임": 2.5, "안쪽 꺾임": 2.5, "틈": 5, "조각": 5, "턱": 2.5, "각진 곡선": 2, "피부 비침": 0.4, "맨다리 틈": 1.333}
-    assert level("꺾임", off=0.19)[1] == "small" and level("꺾임", off=0.2)[1] == "look" and level("틈", area=0.09)[1] == "small"
+        "꺾임": 1.667, "안쪽 꺾임": 1.667, "틈": 5, "조각": 5, "턱": 2.5, "각진 곡선": 2, "피부 비침": 0.4, "맨다리 틈": 1.333}
+    assert level("꺾임", off=0.29)[1] == "small" and level("꺾임", off=0.3)[1] == "look" and level("틈", area=0.09)[1] == "small"
     assert level("피부 비침")[1] == "look"  # (thin, but never put away)
 
 
@@ -321,9 +322,10 @@ def test_what_a_pose_showed_is_kept_until_it_is_drawn_otherwise(tmp_path, monkey
 
 
 @pytest.mark.skipif(not CHROME.exists() or not shutil.which("node"), reason="needs Chrome and node")
-def test_the_outline_check_runs_on_the_v2_outfits(runs):
-    """The quick outline check: a v2 top and bottom in every 리깅 테스트 pose, each finding with its pose, place,
+def test_the_outline_check_runs_on_the_v2_outfits(runs, monkeypatch):
+    """The quick outline check where there is no Rust (the app): a v2 top and bottom in every 리깅 테스트 pose, each finding with its pose, place,
     words and a picture round it."""
+    monkeypatch.setenv("AVATAR_CHECK_ENGINE", "off")
     run = check_all.Run(["outline"], quick=True)
     checked = check_all.run_outline(run, True, 2, lambda *a: None)
     assert checked == len(check_all.QUICK_OUTLINE) and run.summary["failed"] == []
@@ -347,6 +349,8 @@ def test_the_check_tab_shows_its_checks_and_the_outlines_poses(runs, tmp_path):
                                  outline("bottom/bottom001", "팔짱", [81.2, 196.4]),
                                  kept_picture("top/top018", "대기")], groups=("outline", "same"))
     now_picture("20260101-000000", "top/top018", "대기")
+    told = check_all.RUNS / "20260101-000000" / "summary.json"
+    told.write_text(json.dumps({**json.loads(told.read_text()), "changed": {"outfits": ["bottom/bottom001"], "motions": ["고개 끄덕"]}}))
     env = {"AVATAR_CHECK_BASE": str(check_all.BASE), "AVATAR_CHECK_RUNS": str(check_all.RUNS), "AVATAR_CHECK_KEPT": str(check_all.KEPT),
            "AVATAR_CHECK_IGNORES": str(check_all.IGNORES),
            "AVATAR_CHECK_FIXED": str(check_all.FIXED), "AVATAR_CHECKLIST": str(check_all.CHECKLIST)}
@@ -357,6 +361,8 @@ def test_the_check_tab_shows_its_checks_and_the_outlines_poses(runs, tmp_path):
         break
     assert shown["errors"] == []
     assert shown["groups"] == ["move", "outline", "combo", "same"]
+    assert shown["sizes"] == ["types", "changed", "all", "quick"]
+    assert shown["changed"].startswith("바뀐 모션 1개는 모든 옷에서 봤습니다: 고개 끄덕. 바뀐 옷 1벌은 모든 모션에서 봤습니다: "), shown["changed"]
     assert shown["menu"] == ["점검 항목 전체", "점검 항목 3개", "점검 항목 전체"], shown["menu"]
     # 확인된 그림: no 숨기기 on its card, 기준으로 저장 keeps the picture and closes it
     assert shown["base"] == {"dismiss": False, "all": True, "left": 0}, shown["base"]
@@ -395,3 +401,72 @@ def test_a_run_of_types_is_no_measure_of_a_full_one(runs):
         run.summary["id"], run.summary["groups"] = run.id, {"outline": {"checked": 1}}
         got = run.finish()
     assert [i["new"] for i in got["issues"]] == [False]
+
+
+def in_motion(item, motion, frame, off, at=(1, 1)):
+    return {"group": "outline", "target": item, "kind": "kink", "mode": "move", "motion": motion, "label": motion, "frame": frame, "at": list(at), "message": f"선이 9° 꺾임 (매끄러운 선에서 {off} 벗어남)"}
+
+
+def test_an_outfits_outline_problem_in_many_motions_is_a_line_with_the_worst_first_and_a_new_one_apart(runs):
+    first = make_run("20260101-000000", [in_motion("top/top001", "wave", 3, 0.4), in_motion("top/top001", "nod", 9, 0.9), outline("top/top001", "베이직", [1, 1])], groups=("outline",))
+    assert [(i.get("motion"), len(i.get("also", []))) for i in first["issues"]] == [("nod", 1), (None, 0)]
+    # the same ones, one of them moved and a little bigger; one grown half as big again; one in another motion
+    again = make_run("20260102-000000", [in_motion("top/top001", "wave", 30, 0.5, (9, 9)), in_motion("top/top001", "nod", 9, 0.9), outline("top/top001", "베이직", [1, 1])], groups=("outline",))
+    assert [i["new"] for i in again["issues"]] == [False, False]
+    more = make_run("20260103-000000", [in_motion("top/top001", "wave", 3, 0.8), in_motion("top/top001", "nod", 9, 0.9), in_motion("top/top001", "run", 1, 0.4), outline("top/top001", "베이직", [1, 1])], groups=("outline",))
+    assert sorted((i.get("motion") or "", i["new"], len(i.get("also", []))) for i in more["issues"]) == [("", False, 0), ("nod", False, 0), ("wave", True, 1)]
+
+
+def test_outlines_looked_for_another_way_are_not_all_new(runs, monkeypatch):
+    monkeypatch.setattr(check_all, "_engine", lambda: False)
+    make_run("20260101-000000", [outline("top/top001", "베이직", [1, 1])], groups=("outline",))
+    monkeypatch.setattr(check_all, "_engine", lambda: True)
+    assert [i["new"] for i in make_run("20260102-000000", [outline("top/top001", "대기", [9, 9])], groups=("outline",))["issues"]] == [False]
+
+
+def test_what_changed_since_a_group_last_looked_is_looked_at_and_what_is_new_and_open_again(runs):
+    keys = {"outfits": {"top/top001": "a", "setup/setup001": "b"}, "motions": {"wave": "c", "nod": "d"}}
+    assert check_all.changed_since(keys, {}) == (["top/top001", "setup/setup001"], ["wave", "nod"])
+    make_run("20260101-000000", [], groups=("outline",))
+    run = check_all.Run(["outline"], quick=False)
+    run.id, run.summary["groups"] = "20260102-000000", {"outline": {"checked": 1}}
+    run.add(in_motion("top/top001", "wave", 3, 0.4))
+    run.add({**outline("setup/setup001", "대기", [1, 1]), "message": "(매끄러운 선에서 0.1 벗어남)"})  # (a small one: not told again)
+    run.finish()
+    check_all.looked(run, keys)
+    assert check_all.changed_since(keys, check_all.last_looked()["outline"]) == ([], ["wave"])
+    assert check_all.changed_since({**keys, "motions": {"wave": "c", "nod": "x"}, "outfits": {**keys["outfits"], "top/top002": "n"}}, check_all.last_looked()["outline"]) == (["top/top002"], ["wave", "nod"])
+    run.summary["failed"].append({"group": "outline", "target": "top/top001", "error": ""})  # (not all was looked at: as it was)
+    run.summary["issues"] = []
+    check_all.looked(run, keys)
+    assert check_all.changed_since(keys, check_all.last_looked()["outline"]) == ([], ["wave"])
+
+
+def test_every_finding_of_the_engines_is_told_in_words_with_its_size():
+    told = {k: check_all.outline_message(check_all.engine_finding({"kind": k, "size": 1.234, "off": 0.456 if "꺾임" in k else None})) for k in check_all.OUTLINE_KINDS if k != "무늬 빠짐"}
+    assert told["꺾임"] == "선이 1.2° 꺾임 (매끄러운 선에서 0.456 벗어남)" and told["틈"].endswith("(넓이 1.23)") and "None" not in "".join(told.values())
+    assert check_all.outline_message(check_all.engine_finding({"kind": "끊김", "size": 4, "off": 0})) == "몸에서 떨어져 보이는 부분 (넓이 4)"
+
+
+@pytest.mark.skipif(not CHROME.exists() or not shutil.which("node") or not shutil.which("cargo"), reason="needs Chrome, node and Rust")
+def test_only_what_changed_is_checked(runs, monkeypatch, capsys):
+    """A new outfit in every motion and a new motion on every outfit; then nothing, when nothing changed."""
+    import engine_check
+    what = engine_check.asked(["top/top019", "bottom/bottom001", "setup/setup051"])
+    monkeypatch.setattr(engine_check, "asked", lambda items=(): what)
+    keys = engine_check.keys(what)
+    had = {"outfits": {i: k for i, k in keys["outfits"].items() if i != "top/top019"}, "motions": {m: k for m, k in keys["motions"].items() if m != "nod"}}
+    check_all.KEYS.write_text(json.dumps({"outline": had}))
+    monkeypatch.setattr(sys, "argv", ["check_all.py", "--changed", "--groups", "outline", "--workers", "4"])
+    assert check_all.main() == 0
+    (got,) = [json.loads(p.read_text()) for p in check_all.RUNS.glob("*/summary.json")]
+    assert got["changed"] == {"outfits": ["top/top019"], "motions": [what["names"]["nod"]]} and not got["failed"]
+    every = [m for i in got["issues"] for m in check_all.members(i)]
+    assert {m["target"] for m in every if m["mode"] == "pose"} == {"top/top019"} and {m["motion"] for m in every if m["mode"] == "move" and m["target"] != "top/top019"} <= {"nod"}
+    assert all((check_all.RUNS / got["id"] / i["image"]).exists() for i in got["issues"])
+    shutil.rmtree(check_all.RUNS)
+    assert check_all.main() == 0
+    (got,) = [json.loads(p.read_text()) for p in check_all.RUNS.glob("*/summary.json")]
+    assert got["changed"] == {"outfits": [], "motions": []} and got["groups"]["outline"]["checked"] == 0
+    run = check_all.Run(["outline"], quick=True)  # (빠른 점검: every outfit, in the poses alone)
+    assert check_all.run_outline(run, True, 4, lambda *a: None) == 3 and {i["mode"] for i in run.summary["issues"]} == {"pose"}

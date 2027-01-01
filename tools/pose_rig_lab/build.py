@@ -49,8 +49,8 @@ PART_OVERRIDES = HERE / "part_overrides.json"  # the pieces the designer replace
 PARTS_EDIT = HERE / "parts_edit.js"            # the 조각 card's script, put into the page
 MOTION_CHECK = HERE / "motion_check.js"        # 모션 점검, put into the page (check_all.py runs the same: motion_check.py)
 ENGINE_JS = HERE / "engine_wasm.js"            # the engine's drawing of the clothes and the effects (효과) as the page runs it, built (engine_js): in git, for a Mac without Rust
-# (check.rs: the checks alone, engine_check.py; never in the page)
-ENGINE_SOURCES = [*sorted(f for f in (ROOT / "engine" / "core" / "src" / "v2").glob("*.rs") if f.name != "check.rs"), ROOT / "engine" / "ffi" / "page" / "src" / "lib.rs", ROOT / "engine" / "Cargo.lock"]
+# (check.rs, check_bare.rs: the checks alone, engine_check.py; never in the page)
+ENGINE_SOURCES = [*sorted(f for f in (ROOT / "engine" / "core" / "src" / "v2").glob("*.rs") if not f.name.startswith("check")), ROOT / "engine" / "ffi" / "page" / "src" / "lib.rs", ROOT / "engine" / "Cargo.lock"]
 JOINT_RULES_V2 = HERE / "joint_rules_v2.json"  # the 각도 룰 saved on the page (PUT /api/rig-test/rules); none: joints free
 ITEM_RULES = HERE / "item_rules.json"  # each outfit's own 다리 허용 범위 (a skirt's; PUT /api/rig-test/item-rules); none: the default
 TOP_FITS = HERE / "top_fits.json"  # each top's own 길이 · 밑단 폭 · 치마와 입을 때 (의상 조정; PUT /api/rig-test/top-fits); none: length as drawn, width by itself, tucked

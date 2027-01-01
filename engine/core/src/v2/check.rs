@@ -3,7 +3,8 @@
 //! - the outline (tools/pose_rig_lab/outline_check.py `check`: 꺾임, 각진 곡선, 턱, 틈, 조각), what shows of the outfit as one shape;
 //! - a jump (motion_check.js `mcShapes`, `mcSwaps`: 튐), the picture changing wide at one instant, whatever made it.
 //! What it does not look for yet: docs/parts-v2.md 「Rust 점검」.
-use super::bend::{hip_turn, lift_of, LIFT_TURN};
+use super::bend::{hip_turn, lift_of, TorsoMove, LIFT_TURN};
+use super::check_bare::{self, Rest, Seen, BARE};
 use super::flat::{grow, lines_by, Area, Flat, Leaf};
 use super::*;
 use i_overlay::core::{fill_rule::FillRule, overlay_rule::OverlayRule};
@@ -13,12 +14,12 @@ use std::collections::{BTreeMap, HashSet};
 use std::sync::{atomic::{AtomicUsize, Ordering}, Mutex, OnceLock};
 
 // outline_check.py's, in lab units
-const STEP_ALONG: f64 = 0.0125;
-const SHORT: isize = 44; // TURN_SHORT, in steps
+pub const STEP_ALONG: f64 = 0.0125;
+pub const SHORT: isize = 44; // TURN_SHORT, in steps
 const LONG: isize = 120; // TURN_LONG
 const ARM_MAX: isize = 480;
 const MIN_TURN: f64 = 2.0;
-const CORNER: f64 = 35.0;
+pub const CORNER: f64 = 35.0;
 const SAME_TURN: f64 = 0.7; // POINT_RATIO
 const FIT_TOL: f64 = 0.1;
 const STEP: f64 = 1.0;
@@ -58,18 +59,21 @@ pub struct Found {
     /// a jump the user left as it is, why (motion_check.js mcShapeKept)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub kept: Option<&'static str>,
+    /// a gap or a piece that an arm by the body or a hand over it makes: looked at in a pose, and in a motion only come and gone
+    #[serde(skip)]
+    pub passing: bool,
 }
 
 // ---- the outline
 
-struct Piece { bone: Option<Arc<str>>, area: Area, around: [f64; 4] }
+pub struct Piece { pub bone: Option<Arc<str>>, pub area: Area, pub around: [f64; 4] }
 /// What shows of the outfit, all of it as if nothing lay over it, and its pieces back to front with what lies between.
-struct Shown { visible: Area, alone: Area, pieces: Vec<Piece> }
+pub struct Shown { pub visible: Area, pub alone: Area, pub pieces: Vec<Piece> }
 
-fn put(a: &Area, b: &Area, rule: OverlayRule) -> Area { a.overlay(b, rule, FillRule::NonZero).into_iter().flatten().collect() }
-fn signed(r: &[P]) -> f64 { (0..r.len()).map(|i| { let (p, q) = (r[i], r[(i + 1) % r.len()]); p[0] * q[1] - p[1] * q[0] }).sum::<f64>() / 2.0 }
+pub fn put(a: &Area, b: &Area, rule: OverlayRule) -> Area { a.overlay(b, rule, FillRule::NonZero).into_iter().flatten().collect() }
+pub fn signed(r: &[P]) -> f64 { (0..r.len()).map(|i| { let (p, q) = (r[i], r[(i + 1) % r.len()]); p[0] * q[1] - p[1] * q[0] }).sum::<f64>() / 2.0 }
 fn length(r: &[P]) -> f64 { (0..r.len()).map(|i| hyp(r[i], r[(i + 1) % r.len()])).sum() }
-fn inside(a: &Area, p: P) -> bool {
+pub fn inside(a: &Area, p: P) -> bool {
     let mut turns = 0;
     for r in a {
         for (i, u) in r.iter().enumerate() {
@@ -105,9 +109,9 @@ fn shown(leaves: &[Leaf]) -> Shown {
 }
 
 /// A closed edge at even steps (not smoothed, as outline_check.py's is of its pixels: there are none).
-struct Edge(Vec<P>);
+pub struct Edge(Vec<P>);
 impl Edge {
-    fn of(r: &[P]) -> Edge {
+    pub fn of(r: &[P]) -> Edge {
         let mut along = vec![0.0];
         for i in 0..r.len() { along.push(along[i] + hyp(r[i], r[(i + 1) % r.len()])) }
         let n = ((along[r.len()] / STEP_ALONG) as usize).max(80);
@@ -118,10 +122,10 @@ impl Edge {
             mix(r[j], r[(j + 1) % r.len()], (t - along[j]) / (along[j + 1] - along[j]).max(1e-12))
         }).collect())
     }
-    fn n(&self) -> isize { self.0.len() as isize }
-    fn at(&self, i: isize) -> P { self.0[i.rem_euclid(self.n()) as usize] }
+    pub fn n(&self) -> isize { self.0.len() as isize }
+    pub fn at(&self, i: isize) -> P { self.0[i.rem_euclid(self.n()) as usize] }
     /// degrees it turns at i, read w steps each way
-    fn turn(&self, i: isize, w: isize) -> f64 {
+    pub fn turn(&self, i: isize, w: isize) -> f64 {
         let (a, b, c) = (self.at(i - w), self.at(i), self.at(i + w));
         let (u, v) = ([b[0] - a[0], b[1] - a[1]], [c[0] - b[0], c[1] - b[1]]);
         (u[0] * v[1] - u[1] * v[0]).atan2(u[0] * v[0] + u[1] * v[1]).to_degrees()
@@ -133,17 +137,17 @@ impl Edge {
         (a..=b).map(|i| { let q = self.at(i); if l < 1e-9 { hyp(q, s) } else { ((q[0] - s[0]) * d[1] - (q[1] - s[1]) * d[0]).abs() / l } }).fold(0.0, f64::max)
     }
     /// a point beside it at i, this far off the shape (below 0: in it)
-    fn beside(&self, i: isize, far: f64) -> P {
+    pub fn beside(&self, i: isize, far: f64) -> P {
         let (a, b, q) = (self.at(i - 2), self.at(i + 2), self.at(i));
         let l = hyp(a, b).max(1e-9);
         [q[0] + (b[1] - a[1]) / l * far, q[1] - (b[0] - a[0]) / l * far]
     }
 }
 
-struct Point { i: isize, turn: f64, hidden: bool, off: f64 }
+pub struct Point { pub i: isize, pub turn: f64, hidden: bool, pub off: f64 }
 
 /// Where the edge turns at a point (outline_check.py `points`).
-fn points(e: &Edge, s: &Shown) -> Vec<Point> {
+pub fn points(e: &Edge, s: &Shown) -> Vec<Point> {
     let n = e.n();
     let short: Vec<f64> = (0..n).map(|i| e.turn(i, SHORT)).collect();
     let much = |i: isize| short[i.rem_euclid(n) as usize].abs();
@@ -163,14 +167,18 @@ fn points(e: &Edge, s: &Shown) -> Vec<Point> {
     out
 }
 
+/// Whose the topmost piece at a point is (none: nothing's, or not the outfit's).
+pub fn bone_at(s: &Shown, q: P) -> Option<Arc<str>> {
+    s.pieces.iter().rev().find(|p| q[0] >= p.around[0] && q[0] <= p.around[2] && q[1] >= p.around[1] && q[1] <= p.around[3] && inside(&p.area, q)).and_then(|p| p.bone.clone())
+}
+/// bones whose pieces meet at their joints: a gap among them is the drawing's own
+const CHAINS: [&[&str]; 4] = [&["upperL", "foreL"], &["upperR", "foreR"], &["torso", "pelvis", "thighL", "calfL"], &["torso", "pelvis", "thighR", "calfR"]];
+
 /// It turns in where two bones' pieces meet: a corner as drawn (outline_check.py `joint`).
 fn joint(e: &Edge, i: isize, s: &Shown) -> bool {
     let across = mix(e.at(i - SHORT), e.at(i + SHORT), 0.5);
     if hyp(across, e.at(i)) < FIT_TOL / 2.0 || inside(&s.visible, across) { return false } // (hardly in: a kink)
-    let bone = |i: isize| {
-        let q = e.beside(i, -HIDDEN);
-        s.pieces.iter().rev().find(|p| q[0] >= p.around[0] && q[0] <= p.around[2] && q[1] >= p.around[1] && q[1] <= p.around[3] && inside(&p.area, q)).and_then(|p| p.bone.clone())
-    };
+    let bone = |i: isize| bone_at(s, e.beside(i, -HIDDEN));
     matches!((bone(i - SHORT), bone(i + SHORT)), (Some(a), Some(b)) if a != b)
 }
 
@@ -180,13 +188,18 @@ fn outline(s: &Shown) -> Vec<Found> {
         let (hole, size) = (signed(r) < 0.0, signed(r).abs());
         if size <= SMALL {
             if size < CRUMB || 2.0 * size / length(r) < HAIR { continue }
-            if !hole {
+            let e = Edge::of(r);
+            let passing = if hole {
+                let round: HashSet<Option<Arc<str>>> = (0..e.n()).step_by(4).map(|i| bone_at(s, e.beside(i, -HIDDEN))).collect();
+                !CHAINS.iter().any(|c| round.iter().all(|b| b.as_deref().is_some_and(|b| c.contains(&b))))
+            } else {
                 // (the outfit seen between things drawn over it: HIDDEN_PIECE)
-                let e = Edge::of(r);
-                if (0..e.n()).filter(|&i| inside(&s.alone, e.beside(i, HIDDEN))).count() as isize * 2 > e.n() { continue }
-            }
+                let hidden = (0..e.n()).filter(|&i| inside(&s.alone, e.beside(i, HIDDEN))).count() as isize;
+                if hidden * 2 > e.n() { continue }
+                hidden * 10 > e.n()
+            };
             let mid = r.iter().fold([0.0; 2], |m, p| [m[0] + p[0] / r.len() as f64, m[1] + p[1] / r.len() as f64]);
-            out.push(Found { kind: if hole { "틈" } else { "조각" }, at: mid, size, ..Found::default() });
+            out.push(Found { kind: if hole { "틈" } else { "조각" }, at: mid, size, passing, ..Found::default() });
             continue;
         }
         let e = Edge::of(r);
@@ -220,10 +233,10 @@ struct Mask { on: Arc<Vec<bool>>, around: [usize; 4] }
 struct Painter<'a> { to: Picture, flat: Flat<'a>, names: &'a HashMap<Name, Arc<Clip>>, across: Vec<(f64, i32)> }
 
 /// The pixels in the rings, a row's run at a time.
-fn runs(rings: &[Vec<P>], evenodd: bool, within: [usize; 4], across: &mut Vec<(f64, i32)>, mut put: impl FnMut(usize, usize, usize)) {
+pub fn runs(rings: &[Vec<P>], evenodd: bool, within: [usize; 4], px: f64, across: &mut Vec<(f64, i32)>, mut put: impl FnMut(usize, usize, usize)) {
     struct Side { from: f64, to: f64, x: f64, lean: f64, way: i32 }
     let mut sides: Vec<Side> = rings.iter().flat_map(|r| (0..r.len()).map(move |i| (r[i], r[(i + 1) % r.len()]))).filter(|(p, q)| p[1] != q[1] && p.iter().chain(q).all(|v| v.is_finite()))
-        .map(|(p, q)| { let (u, v, way) = if p[1] < q[1] { (p, q, 1) } else { (q, p, -1) }; Side { from: u[1] * PX, to: v[1] * PX, x: u[0] * PX, lean: (v[0] - u[0]) / (v[1] - u[1]), way } }).collect();
+        .map(|(p, q)| { let (u, v, way) = if p[1] < q[1] { (p, q, 1) } else { (q, p, -1) }; Side { from: u[1] * px, to: v[1] * px, x: u[0] * px, lean: (v[0] - u[0]) / (v[1] - u[1]), way } }).collect();
     sides.sort_by(|a, b| a.from.total_cmp(&b.from));
     let Some(first) = sides.first() else { return };
     let top = first.from.floor().max(within[1] as f64) as usize;
@@ -253,7 +266,7 @@ impl Painter<'_> {
         let c = colour.unwrap_or([0.97, 0.82, 0.72]).map(|v| (v * 255.0) as u8); // (None: the body's skin, any one colour)
         let (to, k) = (&mut self.to, (alpha * 256.0) as u32);
         let around = mask.as_ref().map_or([0, 0, W, H], |m| m.around);
-        runs(rings, evenodd, around, &mut self.across, |y, from, end| for x in from..end {
+        runs(rings, evenodd, around, PX, &mut self.across, |y, from, end| for x in from..end {
             if mask.as_ref().is_some_and(|m| !m.on[(y - around[1]) * (around[2] - around[0]) + x - around[0]]) { continue }
             let p = &mut to[y * W + x];
             if k >= 254 { *p = c } else { for h in 0..3 { p[h] = ((p[h] as u32 * (256 - k) + c[h] as u32 * k) >> 8) as u8 } }
@@ -269,7 +282,7 @@ impl Painter<'_> {
         let wide = around[2] - around[0];
         let mut on = vec![false; wide * (around[3] - around[1])];
         for (rings, evenodd) in &shapes {
-            runs(rings, *evenodd, around, &mut self.across, |y, from, to| {
+            runs(rings, *evenodd, around, PX, &mut self.across, |y, from, to| {
                 let row = &mut on[(y - around[1]) * wide + from - around[0]..(y - around[1]) * wide + to - around[0]];
                 match under {
                     Some(u) => { let at = (y - u.around[1]) * (u.around[2] - u.around[0]) + from - u.around[0]; for (o, w) in row.iter_mut().zip(&u.on[at..]) { *o |= *w } }
@@ -339,19 +352,35 @@ fn apart(a: &Picture, b: &Picture) -> (f64, P) {
 const BANDED: [&str; 2] = ["socks/setup052", "socks/socks004"];
 const KNEE_BANDS: f64 = 190.0;
 /// motion_check.js MC_KNEES
-const KNEES: [&str; 2] = ["setup044", "setup057"];
+const KNEES: [&str; 3] = ["setup006", "setup044", "setup057"];
 
-struct Look<'a> { kit: &'a Kit, worn: Wearing, head: &'a Nodes, banded: bool, knees: bool }
+/// a shin's length, near enough
+const SHIN: f64 = 28.0;
+/// the pose the clothes are drawn in
+const REST: &str = "베이직";
+
+struct Look<'a> { kit: &'a Kit, worn: Wearing, head: &'a Nodes, banded: bool, knees: bool, /** its bare legs are looked at for slits */ legs: bool, /** the top at rest (안쪽 꺾임) */ rest: Option<Rest> }
 impl Look<'_> {
-    fn leaves(&self, s: &State) -> Vec<Leaf> {
-        let (d, w) = draw::draw(self.kit, &self.worn.outfit, s);
+    fn leaves(&self, s: &State) -> (Vec<Leaf>, Option<TorsoMove>, Worlds) {
+        let (mut d, w) = draw::draw(self.kit, &self.worn.outfit, s);
+        // (the body's own skin known by its name)
+        for n in d.runs.iter_mut().flatten() { if let Node::Group(g) = n { if g.mark.as_deref() == Some("data-skin=\"body\"") { g.what = Some(BARE.into()) } } }
         let mut f = Flat::new(&d.names);
         let mut all: Vec<Leaf> = d.runs[..2].iter().flat_map(|r| f.shapes(r)).collect();
         all.extend(f.shapes(&[svg::at(&w[HEAD], self.head.clone())]));
         all.extend(f.shapes(&d.runs[2]));
-        all
+        (all, d.bend, w)
     }
-    fn outline(&self, s: &State) -> Vec<Found> { outline(&shown(&self.leaves(s))) }
+    fn outline(&self, s: &State) -> Vec<Found> {
+        let (leaves, bend, w) = self.leaves(s);
+        let shown = shown(&leaves);
+        let mut out = outline(&shown);
+        let arms = [0, 1].map(|s| { let a = &self.kit.arms[s]; [ap(&w[upper(s)], self.kit.rig.pivots[upper(s)]), ap(&w[fore(s)], a.elbow), ap(&w[fore(s)], a.hand)] });
+        let legs = [0, 1].map(|s| { let [hip, knee] = [thigh(s), calf(s)].map(|b| self.kit.rig.pivots[b]); [ap(&w[thigh(s)], hip), ap(&w[calf(s)], knee), ap(&w[calf(s)], [knee[0], knee[1] + SHIN])] });
+        out.extend(check_bare::bare(&leaves, &Seen { arms, legs: self.legs.then_some(legs), torso: w[TORSO], cx: self.kit.rig.cx(), top: self.worn.outfit.top.is_some() }));
+        if let Some(rest) = &self.rest { out.extend(check_bare::inner(&leaves, &shown, rest, &|q| match &bend { Some(m) => m.go(q), None => ap(&w[TORSO], q) })) }
+        out
+    }
     fn picture(&self, s: &State) -> Picture {
         let (d, w) = draw::draw(self.kit, &self.worn.outfit, s);
         let mut p = Painter { to: vec![[97; 3]; W * H], flat: Flat::new(&d.names), names: &d.names, across: vec![] };
@@ -403,7 +432,7 @@ fn pose_of(s: &State) -> String {
 #[derive(Deserialize)]
 struct Asked { kit: serde_json::Value, head: String, #[serde(default)] rules: HashMap<String, [f64; 2]>, outfits: Vec<AskedOutfit> }
 #[derive(Deserialize)]
-struct AskedOutfit { id: String, items: Vec<serde_json::Value>, #[serde(default)] poses: BTreeMap<String, PosedJson> }
+struct AskedOutfit { id: String, items: Vec<serde_json::Value>, #[serde(default)] poses: BTreeMap<String, PosedJson>, /** these motions alone, and no pose (none: all) */ #[serde(default)] only: Option<Vec<String>> }
 /// What was found of one kind in a pose, or in a motion: how often, and where it was worst.
 #[derive(Debug, Serialize)]
 pub struct Line { pub id: String, #[serde(skip_serializing_if = "Option::is_none")] pub pose: Option<String>, #[serde(skip_serializing_if = "Option::is_none")] pub motion: Option<String>, #[serde(skip_serializing_if = "Option::is_none")] pub frame: Option<usize>, pub times: usize, #[serde(flatten)] pub found: Found }
@@ -423,7 +452,9 @@ pub fn run(asked: &[u8], threads: usize, motions: &[String]) -> Result<Told, Eng
     let looks: Vec<OnceLock<Result<Look, EngineError>>> = asked.outfits.iter().map(|_| OnceLock::new()).collect();
     let look = |i: usize| looks[i].get_or_init(|| {
         let files: Vec<Vec<u8>> = asked.outfits[i].items.iter().map(|v| v.to_string().into_bytes()).collect();
-        Ok(Look { kit: &kit, worn: Wearing::shown(&kit, &files.iter().map(|f| &f[..]).collect::<Vec<_>>(), Some(true))?, head: &head, banded: asked.outfits[i].items.iter().any(|v| v["id"].as_str().is_some_and(|id| BANDED.contains(&id))), knees: KNEES.iter().any(|k| asked.outfits[i].id.ends_with(k)) })
+        let mut look = Look { kit: &kit, worn: Wearing::shown(&kit, &files.iter().map(|f| &f[..]).collect::<Vec<_>>(), Some(true))?, head: &head, banded: asked.outfits[i].items.iter().any(|v| v["id"].as_str().is_some_and(|id| BANDED.contains(&id))), knees: KNEES.iter().any(|k| asked.outfits[i].id.ends_with(k)), legs: !asked.outfits[i].id.starts_with("top/"), rest: None };
+        if let Some(p) = asked.outfits[i].poses.get(REST) { let (leaves, _, w) = look.leaves(&kit.rig.posed(p).map_err(|e| bad(&e))?); look.rest = Some(Rest::of(&leaves, &w[TORSO])) }
+        Ok(look)
     });
     // (an outfit's poses, or one motion in it: a job. Which frames' outlines are looked at is the same each time)
     let jobs = asked.outfits.len() * (names.len() + 1);
@@ -433,6 +464,9 @@ pub fn run(asked: &[u8], threads: usize, motions: &[String]) -> Result<Told, Eng
         let job = next.fetch_add(1, Ordering::Relaxed);
         if job >= jobs { break }
         let (i, k) = (job / (names.len() + 1), job % (names.len() + 1));
+        if k == 0 { eprintln!("outfit {} {}", i + 1, asked.outfits[i].id) } // (how far: engine_check.py)
+        let asks = |n: usize| asked.outfits[i].only.as_ref().is_none_or(|o| o.contains(names[n]));
+        if if k == 0 { asked.outfits[i].only.is_some() } else { !asks(k - 1) } { continue }
         let (outfit, look) = (&asked.outfits[i], match look(i) { Ok(l) => l, Err(e) => { failed.lock().unwrap().get_or_insert(format!("{}: {e}", asked.outfits[i].id)); break } });
         let line = |pose: Option<&String>, motion: Option<&String>, frame, times, found| Line { id: outfit.id.clone(), pose: pose.cloned(), motion: motion.cloned(), frame, times, found };
         let (mut out, mut seen) = (vec![], [0; 3]);
@@ -443,7 +477,7 @@ pub fn run(asked: &[u8], threads: usize, motions: &[String]) -> Result<Told, Eng
             }
         } else {
             let fitted = |n: usize| kit.rig.motions[names[n]].fitted(&look.worn.outfit.hold);
-            let frames = &picked[i].get_or_init(|| { let mut poses = HashSet::new(); (0..names.len()).map(|n| (0..=fitted(n).frames).filter(|&f| poses.insert(pose_of(&kit.rig.state(fitted(n), f as f64)))).collect()).collect() })[k - 1];
+            let frames = &picked[i].get_or_init(|| { let mut poses = HashSet::new(); (0..names.len()).map(|n| (0..if asks(n) { fitted(n).frames + 1 } else { 0 }).filter(|&f| poses.insert(pose_of(&kit.rig.state(fitted(n), f as f64)))).collect()).collect() })[k - 1];
             let (name, m) = (names[k - 1], fitted(k - 1));
             let mut worst: BTreeMap<(&str, Option<&str>), (usize, usize, Found)> = BTreeMap::new();
             let mut before: Option<(String, Arc<Picture>)> = None;
@@ -456,7 +490,7 @@ pub fn run(asked: &[u8], threads: usize, motions: &[String]) -> Result<Told, Eng
                     before = Some((same, now));
                 }
                 if frames.binary_search(&f).is_ok() { found.extend(look.outline(&s)); seen[2] += 1 }
-                for one in found {
+                for one in found.into_iter().filter(|f| !f.passing) {
                     let w = worst.entry((one.kind, one.kept)).or_insert_with(|| (0, f, one.clone()));
                     w.0 += 1;
                     if weight(&one) > weight(&w.2) { (w.1, w.2) = (f, one) }
@@ -501,20 +535,26 @@ mod test {
         assert!(found(vec![ring(24, [100.0, 100.0], 9.0)], &none).iter().any(|f| f.0 == "각진 곡선"));
         // a hole, and a piece of its own
         let holed = vec![box_of(80.0, 80.0, 30.0, 30.0), back(ring(40, [95.0, 95.0], 0.5)), ring(40, [130.0, 95.0], 0.5)];
-        assert_eq!(found(holed, &none).iter().map(|f| f.0).collect::<Vec<_>>(), ["틈", "조각"]);
+        assert_eq!(found(holed.clone(), &none).iter().map(|f| f.0).collect::<Vec<_>>(), ["틈", "조각"]);
+        // ... the hole in one leg, and the same between an arm and the body: no fault in a motion
+        let passing = |right: &str| {
+            let half = |x: f64, bone: &str| Piece { bone: Some(bone.into()), around: [x, 80.0, x + 15.0, 110.0], area: vec![box_of(x, 80.0, 15.0, 30.0)] };
+            outline(&Shown { visible: holed.clone(), alone: holed.clone(), pieces: vec![half(80.0, "thighL"), half(95.0, right)] }).iter().find(|f| f.kind == "틈").unwrap().passing
+        };
+        assert_eq!([passing("calfL"), passing("foreL"), passing("thighR")], [false, true, true]);
     }
 
-    /// The legs are drawn another way as one goes up, at one instant: left as it is where narrow (setup048) or looked at (setup044), told where wide (setup006).
+    /// The legs are drawn another way as one goes up, at one instant: left as it is where narrow (setup048) or looked at (setup044, setup006), told where wide (setup006 by another name).
     #[test]
     fn a_change_at_one_instant_is_a_jump_and_a_fast_one_is_not() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures/out/worn/v2");
         let file = |f: &str| -> serde_json::Value { serde_json::from_slice(&std::fs::read(dir.join(f)).expect("no fixtures: run engine/scripts/fixtures.sh")).unwrap() };
-        let outfits: Vec<_> = ["setup006", "setup044", "setup048"].iter().map(|id| serde_json::json!({ "id": id, "items": [file(&format!("items/{id}.json"))] })).collect();
+        let outfits: Vec<_> = [("new", "setup006"), ("setup006", "setup006"), ("setup044", "setup044"), ("setup048", "setup048")].iter().map(|(id, of)| serde_json::json!({ "id": id, "items": [file(&format!("items/{of}.json"))] })).collect();
         let asked = serde_json::json!({ "kit": file("kit.json"), "head": "<g></g>", "outfits": outfits }).to_string();
         let told = run(asked.as_bytes(), 4, &["stomp".into(), "wave".into()]).unwrap();
         let jumps: Vec<_> = told.found.iter().filter(|l| l.found.kind == "튐").collect();
         assert!(told.outlines > 20 && told.frames > 60, "{} {}", told.outlines, told.frames);
         assert!(jumps.iter().all(|l| l.motion.as_deref() == Some("stomp")), "{jumps:?}");
-        assert_eq!(jumps.iter().map(|l| (&l.id[..], l.found.kept.is_some())).collect::<Vec<_>>(), [("setup006", false), ("setup044", true), ("setup048", true)]);
+        assert_eq!(jumps.iter().map(|l| (&l.id[..], l.found.kept.is_some())).collect::<Vec<_>>(), [("new", false), ("setup006", true), ("setup044", true), ("setup048", true)]);
     }
 }

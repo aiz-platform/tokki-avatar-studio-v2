@@ -55,7 +55,7 @@ Rust + tiny-skia로 아이템별 묶음을 조립해 계산하고 그린다. 글
 파츠 v2 옷을 입히는 방법은 둘이다(`core/src/worn.rs`). 입힌 뒤에는 똑같이 쓴다.
 
 - **아이템을 공용 파일에 얹기**: 엔진이 프레임마다 휘어 그린다(`core/src/v2`). 앱은 이것을 쓴다. 파일은 `tools/pose_rig_lab/v2_kit.js`가 만든다(`docs/parts-v2.md` 「엔진이 직접 그리기」).
-- **옷 점검**(`core/src/v2/check.rs`, cargo 기능 `check`, 실행 파일 `v2_check`): 스튜디오가 옷의 외곽선과 튐을 찾는 데만 쓴다. 앱의 라이브러리에는 들어가지 않는다. 부르는 것은 `tools/pose_rig_lab/engine_check.py`(`docs/parts-v2.md` 「Rust 점검」).
+- **옷 점검**(`core/src/v2/check.rs` · `check_bare.rs`, cargo 기능 `check`, 실행 파일 `v2_check`): 스튜디오가 옷의 외곽선과 튐을 찾는 데만 쓴다. 앱의 라이브러리에는 들어가지 않는다. 부르는 것은 `tools/pose_rig_lab/engine_check.py`(`docs/parts-v2.md` 「Rust 점검」).
 - **미리 그려 둔 몸**(`avatar-v2-body`, `docs/parts-v2.md` 「데이터 내보내기」): 옷차림 하나의 모션을 프레임마다 그려 둔 파일. 코어와 웹에만 있다.
 
 | | Rust | Swift / Kotlin | 웹(wasm) |

@@ -74,6 +74,19 @@ def test_one_outfit_is_checked_alone(server, tmp_path, monkeypatch):  # noqa: F8
     assert asked == [{"groups": ["outline", "same"], "quick": False, "items": ["bottom/bottom001"]}]
 
 
+def test_what_changed_alone_is_asked_for_but_not_in_the_app(server, monkeypatch):  # noqa: F811
+    asked = []
+    monkeypatch.setattr(studio_server, "run_check_all", lambda job, progress: asked.append(job["check"]) or {"run": "none"})
+    server.post("/api/check-runs", {"groups": ["move"], "changed": True}, expect=202)
+    for _ in range(50):
+        if asked:
+            break
+        time.sleep(0.1)
+    assert asked == [{"groups": ["move"], "quick": False, "items": [], "changed": True}]
+    monkeypatch.setattr(studio_server, "APP_MODE", True)
+    server.post("/api/check-runs", {"groups": ["move"], "changed": True}, expect=404)
+
+
 def test_the_page_saves_over_http_and_another_site_cannot(server, tmp_path, monkeypatch):  # noqa: F811
     monkeypatch.setattr(studio_server, "PART_OVERRIDES", tmp_path / "part_overrides.json")
     monkeypatch.setattr(studio_server, "PART_HISTORY", tmp_path / "part_history.json")

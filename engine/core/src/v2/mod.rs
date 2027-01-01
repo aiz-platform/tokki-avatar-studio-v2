@@ -4,6 +4,8 @@
 mod bend;
 #[cfg(any(test, feature = "check"))]
 pub mod check;
+#[cfg(any(test, feature = "check"))]
+mod check_bare;
 mod draw;
 mod effects;
 mod flat;

@@ -30,7 +30,9 @@
   }
   const ALSO_SHOWN = 12;  // (a combination's: hundreds)
   let checkRuns = [], checkRun = null, checkFilter = { group: null, show: "open", slots: new Set(), items: new Set() };
+  const checkSize = (r) => (r.quick ? "빠른 점검" : r.types ? "대표 점검" : r.changed ? "바뀐 것만 점검" : "전체 점검");
   const checkKnown = (g) => g in CHECK_GROUPS;  // (a run kept from before may hold parts v1's groups: left out)
+  if (window.AVATAR_APP) $("check-size").querySelector('[value="changed"]').remove();  // (it needs Node)
   function showCheckRows() {
     const all = [...document.querySelectorAll(".check-group")], on = all.filter((b) => b.checked).length;
     $("btn-check-menu").textContent = `점검 항목 ${on === all.length ? "전체" : on ? `${on}개` : "없음"}`;
@@ -62,7 +64,7 @@
     pick.replaceChildren(...checkRuns.map((r) => {
       const shown = Object.keys(r.groups || {}).filter(checkKnown), groups = shown.map((g) => r.groups[g]);
       const n = groups.reduce((a, g) => a + (g.issues || 0), 0), fresh = groups.reduce((a, g) => a + (g.new || 0), 0);
-      const text = [r.kept ? `★ ${r.kept.name || "보관"}` : "", when(r.started), r.quick ? "빠른 점검" : r.types ? "대표 점검" : "전체 점검",
+      const text = [r.kept ? `★ ${r.kept.name || "보관"}` : "", when(r.started), checkSize(r),
         shown.sort((a, b) => CHECK_ORDER.indexOf(a) - CHECK_ORDER.indexOf(b)).map((g) => CHECK_GROUPS[g]).join("·") || "지금 점검 항목 없음", `문제 ${n}${fresh ? ` (새 ${fresh})` : ""}`,
         r.running ? "점검 중" : r.finished ? "" : "중단됨"].filter(Boolean).join(" · ");
       return new Option(text, r.id, false, r.id === checkRun?.id);
@@ -94,7 +96,7 @@
       const d = new Date(run.started * 1000), two = (n) => String(n).padStart(2, "0");
       const open = (run.issues || []).filter((i) => !i.ignored && i.level !== "base").length;
       const offered = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}_${two(d.getHours())}-${two(d.getMinutes())}-${two(d.getSeconds())}` +
-        `_${run.quick ? "빠른점검" : run.types ? "대표점검" : "전체점검"}_문제${open}`;
+        `_${checkSize(run).replaceAll(" ", "")}_문제${open}`;
       name = await askText("보관할 이름", offered);
       if (name === null) return;  // (cancelled)
     }
@@ -181,11 +183,11 @@
     const day = (t) => new Date(t * 1000).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" });
     if (checkFolds.run !== run.id) checkFolds = { run: run.id };
     const card = (it) => {
-      const where = it.mode === "move" ? `${it.label} · ${it.frame}프레임${it.kind.startsWith("hat_") ? "" : " (왼쪽이 바로 앞 프레임)"}` : it.mode === "pose" ? `리깅 테스트 · ${poseLabel(it.pose)} 포즈` : "";
-      const one = issueOne(it);
+      const one = issueOne(it), inMotion = it.mode === "move" && it.group === "outline";
+      const where = it.mode === "move" ? `${it.label} · ${it.frame}프레임${it.kind.startsWith("hat_") || inMotion ? "" : " (왼쪽이 바로 앞 프레임)"}${it.times > 1 ? ` · 이 모션의 ${it.times}프레임에서` : ""}` : it.mode === "pose" ? `리깅 테스트 · ${poseLabel(it.pose)} 포즈` : "";
       const named = (i) => (one ? itemName(...i.target.split("/")) : i.items ? i.items.map((x) => itemName(...x.split("/"))).join(" · ") : i.target);
-      // (the outline's: one outfit at the same place in other poses)
-      const alsoName = (a) => (it.mode === "pose" && !it.items ? `${poseLabel(a.pose)} 포즈` : named(a));
+      // (the outline's: one outfit at the same place in other poses, or in other motions)
+      const alsoName = (a) => (inMotion ? `${a.label} ${a.frame}프레임` : it.mode === "pose" && !it.items ? `${poseLabel(a.pose)} 포즈` : named(a));
       // the same problem on other targets (check_all.fold): listed under the one shown
       const also = it.also?.length ? `<div class="where also">같은 문제: ${it.also.slice(0, ALSO_SHOWN).map((a) =>
         `<span title="${esc(a.message)}">${esc(alsoName(a))}</span>`).join(", ")}${it.also.length > ALSO_SHOWN ? ` 외 ${it.also.length - ALSO_SHOWN}곳` : ""}</div>` : "";
@@ -216,8 +218,12 @@
         `<span class="tags">${list.some((i) => i.new) ? `<span class="new">새로 생김</span>` : ""}${counts.map(([k, text, n]) => `<span${k === "fix" ? ` class="new"` : ""}>${text} ${n}</span>`).join("")}</span></summary>` +
         `<div>${unfolded ? list.slice(0, fold.shown).map(card).join("") + (left > 0 ? `<button type="button" class="more">더 보기 (남은 ${left}개)</button>` : "") : ""}</div></details>`;
     };
-    $("check-issues").innerHTML = shown.length ? byOutfit.map(line).join("") : `<p class="note">${checkFilter.slots.size || checkFilter.items.size ? "고른 부위·의상에 문제가 없습니다"
-      : !Object.keys(run.groups).some(checkKnown) ? "이 기록에는 지금 점검 항목의 결과가 없습니다" : `${checkFilter.show === "ignored" ? "숨긴 문제" : SHOWS[checkFilter.show][0]}: 없습니다`}</p>`;
+    // 바뀐 것만 점검: what it looked at
+    const few = (all, name) => `${all.slice(0, 5).map(name).join(", ")}${all.length > 5 ? ` 외 ${all.length - 5}개` : ""}`, { outfits = [], motions = [] } = run.changed || {};
+    const looked = !run.changed ? "" : `<p class="note check-changed">${esc([motions.length ? `바뀐 모션 ${motions.length}개는 모든 옷에서 봤습니다: ${few(motions, (m) => m)}.` : "",
+      outfits.length ? `바뀐 옷 ${outfits.length}벌은 모든 모션에서 봤습니다: ${few(outfits, (i) => itemName(...i.split("/")))}.` : ""].filter(Boolean).join(" ") || (run.finished ? "지난 점검 뒤로 바뀐 모션과 옷이 없습니다." : ""))}</p>`;
+    $("check-issues").innerHTML = looked + (shown.length ? byOutfit.map(line).join("") : `<p class="note">${checkFilter.slots.size || checkFilter.items.size ? "고른 부위·의상에 문제가 없습니다"
+      : !Object.keys(run.groups).some(checkKnown) ? "이 기록에는 지금 점검 항목의 결과가 없습니다" : `${checkFilter.show === "ignored" ? "숨긴 문제" : SHOWS[checkFilter.show][0]}: 없습니다`}</p>`);
     $("check-issues").querySelectorAll(".check-fold").forEach((el) => {
       const fold = checkFolds[el.dataset.key];
       el.querySelector("summary").onclick = (e) => { e.preventDefault(); fold.open = !el.open; renderCheckIssues(); document.querySelector(`.check-fold[data-key="${CSS.escape(el.dataset.key)}"] summary`)?.focus({ preventScroll: true }); };
@@ -304,7 +310,7 @@
     if (!groups.length) { toast("점검할 것을 고르세요"); return; }
     try {
       const job = await fetchJson("api/check-runs", { method: "POST", headers: { "Content-Type": "application/json" },
-                                                     body: JSON.stringify({ groups, quick: $("check-size").value === "quick", types: $("check-size").value === "types" }) });
+                                                     body: JSON.stringify({ groups, ...Object.fromEntries(["quick", "types", "changed"].map((k) => [k, $("check-size").value === k])) }) });
       followCheck(job.id);
     } catch (e) { noteBox("check-fail", "점검하지 못했습니다: " + e.message); }
   };

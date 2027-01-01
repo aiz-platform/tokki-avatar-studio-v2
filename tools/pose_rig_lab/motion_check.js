@@ -220,7 +220,7 @@ async function mcAnkles(keys) {
   return out;
 }
 // what a knee lifted in long trousers and a striped sock's bands at the knee do, looked at and kept (2026-12-27): why, or null
-const MC_KNEES = ["setup044", "setup057"];  // their knee comes out over the jacket's hem, as it should (2027-01-01): however wide
+const MC_KNEES = ["setup006", "setup044", "setup057"];  // their knee comes out over the jacket's hem, as it should (2027-01-01): however wide
 function mcShapeKept(a, b, at, side) {
   const skin = bottomV2()?.skin, W = [a, b].map(mcDraws);
   for (const sd of ["L", "R"]) {
