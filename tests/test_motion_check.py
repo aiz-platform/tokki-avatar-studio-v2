@@ -22,6 +22,8 @@ def test_a_motion_broken_on_purpose_is_found_and_a_calm_one_is_not():
                                                          "auto_curious": [], "auto_awkward": [["hat", "ok"]], "auto_celebrate": [], "auto_sorry": [], "auto_scared": [], "squat": []},
                                                "made": {"high": [["foreL", "foreR"], [], True, True], "straight": [["foreR"], [], True, True], "behind": [None, [["hat", "ok"]], True, True],
                                                         "kept": [None, [["hat", "look"]], False, True], "over": [None, [], True, True], "based": [["foreR"], [], True, True]},
+                                               "effects": {"seen": [], "off": [["fxhid", "look", "「별」"]], "half": [["fxhid", "look", "「별」 2개 중 1개"]], "small": [["fxhid", "look", "「small」"]], "behind": [["fxhid", "look", "「behind」"]],
+                                                           "spread": [["fxmany", "fix", "효과를 놓을 수 있는 "]], "walk": []},
                                                "ankle": [], "ankleBefore": ["march", "dance_combo"],
                                                "shapes": {"knee": [["shape", "ok"]], "wide": [["shape", "fix"]], "over": [["shape", "ok", True]], "mended": [], "broken": [["shape", "fix", 6, 6]]}}
 

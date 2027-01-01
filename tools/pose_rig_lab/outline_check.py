@@ -12,7 +12,7 @@ For each outfit and each pose of the lab page (and the studio's own drawing, "�
 3. the edges between the points traced again with as few straight lines and Bezier curves as fit within FIT_TOL:
    how many points a person would set (the anchors), and where;
 4. at rest (기본 대기: the arms down as the asset is drawn; outline_poses.js's restOwn) the asset's paints the outfit keeps much less of (무늬
-   빠짐: pattern_lost, a bottom's lines gone below the crotch, a hem's lace).
+   빠짐: pattern_lost, a bottom's lines gone below the crotch, a hem's lace), and the thin strips it has and the asset has not (없던 띠: strips_added).
 
     AVATAR_CATALOG_DIR=tests/fixtures/catalog .venv/bin/python tools/pose_rig_lab/outline_check.py top/top001 ...
 
@@ -88,6 +88,11 @@ REST_POSE = "베이직"  # the pose an outfit is drawn in: its torso as drawn (v
 LOST_SCALE = 6      # px per lab unit the asset and the outfit are drawn at for 무늬 빠짐
 LOST_NEAR = 24      # how far (0-255, any channel) a pixel is from a colour still of it
 LOST_OWN = 0.004    # a colour of the asset over this share of it (its own pixels, eroded a pixel) is one of its paints
+ADDED_SCALE = 8     # px per lab unit, for 없던 띠
+ADDED_WIDE, ADDED_LONG = 2.0, 5.0  # lab: a strip is no wider than this and at least this long (setup054's by its vest: 1.3 x 14)
+ADDED_FAR = 14.0    # lab: how far a strip of the asset's may be to be the same one (a sleeve and a trouser leg hang otherwise at rest)
+ADDED_MORE = (1.6, 5.0)  # a colour's strips are longer in all than this times the asset's and this: a pattern's own lines are not
+ADDED_MOST = 4      # more strips of a colour than this without one of the asset's: a pattern drawn again, not a strip left over
 LOST_SHARE = 0.5    # a paint of the asset whose share of the outfit falls under this much of its share of the asset: lost
 SEAM_BAND = 1.2     # lab each side of a bottom's middle: a paint mostly in it (SEAM_SHARE) is the seam's, left out of v2
 SEAM_SHARE = 0.6
@@ -333,9 +338,58 @@ def pattern_lost(original, outfit, seam_x=None):
     return found
 
 
+def _strips(svg, pal=None, near=LOST_NEAR, wide=ADDED_WIDE, long=ADDED_LONG):
+    """(the paints, [(paint, length, x, y)] of the strips of one paint: what of it no disc `wide` across fits in)."""
+    box, k = _paint_box(svg), ADDED_SCALE
+    if box is None:
+        return [], []
+    im = render_rgba(svg, box, k).astype(int)
+    solid = im[:, :, 3] >= 250
+    if pal is None:
+        cols, cnt = np.unique((im[:, :, :3][solid] // 4) * 4 + 2, axis=0, return_counts=True)
+        pal = []
+        for i in np.argsort(-cnt):
+            if cnt[i] >= 16 and all(np.abs(cols[i] - q).max() >= near for q in pal):
+                pal.append(cols[i])
+    if not len(pal):
+        return [], []
+    d = np.abs(im[:, :, None, :3] - np.array(pal)[None, None]).max(axis=3)
+    which, disc, soft = d.argmin(axis=2), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (int(wide * k) | 1,) * 2), np.ones((3, 3), np.uint8)
+    found = []
+    for i in range(len(pal)):
+        own = np.pad(((which == i) & (d.min(axis=2) < near) & solid).astype(np.uint8), 2 * k)
+        own = cv2.morphologyEx(own, cv2.MORPH_OPEN, soft)  # (an edge's soft pixels)
+        thin = cv2.morphologyEx(own & ~cv2.morphologyEx(own, cv2.MORPH_OPEN, disc), cv2.MORPH_OPEN, soft)
+        n, part = cv2.connectedComponents(thin, connectivity=8)
+        for j in range(1, n):
+            ys, xs = np.nonzero(part == j)
+            length = max(cv2.minAreaRect(np.stack([xs, ys], 1).astype(np.float32))[1]) / k
+            if length >= long:
+                found.append((i, length, box[0] + xs.mean() / k - 2, box[1] + ys.mean() / k - 2))
+    return pal, found
+
+
+def strips_added(original, outfit):
+    """없던 띠: the thin strips of the outfit (svg: alone at rest) that its asset (svg) has none like near by, of a colour it has
+    far more strips of than the asset: cloth left over by a cut (setup054's grey ones beside its vest). The body's skin is none."""
+    pal, own = _strips(outfit)
+    _, had = _strips(original, pal, LOST_NEAR + 8, 1.5 * ADDED_WIDE, 0.6 * ADDED_LONG) if own else (None, [])
+    used, found = set(), {}
+    for i, length, x, y in sorted(own, key=lambda s: -s[1]):
+        more, least = ADDED_MORE
+        if np.abs(pal[i] - SKIN_BGR).max() <= SKIN_TOL or sum(s[1] for s in own if s[0] == i) <= more * sum(s[1] for s in had if s[0] == i) + least:
+            continue
+        like = [(math.hypot(x - h[2], y - h[3]), n) for n, h in enumerate(had) if n not in used and h[0] == i and h[1] >= length / 2]
+        if like and min(like)[0] <= ADDED_FAR:
+            used.add(min(like)[1])
+            continue
+        found.setdefault(i, []).append({"kind": "없던 띠", "at": [round(float(x), 3), round(float(y), 3)], "length": round(float(length), 2), "colour": "#%02x%02x%02x" % tuple(int(c) for c in pal[i][::-1])})
+    return [{**of[0], "count": len(of)} for of in found.values() if len(of) <= ADDED_MOST]  # (the longest of each colour)
+
+
 def item_pattern_lost(item, poses):
-    """pattern_lost of an outfit, its asset against it at rest (poses: poses_of's, its restOwn); [] without them. A
-    bottom's seam is read about its asset's middle."""
+    """pattern_lost and strips_added of an outfit, its asset against it at rest (poses: poses_of's, its restOwn); [] without them. A
+    bottom's seam is read about its asset's middle. A one-piece outfit's asset has its shoes on: what it lost is not read."""
     own = (poses.get(REST_POSE) or {}).get("restOwn")
     orig = original_mask(item)
     if not own or orig is None:
@@ -344,7 +398,7 @@ def item_pattern_lost(item, poses):
     if item.startswith("bottom/"):
         box = _paint_box(orig)
         seam_x = box[0] + box[2] / 2 if box else None
-    return pattern_lost(orig, own, seam_x)
+    return ([] if item.startswith("setup/") else pattern_lost(orig, own, seam_x)) + strips_added(orig, own)
 
 
 # ---- the outline

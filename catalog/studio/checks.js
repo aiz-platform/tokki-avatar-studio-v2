@@ -9,7 +9,7 @@
   // (as the 점검 항목 list says them; the logs and docs/check-checklist.md keep check_all.py's names)
   const CHECK_GROUPS = { move: "모션 움직임", outline: "옷 외곽선", combo: "옷 사이 틈", same: "레퍼런스와 비교", diff: "모션 전후 비교" };
   const CHECK_ORDER = Object.keys(CHECK_GROUPS);  // (as the rows)
-  const ALL_KINDS = { pop: "깜빡임", jump: "급변", rest: "시작·끝 자세", speed: "관절이 튐", swap: "앞뒤가 튐", hand: "숨은 손이 보임", foot: "발이 들뜸", ankle: "발목 길이가 바뀜", shape: "모양이 튐", clasp: "두 손이 겹침", hat: "손이 모자 뒤로 감", hat_wide: "모자가 기준보다 넓음", hat_low: "모자가 팔꿈치를 가림", kink: "꺾임", step: "턱", gap: "틈", speck: "조각", facet: "각진 곡선", apart: "끊김", seam: "맨살 선", inner: "안쪽 꺾임", lost: "무늬 빠짐", skin: "피부 비침", legslit: "맨다리 틈", waist_gap: "허리 틈", shoe_gap: "신발 틈", top_out: "상의 조각", bottom_out: "하의 조각", shoe_out: "신발 조각", skin_out: "살 조각", belly_out: "배 위 하의", arm_out: "팔 비침", side_step: "옆선 턱", changed: "기준과 다름", nobase: "기준 없음", redrawn: "전과 다름" };
+  const ALL_KINDS = { pop: "깜빡임", jump: "급변", rest: "시작·끝 자세", speed: "관절이 튐", swap: "앞뒤가 튐", hand: "숨은 손이 보임", foot: "발이 들뜸", ankle: "발목 길이가 바뀜", shape: "모양이 튐", clasp: "두 손이 겹침", hat: "손이 모자 뒤로 감", fxmany: "효과를 앱에서 못 그림", fxhid: "효과가 안 보임", hat_wide: "모자가 기준보다 넓음", hat_low: "모자가 팔꿈치를 가림", kink: "꺾임", step: "턱", gap: "틈", speck: "조각", facet: "각진 곡선", apart: "끊김", seam: "맨살 선", inner: "안쪽 꺾임", lost: "무늬 빠짐", added: "없던 띠", skin: "피부 비침", legslit: "맨다리 틈", waist_gap: "허리 틈", shoe_gap: "신발 틈", top_out: "상의 조각", bottom_out: "하의 조각", shoe_out: "신발 조각", skin_out: "살 조각", belly_out: "배 위 하의", arm_out: "팔 비침", side_step: "옆선 턱", changed: "기준과 다름", nobase: "기준 없음", redrawn: "전과 다름" };
   const FOLD_SHOWN = 20;  // an outfit's cards at first and with each 더 보기; more than this in all: every outfit starts folded
   let checkFolds = { run: null };  // {run, <outfit>: {open, shown}}: as left, until another run is shown
   // 보기: what of a run to show (an issue's level: check_all.level_of). What is new may be small: shown all the same
@@ -19,7 +19,7 @@
   // an outline's findings as the eye sees them (the measure after: check_all.outline_message)
   const PLAIN = { kink: "옷 가장자리가 꺾여 보임", step: "가장자리에 작은 턱이나 혹이 보임", facet: "둥글어야 할 곳이 각져 보임", gap: "조각 사이로 배경이 보임",
                   speck: "떨어져 나온 작은 조각이 보임", apart: "몸에서 떨어져 보임", seam: "맨살에 없어야 할 선이 보임", inner: "옷 안쪽 선이 꺾여 보임",
-                  lost: "무늬가 줄어듦", skin: "옷 가장자리로 피부가 비침", legslit: "맨다리에 가는 틈이 보임" };
+                  lost: "무늬가 줄어듦", added: "원본에 없는 가는 띠가 보임", skin: "옷 가장자리로 피부가 비침", legslit: "맨다리에 가는 틈이 보임" };
   const sideOf = (it) => (!it.at ? "" : it.at[0] < 97 ? "화면 왼쪽 · " : it.at[0] > 103 ? "화면 오른쪽 · " : "가운데 · ");
   // 열기 · 메모로 남기기: a motion's stopped at its frame with the outfit on (work.js), a pose's with the place circled (drafts.js)
   const WEARS = ["top", "bottom", "setup", "spitem", "shoes", "socks"];
