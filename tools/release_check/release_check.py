@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """출시 점검: what the 출시 tab exports, played as the app plays it and compared with the studio's own drawing. docs/release-check.md.
 
-usage: release_check.py [engine] [lottie] [players] [--motions NAME ...] [--seed N] [--out DIR]   (no part named: all three)
+usage: release_check.py [engine] [fx] [lottie] [players] [--motions NAME ...] [--seed N] [--out DIR]   (no part named: all four)
   engine   the 엔진 데이터 of every motion of the 출시 tab, every outfit in each, drawn by the Rust engine
+  fx       the designer's motions put in the release (출시에 넣기) that have effects: what the effects add, by the page and by the engine
   lottie   the Lottie files of a draw of the items (another each day: --seed), outfits of them put together again
   players  those outfits as one Lottie in lottie-ios (a simulator) and lottie-android (the emulator that is on), after lottie
 A part that could not be run fails the check: it says so. Everything is written under build/release_check/."""
@@ -22,13 +23,21 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 LAB = ROOT / "tools" / "pose_rig_lab"
-sys.path[:0] = [str(LAB), str(ROOT / "pipeline")]
+sys.path[:0] = [str(LAB), str(ROOT / "pipeline"), str(ROOT / "engine" / "fixtures")]
 
 GROUPS = ("감정", "동작")   # the 출시 tab's (catalog/studio/package.js RELEASE_GROUPS)
 SEEN = 30                   # places 3 px square off in an outfit put together again: over it is a defect (item_lottie.apart; a hem 1-2 px lower is under it)
 EDGE = 150                  # px of 300x420 a player draws otherwise than rlottie, past an edge's 1 px: over it is a defect (thin lines alone reach 112)
 DRAW = {"top": 5, "bottom": 5, "shoes": 3, "socks": 2, "setup": 3, "spitem": 1}
 DRAW_WORN = {"base": 1, "faceexpression": 2, "hair": 3, "headwear": 3, "headitem": 1, "faceitem": 2, "beard": 1, "facedeco": 1, "bditem": 4, "bddeco": 6}
+# who the designer's effects are seen on, as worn_reference.CASES and CARRIED: trousers, a skirt and a long one-piece (a motion may have other
+# movements for these), four faces (the eyes and the mouth elsewhere on each), with glasses, and something on the back
+FX_WORN = {"trousers": ("wind", {"top": "top/top002", "bottom": "bottom/bottom001", "shoes": "shoes/shoes001", "socks": ""}, {"bditem": "backitem019", "faceexpression": "faceexpression004-01"}),
+           "skirt": ("sleeveless", {"top": "top/top001", "bottom": "bottom/bottom014", "shoes": "shoes/shoes001", "socks": ""}, {}),
+           "long": ("gloves", "setup016", {}),
+           "trousers_3": ("wind", {"top": "top/top001", "bottom": "bottom/bottom001", "shoes": "", "socks": ""}, {"faceexpression": "faceexpression003-01"})}
+FX_FRAMES = 9               # of a motion, evenly from its first to its last
+FX_OFF = 50                 # px of 545x763 an effect is otherwise in the engine: over it is a defect (16 of 18 motions 10 at most; the least effect the 모션 점검 calls seen is 74)
 SDK = Path(os.environ.get("ANDROID_HOME") or Path.home() / "Library" / "Android" / "sdk")
 STUDIO_JDK = Path("/Applications/Android Studio.app/Contents/jbr/Contents/Home")
 
@@ -60,6 +69,46 @@ def engine(motions, out, seed):
     if not any("outfits off" in line for line in said):
         return [f"엔진 시험이 돌지 않았습니다: {done.stderr[-400:]}"]
     return [line[:200] for line in said if line.startswith("OFF ")]
+
+
+def fx(motions, out):
+    """-> problems, of the designer's motions put in the release that have effects."""
+    import motion_v2
+    import worn_reference
+    made = [r for r in motion_v2.released() if r.get("effects") and (not motions or r["name"] in motions)]
+    if not made:
+        print("출시에 넣은 효과 모션이 없습니다", flush=True)
+        return []
+    frames = {r["name"]: sorted({round(k * (r["frames"] - 1) / (FX_FRAMES - 1)) for k in range(FX_FRAMES)}) for r in made}
+    bare = [{**r, "name": r["name"] + "_bare", "effects": []} for r in made]
+    fixtures, folder = ROOT / "engine" / "fixtures" / "out", out / "drawn"
+    worn_reference.CARRIED = {c: w[2] for c, w in FX_WORN.items()}
+    try:
+        worn_reference.drawn(fixtures, folder, {c: (*w[:2], [r["name"] for r in made + bare]) for c, w in FX_WORN.items()}, made + bare, lambda m: frames[m.removesuffix("_bare")], "whole")
+    except subprocess.CalledProcessError as e:  # (it said why itself, above)
+        return [f"출시에 넣은 효과 모션을 내보내거나 그리지 못했습니다: {Path(e.cmd[1]).name}의 오류를 보세요"]
+    done = subprocess.run(["cargo", "test", "--release", "--test", "worn", "a_worn_bodys_motions_are_the_pages", "--", "--nocapture"], cwd=ROOT / "engine", capture_output=True, text=True,
+                          env={**os.environ, "AVATAR_WORN": str(folder)})
+    if "worst " not in done.stdout:
+        return [f"엔진 시험이 돌지 않았습니다: {(done.stderr + done.stdout)[-400:]}"]
+    grounds = {c: tuple(round(255 * v) for v in json.loads((fixtures / "combos" / f"{w[0]}.json").read_text())["background"]) for c, w in FX_WORN.items()}
+    rows = sorted(((effects_apart(folder, case, r["name"], f, grounds[case]), r, case, f) for r in made for case in FX_WORN for f in frames[r["name"]]), key=lambda x: -x[0])
+    said = [f"{r['name']} 「{r['label']}」 {case} {f}프레임: {n}px 다름 ({folder}/{case}__{r['name']}__{f}.png, engine/worn__{case}__{r['name']}__{f}__live.png)" for n, r, case, f in rows]
+    print(f"효과 모션 {len(made)}개, 그림 {len(rows)}장, 가장 다른 것: {said[0]}", flush=True)
+    return [line for line, row in zip(said, rows) if row[0] > FX_OFF]
+
+
+def effects_apart(folder, case, motion, frame, ground):
+    """How many px of a picture the effects are otherwise by the engine than by the page. The same is drawn without its effects too:
+    where those pictures are apart already (a tail the engine sways by its own clock) is no fault of the effects."""
+    from PIL import Image
+
+    def opened(path):
+        pic = Image.open(path).convert("RGBA")
+        return Image.alpha_composite(Image.new("RGBA", pic.size, ground), pic).convert("RGB")
+
+    both, neither = (apart(opened(folder / f"{case}__{m}__{frame}.png"), opened(folder / "engine" / f"worn__{case}__{m}__{frame}__live.png")) for m in (motion, motion + "_bare"))
+    return int((both & ~neither).sum())
 
 
 def drawn_items(seed):
@@ -103,12 +152,16 @@ def reference(pack, out):
 
 
 def far(a, b):
-    """Pixels of a over 40 of 255 from every neighbour's of b, or the other way round."""
+    from PIL import Image
+    return int(apart(*(Image.open(p).convert("RGB") for p in (a, b))).sum())
+
+
+def apart(*pics):
+    """Where the one picture is over 40 of 255 from every neighbour's of the other, or the other way round."""
     import numpy as np
-    from PIL import Image, ImageFilter
-    pics = [Image.open(p).convert("RGB") for p in (a, b)]
+    from PIL import ImageFilter
     (x, lo, hi), (y, lo2, hi2) = [[np.asarray(v).astype(int) for v in (p, p.filter(ImageFilter.MinFilter(3)), p.filter(ImageFilter.MaxFilter(3)))] for p in pics]
-    return int((np.maximum(np.maximum(lo - y, y - hi), np.maximum(lo2 - x, x - hi2)).max(2) > 40).sum())
+    return np.maximum(np.maximum(lo - y, y - hi), np.maximum(lo2 - x, x - hi2)).max(2) > 40
 
 
 def ios(pack, out):
@@ -199,16 +252,16 @@ def main():
     ap.add_argument("--seed", type=int, default=int(datetime.date.today().strftime("%y%m%d")))
     ap.add_argument("--out", type=Path, help="an empty or new folder")
     args = ap.parse_args()
-    if wrong := set(args.parts) - {"engine", "lottie", "players"}:
+    if wrong := set(args.parts) - {"engine", "fx", "lottie", "players"}:
         ap.error(f"no such part: {', '.join(sorted(wrong))}")
     import item_lottie
     out = (args.out or ROOT / "build" / "release_check" / datetime.datetime.now().strftime("%m%d_%H%M%S")).resolve()
     motions, problems = args.motions or [m["name"] for m in item_lottie.motions_of() if m["group"] in GROUPS], {}
     print(f"출시 점검: 모션 {len(motions)}개, 고른 번호 {args.seed}, {out}", flush=True)
-    for part in args.parts or ("engine", "lottie", "players"):
+    for part in args.parts or ("engine", "fx", "lottie", "players"):
         (out / part).mkdir(parents=True)
         begun = time.time()
-        problems[part] = players(out / part, args.seed) if part == "players" else {"engine": engine, "lottie": lottie}[part](motions, out / part, args.seed)
+        problems[part] = players(out / part, args.seed) if part == "players" else fx(args.motions, out / part) if part == "fx" else {"engine": engine, "lottie": lottie}[part](motions, out / part, args.seed)
         print(f"[{part}] 문제 {len(problems[part])}개, {time.time() - begun:.0f}초", *(p[:400] for p in problems[part][:20]), sep="\n  ", flush=True)
     (out / "result.json").write_text(json.dumps({"seed": args.seed, "motions": motions, "problems": problems}, ensure_ascii=False, indent=1))
     return any(problems.values())

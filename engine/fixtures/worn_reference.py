@@ -111,10 +111,12 @@ OUTFITS = {"shirt": ("긴팔 티셔츠와 바지", '{"top": "top/top001", "botto
            "sport": ("운동복 (setup045)", "setup045"), "animal": ("동물 옷 (setup036)", "setup036")}
 
 
-def main(out):
-    folder, catalog, rigs = out / "worn", Catalog(), {}
+def drawn(out, folder, cases, made, frames, *more):
+    """The pictures of these cases (as CASES) by the page -> folder, with the kit that has the motions `made` and picks.json, what the
+    engine is asked to draw the same of. frames: a motion's, by its name. `out`: where the combos are. -> the catalog"""
+    catalog, rigs = Catalog(), {}
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / "made.json").write_text(json.dumps([motion_v2.record_of(m, m["name"]) for m in MADE]))
+    (folder / "made.json").write_text(json.dumps(made))
     subprocess.run(["node", str(ROOT / "tools" / "pose_rig_lab" / "v2_kit.js"), str(folder / "v2"), str(folder / "made.json")], check=True)
     kit = json.loads((folder / "v2" / "kit.json").read_text())["motions"]
     box, told = catalog_rig.reference_head_box(catalog), {}
@@ -124,25 +126,31 @@ def main(out):
     def face(selection, name, studio_name):
         """What the page lays on the head in a motion: of the studio's motion, or as it steers its own."""
         if not kit.get(name, {}).get("look"):
-            return parts_v2_avatar.avatar(catalog, selection, studio[studio_name or kit[name]["face"][0]], box, rigs)
+            return parts_v2_avatar.avatar(catalog, selection, studio[studio_name or (kit[name]["face"] or ["idle"])[0]], box, rigs)
         made = motion_v2.clean_face({"face": (kit[name]["face"] or [""])[0], "frames": kit[name]["frames"], "tracks": kit[name]["look"]})
         motion = parts_v2_avatar.made_face(made, studio)
         return parts_v2_avatar.avatar(catalog, selection, motion, box, rigs, parts_v2_avatar.made_wind(made, motion.frames))
 
-    for case, (combo, outfit, motions) in CASES.items():
+    for case, (combo, outfit, motions) in cases.items():
         faces = motions if isinstance(motions, dict) else dict.fromkeys(motions)
         selection = json.loads((out / "combos" / f"{combo}.json").read_text())["selection"] | CARRIED.get(case, {})
-        told[case] = {"outfit": outfit, "selection": selection, "motions": list(motions), "frames": FRAMES,
+        told[case] = {"outfit": outfit, "selection": selection, "motions": list(motions), "frames": {m: frames(m) for m in motions},
                       "baked": isinstance(motions, dict),
                       "avatars": {m: face(selection, m, of) for m, of in {"idle": "idle", **faces}.items()}}
     (folder / "told.json").write_text(json.dumps(told))
-    subprocess.run(["node", str(Path(__file__).with_suffix(".js")), str(folder)], check=True)
-    for case in (c for c in CASES if told[c]["baked"]):
-        body = json.loads((folder / f"{case}.told.json").read_text())
-        (folder / f"{case}.json").write_text(json.dumps(body_pack.packed(body), separators=(",", ":")))
+    subprocess.run(["node", str(Path(__file__).with_suffix(".js")), str(folder), *more], check=True)
     (folder / "picks.json").write_text(json.dumps([{"case": c, "combo": combo, "carried": CARRIED.get(c, {}), "motion": m, "frame": f, "baked": told[c]["baked"],
                                                     "items": [outfit] if isinstance(outfit, str) else [v for v in outfit.values() if v]}
-                                                   for c, (combo, outfit, motions) in CASES.items() for m in motions for f in FRAMES]))
+                                                   for c, (combo, outfit, motions) in cases.items() for m in motions for f in frames(m)]))
+    return catalog
+
+
+def main(out):
+    folder = out / "worn"
+    catalog = drawn(out, folder, CASES, [motion_v2.record_of(m, m["name"]) for m in MADE], lambda motion: FRAMES)
+    for case in (c for c, (_, _, motions) in CASES.items() if isinstance(motions, dict)):
+        body = json.loads((folder / f"{case}.told.json").read_text())
+        (folder / f"{case}.json").write_text(json.dumps(body_pack.packed(body), separators=(",", ":")))
     engine_bundle.write_bundle(catalog, {f"{slot}/{item}" for c in CARRIED.values() for slot, item in c.items()}, folder / "carried", hair=False)
     (folder / "outfits").mkdir(exist_ok=True)
     made = [subprocess.Popen([sys.executable, body_pack.__file__, str(folder / "outfits" / f"{name}.json"), outfit])
