@@ -572,6 +572,16 @@ mod test {
         assert_eq!([holes(true, true), holes(true, false), holes(false, true)], [0, 1, 1]);
     }
 
+    /// The shirt under the vest's narrow notch goes down to its tip (setup054, every motion: the background was seen in it as a thin line).
+    #[test]
+    fn the_shirt_fills_the_notch_of_the_vest() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures/out/worn/v2");
+        let file = |f: &str| -> serde_json::Value { serde_json::from_slice(&std::fs::read(dir.join(f)).expect("no fixtures: run engine/scripts/fixtures.sh")).unwrap() };
+        let asked = serde_json::json!({ "kit": file("kit.json"), "head": "<g></g>", "outfits": [{ "id": "setup054", "items": [file("items/setup054.json")] }] }).to_string();
+        let told = run(asked.as_bytes(), 4, &["sway".into()]).unwrap();
+        assert!(told.outlines > 20 && told.found.iter().all(|l| l.found.kind != "틈"), "{:?}", told.found);
+    }
+
     /// The legs are drawn another way as one goes up, at one instant: left as it is where narrow (setup048) or looked at (setup044, setup006), told where wide (setup006 by another name).
     #[test]
     fn a_change_at_one_instant_is_a_jump_and_a_fast_one_is_not() {

@@ -2033,7 +2033,19 @@ function v2Placed(item, warp = null) {
 // writes it): {item (a bottom with its width's #mode): {index: {from: hash of the piece as converted, paths: [{d, fill, data-color}]}}}. A replaced
 // piece keeps its own flags (bone, cap, seam, …); paths: [] takes it out. A piece converted anew since (its hash not
 // `from`) still takes the designer's, said 「변환이 바뀜」.
-const PART_OVERRIDES = {}
+const PART_OVERRIDES = {
+ "top/setup054": {
+  "2": {
+   "from": "7cc8017e",
+   "paths": [
+    {
+     "d": "M94.657 142.716C94.989 145.811 97.203 148.204 99.887 148.204C102.571 148.204 104.786 145.811 105.118 142.716L107.999 142.716L107.999 142.721C109.452 142.751 110.846 143.108 112.095 143.73L111.24 157.494L110.96 160.45L109.565 161.727Q109.798 162.181 110.436 162.085L109.963 162.157C110.157 165.485 110.379 169.86 110.591 174.223C110.695 176.368 110.798 178.51 110.894 180.525L110.895 180.55C110.99 182.554 111.08 184.432 111.159 186.058C111.164 186.172 111.071 186.267 110.952 186.267L88.902 186.267C88.783 186.267 88.688 186.171 88.694 186.056C89.048 179.725 89.542 169.619 89.931 162.986C89.936 162.893 89.942 162.801 89.947 162.709C89.958 162.528 89.969 162.349 89.979 162.174L89.069 162.035Q89.293 162.069 89.504 161.989Q89.801 161.878 89.948 161.699L88.829 158.833L87.976 143.676C89.222 143.075 90.608 142.736 92.051 142.719L92.051 142.716Z",
+     "fill": "#F8EACF"
+    }
+   ]
+  }
+ }
+}
 ;
 let partOverrides = JSON.parse(JSON.stringify({ ...PART_OVERRIDES, ...DRAFT?.parts }));
 const PIECES_AS_CONVERTED = Object.fromEntries((PARTS_V2 || []).map((it) => [it.id, JSON.parse(JSON.stringify(it.pieces || []))]));
