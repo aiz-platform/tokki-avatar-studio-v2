@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import sys
 import zlib
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -77,9 +77,12 @@ def test_a_leg_lifted_in_front_of_the_body_lies_between_it_and_the_arms():
 
 
 @pytest.mark.skipif(not CHROME.exists() or not shutil.which("node"), reason="needs Chrome and node")
-def test_two_items_are_tried_at_the_rest_too():
-    """The arms swing all through a walk: what a hand holds shows at its first and last frame alone, before a toilet with no hands."""
-    assert item_lottie.samples_of((), 104, "top/top001", "bottom/bottom001", "shoes/shoes001", "walk_left", 0)[0] == 0
+def test_two_items_are_tried_at_the_rest_and_in_each_order_of_any_trousers():
+    """The arms swing all through a walk: what a hand holds shows at its first and last frame alone, before a toilet with no hands.
+    And a leg lifted in bottom034 lies under its shoe for a moment in which it does not in bottom008: tried past it, the leg lay over the shoe's top."""
+    with ProcessPoolExecutor(2) as pool:
+        some = item_lottie.samples_of(pool, (), 104, [("top/top001", f"bottom/bottom{n}", "shoes/shoes001", "walk_left", 0) for n in ("008", "034")])
+    assert some[0] == 0 and 66 in some
 
 
 def test_what_is_on_the_head_keeps_the_catalog_s_order():
