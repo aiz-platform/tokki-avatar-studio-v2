@@ -1,0 +1,198 @@
+{
+ "about": "옆으로 길쭉한 줄무늬 수박 탈입니다. 이마에서 수박이 혀를 내밀고 메롱합니다",
+ "color": "#7CC152",
+ "mass": [
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    97.0,
+    96.0,
+    71.0,
+    60.0,
+    -6.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "cut",
+   "kind": "ellipse",
+   "at": [
+    94.0,
+    107.0,
+    38.0,
+    31.0,
+    -3.0
+   ],
+   "d": "",
+   "mirror": false
+  }
+ ],
+ "details": [
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "bar",
+     "at": [
+      84.0,
+      38.0,
+      78.0,
+      20.0,
+      3.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "back",
+   "color": "#6B4A2B",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": false
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "strand",
+     "at": [
+      81.0,
+      30.0,
+      56.0,
+      22.0,
+      9.0,
+      -3.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "back",
+   "color": "#4E9A3A",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": false
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "strand",
+     "at": [
+      32.0,
+      94.0,
+      164.0,
+      84.0,
+      12.0,
+      -48.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "strand",
+     "at": [
+      34.0,
+      112.0,
+      164.0,
+      104.0,
+      12.0,
+      34.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#2F7A34",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      80.0,
+      58.0,
+      4.0,
+      5.0,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      110.0,
+      56.0,
+      4.0,
+      5.0,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M83 63C89 75 107 75 114 61Q98 67 83 63Z",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#2A1E1E",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      101.0,
+      70.0,
+      5.0,
+      4.0,
+      -8.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#F0707A",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M26 120C56 160 136 162 172 116L180 170L20 170Z",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "",
+   "tone": 0.1,
+   "alpha": 1,
+   "clip": true
+  }
+ ],
+ "cannot": [],
+ "request": "수박 탈. 웃기게"
+}

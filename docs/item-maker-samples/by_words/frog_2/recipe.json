@@ -1,0 +1,138 @@
+{
+ "about": "얼굴 구멍이 개구리의 벌린 입이 되는 넓적한 연두 개구리 탈입니다. 구멍 둘레가 분홍 입술입니다",
+ "color": "#8DC63F",
+ "mass": [
+  {
+   "do": "add",
+   "kind": "path",
+   "at": [],
+   "d": "M34 104C33 80 42 58 54 46C58 24 86 22 90 38C96 36 104 36 110 37C114 22 142 24 144 44C158 56 167 80 166 104C166 138 140 156 98 156C58 156 34 138 34 104Z",
+   "mirror": false
+  },
+  {
+   "do": "cut",
+   "kind": "ellipse",
+   "at": [
+    96.0,
+    106.0,
+    37.0,
+    33.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  }
+ ],
+ "details": [
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      96.0,
+      106.0,
+      43.0,
+      39.0,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#EE7F86",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      71.0,
+      42.0,
+      11.0,
+      10.0,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      127.0,
+      41.0,
+      11.0,
+      10.0,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#FFFBE8",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      72.0,
+      43.0,
+      7.0,
+      3.5,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      125.0,
+      42.0,
+      7.0,
+      3.5,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#22301A",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M120 150C150 140 166 120 168 96L172 160L110 160Z",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "",
+   "tone": 0.12,
+   "alpha": 1,
+   "clip": true
+  }
+ ],
+ "cannot": [],
+ "request": "개구리 탈"
+}

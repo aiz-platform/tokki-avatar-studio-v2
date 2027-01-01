@@ -8,7 +8,7 @@ uploaded, v1, v2, ...: drawing.svg (as uploaded, byte for byte: what the admin i
 the others drawing.<layer key>.svg), items.json (it made parts v2), effect.json (what moves otherwise than in its base:
 item_effect.py) and found.json (what the checks found), all by tools/pose_rig_lab/draft.py, or error.txt when it failed;
 notes.json is what the designer said of its pictures (note), parts.json the pieces they changed (set_parts), recipe.json
-what Claude drew it from (말로 만들기: hair_make.py; on this Mac only, not in a work zip: a version with none is changed by its drawing).
+what Claude drew it from (말로 만들기: words_make.py; on this Mac only, not in a work zip: a version with none is changed by its drawing).
 One with a base is made and worn as that item with its drawing put in place of it (stand_in): what the code and the settings
 have by an item's number (a skirt, a box carried in both arms, its parts that move) is so its own too.
 The drawing comes from outside: clean_svg takes only plain shapes in plain paint, and refuses the rest saying why.
@@ -36,6 +36,7 @@ SLOTS = {"top": "상의", "bottom": "하의", "shoes": "신발", "socks": "양�
          "faceitem": "페이스템", "facedeco": "페이스데코", "beard": "수염", "bditem": "백아이템", "bddeco": "아이템"}
 OUTFITS = ("top", "bottom")  # cut into pieces and bent
 FEET = ("shoes", "socks")  # drawn from the front, taken as they are (tools/pose_rig_lab/foot_drafts.py): no pieces to mend
+BY_WORDS = ("hair", "headwear")  # 말로 만들기 (words_make.py)
 WORN_ON = tuple(s for s in SLOTS if s not in OUTFITS + FEET)  # on the head, the back, in a hand: drawn by parts_v2_avatar.py; only from a base
 FIRST, LAST = 901, 999  # the catalog's own numbers are far under these
 KEY = re.compile(rf"({'|'.join(SLOTS)})9\d\d")
@@ -393,15 +394,15 @@ def _put(path, drawn, recipe=None):
     return v
 
 
-def add_drawn(hairs, key=None, name=None, base=None):
-    """What Claude drew (hair_make.make's "hairs") as the next versions of a draft, or as a new one's first -> (key,
+def add_drawn(hairs, key=None, name=None, base=None, slot="hair"):
+    """What Claude drew (words_make.make's "hairs") as the next versions of a draft, or as a new one's first -> (key,
     [version, ...]), to be made by make. Beside each, recipe.json: what it was drawn from, and what was asked for."""
     for h in hairs:
         for svg in h["layers"].values():
             clean_svg(svg)
     with _lock:
         if key is None:
-            path = _new("hair", clean_name(name), base, hairs[0]["layers"])
+            path = _new(slot, clean_name(name), base, hairs[0]["layers"])
         else:
             path = _dir(key)
             _open(path)
@@ -677,7 +678,7 @@ def read(key, v=None):
             "notes": notes, "memos": len(_memos(path)),
             "said": {k: said[k] for k in ("request", "about", "fixes", "cannot", "from") if k in said},  # (drawn by words: what was asked, what Claude says of it)
             "looks": [{"v": n, "about": _kept(path / f"v{n}", "recipe.json", {}).get("about", ""), "svg": (path / f"v{n}" / "drawing.svg").read_text(encoding="utf-8"),
-                       "back": next((f.read_text(encoding="utf-8") for f in (path / f"v{n}").glob("drawing.back_*.svg")), "")} for n in versions] if info["slot"] == "hair" else [],
+                       "back": next((f.read_text(encoding="utf-8") for f in (path / f"v{n}").glob("drawing.back_*.svg")), "")} for n in versions] if info["slot"] in BY_WORDS else [],
             "created": time.strftime("%Y-%m-%d %H:%M", time.localtime((at / "drawing.svg").stat().st_mtime))}
 
 

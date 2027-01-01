@@ -1,0 +1,56 @@
+{
+ "about": "챙 양끝이 말려 올라가고 금색 보안관 별이 달린 크림색 카우보이 모자입니다",
+ "color": "#EAD7B0",
+ "mass": [
+  {
+   "do": "add",
+   "kind": "path",
+   "at": [],
+   "d": "M54 86C52 60 62 34 78 25C90 19 108 19 120 25C136 34 148 60 146 86Z",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "path",
+   "at": [],
+   "d": "M26 52C28 70 42 82 64 84L134 84C156 82 170 70 172 52C180 66 178 88 150 94C120 90 78 90 48 94C22 90 18 66 26 52Z",
+   "mirror": false
+  }
+ ],
+ "details": [
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M50 73C80 70 118 70 150 73L150 80C118 83 80 83 50 80Z",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#8A5A33",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M90 48L92.8 55.8L101 56.2L94.5 61.4L96.7 69.4L90 64.8L83.3 69.4L85.5 61.4L79 56.2L87.2 55.8Z",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#F2B233",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  }
+ ],
+ "cannot": [],
+ "request": "카우보이 모자"
+}

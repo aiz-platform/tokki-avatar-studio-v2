@@ -1,0 +1,59 @@
+{
+ "about": "윗면이 평평하게 각진 군인 스포츠형 플랫탑입니다",
+ "hair": [
+  {
+   "do": "add",
+   "kind": "path",
+   "at": [],
+   "d": "M50 106L50 82L54 64L60 47L135 47L142 63L147 82L146 106Z",
+   "mirror": false
+  },
+  {
+   "do": "cut",
+   "kind": "path",
+   "at": [],
+   "d": "M57 150L57 102L59 84L65 75L118 75L126 79L130 89L130 150Z",
+   "mirror": false
+  },
+  {
+   "do": "cut",
+   "kind": "path",
+   "at": [],
+   "d": "M30 106L170 106L170 170L30 170Z",
+   "mirror": false
+  },
+  {
+   "do": "cut",
+   "kind": "ellipse",
+   "at": [
+    140.0,
+    110.0,
+    11.0,
+    11.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  }
+ ],
+ "back": [],
+ "details": [
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M60 47L135 47L137.5 54L57.5 54Z",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "",
+   "tone": -0.14,
+   "clip": true
+  }
+ ],
+ "cannot": [],
+ "request": "군인 머리. 짧고 각지게"
+}

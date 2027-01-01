@@ -1,0 +1,62 @@
+{
+ "about": "좁은 챙에 중간에서 뚝 꺾인 높은 자주색 마법사 모자와 큰 금별입니다",
+ "color": "#8E2F5A",
+ "mass": [
+  {
+   "do": "add",
+   "kind": "bar",
+   "at": [
+    46.0,
+    86.0,
+    152.0,
+    90.0,
+    5.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "path",
+   "at": [],
+   "d": "M50 88C50 66 60 50 80 40C88 34 84 20 72 10C94 18 106 30 112 40C138 52 150 66 150 88Z",
+   "mirror": false
+  }
+ ],
+ "details": [
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M98 52L101.2 59.5L109.4 60.3L103.2 65.7L105.1 73.7L98 69.5L90.9 73.7L92.8 65.7L86.6 60.3L94.8 59.5Z",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#F4C542",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M40 82C80 80 120 80 160 84L160 100L40 100Z",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "",
+   "tone": 0.18,
+   "alpha": 1,
+   "clip": true
+  }
+ ],
+ "cannot": [],
+ "request": "마법사 모자. 살짝 꺾인 뾰족한 모자에 별 하나"
+}

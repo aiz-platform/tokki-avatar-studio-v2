@@ -1,0 +1,217 @@
+{
+ "about": "세모난 수박 조각 탈입니다. 꼭대기가 한입 베어 먹혀 있습니다",
+ "color": "#EF4A55",
+ "mass": [
+  {
+   "do": "add",
+   "kind": "path",
+   "at": [],
+   "d": "M94 10C104 10 112 20 120 34C142 70 164 104 170 140C172 154 160 158 146 158L52 158C38 158 28 152 30 138C34 104 54 70 76 34C82 20 86 10 94 10Z",
+   "mirror": false
+  },
+  {
+   "do": "cut",
+   "kind": "ellipse",
+   "at": [
+    94.0,
+    106.0,
+    38.0,
+    30.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "cut",
+   "kind": "ellipse",
+   "at": [
+    112.0,
+    14.0,
+    9.0,
+    9.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "cut",
+   "kind": "ellipse",
+   "at": [
+    122.0,
+    28.0,
+    9.0,
+    9.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "cut",
+   "kind": "ellipse",
+   "at": [
+    128.0,
+    44.0,
+    8.0,
+    8.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  }
+ ],
+ "details": [
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M20 136C60 150 140 150 180 134L180 170L20 170Z",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#E9F3C8",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M20 144C60 156 140 156 180 142L180 170L20 170Z",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#3C8B3A",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      92.0,
+      36.0,
+      2.6,
+      4.0,
+      10.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      74.0,
+      58.0,
+      2.6,
+      4.0,
+      -15.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      110.0,
+      60.0,
+      2.6,
+      4.0,
+      20.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      58.0,
+      88.0,
+      2.6,
+      4.0,
+      -25.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      136.0,
+      84.0,
+      2.6,
+      4.0,
+      25.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      47.0,
+      118.0,
+      2.6,
+      4.0,
+      -10.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      146.0,
+      114.0,
+      2.6,
+      4.0,
+      15.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#2A1E1E",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M140 60C156 90 170 120 170 146L180 146L180 40Z",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "",
+   "tone": 0.1,
+   "alpha": 1,
+   "clip": true
+  }
+ ],
+ "cannot": [],
+ "request": "수박 탈. 웃기게"
+}

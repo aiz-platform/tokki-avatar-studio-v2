@@ -1,6 +1,6 @@
-// 말로 만들기 (헤어) in the studio's page (tests/test_hair_make.py): a hair asked for by words with a reference picture, its three
+// 말로 만들기 (헤어) in the studio's page (tests/test_words_make.py): a hair asked for by words with a reference picture, its three
 // versions drawn, one of them changed by words, looked at in another colour, in another motion and under a hat, its SVGs in one file.
-// node viewer_hair_make.js <studio url> <picture> [folder for screenshots]
+// node viewer_words_make.js <studio url> <picture> [folder for screenshots]
 const path = require("path");
 const R = path.resolve(__dirname, "..");
 const puppeteer = require(path.join(R, "tools", "node_modules", "puppeteer-core"));
@@ -54,6 +54,25 @@ const T = 300000;
   const colored = await f.$eval("#pair1", (x) => x.innerHTML.toLowerCase().includes("#2dba47"));
   await shot("4");
   const zip = await g.evaluate(async () => { const a = [...document.querySelectorAll("#draft-layers a")].at(-1), r = await fetch(a.href); return [a.textContent, r.status, (await r.arrayBuffer()).byteLength]; });
+  // a hat the same way, over a long hair too
+  await g.click("#btn-draft-back");
+  const tab = (row, text) => g.evaluate((row, text) => [...document.querySelectorAll(`#${row} button`)].find((x) => x.textContent === text)?.click(), row, text);
+  await tab("tabs", "악세사리"); await tab("subtabs", "헤드웨어");
+  await g.waitForFunction(maker, { timeout: 30000 });
+  await g.evaluate(`(${maker})().click()`);
+  const whole = await g.$eval("#hair-whole", (x) => x.textContent);
+  await g.type("#hair-request", "마법사 모자");
+  await g.click("#btn-hair-go");
+  await g.waitForFunction(() => document.querySelectorAll("#hair-looks button").length === 3 && /헤드웨어/.test(document.getElementById("draft-about").textContent), { timeout: T });
+  await g.waitForFunction(() => !document.getElementById("draft-effect").hidden, { timeout: T });
+  f = await frame();
+  const before = await f.$eval("#pair1", (x) => x.innerHTML.includes("back_hair"));
+  const hair = await g.$$eval("#draft-hat button", (x) => x.map((c) => c.textContent));
+  await g.evaluate(() => document.querySelectorAll("#draft-hat button")[1].click());
+  await ready(f);
+  const hat = { versions: await versions(), whole, colors: await g.$eval("#draft-colors", (x) => x.checkVisibility()), drawn: await f.$eval("#pair1", (x) => /#d9a036/i.test(x.innerHTML)), hair,
+                long: !before && await f.$eval("#pair1", (x) => x.innerHTML.includes("back_hair")) };
+  await shot("5");
   await b.close();
-  console.log(JSON.stringify({ first, second, beside, colored, zip, errors }));
+  console.log(JSON.stringify({ first, second, beside, colored, zip, hat, errors }));
 })().catch((e) => { console.error(e); process.exit(1); });

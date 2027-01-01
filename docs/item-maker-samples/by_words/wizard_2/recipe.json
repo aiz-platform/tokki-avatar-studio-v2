@@ -1,0 +1,49 @@
+{
+ "about": "챙 없이 뾰족한 끝이 왼쪽으로 꺾인 파란 마법사 모자 끝에 별이 달렸습니다",
+ "color": "#2E6FB7",
+ "mass": [
+  {
+   "do": "add",
+   "kind": "path",
+   "at": [],
+   "d": "M50 96C48 76 54 60 64 50C70 42 60 30 40 18C72 16 104 26 120 42C138 58 148 76 148 96C120 86 80 84 50 96Z",
+   "mirror": false
+  }
+ ],
+ "details": [
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M40 84C80 75 120 75 160 86L160 110L40 110Z",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "",
+   "tone": -0.18,
+   "alpha": 1,
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M40 6L42.9 13.5L50.8 14L44.7 19.1L46.6 26.8L40 22.5L33.4 26.8L35.3 19.1L29.2 14L37.1 13.5Z",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#FFD23F",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": false
+  }
+ ],
+ "cannot": [],
+ "request": "마법사 모자. 살짝 꺾인 뾰족한 모자에 별 하나"
+}
