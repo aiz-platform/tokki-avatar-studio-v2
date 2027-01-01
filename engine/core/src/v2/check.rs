@@ -572,12 +572,16 @@ mod test {
         assert_eq!([holes(true, true), holes(true, false), holes(false, true)], [0, 1, 1]);
     }
 
-    /// The shirt under the vest's narrow notch goes down to its tip (setup054, every motion: the background was seen in it as a thin line).
+    /// The vest is as it was drawn (setup054): its colour had filled the shirt's side by the shoulder, a grey strip on each side with a slit by it.
     #[test]
-    fn the_shirt_fills_the_notch_of_the_vest() {
+    fn no_strip_of_the_vest_stands_beside_it() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures/out/worn/v2");
         let file = |f: &str| -> serde_json::Value { serde_json::from_slice(&std::fs::read(dir.join(f)).expect("no fixtures: run engine/scripts/fixtures.sh")).unwrap() };
-        let asked = serde_json::json!({ "kit": file("kit.json"), "head": "<g></g>", "outfits": [{ "id": "setup054", "items": [file("items/setup054.json")] }] }).to_string();
+        let item = file("items/setup054.json");
+        let vest = item["parts"]["top"]["pieces"].as_array().unwrap().iter().find(|p| p["fill"] == "#4A4A4A" && p["bone"] == "torso").unwrap();
+        let b = bounds(svg::points(&svg::path(vest["d"].as_str().unwrap()).unwrap()));
+        assert!(b[0] > 89.0 && b[2] < 111.0, "{b:?}");
+        let asked = serde_json::json!({ "kit": file("kit.json"), "head": "<g></g>", "outfits": [{ "id": "setup054", "items": [item] }] }).to_string();
         let told = run(asked.as_bytes(), 4, &["sway".into()]).unwrap();
         assert!(told.outlines > 20 && told.found.iter().all(|l| l.found.kind != "틈"), "{:?}", told.found);
     }
