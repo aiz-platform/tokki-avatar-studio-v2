@@ -1,0 +1,59 @@
+// 말로 만들기 (헤어) in the studio's page (tests/test_hair_make.py): a hair asked for by words with a reference picture, its three
+// versions drawn, one of them changed by words, looked at in another colour, in another motion and under a hat, its SVGs in one file.
+// node viewer_hair_make.js <studio url> <picture> [folder for screenshots]
+const path = require("path");
+const R = path.resolve(__dirname, "..");
+const puppeteer = require(path.join(R, "tools", "node_modules", "puppeteer-core"));
+const [url, picture, shots] = process.argv.slice(2);
+const T = 300000;
+(async () => {
+  const b = await puppeteer.launch(require(path.join(R, "tools", "chrome_path")));
+  const g = await b.newPage(), errors = [];
+  g.on("pageerror", (e) => errors.push(e.message));
+  await g.setViewport({ width: 1400, height: 1500 });
+  const shot = async (n) => { if (shots) await g.screenshot({ path: path.join(shots, `${n}.png`) }); };
+  const ready = async (f) => {
+    await new Promise((r) => setTimeout(r, 400));
+    await f.waitForFunction(() => document.querySelector("#pairSays")?.textContent === "" && document.querySelector("#pair1").innerHTML.length > 500, { timeout: 90000 });
+    await new Promise((r) => setTimeout(r, 400));
+  };
+  const frame = async () => { const f = await (await g.$("#draft-frame")).contentFrame(); await f.waitForSelector("#pair1", { timeout: 90000 }); await ready(f); return f; };
+  const versions = () => g.$$eval("#hair-looks button", (x) => x.length);
+  await g.goto(url);
+  await g.waitForFunction(() => [...document.querySelectorAll("#tabs button")].some((b) => b.textContent === "헤어"), { timeout: 60000 });
+  await g.evaluate(() => [...document.querySelectorAll("#tabs button")].find((b) => b.textContent === "헤어").click());
+  const maker = () => [...document.querySelectorAll("#grid .cell")].find((c) => c.textContent.includes("말로 만들기"));
+  await g.waitForFunction(maker, { timeout: 30000 });
+  await g.evaluate(`(${maker})().click()`);
+  await g.waitForFunction(() => !document.getElementById("btn-hair-go").disabled, { timeout: 20000 });
+  await g.type("#hair-name", "새 파마");
+  await g.type("#hair-request", "뽀글뽀글 아줌마 파마. 앞머리에 분홍 헤어롤 하나");
+  await (await g.$("#hair-file")).uploadFile(picture);
+  await g.waitForSelector("#hair-refs img");
+  await shot("1");
+  await g.click("#btn-hair-go");
+  await g.waitForFunction(() => document.querySelectorAll("#hair-looks button").length === 3 || /않|없/.test(document.getElementById("hair-status").textContent), { timeout: T });
+  if (await versions() !== 3) throw new Error(await g.$eval("#hair-status", (x) => x.textContent));
+  let f = await frame();
+  const first = { title: await g.$eval("#draft-title", (x) => x.textContent), asked: await g.$eval("#draft-said b", (x) => x.textContent), refs: await g.$$eval("#hair-refs img", (x) => x.length) };
+  await shot("2");
+  await g.evaluate(() => document.querySelectorAll("#hair-looks button")[1].click());
+  await g.waitForFunction(() => document.querySelectorAll("#hair-looks button")[1].getAttribute("aria-pressed") === "true");
+  await g.type("#hair-request", "헤어롤을 조금 더 크게 하고, 왼쪽 귀 위를 더 풍성하게");
+  await g.click("#btn-hair-go");
+  await g.waitForFunction(() => document.querySelectorAll("#hair-looks button").length === 4, { timeout: T });
+  await g.waitForFunction(() => !document.getElementById("draft-effect").hidden, { timeout: T });
+  f = await frame();
+  const second = { v: await g.$eval("#hair-looks [aria-pressed=true]", (x) => x.textContent), asked: await g.$eval("#draft-said b", (x) => x.textContent) };
+  await shot("3");
+  await g.evaluate(() => [...document.querySelectorAll("#draft-colors button")][6].click());
+  await ready(f);
+  await f.select("#pairMore", "auto_shy");
+  await ready(f);
+  const beside = await f.$$eval(".pair figcaption", (x) => x.map((c) => c.textContent));
+  const colored = await f.$eval("#pair1", (x) => x.innerHTML.toLowerCase().includes("#2dba47"));
+  await shot("4");
+  const zip = await g.evaluate(async () => { const a = [...document.querySelectorAll("#draft-layers a")].at(-1), r = await fetch(a.href); return [a.textContent, r.status, (await r.arrayBuffer()).byteLength]; });
+  await b.close();
+  console.log(JSON.stringify({ first, second, beside, colored, zip, errors }));
+})().catch((e) => { console.error(e); process.exit(1); });

@@ -32,7 +32,7 @@ ALSO_BLOCKED = [("GET", "/api/models"), ("GET", "/api/acting/write"),
 # (a refusal of 400 is an answer of the studio, 404 is the app's)
 KEPT_GETS = ["/app-mode.js", "/viewer.html", "/api/catalogs", "/api/manifest", "/api/sets", "/api/jobs", "/api/motion-ai/settings", "/api/item-drafts", "/api/motion-v2",
              "/api/rig-test/hips", "/api/check-runs", "/api/item-lottie", "/api/outfit-drafts", "/api/outfit-drafts/items", "/api/outfit-drafts/top001", "/rig_test/index.html?draft=top001"]
-KEPT_POSTS = ["/api/outfit-drafts", "/api/outfit-drafts/again", "/api/outfit-drafts/parts", "/api/outfit-drafts/confirm",
+KEPT_POSTS = ["/api/outfit-drafts", "/api/outfit-drafts/again", "/api/outfit-drafts/draw", "/api/outfit-drafts/parts", "/api/outfit-drafts/confirm",
               "/api/outfit-drafts/trash", "/api/rig-test/parts/check", "/api/outfit-drafts/note", "/api/timing", "/api/export/lottie", "/api/motion-create/export-gif",
               "/api/motion-v2/save", "/api/motion-v2/trash", "/api/export/reveal",
               "/api/export/work", "/api/item-motion/item", "/api/item-motion/preview", "/api/item-motion/save", "/api/item-drafts/delete", "/api/catalogs/load", "/api/catalogs/refetch",

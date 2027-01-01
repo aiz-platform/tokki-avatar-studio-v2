@@ -7,7 +7,8 @@ begun from, never another later, "layers"?: that item's layer keys} and a folder
 uploaded, v1, v2, ...: drawing.svg (as uploaded, byte for byte: what the admin is given in the end; the first of "layers",
 the others drawing.<layer key>.svg), items.json (it made parts v2), effect.json (what moves otherwise than in its base:
 item_effect.py) and found.json (what the checks found), all by tools/pose_rig_lab/draft.py, or error.txt when it failed;
-notes.json is what the designer said of its pictures (note), parts.json the pieces they changed (set_parts).
+notes.json is what the designer said of its pictures (note), parts.json the pieces they changed (set_parts), recipe.json
+what Claude drew it from (말로 만들기: hair_make.py; on this Mac only, not in a work zip: a version with none is changed by its drawing).
 One with a base is made and worn as that item with its drawing put in place of it (stand_in): what the code and the settings
 have by an item's number (a skirt, a box carried in both arms, its parts that move) is so its own too.
 The drawing comes from outside: clean_svg takes only plain shapes in plain paint, and refuses the rest saying why.
@@ -362,20 +363,68 @@ def add(body):
                 _fits(slot, svg)
             if slot == "bottom" and base is None and body.get("skirt") is True:
                 base = like_skirt(drawn[slot])
-            taken = {p.name[:len(slot) + 3] for at in (folder(), folder() / ".trash") if at.is_dir() for p in at.iterdir()}
-            free = next((n for n in range(FIRST, LAST + 1) if f"{slot}{n}" not in taken), None)
-            if free is None:
-                raise ValueError("시안이 너무 많습니다. 쓰지 않는 시안을 지워 주세요")
-            path = folder() / f"{slot}{free}"
-            path.mkdir(parents=True)
-            info = {"slot": slot, "name": name, **({"base": base, "layers": list(drawn)} if base else {})}
-            (path / "draft.json").write_text(json.dumps(info, ensure_ascii=False))
-        v = max(_versions(path), default=0) + 1
-        (path / f"v{v}").mkdir()
-        for k, f in reversed(layer_files(path, v).items()):  # (the first last: with it the version is there)
-            f.write_text(drawn[k], encoding="utf-8", newline="")
-        _going.add((path.name, v))
+            path = _new(slot, name, base, drawn)
+        v = _put(path, drawn)
     return path.name, v
+
+
+def _new(slot, name, base, layers):
+    """A new draft's folder, with no version yet."""
+    taken = {p.name[:len(slot) + 3] for at in (folder(), folder() / ".trash") if at.is_dir() for p in at.iterdir()}
+    free = next((n for n in range(FIRST, LAST + 1) if f"{slot}{n}" not in taken), None)
+    if free is None:
+        raise ValueError("시안이 너무 많습니다. 쓰지 않는 시안을 지워 주세요")
+    path = folder() / f"{slot}{free}"
+    path.mkdir(parents=True)
+    info = {"slot": slot, "name": name, **({"base": base, "layers": list(layers)} if base else {})}
+    (path / "draft.json").write_text(json.dumps(info, ensure_ascii=False))
+    return path
+
+
+def _put(path, drawn, recipe=None):
+    """The draft's next version, to be made by make -> its number."""
+    v = max(_versions(path), default=0) + 1
+    (path / f"v{v}").mkdir()
+    if recipe:
+        _write(path / f"v{v}", "recipe.json", recipe)
+    for k, f in reversed(layer_files(path, v).items()):  # (the first last: with it the version is there)
+        f.write_text(drawn[k], encoding="utf-8", newline="")
+    _going.add((path.name, v))
+    return v
+
+
+def add_drawn(hairs, key=None, name=None, base=None):
+    """What Claude drew (hair_make.make's "hairs") as the next versions of a draft, or as a new one's first -> (key,
+    [version, ...]), to be made by make. Beside each, recipe.json: what it was drawn from, and what was asked for."""
+    for h in hairs:
+        for svg in h["layers"].values():
+            clean_svg(svg)
+    with _lock:
+        if key is None:
+            path = _new("hair", clean_name(name), base, hairs[0]["layers"])
+        else:
+            path = _dir(key)
+            _open(path)
+        return path.name, [_put(path, h["layers"], h["recipe"]) for h in hairs]
+
+
+def recipe(key, v):
+    """(what a version was drawn from, or None: uploaded, a copy, or brought in by a work zip; its {layer key: SVG})."""
+    path = _dir(key)
+    _open(path)
+    if v not in _versions(path):
+        raise ValueError("그 버전이 없습니다")
+    return _kept(path / f"v{v}", "recipe.json", None), {k: f.read_text(encoding="utf-8") for k, f in layer_files(path, v).items()}
+
+
+def svg_zip(key, v):
+    """GET /api/outfit-drafts/svgs?key=<key>&v=<version>: (name, zip) of a version's drawings, a file a layer: what the admin is given."""
+    one = read(key, v)
+    data = io.BytesIO()
+    with zipfile.ZipFile(data, "w", zipfile.ZIP_DEFLATED) as z:
+        for l in one["layers"]:
+            z.writestr(f"{key}.{l['key']}.svg", l["svg"])
+    return f"{key}_v{one['v']}_svg.zip", data.getvalue()
 
 
 def again(body):
@@ -618,6 +667,7 @@ def read(key, v=None):
     layers, notes = {k: f.read_text(encoding="utf-8") for k, f in layer_files(path, v).items()}, _notes(at, spots)
     fine = {(n["pose"], n["with"]) for n in notes if n["ok"]}
     confirmed, adopted = info.get("confirmed"), info.get("adopted")
+    said = _kept(at, "recipe.json", {})
     return {"key": key, "id": f"{info['slot']}/{key}", "slot": info["slot"], "name": info["name"], "v": v,
             "versions": versions, "state": state, "error": why, "svg": next(iter(layers.values())),
             "base": info.get("base"), "layers": [{"key": k, "svg": svg} for k, svg in layers.items()], "effect": _kept(at, "effect.json", None),
@@ -625,6 +675,9 @@ def read(key, v=None):
             "count": sum((p["pose"], p["with"]) not in fine for p in spots), "confirmed": confirmed, "adopted": adopted,
             "match": in_catalog(info["slot"], layers, info.get("base")) if confirmed == v and not adopted else [],
             "notes": notes, "memos": len(_memos(path)),
+            "said": {k: said[k] for k in ("request", "about", "fixes", "cannot", "from") if k in said},  # (drawn by words: what was asked, what Claude says of it)
+            "looks": [{"v": n, "about": _kept(path / f"v{n}", "recipe.json", {}).get("about", ""), "svg": (path / f"v{n}" / "drawing.svg").read_text(encoding="utf-8"),
+                       "back": next((f.read_text(encoding="utf-8") for f in (path / f"v{n}").glob("drawing.back_*.svg")), "")} for n in versions] if info["slot"] == "hair" else [],
             "created": time.strftime("%Y-%m-%d %H:%M", time.localtime((at / "drawing.svg").stat().st_mtime))}
 
 
@@ -634,7 +687,7 @@ def saved():
     for path in folder().glob("*9??"):
         try:
             one = read(path.name, _info(path).get("confirmed"))
-            out.append({k: x for k, x in one.items() if k not in ("items", "places", "notes", "parts")})
+            out.append({k: x for k, x in one.items() if k not in ("items", "places", "notes", "parts", "looks", "said")})
         except (ValueError, OSError, KeyError, IndexError):
             continue  # (not one of ours, or half written)
     return sorted(out, key=lambda d: d["created"], reverse=True)
@@ -734,7 +787,7 @@ def page(key, v):
     """The 리깅 테스트 page with the draft in it (GET rig_test/index.html?draft=<key>&v=<version>)."""
     sys.path.insert(0, str(ROOT / "tools" / "pose_rig_lab"))
     import draft
-    return draft.page_with({k: x for k, x in read(key, v).items() if k not in ("svg", "layers")})
+    return draft.page_with({k: x for k, x in read(key, v).items() if k not in ("svg", "layers", "looks", "said")})
 
 
 # ---------------------------------------------------------------- 작업 내보내기 · 불러오기: the drafts in the work file, as

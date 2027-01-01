@@ -101,6 +101,8 @@ API (JSON)
   GET  /api/outfit-drafts/<key>?v=<version>  one version (the newest with no v): its state, its drawing, the places to look at
                               (a catalog's outfit made parts v2, "top001": its memos; /note, /memos and the page take it too)
   GET  /api/outfit-drafts/items  {"top/top001": how many memos}, the catalog's outfits with one
+  GET  /api/outfit-drafts/svgs?key=<key>&v=<version>  a zip of its drawings, a file a layer
+  POST /api/outfit-drafts/draw   {"request", "name", "long", "images"?} | {"request", "key", "v", "images"?}: a hair drawn or changed by words (hair_make.py), a job
   POST /api/outfit-drafts     {"slot", "name", "svg", "skirt"?} | {"slot", "name", "base": a copy of that item of the catalog} |
                               {"key", "svg", "layer"?} (the next version) -> 202 a job with "key", "v": made
                               parts v2 and checked; /again {"key", "v"}: the same for a version cut off; /trash {"key"} -> the list
@@ -349,6 +351,7 @@ ITEM_DRAFTS_DIR = Path(os.environ.get("AVATAR_ITEM_DRAFTS_DIR") or app_paths.dat
 ITEM_DRAFTS_KEPT = 50
 DRAFT_ID = re.compile(r"[0-9a-f]{12}")
 CREATE_REQUEST_MAX = 2000      # a request's characters
+HAIR_IMAGES_MAX = 3  # the reference pictures of one 헤어 그리기
 CREATE_BODY_MAX = 24 << 20     # a request with its reference images (3 of 5 MB, base64)
 LOGGED_REQUEST = 80            # a request's characters a job's label (and so its log and timing line) shows
 
@@ -1580,10 +1583,10 @@ MOTION_POSTS = ("/api/motion-ai/settings", "/api/motion-create/export-gif",
                 "/api/import/work", "/api/models/acting",
                 "/api/rig-test/parts/check", "/api/rig-test/build", "/api/rig-test/export", "/api/rig-test/export-gif", "/api/rig-test/export-data", "/api/rig-test/avatar",
                 "/api/motion-v2/create", "/api/motion-v2/plan", "/api/motion-v2/save", "/api/motion-v2/trash", "/api/motion-v2/works", "/api/motion-v2/link",
-                "/api/motion-v2/cancel", "/api/motion-v2/outfits", "/api/motion-v2/tips", "/api/motion-v2/fix", "/api/outfit-drafts", "/api/outfit-drafts/again", "/api/outfit-drafts/note", "/api/outfit-drafts/parts",
+                "/api/motion-v2/cancel", "/api/motion-v2/outfits", "/api/motion-v2/tips", "/api/motion-v2/fix", "/api/outfit-drafts", "/api/outfit-drafts/again", "/api/outfit-drafts/draw", "/api/outfit-drafts/note", "/api/outfit-drafts/parts",
                 "/api/outfit-drafts/trash", "/api/outfit-drafts/confirm", "/api/outfit-drafts/adopt", "/api/memos", "/api/memos/keep",
                 "/api/item-drafts/delete")
-CREATE_ACTIONS = ("itemplan", "partcheck", "motionv2", "motionv2plan", "motionv2tips", "motionv2fix")  # the jobs that ask the AI: a queue of their own, one at a time
+CREATE_ACTIONS = ("itemplan", "partcheck", "motionv2", "motionv2plan", "motionv2tips", "motionv2fix", "hairmake")  # the jobs that ask the AI: a queue of their own, one at a time
 CATALOG_POSTS = ("/api/catalogs/load", "/api/catalogs/refetch", "/api/catalogs/switch", "/api/catalogs/delete")
 # the Mac app (see the head's last section): the features it leaves out, answered 404 (app_blocked) and not drawn by the page
 APP_MODE = os.environ.get("AVATAR_APP") == "1"
@@ -2077,6 +2080,78 @@ def clean_part_check(body):
     return {"facts": part_check.clean_facts(body.get("facts")), "images": part_check.clean_images(body.get("images"))}
 
 
+def clean_hair_request(body):
+    """POST /api/outfit-drafts/draw: a hair drawn by words (hair_make.py), a job of the AI's queue.
+    {"request", "name", "long": its back seen below the head, "images"?: [{"mediaType", "data"}]}: a new 시안 of LOOKS versions;
+    {"request", "key", "v", "images"?}: that version changed, the 시안's next. ValueError (Korean) otherwise."""
+    if not isinstance(body, dict):
+        raise ValueError("요청은 JSON 객체여야 합니다")
+    request, images = body.get("request"), body.get("images") or []
+    if not isinstance(request, str) or not request.strip():
+        raise ValueError("어떤 헤어인지 써 주세요")
+    if len(request) > CREATE_REQUEST_MAX:
+        raise ValueError(f"요청은 {CREATE_REQUEST_MAX}자까지 쓸 수 있습니다")
+    if not isinstance(images, list) or len(images) > HAIR_IMAGES_MAX:
+        raise ValueError(f"참고 그림은 {HAIR_IMAGES_MAX}장까지 붙일 수 있습니다")
+    try:
+        images = [{"mediaType": i["mediaType"], "data": i["data"]} for i in images if ai_client.image_block(i)]
+    except ai_client.MotionAIError as e:
+        raise ValueError(str(e).replace("레퍼런스 이미지", "참고 그림")) from None
+    asked = {"request": request.strip(), "images": images}
+    if body.get("key") is None:
+        return {**asked, "name": outfit_drafts.clean_name(body.get("name")), "base": hair_base(body.get("long") is True)}
+    if not str(body["key"]).startswith("hair"):
+        raise ValueError("말로 고치기는 헤어만 됩니다")
+    if isinstance(body.get("v"), bool) or not isinstance(body.get("v"), int):
+        raise ValueError("고칠 버전이 없습니다")
+    outfit_drafts.recipe(body["key"], body["v"])  # (there, and not 확정)
+    return {**asked, "key": body["key"], "v": body["v"]}
+
+
+def hair_base(long):
+    """The catalog's hair a new one is moved as: the first of the same layers with no movement set for it alone."""
+    catalog, keys = Catalog(), ["front_hair", "core_hair", *(["back_hair"] if long else [])]
+    own = {*hair_motion.load(), *accessories.load()}
+    for i in catalog.slots["hair"]["items"]:
+        if i["id"] not in own and sorted(x.layer_key for x in catalog.item_layers("hair", i["id"])) == sorted(keys):
+            try:
+                outfit_drafts.base_layers("hair", i["id"])
+                return i["id"]
+            except ValueError:
+                continue
+    raise ValueError("이 카탈로그에는 베이스로 쓸 헤어가 없습니다")
+
+
+def run_hair_make(job, progress):
+    """A hair drawn or changed by Claude (hair_make.make), kept as a 시안's versions, each then made and checked as one
+    uploaded is -> {"key", "versions", "usage", "mode"}. JobFailed (Korean) when there is no drawing (the usage on the job all the same)."""
+    import hair_make
+    inputs = create_inputs.pop(job["id"], None)
+    if inputs is None:
+        raise JobFailed("요청 내용을 찾지 못했습니다. 다시 해 주세요")
+    try:
+        was = layers = None
+        if "key" in inputs:
+            was, layers = outfit_drafts.recipe(inputs["key"], inputs["v"])
+            was = {k: x for k, x in was.items() if k in hair_make.EXAMPLE} if was else hair_make.recipe_of(layers)
+        keys = list(layers or outfit_drafts.base_layers("hair", inputs["base"]))
+        got = hair_make.make(inputs["request"], keys, inputs["images"], was, layers, progress)
+        job["usage"] = got["usage"]
+        for h in got["hairs"]:
+            h["recipe"] = {**h["recipe"], "fixes": h["fixes"], "request": inputs["request"], **({"from": inputs["v"]} if "key" in inputs else {})}
+        key, versions = outfit_drafts.add_drawn(got["hairs"], inputs.get("key"), inputs.get("name"), inputs.get("base"))
+    except ai_client.Stopped:
+        raise
+    except ai_client.MotionAIError as e:
+        job["usage"] = getattr(e, "usage", None)
+        raise JobFailed(f"헤어를 그리지 못했습니다: {e}") from None
+    except ValueError as e:
+        raise JobFailed(str(e)) from None
+    for v in versions:
+        new_job([], None, False, f"시안: {outfit_drafts.read(key, v)['name']} v{v}", "outfitdraft", inputs={"key": key, "v": v})
+    return {"key": key, "versions": versions, "usage": got["usage"], "mode": got["mode"]}
+
+
 def run_part_check(job, progress):
     """A piece checked by Claude (part_check.ask), the answer made the report card (part_check.clean_report) ->
     {"report", "dropped": fixes left out, "usage", "mode"}. JobFailed (Korean) when it could not ask or the answer is
@@ -2180,7 +2255,7 @@ def trash_motion_v2(body):
     return motion_v2.trash(body)
 
 
-STOPPABLE = ("motionv2", "motionv2plan", "motionoutfits", "motionv2tips", "motionv2fix")  # the maker's jobs it can stop (중지)
+STOPPABLE = ("motionv2", "motionv2plan", "motionoutfits", "motionv2tips", "motionv2fix", "hairmake")  # the maker's jobs it can stop (중지)
 job_stops = {}                            # job id -> threading.Event: set, it stops (ai_client.stopper, motion_outfits.check)
 
 
@@ -3480,7 +3555,7 @@ def worker(source=None):
             job_stops.pop(job_id, None)
             continue
         action = {"itemplan": "아이템 연출안", "partcheck": "조각 검사", "motionv2": "v2 모션 만들기", "motionv2plan": "v2 모션 연출안", "catalog": "카탈로그 불러오기",
-                  **dict(RELEASE_KINDS.values()), "outfitdraft": "시안 점검", "motionoutfits": "의상 대응", "motionv2tips": "점검 추천", "motionv2fix": "추천으로 고치기"}.get(job["action"], "생성")
+                  **dict(RELEASE_KINDS.values()), "outfitdraft": "시안 점검", "hairmake": "헤어 그리기", "motionoutfits": "의상 대응", "motionv2tips": "점검 추천", "motionv2fix": "추천으로 고치기"}.get(job["action"], "생성")
         print(f"[job {job_id}] {action} 시작: {job['label']} ({len(job['items'])}개 아이템)", flush=True)
 
         def progress(done, total, message):
@@ -3504,6 +3579,12 @@ def worker(source=None):
                     job["result"] = run_motion_v2(job, progress)
                 job.update(state="done", finished=time.time(), message="시안 완료")
                 print(f"[job {job_id}] v2 모션 만들기 완료 ({time.time() - job['started']:.1f}s)", flush=True)
+                continue
+            if job["action"] == "hairmake":
+                with ai_client.stopper(job_stops.setdefault(job_id, threading.Event())):
+                    job["result"] = run_hair_make(job, progress)
+                job.update(state="done", finished=time.time(), message="그리기 완료")
+                print(f"[job {job_id}] 헤어 그리기 완료 ({time.time() - job['started']:.1f}s)", flush=True)
                 continue
             if job["action"] == "motionv2plan":
                 with ai_client.stopper(job_stops.setdefault(job_id, threading.Event())):
@@ -4122,6 +4203,19 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json(memos.kept())
         if path == "/api/outfit-drafts/items":
             return self.send_json(outfit_drafts.item_memos())
+        if path == "/api/outfit-drafts/svgs":
+            asked = parse_qs(self.path.partition("?")[2])
+            try:
+                name, data = outfit_drafts.svg_zip(asked.get("key", [""])[0], int(asked.get("v", ["0"])[0]))
+            except ValueError as e:
+                return self.send_json({"error": str(e)}, HTTPStatus.BAD_REQUEST)
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "application/zip")
+            self.send_header("Content-Disposition", f'attachment; filename="{name}"')
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return None
         if path == "/api/outfit-drafts/memos":
             try:
                 name, data = outfit_drafts.memo_file(parse_qs(self.path.partition("?")[2]).get("key", [""])[0])
@@ -4193,7 +4287,7 @@ class Handler(SimpleHTTPRequestHandler):
         if self.headers.get_content_type() != "application/json":
             return self.send_json({"error": "내용은 JSON(Content-Type: application/json)이어야 합니다"},
                                   HTTPStatus.UNSUPPORTED_MEDIA_TYPE)
-        limit = {"/api/motion-v2/create": CREATE_BODY_MAX, "/api/motion-v2/plan": CREATE_BODY_MAX, "/api/motion-v2/works": CREATE_BODY_MAX,  # (what is attached)
+        limit = {"/api/motion-v2/create": CREATE_BODY_MAX, "/api/motion-v2/plan": CREATE_BODY_MAX, "/api/motion-v2/works": CREATE_BODY_MAX, "/api/outfit-drafts/draw": CREATE_BODY_MAX,  # (what is attached)
                  "/api/rig-test/export": RIG_TEST_EXPORT_MAX, "/api/rig-test/export-data": RIG_TEST_EXPORT_MAX,
                  "/api/rig-test/export-gif": MAX_EXPORT,         # (a motion's PNGs: 100 KB each at most)
                  "/api/motion-create/export-gif": MAX_EXPORT,    # (the Lottie the Lottie export takes)
@@ -4238,18 +4332,21 @@ class Handler(SimpleHTTPRequestHandler):
                 asked = motion_outfits.clean_request(body)
                 return self.send_json(summary(new_job([], None, False, f"의상 대응: {asked['motion']['label']}", "motionoutfits", inputs=asked)), HTTPStatus.ACCEPTED)
             if self.path in ("/api/item-motion/plan", "/api/rig-test/parts/check",
-                             "/api/motion-v2/create", "/api/motion-v2/plan", "/api/motion-v2/tips", "/api/motion-v2/fix"):
+                             "/api/motion-v2/create", "/api/motion-v2/plan", "/api/motion-v2/tips", "/api/motion-v2/fix", "/api/outfit-drafts/draw"):
                 with create_lock:  # (the check and the queuing as one: two at once never both go)
                     going = create_going()
                     if going:
                         busy = {"motionv2plan": "이미 연출안을 받고 있습니다", "itemplan": "이미 아이템 연출안을 받고 있습니다", "motionv2tips": "이미 점검 추천을 받고 있습니다",
-                                "partcheck": "이미 조각을 검사하고 있습니다"}.get(
+                                "partcheck": "이미 조각을 검사하고 있습니다", "hairmake": "이미 헤어를 그리고 있습니다"}.get(
                             going["action"], "이미 모션을 만들고 있습니다")
                         return self.send_json({"error": f"{busy}. 끝난 뒤에 다시 해 주세요."}, HTTPStatus.CONFLICT)
                     if self.path == "/api/rig-test/parts/check":
                         inputs = clean_part_check(body)
                         job = new_job([], None, False, f"조각 검사: {inputs['facts'].get('item', '')}", "partcheck",
                                       inputs=inputs)
+                    elif self.path == "/api/outfit-drafts/draw":
+                        inputs = clean_hair_request(body)
+                        job = new_job([], None, False, create_label(inputs["request"], "헤어 그리기"), "hairmake", inputs=inputs)
                     elif self.path in ("/api/motion-v2/tips", "/api/motion-v2/fix"):
                         tips = self.path.endswith("tips")
                         inputs = (motion_v2.clean_tips_request if tips else motion_v2.clean_fix_request)(body)

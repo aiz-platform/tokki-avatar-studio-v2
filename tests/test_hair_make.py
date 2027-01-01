@@ -1,0 +1,140 @@
+"""말로 만들기 (헤어): pipeline/hair_make.py, its job in the studio server, and the page (tests/viewer_hair_make.js). No AI is asked
+(MOTION_AI=fake answers hair_make.EXAMPLE)."""
+import io
+import json
+import subprocess
+import sys
+import zipfile
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / "pipeline"), str(ROOT / "tools"), str(ROOT / "tests")]
+import hair_make as hm  # noqa: E402
+import outfit_drafts as od  # noqa: E402
+import studio_server  # noqa: E402
+from catalog_model import Catalog  # noqa: E402
+from studio_fixtures import run_server, store  # noqa: E402,F401
+
+KEYS = ["front_hair", "core_hair"]
+step = hm._step
+
+
+@pytest.fixture
+def drafts(tmp_path, monkeypatch):
+    monkeypatch.setenv("AVATAR_OUTFIT_DRAFTS_DIR", str(tmp_path / "drafts"))
+    monkeypatch.setenv("MOTION_AI", "fake")
+    monkeypatch.setattr(od, "_going", set())
+    return tmp_path / "drafts"
+
+
+def area(steps):
+    return abs(hm.build(steps).area)
+
+
+def test_the_shapes_are_put_together_cut_and_mirrored():
+    assert area([step("add", "ellipse", [100, 100, 10, 20, 0])]) == pytest.approx(628.3, rel=.01)
+    assert area([step("add", "bar", [50, 50, 90, 50, 5])]) == pytest.approx(400 + 78.5, rel=.01)
+    ball = step("add", "ellipse", [60, 60, 10, 10, 0])
+    assert area([{**ball, "mirror": True}]) == pytest.approx(2 * 314, rel=.01)
+    assert area([ball, {**ball, "do": "cut"}]) == 0
+    x0, y0, x1, y1 = hm.build([step("add", "lock", [100, 50, 100, 90, 16, 0])]).bounds  # (its point at the tip, as wide as said at the root)
+    assert y1 == pytest.approx(90, abs=.1) and x1 - x0 == pytest.approx(16, rel=.05)
+    left = hm.build([step("add", "strand", [100, 50, 100, 90, 4, 10])]).bounds  # (bend: to the right hand of one going down)
+    assert left[0] == pytest.approx(88, abs=.5) and left[2] < 103
+
+
+def test_an_answer_is_cleaned_and_drawn_as_the_catalogs_hairs_are():
+    recipe, fixes = hm.clean_recipe(hm.EXAMPLE, False)
+    assert recipe == json.loads(json.dumps(hm.EXAMPLE)) and fixes == [] and hm.faults(recipe) == []
+    roller = {"steps": [step("add", "bar", [80, 60, 100, 60, 5])], "where": "front", "color": "#FF88AA", "tone": 0, "clip": False}
+    got = hm.drawings({**recipe, "details": [*recipe["details"], roller]}, KEYS)
+    assert 'id="front_hair"' in got["front_hair"] and 'fill="#FF88AA"' in got["front_hair"] and 'fill="white" fill-opacity="0.14"' in got["front_hair"]
+    assert 'id="core_hair"' in got["core_hair"] and "#FF88AA" not in got["core_hair"]
+    bad = {"about": "a<b>", "hair": [step("add", "ellipse", [100, 90, 50, 9999, 0]), step("add", "ellipse", [1, 2]), step("add", "path", d="M0 0L9 9<script>Z"),
+                                     {"do": "run"}, step("add", "lock", [5, 5, 5, 5, 9, 0]), "x"],
+           "back": [step("add", "ellipse", [100, 100, 50, 50, 0])],
+           "details": [{"steps": [step("add", "ellipse", [90, 60, 9, 9, 0])], "where": "back", "color": "url(#x)", "tone": 9, "clip": True},
+                       {"steps": [step("add", "ellipse", [90, 60, 9, 9, 0])], "where": "front", "color": "red", "tone": None, "clip": True}], "cannot": [{"what": "불꽃"}, 3]}
+    recipe, fixes = hm.clean_recipe(bad, False)
+    assert len(recipe["hair"]) == 1 and recipe["hair"][0]["at"][3] == 150 and recipe["back"] == []
+    assert [(x["color"], x["tone"], x["where"]) for x in recipe["details"]] == [("", .6, "front")] and len(fixes) == 6
+    assert recipe["cannot"] == [{"what": "불꽃", "instead": ""}]
+    for none in (None, [], {}, {"hair": [step("cut", "ellipse", [1, 1, 1, 1, 0])]}):
+        with pytest.raises(ValueError):
+            hm.clean_recipe(none, True)
+    with pytest.raises(ValueError, match="뒷머리"):
+        hm.drawings(hm.EXAMPLE, [*KEYS, "back_hair"])
+    low = {**hm.EXAMPLE, "hair": [*hm.EXAMPLE["hair"], step("add", "ellipse", [78, 100, 9, 9, 0])]}
+    assert "left eye" in hm.faults(low)[0]
+
+
+@pytest.mark.parametrize("item", ["hair002", "hair011", "hair020", "hair028", "hair037"])
+def test_a_hair_with_no_recipe_is_told_as_one(item):
+    """Uploaded, or begun as a copy: what is seen of it stays when it is changed by words."""
+    from PIL import Image, ImageChops
+    layers = {x.layer_key: x.svg.read_text() for x in Catalog().item_layers("hair", item)}
+    recipe = hm.recipe_of(layers)
+    assert hm.clean_recipe(recipe, True)[1] == []
+    a, b = (Image.open(io.BytesIO(hm.picture([hm.on_head(x)], 180))).convert("L") for x in (layers, hm.drawings(recipe, list(layers))))
+    assert sum(v > 40 for v in ImageChops.difference(a, b).tobytes()) < 20
+
+
+def test_a_new_hair_is_three_versions_and_a_change_the_next(drafts, monkeypatch):
+    made = []
+    monkeypatch.setattr(studio_server, "new_job", lambda *a, inputs=None, **k: made.append(inputs))
+
+    def run(body):
+        studio_server.create_inputs["j"] = studio_server.clean_hair_request(body)
+        return studio_server.run_hair_make({"id": "j"}, lambda *a: None)
+    got = run({"request": "단발", "name": "새 단발", "long": False})
+    key = got["key"]
+    assert got["versions"] == [1, 2, 3] and [i["v"] for i in made] == [1, 2, 3] and got["mode"] == "fake"
+    od._going.clear()
+    one = od.read(key)
+    assert one["name"] == "새 단발" and one["base"] and [x["key"] for x in one["layers"]] == KEYS
+    assert one["said"]["request"] == "단발" and "from" not in one["said"] and [x["v"] for x in one["looks"]] == [1, 2, 3]
+    asked = []
+    monkeypatch.setattr(hm, "_ask", lambda content, n: (asked.append(content), ({"hairs": [hm.EXAMPLE]}, {"costUsd": .1}, "fake"))[1])
+    got = run({"request": "앞머리를 짧게", "key": key, "v": 2})
+    assert got["versions"] == [4] and got["usage"]["costUsd"] == pytest.approx(.2) and od.read(key)["said"]["from"] == 2
+    texts = " ".join(b.get("text", "") for b in asked[0])
+    assert "앞머리를 짧게" in texts and '"lock"' in texts and len(asked) == 2
+    od._going.clear()
+    # brought in by a work zip: no recipe there, the drawing is told as one
+    (drafts / key / "v4" / "recipe.json").unlink()
+    assert run({"request": "더 짧게", "key": key, "v": 4})["versions"] == [5]
+    name, data = od.svg_zip(key, 2)
+    assert name == f"{key}_v2_svg.zip" and zipfile.ZipFile(io.BytesIO(data)).namelist() == [f"{key}.front_hair.svg", f"{key}.core_hair.svg"]
+
+
+def test_what_is_asked_is_checked(drafts):
+    png = {"mediaType": "image/png", "data": "aGk="}
+    ok = studio_server.clean_hair_request({"request": " 긴 생머리 ", "name": "a", "long": True, "images": [png]})
+    keys = [x.layer_key for x in Catalog().item_layers("hair", ok["base"])]
+    assert "back_hair" in keys and ok["request"] == "긴 생머리"
+    for bad in ([], {"request": " ", "name": "a"}, {"request": "a", "name": ""}, {"request": "a" * 5000, "name": "a"}, {"request": "a", "name": "a", "images": [png] * 4},
+                {"request": "a", "name": "a", "images": [{**png, "mediaType": "image/svg+xml"}]}, {"request": "a", "key": "top901", "v": 1},
+                {"request": "a", "key": "hair901", "v": 1}, {"request": "a", "key": "hair901/../x", "v": 1}):
+        with pytest.raises(ValueError):
+            studio_server.clean_hair_request(bad)
+
+
+def test_drawings_that_cannot_be_read_keep_the_bill(drafts, monkeypatch):
+    import ai_client
+    monkeypatch.setattr(hm, "_ask", lambda content, n: ({"hairs": [{}]}, {"costUsd": .1}, "fake"))
+    with pytest.raises(ai_client.MotionAIError) as e:
+        hm.make("단발", KEYS)
+    assert e.value.usage == {"costUsd": .1}
+
+
+def test_the_page_draws_changes_and_gives_a_hair(store, drafts, tmp_path):  # noqa: F811
+    (tmp_path / "ref.png").write_bytes(hm.picture([hm.HEAD], 100))
+    for server in run_server(store, {"AVATAR_OUTFIT_DRAFTS_DIR": str(drafts), "AVATAR_RIG_TEST_KEPT_DIR": str(tmp_path / "kept"), "MOTION_AI": "fake"}):
+        done = subprocess.run(["node", str(ROOT / "tests" / "viewer_hair_make.js"), server, str(tmp_path / "ref.png")], capture_output=True, text=True, cwd=ROOT)
+        assert done.returncode == 0, done.stderr[-3000:]
+    out = json.loads(done.stdout)
+    assert out["errors"] == [] and out["first"] == {"title": "새 파마", "asked": "부탁한 말: 뽀글뽀글 아줌마 파마. 앞머리에 분홍 헤어롤 하나", "refs": 0}, out
+    assert out["second"]["v"] == "버전 4" and out["second"]["asked"].startswith("버전 2에서 부탁한 말"), out
+    assert out["beside"] == ["고치기 전 · 버전 2", "시안 · 새 파마"] and out["colored"] and out["zip"][1] == 200, out

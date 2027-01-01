@@ -45,7 +45,9 @@
       if (on) newFrom(slot, on); else toast("베이스로 쓸 아이템을 목록에서 먼저 골라 주세요");
     }) : cell("upload", `<div class="none">+</div><div class="name">SVG 올리기</div>`,
                  `${DRAFT_FEET.includes(slot) ? "정면으로, 두 발을 떨어뜨려" : "「기본 대기」 자세로"} 그린 ${DRAFT_SLOTS[slot]} SVG(200 × 280)를 올리면 모든 포즈에서 보여 줍니다`, () => pickDraft({ slot }));
-    return [first, ...drafts.filter((d) => d.slot === slot).map((d) => {
+    // (a hair is drawn by words too: 말로 만들기)
+    const words = slot === "hair" ? [cell("upload", `<div class="none">✎</div><div class="name">말로 만들기</div>`, "원하는 헤어를 글로 쓰고 참고 그림을 붙이면 Claude가 시안 3개를 그립니다", openHairMaker)] : [];
+    return [...words, first, ...drafts.filter((d) => d.slot === slot).map((d) => {
         const done = d.adopted ? "반영함" : d.match.length && CAN_ADOPT ? "반영할 수 있음" : d.confirmed ? "반영 대기" : "";
         const state = done || { making: "점검 중", failed: "실패", stopped: "점검 전" }[d.state];
         // (the drawing cut to where a top or a bottom is, as the catalog's thumbnails are)
@@ -98,7 +100,7 @@
     draftOpen = { key, v, view, place, from: mode === "check" ? "check" : "edit", shown: "" };
     setMode("draft");
     $("draft-title").textContent = ""; $("draft-about").textContent = "불러오는 중…";
-    for (const id of ["draft-frame", "draft-state", "draft-layers", "draft-effect", "draft-hat", "draft-done"]) $(id).hidden = true;  // (the one open before)
+    for (const id of ["draft-frame", "draft-state", "draft-layers", "draft-effect", "draft-hat", "draft-done", ...HAIR_WORDS]) $(id).hidden = true;  // (the one open before)
     showDraft();
   }
   async function showDraft() {
@@ -120,19 +122,22 @@
     // with a base: its drawings to take and to put back, a layer each, and what moves otherwise than in the base
     if (d.base) $("btn-draft-upload").hidden = true;
     $("draft-layers").hidden = !d.base;
+    const all = document.createElement("a");  // (what the admin is given, in one file)
+    all.className = "button"; all.textContent = "SVG 모두 내려받기"; all.href = `api/outfit-drafts/svgs?key=${open.key}&v=${d.v}`; all.download = "";
     $("draft-layers").replaceChildren(...(d.base ? d.layers : []).map((l) => {
       const row = document.createElement("span"), get = document.createElement("a"), name = d.layers.length > 1 ? LAYER_NAMES[l.key] || l.key : "";
       get.className = "button"; get.textContent = "SVG 내려받기"; get.href = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(l.svg)}`; get.download = `${d.name}${name ? ` ${name}` : ""}.svg`;
       row.append(...(name ? [Object.assign(document.createElement("b"), { textContent: name })] : []), get);
       if (!locked) row.append(button("다시 올리기", null, () => uploadAgain(l.key)));
       return row;
-    }));
+    }), ...(d.base && d.layers.length > 1 ? [all] : []));
     const moved = d.state === "ready" && d.effect;
     $("draft-effect").hidden = !moved;
     if (moved) {
       $("draft-effect").querySelector("b").textContent = moved.same ? "움직임은 베이스와 같습니다" : `베이스와 달라진 움직임 ${moved.says.length}가지`;
       $("draft-effect").querySelector("ul").replaceChildren(...[...moved.says, ...moved.notes].map((t) => Object.assign(document.createElement("li"), { textContent: t })));
     }
+    showHair(d, locked);
     $("btn-draft-trash").hidden = d.catalog || (locked && !d.adopted);
     $("btn-draft-trash").disabled = d.state === "making";
     $("btn-draft-confirm").disabled = d.state !== "ready" || d.count > 0;
@@ -156,9 +161,9 @@
     $("draft-state").querySelector(".need-text").textContent = says || "";
     $("btn-draft-again").hidden = d.state === "making";
     if (open.view === "pair" && !d.base) open.view = "poses";
-    $("draft-view").replaceChildren(...[["poses", "포즈별로 보기"], ["moves", [...DRAFT_OUTFITS, "setup"].includes(d.slot) ? "움직여 보기 · 고치기" : "움직여 보기"], ...(d.base ? [["pair", "베이스와 나란히"]] : [])].map(([k, text]) =>
+    $("draft-view").replaceChildren(...[["poses", "포즈별로 보기"], ["moves", [...DRAFT_OUTFITS, "setup"].includes(d.slot) ? "움직여 보기 · 고치기" : "움직여 보기"], ...(d.base ? [["pair", d.said?.from ? "고치기 전과 나란히" : "베이스와 나란히"]] : [])].map(([k, text]) =>
       button(text, k === open.view, () => { open.view = k; open.fix = null; showDraft(); })));
-    $("draft-versions").hidden = d.versions.length < 2;
+    $("draft-versions").hidden = d.versions.length < 2 || d.slot === "hair";  // (a hair's are shown drawn: showHair)
     $("draft-versions").replaceChildren(...d.versions.map((v) => button(`버전 ${v}`, v === d.v, () => { open.v = v; showDraft(); })));
     // (a hair: with no hat on, and under one, where another layer of it shows)
     $("draft-hat").hidden = d.slot !== "hair" || !hatOver();
@@ -170,7 +175,7 @@
     if (shown && shown !== open.shown) {
       frame.classList.toggle("rigtest-frame", open.view === "moves");
       frame.style.height = "";
-      frame.src = `rig_test/index.html?draft=${open.key}&v=${d.v}${open.view === "pair" ? "&view=pair" : open.view === "poses" ? `&view=draft${open.place ? `&place=${encodeURIComponent(JSON.stringify(open.place))}` : ""}` : open.fix ? `&fix=${encodeURIComponent(JSON.stringify(open.fix))}` : ""}&at=${Date.now()}`;
+      frame.src = `rig_test/index.html?draft=${open.key}&v=${d.v}${open.view === "pair" ? `&view=pair${d.said?.from ? `&from=${d.said.from}` : ""}` : open.view === "poses" ? `&view=draft${open.place ? `&place=${encodeURIComponent(JSON.stringify(open.place))}` : ""}` : open.fix ? `&fix=${encodeURIComponent(JSON.stringify(open.fix))}` : ""}&at=${Date.now()}`;
     }
     open.shown = shown;
     if (d.state === "making") setTimeout(() => { if (token === draftToken && mode === "draft") showDraft(); }, DRAFT_POLL);
@@ -182,6 +187,7 @@
     if (!on) return;
     let sel = applySelection(selection, on.slot, on.base);
     if (on.slot === "hair") sel = applySelection(sel, "headwear", draftOpen.hat ? hatOver() : null);
+    if (on.slot === "hair" && draftOpen.color) sel = applySelection(sel, "hair_palette", draftOpen.color);
     sel = effectiveSelection(sel);
     tellAvatar($("draft-frame"), { ...sel, [on.slot]: on.id });
   }
@@ -230,4 +236,123 @@
       drafts = await fetchJson("api/outfit-drafts/trash", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: draftOpen.key }) });
       setMode("edit");
     } catch (e) { toast(`지우지 못했습니다: ${e.message}`); }
+  };
+
+  // ---- 말로 만들기 · 말로 고치기 (헤어): POST api/outfit-drafts/draw, a job of the AI's queue (pipeline/hair_make.py). A new one is
+  // LOOKS versions of a draft to choose from; a change is the next version, made from the one shown. What the AI wrote goes in by textContent
+  const HAIR_WORDS = ["hair-looks", "hair-ask", "draft-said", "draft-colors"];
+  const HAIR_IMAGES = 3;
+  let hairRefs = [];      // the reference pictures of the next ask: [{mediaType, data: base64}]
+  let hairJob = null;     // the ask going: {id, key: the draft it changes, or null, began}
+  const hairUri = (svg) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+
+  function openHairMaker() {
+    draftOpen = { key: null, view: "pair", from: "edit", shown: "" };
+    draftToken++;
+    setMode("draft");
+    for (const id of ["draft-frame", "draft-state", "draft-layers", "draft-effect", "draft-hat", "draft-done", "draft-versions", "btn-draft-memos", "btn-draft-trash",
+                      "btn-draft-confirm", "btn-draft-upload", ...HAIR_WORDS]) $(id).hidden = true;
+    $("draft-view").replaceChildren();
+    $("draft-frame").removeAttribute("src");
+    $("draft-title").textContent = "말로 헤어 만들기"; $("draft-about").textContent = "글로 쓰면 Claude가 시안 3개를 그립니다. 보통 1~2분 걸립니다";
+    hairAsk(null);
+    $("hair-request").focus();
+  }
+  // the box: for a new one (no key), or to change the version shown
+  function hairAsk(key) {
+    if ($("hair-ask").dataset.key !== String(key)) { hairRefs = []; $("hair-request").value = ""; $("hair-ask").dataset.key = String(key); }
+    $("hair-ask").hidden = false;
+    $("hair-name-row").hidden = $("hair-long-row").hidden = !!key;
+    $("hair-request-label").textContent = key ? "말로 고치기: 이 버전에서 바꿀 것만 쓰세요. 나머지는 그대로 둡니다" : "어떤 헤어인가요?";
+    $("hair-request").placeholder = key ? "예: 왼쪽 귀 위를 더 풍성하게, 헤어롤은 조금 작게" : "예: 뽀글뽀글 아줌마 파마. 앞머리에 분홍 헤어롤을 하나 말고 있게";
+    $("btn-hair-go").textContent = key ? "고치기" : "시안 3개 그리기";
+    if (!aiSettings) loadAiSettings().then(() => hairState()).catch(() => {});  // (not known: the server says why, if it cannot)
+    hairState();
+  }
+  function hairState(says = null) {
+    const why = createBlocked();
+    $("btn-hair-go").disabled = !!hairJob || !!why;
+    $("btn-hair-stop").hidden = !hairJob?.id;
+    $("btn-hair-ref").disabled = hairRefs.length >= HAIR_IMAGES;
+    if (says !== null || why) $("hair-status").textContent = says || why;
+    else if (!hairJob) $("hair-status").textContent = "";
+    $("hair-refs").replaceChildren(...hairRefs.map((r, i) => {
+      const b = button("", null, () => { hairRefs.splice(i, 1); hairState(); });
+      b.title = "누르면 뺍니다"; b.setAttribute("aria-label", `참고 그림 ${i + 1} 빼기`);
+      b.append(Object.assign(document.createElement("img"), { src: `data:${r.mediaType};base64,${r.data}`, alt: "" }));
+      return b;
+    }));
+  }
+  // what a hair's 시안 has besides: its versions drawn, the box, what Claude said of it, the colours to try
+  function showHair(d, locked) {
+    for (const id of HAIR_WORDS) $(id).hidden = true;
+    if (d.slot !== "hair" || d.catalog) return;
+    $("hair-looks").hidden = false;
+    $("hair-looks").replaceChildren(...d.looks.map((l) => {
+      const b = button("", l.v === d.v, () => { draftOpen.v = l.v; showDraft(); });
+      const near = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="20 5 160 160">${l.back.replace(/^[^]*?(?=<svg)/, "")}<ellipse cx="98.4" cy="99.5" rx="45" ry="44.4" fill="#F5B3A4"/><circle cx="140" cy="110" r="11" fill="#F5B3A4"/><circle cx="81" cy="103" r="4"/><circle cx="98" cy="103" r="4"/>${l.svg.replace(/^[^]*?(?=<svg)/, "")}</svg>`;
+      b.append(Object.assign(document.createElement("img"), { src: hairUri(near), alt: "" }), `버전 ${l.v}`);
+      b.setAttribute("aria-pressed", String(l.v === d.v)); b.title = l.about || `버전 ${l.v}`;
+      return b;
+    }));
+    const said = d.said || {}, lines = [said.about, ...(said.cannot || []).map((c) => `그리지 못한 것: ${c.what}${c.instead ? ` → ${c.instead}` : ""}`), ...(said.fixes || [])].filter(Boolean);
+    $("draft-said").hidden = !said.request;
+    const ul = document.createElement("ul");
+    ul.append(...lines.map((t) => Object.assign(document.createElement("li"), { textContent: t })));
+    $("draft-said").replaceChildren(Object.assign(document.createElement("b"), { textContent: `${said.from ? `버전 ${said.from}에서 ` : ""}부탁한 말: ${said.request || ""}` }), ul);
+    if (!locked) hairAsk(d.key);
+    const colors = slots.hair_palette?.items || [], on = draftOpen.color || selectedItemId("hair_palette", selection);
+    $("draft-colors").hidden = draftOpen.view !== "pair" || !colors.length;
+    $("draft-colors").replaceChildren(...colors.map((c) => {
+      const b = button("", c.id === on, () => { draftOpen.color = c.id; showHair(d, locked); draftAvatar(); });
+      b.style.background = swatchHex(c, "hair_palette"); b.title = b.ariaLabel = `머리색 ${c.id.slice(-3)}`; b.setAttribute("aria-pressed", String(c.id === on));
+      return b;
+    }));
+  }
+  const readRef = (file) => new Promise((ok, no) => {
+    const r = new FileReader();
+    r.onload = () => ok({ mediaType: file.type, data: String(r.result).split(",")[1] || "" }); r.onerror = () => no(new Error("파일을 읽을 수 없습니다"));
+    r.readAsDataURL(file);
+  });
+  async function addRefs(files) {
+    for (const f of files) {
+      if (hairRefs.length >= HAIR_IMAGES) { toast(`참고 그림은 ${HAIR_IMAGES}장까지 붙일 수 있습니다`); break; }
+      if (!/^image\/(png|jpeg|webp|gif)$/.test(f.type)) { toast("참고 그림은 PNG, JPEG, WebP, GIF만 쓸 수 있습니다"); continue; }
+      if (f.size > 5 * 1024 * 1024) { toast("참고 그림은 5 MB까지 쓸 수 있습니다"); continue; }
+      try { hairRefs.push(await readRef(f)); } catch (e) { toast(e.message); }
+    }
+    hairState();
+  }
+  $("btn-hair-ref").onclick = () => { $("hair-file").value = ""; $("hair-file").click(); };
+  $("hair-file").onchange = () => addRefs($("hair-file").files);
+  $("hair-request").onpaste = (e) => { const files = [...(e.clipboardData?.files || [])]; if (files.length) { e.preventDefault(); addRefs(files); } };
+  $("btn-hair-stop").onclick = () => { if (hairJob?.id) fetchJson("api/motion-v2/cancel", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ job: hairJob.id }) }).catch((e) => toast(e.message)); };
+  $("hair-ask").onsubmit = async (e) => {
+    e.preventDefault();
+    const request = $("hair-request").value.trim(), key = draftOpen.key, began = performance.now();
+    if (hairJob) return;
+    if (!request) { toast(key ? "바꿀 것을 써 주세요" : "어떤 헤어인지 써 주세요"); return; }
+    const body = { request, images: hairRefs, ...(key ? { key, v: draftOpen.v } : { name: $("hair-name").value.trim() || request.split(/[.\n]/)[0].trim().slice(0, 40), long: $("hair-long").checked }) };
+    hairJob = { key };
+    hairState("보내는 중…");
+    try {
+      hairJob = { ...(await fetchJson("api/outfit-drafts/draw", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })), key };
+      let job;
+      for (;;) {
+        job = await fetchJson(`api/jobs/${hairJob.id}`);
+        if (["done", "failed", "stopped"].includes(job.state)) break;
+        hairState(`${job.message}… ${((performance.now() - began) / 1000).toFixed(0)}초`);
+        await new Promise((r) => setTimeout(r, 1000));
+      }
+      hairJob = null;
+      if (job.state === "stopped") { hairState("멈췄습니다"); return; }
+      if (job.state === "failed") throw new Error(job.message);
+      const { key: made, versions, usage, mode: how } = job.result;
+      if ($("hair-ask").dataset.key === String(key)) { $("hair-request").value = ""; $("hair-name").value = ""; hairRefs = []; }
+      toast(`${key ? `버전 ${versions[0]}을(를) 만들었습니다` : `시안 ${versions.length}개를 그렸습니다`} (${((performance.now() - began) / 1000).toFixed(0)}초) · ${usageText(usage, how)}`);
+      if (mode === "draft" && draftOpen?.key === key) openDraft(made, versions[0], "pair"); else readDrafts();
+    } catch (err) {
+      hairJob = null;
+      hairState(err.message);
+    }
   };

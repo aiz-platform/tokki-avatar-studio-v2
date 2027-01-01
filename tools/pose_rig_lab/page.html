@@ -466,6 +466,7 @@
   #draftView figure { padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
   #draftView .pair-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 10px 0; font-size: 13px; color: var(--muted); }
   #draftView .pair-bar .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  #draftView .pair-bar .chips button { padding: 4px 10px; white-space: nowrap; }
   #draftView .pair-bar input { flex: 1; min-width: 120px; max-width: 320px; }
   #draftView .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: 760px; }
   #draftView figure.look { border-color: var(--event); }
@@ -4878,14 +4879,17 @@ function withAvatar(then) {
 const PAIR_MOTIONS = ["auto_celebrate", "wave", "surprise", "walk_right"];
 function drawPair() {
   const esc_ = (t) => String(t).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`), slot = DRAFT.slot, two = [[DRAFT.base, `${slot}/${DRAFT.base}`], [DRAFT.name, DRAFT.id]];
+  const from = DRAFT_WORN_ON ? +(new URLSearchParams(location.search).get("from") || 0) : 0;  // (changed by words: beside the version it was made from)
+  if (from) two[0][0] = `버전 ${from}`;
   const asks = [new Map(), new Map()];
   let m = null, f = 0, going = true, last = 0, due = true;
   $("draftView").innerHTML = `<div class="pair-bar"><nav class="chips" aria-label="모션">${PAIR_MOTIONS.map((k) => `<button type="button" data-m="${k}">${esc_(MOTIONS[k].label)}</button>`).join("")}</nav>
+      <select id="pairMore" aria-label="다른 모션"><option value="">다른 모션…</option>${Object.keys(MOTIONS).filter((k) => k !== "poses" && !PAIR_MOTIONS.includes(k)).map((k) => `<option value="${esc_(k)}">${esc_(MOTIONS[k].label)}</option>`).join("")}</select>
       <button type="button" id="pairPlay">멈춤</button><input type="range" id="pairAt" min="0" value="0" aria-label="프레임"><span id="pairSays" role="status"></span></div>
-    <div class="pair">${two.map(([name], i) => `<figure><svg viewBox="0 0 200 280" id="pair${i}"></svg><figcaption>${i ? "시안" : "베이스"} · ${esc_(name)}</figcaption></figure>`).join("")}</div>`;
+    <div class="pair">${two.map(([name], i) => `<figure><svg viewBox="0 0 200 280" id="pair${i}"></svg><figcaption>${i ? "시안" : from ? "고치기 전" : "베이스"} · ${esc_(name)}</figcaption></figure>`).join("")}</div>`;
   const as = (i, then) => {
     const was = [editSelection, avatarAsk];
-    if (DRAFT_WORN_ON && editSelection) { avatarAsk = asks[i]; if (!i) editSelection = { ...editSelection, [slot]: DRAFT.base }; }
+    if (DRAFT_WORN_ON && editSelection) { avatarAsk = asks[i]; if (!i) editSelection = { ...editSelection, [slot]: from ? `${DRAFT.key}@${from}` : DRAFT.base }; }
     try { return then(); } finally { [editSelection, avatarAsk] = was; }
   };
   const frameOf = (i) => {
@@ -4896,6 +4900,7 @@ function drawPair() {
   const pick = async (k) => {
     m = MOTIONS[k]; f = 0; due = true; $("pairAt").max = motionEnd(m);
     document.querySelectorAll(".pair-bar [data-m]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.m === k)));
+    $("pairMore").value = PAIR_MOTIONS.includes(k) ? "" : k;
     if (!DRAFT_WORN_ON) return;
     if (!editSelection) { $("pairSays").textContent = "불러오는 중…"; return; }
     const motion = m; $("pairSays").textContent = "불러오는 중…";
@@ -4905,6 +4910,7 @@ function drawPair() {
     $("pairSays").textContent = got.find((p) => p.error)?.error || ""; due = true;
   };
   document.querySelectorAll(".pair-bar [data-m]").forEach((b) => { b.onclick = () => pick(b.dataset.m); });
+  $("pairMore").onchange = () => { if ($("pairMore").value) pick($("pairMore").value); };
   const set = (on) => { going = on; $("pairPlay").textContent = on ? "멈춤" : "재생"; };
   $("pairPlay").onclick = () => set(!going);
   $("pairAt").oninput = () => { set(false); f = +$("pairAt").value; due = true; };
@@ -4914,7 +4920,7 @@ function drawPair() {
     if (due && (!DRAFT_WORN_ON || editSelection)) show();
     requestAnimationFrame(step);
   };
-  if (DRAFT_WORN_ON) window.addEventListener("message", (e) => { if (e.source === parent && e.origin === location.origin && e.data?.type === "rig-test:avatar") { asks[0].clear(); asks[1].clear(); pick(PAIR_MOTIONS.find((k) => MOTIONS[k] === m)); } });
+  if (DRAFT_WORN_ON) window.addEventListener("message", (e) => { if (e.source === parent && e.origin === location.origin && e.data?.type === "rig-test:avatar") { asks[0].clear(); asks[1].clear(); pick(Object.keys(MOTIONS).find((k) => MOTIONS[k] === m)); } });
   pick(PAIR_MOTIONS[0]); requestAnimationFrame(step); gridHeight();
 }
 function drawDraft() {
