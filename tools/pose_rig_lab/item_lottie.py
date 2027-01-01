@@ -382,13 +382,22 @@ def each(pool, made, jobs, work, tell, avatars=None):
     return out
 
 
-def samples_of(made, frames, *outfit):
-    """The frames of a motion two items are tried in: a leg is lifted for a moment, which an even spread went past."""
+def orders(line):
+    """The frames of a job's drawings by the order the pieces are drawn in."""
     drawn_in = {}
-    for i, markup in enumerate(json.loads(next(page_lines(made, [outfit])))[:-1]):
+    for i, markup in enumerate(json.loads(line)[:-1]):
         drawn_in.setdefault(tuple(split(markup, ("head", *SLOTS, SOCKS), ())), []).append(i)
+    return list(drawn_in.values())
+
+
+def samples_of(pool, made, frames, outfits, tell=lambda: None):
+    """The frames of a motion two items are tried in: a leg is lifted for a moment, which an even spread went past, and
+    in some trousers alone it lies under its shoe then: every one of these outfits has each order of its own among them."""
     # (the first too: what a hand holds may show at the rest alone, gone while the arms move)
-    return sorted({0} | {round(frames * (i + 1) / (SAMPLES + 1)) for i in range(SAMPLES)} | {of[len(of) // 2] for of in drawn_in.values()})
+    some = {0} | {round(frames * (i + 1) / (SAMPLES + 1)) for i in range(SAMPLES)}
+    for drawn_in in each(pool, made, [(outfit, ()) for outfit in outfits], orders, tell):
+        some |= {of[len(of) // 2] for of in drawn_in if some.isdisjoint(of)}
+    return sorted(some)
 
 
 def worn_of(worn):
@@ -494,7 +503,7 @@ def build(motions, out, made=(), items=None, check=0, tell=print):
                 moved, first = next(iter(avatars["body0"].items()))
                 ways = {(layer["bone"], layer["held"]): layer["item"] for n in range(len(shared["body"])) for layer in avatars[f"body{n}"][moved]["layers"] if layer["item"]}
                 avatars["ways"] = {moved: {**first, "layers": [layer for n in range(len(shared["body"])) for layer in avatars[f"body{n}"][moved]["layers"] if layer["item"] in ways.values() or not n and not layer["item"]]}}
-            some = samples_of(made, known[motion]["frames"], tops[0], bottoms[0], shoes[0], motion, 0)
+            some = samples_of(pool, made, known[motion]["frames"], [(tops[0], b, shoes[0], motion, 0) for b in bottoms], steps("순서 비교", len(bottoms)))
             jobs = [((t, b, s, motion, some), (roles,)) for t in tops for b in bottoms for s in (shoes if t == tops[0] else shoes[:1])]
             jobs += [((tops[0], b, s, motion, some, k), (roles,)) for b in bottoms for s, k in feet if k]
             seen, shod = defaultdict(list), defaultdict(list)
