@@ -320,6 +320,7 @@ import catalog_store  # noqa: E402
 import hair_motion  # noqa: E402
 import hair_plan  # noqa: E402
 import item_brief  # noqa: E402
+import item_effect  # noqa: E402
 import item_plan  # noqa: E402
 import check_all  # noqa: E402
 import engine_package  # noqa: E402
@@ -2082,7 +2083,7 @@ def clean_part_check(body):
 
 def clean_words_request(body):
     """POST /api/outfit-drafts/draw: a hair or a hat drawn by words (words_make.py), a job of the AI's queue.
-    {"request", "name", "slot": hair | headwear, "whole": a hair with its back below the head or a hood, "images"?: [{"mediaType", "data"}]}: a new 시안 of LOOKS versions;
+    {"request", "name", "slot": one of BY_WORDS, "whole": a hair with its back below the head or a hood, "images"?: [{"mediaType", "data"}]}: a new 시안 of LOOKS versions;
     {"request", "key", "v", "images"?}: that version changed, the 시안's next. ValueError (Korean) otherwise."""
     if not isinstance(body, dict):
         raise ValueError("요청은 JSON 객체여야 합니다")
@@ -2101,10 +2102,10 @@ def clean_words_request(body):
     if body.get("key") is None:
         slot = body.get("slot", "hair")
         if slot not in outfit_drafts.BY_WORDS:
-            raise ValueError("말로 만들기는 헤어와 헤드웨어만 됩니다")
+            raise ValueError("말로 만들기는 헤어 · 헤드웨어 · 헤드템 · 페이스템만 됩니다")
         return {**asked, "name": outfit_drafts.clean_name(body.get("name")), "slot": slot, "base": words_base(slot, body.get("whole") is True)}
     if str(body["key"])[:-3] not in outfit_drafts.BY_WORDS:
-        raise ValueError("말로 고치기는 헤어와 헤드웨어만 됩니다")
+        raise ValueError("말로 고치기는 헤어 · 헤드웨어 · 헤드템 · 페이스템만 됩니다")
     if isinstance(body.get("v"), bool) or not isinstance(body.get("v"), int):
         raise ValueError("고칠 버전이 없습니다")
     outfit_drafts.recipe(body["key"], body["v"])  # (there, and not 확정)
@@ -2112,13 +2113,14 @@ def clean_words_request(body):
 
 
 def words_base(slot, whole):
-    """The catalog's item a new one is moved as: the first of the same layers with no movement set for it alone.
-    whole: a hair with its back, a hat that is a hood."""
+    """The catalog's item a new one is moved as: the first of the same layers with no movement set for it alone and
+    no part besides of a colour the app changes (the nose in a pair of glasses: a new one would be said to have lost it). whole: a hair with its back, a hat that is a hood."""
     catalog = Catalog()
-    keys = ["front_hair", "core_hair", *(["back_hair"] if whole else [])] if slot == "hair" else ["hood" if whole else "hat"]
+    keys = ["front_hair", "core_hair", *(["back_hair"] if whole else [])] if slot == "hair" else ["hood" if whole else "hat"] if slot == "headwear" else [slot]
     own = {*hair_motion.load(), *accessories.load()}
     for i in catalog.slots[slot]["items"]:
-        if i["id"] not in own and sorted(x.layer_key for x in catalog.item_layers(slot, i["id"])) == sorted(keys):
+        layers = catalog.item_layers(slot, i["id"])
+        if i["id"] not in own and sorted(x.layer_key for x in layers) == sorted(keys) and not item_effect._ids(layers) & set(catalog.bindings) - set(keys):
             try:
                 outfit_drafts.base_layers(slot, i["id"])
                 return i["id"]

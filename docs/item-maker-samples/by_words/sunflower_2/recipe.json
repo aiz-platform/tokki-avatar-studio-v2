@@ -1,0 +1,221 @@
+{
+ "about": "둥근 꽃잎에 초록 잎 두 장이 달린 해바라기 핀입니다",
+ "color": "#FFD23F",
+ "mass": [
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    126.0,
+    66.0,
+    12.0,
+    9.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    138.0,
+    66.0,
+    8.0,
+    5.5,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    134.5,
+    72.4,
+    8.0,
+    5.5,
+    35.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    126.0,
+    75.0,
+    8.0,
+    5.5,
+    90.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    117.5,
+    72.4,
+    8.0,
+    5.5,
+    -35.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    114.0,
+    66.0,
+    8.0,
+    5.5,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    117.5,
+    59.6,
+    8.0,
+    5.5,
+    35.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    126.0,
+    57.0,
+    8.0,
+    5.5,
+    90.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    134.5,
+    59.6,
+    8.0,
+    5.5,
+    -35.0
+   ],
+   "d": "",
+   "mirror": false
+  }
+ ],
+ "details": [
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "bar",
+     "at": [
+      126.0,
+      70.0,
+      130.0,
+      86.0,
+      2.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "strand",
+     "at": [
+      128.0,
+      76.0,
+      146.0,
+      84.0,
+      9.0,
+      3.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "strand",
+     "at": [
+      124.0,
+      76.0,
+      110.0,
+      86.0,
+      9.0,
+      -3.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "back",
+   "color": "#4FA352",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": false
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      126.0,
+      66.0,
+      9.0,
+      7.5,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#7A4A24",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": false
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      124.0,
+      64.0,
+      3.5,
+      2.8,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#9C6434",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": false
+  }
+ ],
+ "cannot": [],
+ "request": "오른쪽 머리에 꽂는 해바라기 핀"
+}

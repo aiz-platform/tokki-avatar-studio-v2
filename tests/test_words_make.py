@@ -1,4 +1,4 @@
-"""말로 만들기 (헤어 · 헤드웨어): pipeline/words_make.py, its job in the studio server, and the page (tests/viewer_words_make.js). No AI is asked
+"""말로 만들기 (헤어 · 헤드웨어 · 헤드템 · 페이스템): pipeline/words_make.py, its job in the studio server, and the page (tests/viewer_words_make.js). No AI is asked
 (MOTION_AI=fake answers words_make.EXAMPLE)."""
 import io
 import json
@@ -81,16 +81,18 @@ def test_a_hair_with_no_recipe_is_told_as_one(item):
     assert sum(v > 40 for v in ImageChops.difference(a, b).tobytes()) < 20
 
 
-@pytest.mark.parametrize(("kind", "example"), [("hat", hm.EXAMPLE_HAT), ("hood", hm.EXAMPLE_HOOD)])
+@pytest.mark.parametrize(("kind", "example"), [("hat", hm.EXAMPLE_HAT), ("hood", hm.EXAMPLE_HOOD), ("headitem", hm.EXAMPLE_HEADITEM), ("faceitem", hm.EXAMPLE_FACEITEM)])
 def test_a_hat_has_a_colour_and_things_behind_and_on_it(kind, example):
     recipe, fixes = hm.clean_recipe(example, [kind])
     assert recipe == json.loads(json.dumps(example)) and fixes == [] and hm.faults(recipe, kind) == []
-    svg = hm.drawings({**recipe, "details": [*recipe["details"], {**hm._laid([step("add", "ellipse", [90, 50, 9, 9, 0])], "#00FF00"), "alpha": .5},
+    svg = hm.drawings({**recipe, "details": [*recipe["details"], {**hm._laid([step("add", "ellipse", [90, 50, 9, 9, 0])], "#00FF00", clip=False), "alpha": .5},
                                              hm._laid([step("add", "ellipse", [60, 30, 9, 9, 0])], "#0000FF", where="back", clip=False)]}, [kind])[kind]
     assert f'id="{kind}"' in svg and 'fill="#00FF00" fill-opacity="0.5"' in svg
     assert svg.index("#0000FF") < svg.index(f'id="{kind}"') < svg.index("#00FF00")
     gray, fixes = hm.clean_recipe({**example, "color": "red"}, [kind])
     assert gray["color"] == "#8C8C8C" and len(fixes) == 1
+    if kind not in ("hat", "hood"):
+        return
     high = {**recipe, "mass": [step("add", "ellipse", [98, 40, 60, 12, 0]), step("add", "ellipse", [80, 103, 9, 9, 0])]}
     said = " ".join(hm.faults(high, kind))
     wide = {**hm.EXAMPLE_HOOD, "mass": [hm.EXAMPLE_HOOD["mass"][0], step("cut", "ellipse", [90, 108, 44, 34, 0])]}
@@ -98,26 +100,27 @@ def test_a_hat_has_a_colour_and_things_behind_and_on_it(kind, example):
     assert "sticks out" in said and "left eye" in said and "right eye" not in said
 
 
-@pytest.mark.parametrize("item", ["headwear002", "headwear004", "headwear016", "headwear030", "headwear033"])
+@pytest.mark.parametrize("item", ["headwear002", "headwear004", "headwear016", "headwear030", "headwear033", "headitem001", "headitem005", "headitem015", "faceitem001", "faceitem010", "faceitem013", "faceitem016"])
 def test_a_hat_with_no_recipe_is_told_as_one(item):
     from PIL import Image, ImageChops
-    layers = {x.layer_key: x.svg.read_text() for x in Catalog().item_layers("headwear", item)}
+    layers = {x.layer_key: x.svg.read_text() for x in Catalog().item_layers(item[:-3], item)}
     recipe = hm.recipe_of(layers)
     assert hm.clean_recipe(recipe, list(layers))[1] == []
     a, b = (Image.open(io.BytesIO(hm.picture([hm.on_head(x)], 180))).convert("L") for x in (layers, hm.drawings(recipe, list(layers))))
     assert sum(v > 25 for v in ImageChops.difference(a, b).tobytes()) < 20
 
 
-@pytest.mark.parametrize("whole", [False, True])
-def test_a_hat_is_made_and_changed(drafts, monkeypatch, whole):
+@pytest.mark.parametrize(("slot", "whole", "layer"), [("headwear", False, "hat"), ("headwear", True, "hood"), ("headitem", False, "headitem"), ("faceitem", False, "faceitem")])
+def test_a_hat_is_made_and_changed(drafts, monkeypatch, slot, whole, layer):
     monkeypatch.setattr(studio_server, "new_job", lambda *a, **k: None)
-    for body in ({"request": "모자", "name": "새 모자", "slot": "headwear", "whole": whole}, {"request": "더 크게", "key": "headwear901", "v": 1}):
+    for body in ({"request": "모자", "name": "새 모자", "slot": slot, "whole": whole}, {"request": "더 크게", "key": f"{slot}901", "v": 1}):
         studio_server.create_inputs["j"] = studio_server.clean_words_request(body)
         got = studio_server.run_words_make({"id": "j"}, lambda *a: None)
         od._going.clear()
-    assert got["key"] == "headwear901" and got["versions"] == [4]
-    one = od.read("headwear901")
-    assert [x["key"] for x in one["layers"]] == ["hood" if whole else "hat"] and one["said"]["from"] == 1 and len(one["looks"]) == 4
+    assert got["key"] == f"{slot}901" and got["versions"] == [4]
+    one = od.read(f"{slot}901")
+    assert not studio_server.item_effect._ids(Catalog().item_layers(slot, one["base"])) & set(Catalog().bindings) - {layer}
+    assert [x["key"] for x in one["layers"]] == [layer] and one["said"]["from"] == 1 and len(one["looks"]) == 4
 
 
 def test_a_new_hair_is_three_versions_and_a_change_the_next(drafts, monkeypatch):
@@ -176,5 +179,6 @@ def test_the_page_draws_changes_and_gives_a_hair(store, drafts, tmp_path):  # no
     out = json.loads(done.stdout)
     assert out["errors"] == [] and out["first"] == {"title": "새 파마", "asked": "부탁한 말: 뽀글뽀글 아줌마 파마. 앞머리에 분홍 헤어롤 하나", "refs": 0}, out
     assert out["second"]["v"] == "버전 4" and out["second"]["asked"].startswith("버전 2에서 부탁한 말"), out
+    assert out["face"] == {"asks": "어떤 안경 · 가면 모양인가요?", "whole": False}, out
     assert out["hat"] == {"versions": 3, "whole": "머리 전체를 감싸고 얼굴만 보이는 탈", "colors": False, "drawn": True, "hair": ["짧은 머리", "긴 머리"], "long": True}, out
     assert out["beside"] == ["고치기 전 · 버전 2", "시안 · 새 파마"] and out["colored"] and out["zip"][1] == 200, out

@@ -1,0 +1,201 @@
+{
+ "about": "초록 똑딱핀 끝에 작은 해바라기가 달린 핀입니다",
+ "color": "#FFC22E",
+ "mass": [
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    134.0,
+    60.0,
+    7.0,
+    7.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "strand",
+   "at": [
+    140.0,
+    60.0,
+    148.0,
+    60.0,
+    7.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "strand",
+   "at": [
+    138.2,
+    64.2,
+    143.9,
+    69.9,
+    7.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "strand",
+   "at": [
+    134.0,
+    66.0,
+    134.0,
+    74.0,
+    7.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "strand",
+   "at": [
+    129.8,
+    64.2,
+    124.1,
+    69.9,
+    7.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "strand",
+   "at": [
+    128.0,
+    60.0,
+    120.0,
+    60.0,
+    7.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "strand",
+   "at": [
+    129.8,
+    55.8,
+    124.1,
+    50.1,
+    7.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "strand",
+   "at": [
+    134.0,
+    54.0,
+    134.0,
+    46.0,
+    7.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "strand",
+   "at": [
+    138.2,
+    55.8,
+    143.9,
+    50.1,
+    7.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  }
+ ],
+ "details": [
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "bar",
+     "at": [
+      108.0,
+      80.0,
+      134.0,
+      62.0,
+      3.5
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "back",
+   "color": "#3E9B4F",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": false
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      134.0,
+      60.0,
+      8.0,
+      8.0,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#5E3A1E",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": false
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      132.0,
+      58.0,
+      3.0,
+      2.5,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#8E5A2E",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": false
+  }
+ ],
+ "cannot": [],
+ "request": "오른쪽 머리에 꽂는 해바라기 핀"
+}

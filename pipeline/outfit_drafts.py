@@ -36,7 +36,7 @@ SLOTS = {"top": "상의", "bottom": "하의", "shoes": "신발", "socks": "양�
          "faceitem": "페이스템", "facedeco": "페이스데코", "beard": "수염", "bditem": "백아이템", "bddeco": "아이템"}
 OUTFITS = ("top", "bottom")  # cut into pieces and bent
 FEET = ("shoes", "socks")  # drawn from the front, taken as they are (tools/pose_rig_lab/foot_drafts.py): no pieces to mend
-BY_WORDS = ("hair", "headwear")  # 말로 만들기 (words_make.py)
+BY_WORDS = ("hair", "headwear", "headitem", "faceitem")  # 말로 만들기 (words_make.py)
 WORN_ON = tuple(s for s in SLOTS if s not in OUTFITS + FEET)  # on the head, the back, in a hand: drawn by parts_v2_avatar.py; only from a base
 FIRST, LAST = 901, 999  # the catalog's own numbers are far under these
 KEY = re.compile(rf"({'|'.join(SLOTS)})9\d\d")

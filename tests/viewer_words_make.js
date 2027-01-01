@@ -73,6 +73,13 @@ const T = 300000;
   const hat = { versions: await versions(), whole, colors: await g.$eval("#draft-colors", (x) => x.checkVisibility()), drawn: await f.$eval("#pair1", (x) => /#d9a036/i.test(x.innerHTML)), hair,
                 long: !before && await f.$eval("#pair1", (x) => x.innerHTML.includes("back_hair")) };
   await shot("5");
+  // what is worn on the face: nothing more to choose
+  await g.click("#btn-draft-back");
+  await tab("subtabs", "페이스템");
+  await g.waitForFunction(() => document.querySelector("#subtabs [aria-pressed=true], #subtabs [aria-selected=true]")?.textContent === "페이스템" || document.querySelector('#grid .cell[title^="faceitem"]'), { timeout: 30000 });
+  await g.waitForFunction(maker, { timeout: 30000 });
+  await g.evaluate(`(${maker})().click()`);
+  const face = { asks: await g.$eval("#hair-request-label", (x) => x.textContent), whole: await g.$eval("#hair-long-row", (x) => x.checkVisibility()) };
   await b.close();
-  console.log(JSON.stringify({ first, second, beside, colored, zip, hat, errors }));
+  console.log(JSON.stringify({ first, second, beside, colored, zip, hat, face, errors }));
 })().catch((e) => { console.error(e); process.exit(1); });

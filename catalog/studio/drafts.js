@@ -46,7 +46,7 @@
     }) : cell("upload", `<div class="none">+</div><div class="name">SVG 올리기</div>`,
                  `${DRAFT_FEET.includes(slot) ? "정면으로, 두 발을 떨어뜨려" : "「기본 대기」 자세로"} 그린 ${DRAFT_SLOTS[slot]} SVG(200 × 280)를 올리면 모든 포즈에서 보여 줍니다`, () => pickDraft({ slot }));
     // (a hair and a hat are drawn by words too: 말로 만들기)
-    const words = BY_WORDS[slot] ? [cell("upload", `<div class="none">✎</div><div class="name">말로 만들기</div>`, `원하는 ${BY_WORDS[slot].name}를 글로 쓰고 참고 그림을 붙이면 Claude가 시안 3개를 그립니다`, () => openHairMaker(slot))] : [];
+    const words = BY_WORDS[slot] ? [cell("upload", `<div class="none">✎</div><div class="name">말로 만들기</div>`, `원하는 ${BY_WORDS[slot].name} 모양을 글로 쓰고 참고 그림을 붙이면 Claude가 시안 3개를 그립니다`, () => openHairMaker(slot))] : [];
     return [...words, first, ...drafts.filter((d) => d.slot === slot).map((d) => {
         const done = d.adopted ? "반영함" : d.match.length && CAN_ADOPT ? "반영할 수 있음" : d.confirmed ? "반영 대기" : "";
         const state = done || { making: "점검 중", failed: "실패", stopped: "점검 전" }[d.state];
@@ -166,9 +166,9 @@
     $("draft-versions").hidden = d.versions.length < 2 || !!BY_WORDS[d.slot];  // (a hair's or a hat's are shown drawn: showHair)
     $("draft-versions").replaceChildren(...d.versions.map((v) => button(`버전 ${v}`, v === d.v, () => { open.v = v; showDraft(); })));
     // (a hair: with no hat on, and under one, where another layer of it shows)
-    // (a hat: over a short hair and over a long one)
-    $("draft-hat").hidden = !(d.slot === "hair" && hatOver()) && !(d.slot === "headwear" && !d.catalog && hairWith(true));
-    $("draft-hat").replaceChildren(...(d.slot === "headwear" ? [[false, "짧은 머리"], [true, "긴 머리"]] : [[false, "모자 벗고"], [true, "모자 쓰고"]]).map(([on, text]) => button(text, !!open.hat === on, () => { open.hat = on; showDraft(); draftAvatar(); })));
+    // (what else is worn on the head: over a short hair and over a long one)
+    $("draft-hat").hidden = !(d.slot === "hair" && hatOver()) && !(d.slot !== "hair" && BY_WORDS[d.slot] && !d.catalog && hairWith(true));
+    $("draft-hat").replaceChildren(...(d.slot !== "hair" ? [[false, "짧은 머리"], [true, "긴 머리"]] : [[false, "모자 벗고"], [true, "모자 쓰고"]]).map(([on, text]) => button(text, !!open.hat === on, () => { open.hat = on; showDraft(); draftAvatar(); })));
     open.wears = WORN_ON(d.slot) && d.base ? { slot: d.slot, base: d.base, id: `${d.key}@${d.v}` } : null;
     // (the frame anew when what it shows changed: another version or view, its pieces made, its check done)
     const frame = $("draft-frame"), shown = d.converted && d.state !== "failed" ? [d.v, d.confirmed, open.view, open.view === "poses" ? d.state : JSON.stringify(open.fix || "")].join() : "";
@@ -189,7 +189,7 @@
     if (!on) return;
     let sel = applySelection(selection, on.slot, on.base);
     if (on.slot === "hair") sel = applySelection(sel, "headwear", draftOpen.hat ? hatOver() : null);
-    if (on.slot === "headwear" && hairWith(!!draftOpen.hat)) sel = applySelection(sel, "hair", hairWith(!!draftOpen.hat));
+    if (on.slot !== "hair" && BY_WORDS[on.slot] && hairWith(!!draftOpen.hat)) sel = applySelection(sel, "hair", hairWith(!!draftOpen.hat));
     if (on.slot === "hair" && draftOpen.color) sel = applySelection(sel, "hair_palette", draftOpen.color);
     sel = effectiveSelection(sel);
     tellAvatar($("draft-frame"), { ...sel, [on.slot]: on.id });
@@ -247,6 +247,8 @@
   const BY_WORDS = {  // (what each kind's box says)
     hair: { name: "헤어", whole: "어깨까지 내려오는 긴 머리", fix: "예: 왼쪽 귀 위를 더 풍성하게, 헤어롤은 조금 작게", like: "예: 뽀글뽀글 아줌마 파마. 앞머리에 분홍 헤어롤을 하나 말고 있게" },
     headwear: { name: "모자", whole: "머리 전체를 감싸고 얼굴만 보이는 탈", fix: "예: 챙을 더 넓게, 띠는 빨간색으로", like: "예: 살짝 꺾인 마법사 모자. 보라색에 노란 별 하나" },
+    headitem: { name: "머리 장식", fix: "예: 조금 더 크게, 색은 파란색으로", like: "예: 오른쪽 머리에 꽂는 해바라기 핀" },
+    faceitem: { name: "안경 · 가면", fix: "예: 테를 더 굵게, 렌즈는 분홍색으로", like: "예: 별 모양 렌즈의 노란 선글라스. 눈은 비쳐 보이게" },
   };
   const HAIR_IMAGES = 3;
   let hairRefs = [];      // the reference pictures of the next ask: [{mediaType, data: base64}]
@@ -269,10 +271,10 @@
   function hairAsk(key, slot) {
     const on = key || `new ${slot}`, of = BY_WORDS[slot];
     if ($("hair-ask").dataset.key !== on) { hairRefs = []; $("hair-request").value = ""; $("hair-long").checked = false; $("hair-ask").dataset.key = on; }
-    $("hair-whole").textContent = of.whole;
+    $("hair-whole").textContent = of.whole || "";
     $("hair-ask").hidden = false;
-    $("hair-name-row").hidden = $("hair-long-row").hidden = !!key;
-    $("hair-request-label").textContent = key ? "말로 고치기: 이 버전에서 바꿀 것만 쓰세요. 나머지는 그대로 둡니다" : `어떤 ${of.name}인가요?`;
+    $("hair-name-row").hidden = !!key; $("hair-long-row").hidden = !!key || !of.whole;
+    $("hair-request-label").textContent = key ? "말로 고치기: 이 버전에서 바꿀 것만 쓰세요. 나머지는 그대로 둡니다" : `어떤 ${of.name} 모양인가요?`;
     $("hair-request").placeholder = key ? of.fix : of.like;
     $("btn-hair-go").textContent = key ? "고치기" : "시안 3개 그리기";
     if (!aiSettings) loadAiSettings().then(() => hairState()).catch(() => {});  // (not known: the server says why, if it cannot)

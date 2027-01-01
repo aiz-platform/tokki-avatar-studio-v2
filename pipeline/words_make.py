@@ -1,4 +1,4 @@
-"""말로 만들기 (헤어 · 헤드웨어): a new hair or hat drawn by words. Claude answers a recipe, simple shapes put together and cut from one another
+"""말로 만들기 (헤어 · 헤드웨어 · 헤드템 · 페이스템): a new hair, hat or ornament drawn by words. Claude answers a recipe, simple shapes put together and cut from one another
 (RECIPE below); this code draws it (drawings), shows it on the head (picture), and lets Claude look at it once and mend it.
 A change is asked of the recipe too, so what is not talked about stays. Nothing of the answer is run as code: numbers,
 paths of M L C Q Z and colours only (clean_recipe). The drawings then go through the door an uploaded one goes through
@@ -6,7 +6,7 @@ paths of M L C Q Z and colours only (clean_recipe). The drawings then go through
 
 A recipe: {"about", "hair": [step], "back": [step], "details": [{"steps": [step], "where": "front" | "back", "color", "tone",
 "clip"}], "cannot": [{"what", "instead"}]}
-A hat's (one layer, hat or hood): "color" and "mass" for the two hairs, a detail's where "back" behind the mass, and its "alpha".
+The others' (one layer: hat, hood, headitem or faceitem): "color" and "mass" for the two hairs, a detail's where "back" behind the mass, and its "alpha".
 A step: {"do": "add" | "cut", "kind", "at": [numbers], "d", "mirror"}; KINDS says what "at" is.
 """
 import functools
@@ -42,7 +42,10 @@ HEAD = ('<path d="M78 168L91 150L106 150L120 168L126 230L72 230Z" fill="#8FA3B8"
 EYES = ((78, 103), (101, 103))
 STYLE = {"hair": ("hair016", "hair020", "hair026", "hair011", "hair037", "hair005"),  # of the catalog's, shown as its way of drawing
          "hat": ("headwear003", "headwear004", "headwear010", "headwear016", "headwear020", "headwear025"),
-         "hood": ("headwear013", "headwear015", "headwear027", "headwear030", "headwear031", "headwear034")}
+         "hood": ("headwear013", "headwear015", "headwear027", "headwear030", "headwear031", "headwear034"),
+         "headitem": ("headitem001", "headitem002", "headitem004", "headitem005", "headitem010", "headitem013"),
+         "faceitem": ("faceitem001", "faceitem005", "faceitem010", "faceitem013", "faceitem014", "faceitem016")}
+NAME = {"hair": "hair", "hat": "hat", "hood": "hood", "headitem": "head ornament", "faceitem": "face item"}  # what each is called to Claude
 
 
 def _obj(props):
@@ -50,8 +53,8 @@ def _obj(props):
 
 
 def kind_of(keys):
-    """What a drawing of those layers is: hair, hat or hood."""
-    return next((k for k in ("hat", "hood") if k in keys), "hair")
+    """What a drawing of those layers is, one of NAME."""
+    return next((k for k in NAME if k in keys), "hair")
 
 
 def schema(n, kind="hair"):
@@ -94,6 +97,16 @@ EXAMPLE_HOOD = {"about": "얼굴만 내놓는 달걀 탈입니다. 이마에 금
     _step("cut", "ellipse", [96, 106, 37, 33, 0])], "details": [
         _laid([_step("add", "path", d="M96 20L104 36L97 43L107 58L112 56L104 43L111 36L104 20Z")], "#B9A98A"),
         _laid([_step("add", "path", d="M38 128C66 150 130 150 160 122L160 160L38 160Z")], tone=.07)], "cannot": []}
+
+
+EXAMPLE_HEADITEM = {"about": "머리 오른쪽에 꽂는 딸기 핀입니다", "color": "#E8413C", "mass": [
+    _step("add", "path", d="M109 59C113 50 133 50 138 60C142 71 130 85 122 87C114 84 105 70 109 59Z")], "details": [
+        _laid([_step("add", "lock", [123, 57, 108, 52, 9, 2]), _step("add", "lock", [123, 57, 140, 53, 9, -2]), _step("add", "lock", [123, 54, 124, 68, 9, 0])], "#3E9B4F", clip=False),
+        _laid([_step("add", "ellipse", [115, 70, 1.4, 2, 15]), _step("add", "ellipse", [130, 69, 1.4, 2, -15]), _step("add", "ellipse", [122, 78, 1.4, 2, 0])], "#FFE08A")], "cannot": []}
+EXAMPLE_FACEITEM = {"about": "테가 도톰한 동그란 초록 색안경입니다", "color": "#1F6B52", "mass": [
+    _step("add", "ellipse", [77, 103, 13.5, 13.5, 0]), _step("add", "ellipse", [105, 103, 13.5, 13.5, 0]), _step("add", "bar", [86, 100, 96, 100, 2]),
+    _step("cut", "ellipse", [77, 103, 11, 11, 0]), _step("cut", "ellipse", [105, 103, 11, 11, 0])], "details": [
+        {**_laid([_step("add", "ellipse", [77, 103, 12, 12, 0]), _step("add", "ellipse", [105, 103, 12, 12, 0])], "#7FD6A8", where="back", clip=False), "alpha": .45}], "cannot": []}
 
 
 SKULL = """THE CANVAS: 200 x 280, y down. The head is fixed and you draw only the {what}.
@@ -155,13 +168,14 @@ alpha under 1 only for what is seen through. The hair is another item, drawn und
 THE STYLE
 - Flat. Few, big, soft shapes in 2 to 5 clear colours that go together; no outlines, no gradients, no textures of many small lines. Seams and folds: at most one \
 or two soft shades. Nothing thinner than 1.5, and thin things few.
-- It has weight and sits ON the head: wide enough to hold the skull, standing 5 to 12 off it at the top and sides, its edge curved round the forehead.
-- The outline flows in one line, no notch, step or stray point where two shapes meet. A little uneven or tilted, as by hand, is better than a perfect mirror.
+{sits}- The outline flows in one line, no notch, step or stray point where two shapes meet. A little uneven or tilted, as by hand, is better than a perfect mirror.
 - It is known at once as what was asked: the one or two features that tell the thing, large. A joke is told by one clear thing, not five.
 - Letters and logos cannot be written unless asked for, and then only one or two big plain letters made of shapes.
 
 When there is a reference picture, take from it the thing's outline, its parts and its colours, and draw them in this style; not its lines, faces or letters. \
 When the request names one of many things in it, that one.
+"""
+SITS = """- It has weight and sits ON the head: wide enough to hold the skull, standing 5 to 12 off it at the top and sides, its edge curved round the forehead.
 """
 HAT = (ROLE + SKULL).format(what="hat", turned="; a visor points left") + """- The ears, circles 11 round at (58, 110) and (140, 110), are seen under the hat, and so is the short hair at the temples: dark, x 52 to 145, from y 54 down to y 101.
 - The hat covers all the hair over its edge: the skull and the hair from x 52 to 145 are under it. Its lower edge is about y 82 to 92 over the forehead (x 90) and y 88 to 98 at the sides; \
@@ -170,7 +184,7 @@ it never comes over the eyes (94 to 112) unless asked.
 
 """ + STEPS + """The usual way: the crown; the brim or band; cut the lower edge with one curved path so it goes round the forehead; then the details.
 
-""" + HAT_RULES.format(what="hat") + ANSWER.format(what="hat") + "\nAn example of a right recipe (not of the style to repeat): " + json.dumps(EXAMPLE_HAT, ensure_ascii=False)
+""" + HAT_RULES.format(what="hat", sits=SITS) + ANSWER.format(what="hat") + "\nAn example of a right recipe (not of the style to repeat): " + json.dumps(EXAMPLE_HAT, ensure_ascii=False)
 HOOD = (ROLE + SKULL).format(what="hood", turned="") + """- This is a hood or a mask over the WHOLE head, back to neck, with a hole for the face: an animal, a food, a helmet, a thing. Ears and hair are under it, \
 only a little of the fringe shows at the top of the hole.
 - The outer shape is about x 32 to 168, the top y 15 to 42, the bottom y 142 to 158, over the chin and the top of the neck.
@@ -181,7 +195,32 @@ skin round them. No detail may come into the hole.
 
 """ + STEPS + """The usual way: the big mass; cut the hole; the ears or what grows out behind (where back); then the patches, the little face, a soft shade.
 
-""" + HAT_RULES.format(what="hood") + ANSWER.format(what="hood") + "\nAn example of a right recipe (not of the style to repeat): " + json.dumps(EXAMPLE_HOOD, ensure_ascii=False)
+""" + HAT_RULES.format(what="hood", sits=SITS) + ANSWER.format(what="hood") + "\nAn example of a right recipe (not of the style to repeat): " + json.dumps(EXAMPLE_HOOD, ensure_ascii=False)
+
+HEADITEM = (ROLE + SKULL).format(what="head ornament", turned="") + """- It is put on or in the hair: a pin, a band, a crown, horns, ears, a flower, a thing that fell on the head. The hair under it is another item and changes: most stand about \
+5 to 12 off the skull, the top of the hair about y 42 to 50, its sides x 45 and 152. So let the ornament overlap the hair well: what stands on the head has its foot at about y 50 to 62, a band runs over the hair, \
+what is pinned lies at a side, about (62 to 75, 62 to 78) or (118 to 138, 55 to 78).
+- It never comes over the eyes (94 to 112), and over the fringe no lower than about y 90.
+- One thing of 25 to 45 across, or a band or crown of 60 to 110. Keep inside x 25 to 175, y 10 to 140.
+- The mass may be of two or more parts (two horns, a few sparkles): the same colour.
+
+""" + STEPS + """
+""" + HAT_RULES.format(what="head ornament", sits="- It looks fastened: a thing on top follows the curve of the head, and nothing floats unless it is meant to (a halo).\n") + \
+    ANSWER.format(what="head ornament") + "\nAn example of a right recipe (not of the style to repeat): " + json.dumps(EXAMPLE_HEADITEM, ensure_ascii=False)
+FACEITEM = (ROLE + SKULL).format(what="face item", turned="") + """- It is worn over the eyes or the face: glasses, sunglasses, goggles, an eye mask, a mask. It is drawn over the hair too.
+- Glasses: each lens goes round one eye, its middle about (77, 103) and (104, 103), a hole of 9 to 13 round; the whole about x 58 to 122, y 86 to 119; the bridge over the nose at about y 99. The far side is at the left, \
+so the left lens may be a little narrower. No arms to the ears are needed. Goggles and eye masks have a strap to both sides, x 50 and 148.
+- The frame is the mass, the lenses cut out of it. A glass is a detail with where back, a little bigger than its hole, alpha 0.25 to 0.6 so the eyes are seen and can act; a glint on it is a light shape with alpha. \
+Glass that hides the eyes only when asked (alpha 1). A plain pair has no glass at all.
+- Do not use mirror: it turns about x 99.5 and the face's middle is x 90. Give each side its own numbers.
+- The eyes look about and the mouth moves under it: leave the nose and the mouth free unless it is a mask for them.
+- Keep inside x 40 to 165, y 60 to 145.
+
+""" + STEPS + """
+""" + HAT_RULES.format(what="face item", sits="- Frames are thick enough to be known small: 2 to 4. The shape of the lenses tells the thing (round, star, heart, a cat's eye).\n") + \
+    ANSWER.format(what="face item") + "\nAn example of a right recipe (not of the style to repeat): " + json.dumps(EXAMPLE_FACEITEM, ensure_ascii=False)
+ASKED = {"hair": (HAIR, EXAMPLE), "hat": (HAT, EXAMPLE_HAT), "hood": (HOOD, EXAMPLE_HOOD), "headitem": (HEADITEM, EXAMPLE_HEADITEM), "faceitem": (FACEITEM, EXAMPLE_FACEITEM)}
+
 
 # ---------------------------------------------------------------- the shapes
 
@@ -288,7 +327,7 @@ def _detail(x, mass, clip):
 def _hat(recipe, key):
     mass = build(recipe["mass"])
     if not _data(mass):
-        raise ValueError("모자 모양이 없습니다")
+        raise ValueError("남는 모양이 없습니다")
     rows = {"back": [], "front": []}
     for x in recipe["details"]:
         rows[x["where"]] += _detail(x, mass, x["clip"] and x["where"] == "front")
@@ -367,9 +406,9 @@ def clean_recipe(r, keys):
         raise ValueError("Claude의 답을 읽지 못했습니다")
     fixes, kind, long = [], kind_of(keys), "back_hair" in keys
     if kind != "hair":
-        out = {"about": cut(r.get("about")), "color": _color(r.get("color")) or "#8C8C8C", "mass": _clean_steps(r.get("mass"), STEPS_MAX, "모자", fixes), "details": [], "cannot": []}
+        out = {"about": cut(r.get("about")), "color": _color(r.get("color")) or "#8C8C8C", "mass": _clean_steps(r.get("mass"), STEPS_MAX, "바탕", fixes), "details": [], "cannot": []}
         if not _color(r.get("color")):
-            fixes.append("모자의 색을 읽을 수 없어 회색으로 두었습니다")
+            fixes.append("바탕의 색을 읽을 수 없어 회색으로 두었습니다")
     else:
         out = {"about": cut(r.get("about")), "hair": _clean_steps(r.get("hair"), STEPS_MAX, "머리", fixes),
                "back": _clean_steps(r.get("back"), STEPS_MAX, "뒷머리", fixes) if long else [], "details": [], "cannot": []}
@@ -397,7 +436,7 @@ def clean_recipe(r, keys):
         if isinstance(c, dict) and cut(c.get("what")):
             out["cannot"].append({"what": cut(c["what"]), "instead": cut(c.get("instead"))})
     if not any(s["do"] == "add" for s in out["hair" if kind == "hair" else "mass"]):
-        raise ValueError("머리 모양이 없습니다" if kind == "hair" else "모자 모양이 없습니다")
+        raise ValueError("머리 모양이 없습니다" if kind == "hair" else "읽을 수 있는 모양이 없습니다")
     return out, fixes
 
 
@@ -425,11 +464,15 @@ def recipe_of(layers):
                 color = "#" + "".join(c * 2 for c in color[1:]) if len(color) == 4 else color
                 shade = {"#000000": 1, "#FFFFFF": -1}.get(color, 0) * s["opacity"]
                 plain = shade and abs(shade) <= .6
-                if kind != "hair" and not out["mass"]:  # (its first shape: what the rest lies on)
+                if kind != "hair" and not out["mass"] and s["opacity"] >= 1:  # (its first whole shape: what the rest lies on)
                     out.update(color=color, mass=[step])
+                    for x in out["details"]:
+                        x["where"] = "back"
                     continue
                 out["details"].append({"steps": [step], "where": where, "color": "" if plain else color, "tone": round(shade, 3) if plain else 0.0,
                                        **({} if kind == "hair" else {"alpha": 1 if plain else max(.05, s["opacity"])}), "clip": False})
+    if kind != "hair" and not out["mass"]:
+        raise ValueError("이 그림은 비치는 면만 있어 말로 고칠 수 없습니다. SVG를 다시 올려 주세요")
     if len(out["details"]) > DETAILS_MAX:
         raise ValueError(f"이 그림은 도형이 {DETAILS_MAX}개를 넘어 말로 고칠 수 없습니다. SVG를 다시 올려 주세요")
     return out
@@ -442,15 +485,15 @@ def _inside(svg):
 
 
 @functools.cache
-def _under():
-    """The short hair a hat is looked at over."""
-    return _inside(drawings(EXAMPLE, ["core_hair"])["core_hair"])
+def _under(layer):
+    """The short hair the others are looked at over."""
+    return _inside(drawings(EXAMPLE, [layer])[layer])
 
 
 def on_head(layers, hat=False):
     """The markup of the hair's layers, or the hat's, on the head."""
     if kind_of(layers) != "hair":
-        return HEAD + _under() + _inside(layers[kind_of(layers)])
+        return HEAD + _under("core_hair" if kind_of(layers) in ("hat", "hood") else "front_hair") + _inside(layers[kind_of(layers)])
     return "".join([_inside(layers.get("back_hair", "")), HEAD, _inside(layers.get("core_hair" if hat else "front_hair", ""))])
 
 
@@ -473,7 +516,7 @@ def picture(rows, wide=360, grid=False, height=210):
 def style_picture(kind="hair"):
     """The catalog's own of that kind on the head: its way of drawing. None when this catalog has none of them."""
     from catalog_model import Catalog
-    cat, rows, slot = Catalog(), [], "hair" if kind == "hair" else "headwear"
+    cat, rows, slot = Catalog(), [], {"hat": "headwear", "hood": "headwear"}.get(kind, kind)
     for item in STYLE[kind]:
         layers = {x.layer_key: x.svg.read_text(encoding="utf-8") for x in cat.item_layers(slot, item)} if cat.item(slot, item) else {}
         if {"hair": "front_hair"}.get(kind, kind) in layers:
@@ -489,12 +532,12 @@ def faults(recipe, kind="hair"):
         if x["color"] and x["alpha"] == 1 and not x["clip"]:
             seen = _op(seen, build(x["steps"]), "UNION")
     face = [(f"{side} eye", x, y, 9, 9) for side, (x, y) in zip(("left", "right"), EYES, strict=True)] + ([("mouth", 98.5, 120, 8, 3)] if kind != "hair" else [])
-    for what, x, y, rx, ry in face:
+    for what, x, y, rx, ry in face if kind != "faceitem" else []:  # (that one is for over the eyes)
         part = _pathops(_ellipse(x, y, rx, ry, 0))
         over = abs(_op(seen, part, "INTERSECTION").area) / abs(part.area)
         if over > .12:
-            out.append(f"the {kind} covers {over:.0%} of the {what}")
-    if kind != "hair":
+            out.append(f"the {NAME[kind]} covers {over:.0%} of the {what}")
+    if kind in ("hat", "hood"):
         edge = 75 if kind == "hat" else 60
         bare = _op(_op(_pathops(UNDER_HAT), _pathops(f"M0 0L200 0L200 {edge}L0 {edge}Z"), "INTERSECTION"), seen, "DIFFERENCE")
         if abs(bare.area) > 20:
@@ -508,8 +551,8 @@ def faults(recipe, kind="hair"):
             out.append(f"the background shows in the hole, beside the face, about x {b[0]:.0f} to {b[2]:.0f}, y {b[1]:.0f} to {b[3]:.0f}: the hole must stay inside the skull there")
     x0, y0, x1, y1 = seen.bounds
     if x0 < 15 or x1 > 185 or y0 < 4:
-        out.append(f"the {kind} reaches x {x0:.0f} to {x1:.0f} and up to y {y0:.0f}: it is cut off at the canvas when the head leans")
-    bits = [c for c in mass.contours if 0 < abs(c.area) < 12]
+        out.append(f"the {NAME[kind]} reaches x {x0:.0f} to {x1:.0f} and up to y {y0:.0f}: it is cut off at the canvas when the head leans")
+    bits = [c for c in mass.contours if 0 < abs(c.area) < (12 if kind in ("hair", "hat", "hood") else 3)]
     if bits:
         out.append(f"{len(bits)} tiny bits or holes are left, about " + ", ".join(f"({(b.bounds[0] + b.bounds[2]) / 2:.0f}, {(b.bounds[1] + b.bounds[3]) / 2:.0f})" for b in bits[:5]))
     return out
@@ -530,15 +573,15 @@ def first_messages(request, keys, refs, was=None, was_layers=None):
     """What is asked first: LOOKS new ones, or `was` (a recipe, drawn as was_layers) changed."""
     kind = kind_of(keys)
     style = style_picture(kind)
-    out = [*([_block(style), _say(f"Above: {kind}s of the catalog on this head, for its way of drawing and the size of things. Do not copy one.")] if style else []),
+    out = [*([_block(style), _say(f"Above: {NAME[kind]}s of the catalog on this head, for its way of drawing and the size of things. Do not copy one.")] if style else []),
            _block(picture([HEAD], 720, grid=True)), _say("Above: the bare head with the canvas's numbers.")]
     for image in refs:
         out += [ai_client.image_block(image), _say("Above: the designer's reference picture.")]
     words = f"The designer's request: {request[:ai_client.REQUEST_MAX]}"
     if was is None:
         long = "" if kind != "hair" else "Long hair: its back is seen beside the neck and on the shoulders, so give `back`. " if "back_hair" in keys else "No back hair: back is []. "
-        return out + [_say(f"{long}Answer {LOOKS} {kind}s for the one request, each a right answer to it and plainly unlike the others in outline or in the thing that tells it.\n" + words)]
-    return out + [_block(picture([on_head(was_layers)], 720, grid=True)), _say(f"Above: the {kind} as it is now. Its recipe: " + json.dumps(was, ensure_ascii=False)),
+        return out + [_say(f"{long}Answer {LOOKS} {NAME[kind]}s for the one request, each a right answer to it and plainly unlike the others in outline or in the thing that tells it.\n" + words)]
+    return out + [_block(picture([on_head(was_layers)], 720, grid=True)), _say(f"Above: the {NAME[kind]} as it is now. Its recipe: " + json.dumps(was, ensure_ascii=False)),
                   _say("Change it as the designer asks and answer the one whole recipe. Keep every step the request is not about exactly as it is, number for number; "
                        "where the change meets the rest, make the outline run on. about: what you changed.\n" + words)]
 
@@ -548,19 +591,23 @@ LOOK = {"hair": "is the outline smooth, with no notch, stub, gap of bare scalp o
         "hat": "is the outline smooth, with no notch, stub or stray point; does it sit on the head with its edge going round the forehead, neither floating nor pressed over the eyes; is all the hair "
                "over its edge covered; do the stripes, bands and badges lie on it and follow its shape; are the colours clear and few; is it big and simple, not busy?",
         "hood": "is the outline smooth, with no notch, stub or stray point; is the face wholly seen in the hole with skin round the eyes and the mouth, and nothing in the hole; does it go down over the chin; "
-                "does the thing's own face or mark read, and sit over the hole; are the colours clear and few; is it big and simple, not busy?"}
+                "does the thing's own face or mark read, and sit over the hole; are the colours clear and few; is it big and simple, not busy?",
+        "headitem": "is the outline smooth, with no notch, stub or stray point; does it sit in or on the hair, overlapping it, neither floating nor over the eyes; is it large enough to read small; "
+                    "are the colours clear and seen against dark hair and light; is it simple, not busy?",
+        "faceitem": "is the outline smooth and the frame even, with no notch, stub or stray point; does each lens go round its own eye, and the bridge over the nose; are the eyes seen through it, or hidden only as asked; "
+                    "is the strap, if any, running to both sides; are the colours clear and few; is it simple, not busy?"}
 
 
 def look_messages(request, recipes, layers, wrong, was_layers=None):
     """What is asked second: the drawings looked at by the one who made them."""
     kind = kind_of(layers[0])
     rows = [on_head(x) for x in layers]
-    out = [*([_block(picture([on_head(was_layers)], 540)), _say(f"Above: the {kind} before the change.")] if was_layers else []),
-           *[b for i, r in enumerate(rows) for b in (_block(picture([r], 620, grid=True)), _say(f"Above: {kind} {i + 1} as your recipe draws it. " + ("Measured: " + "; ".join(wrong[i]) + "." if wrong[i] else "")))],
+    out = [*([_block(picture([on_head(was_layers)], 540)), _say(f"Above: the {NAME[kind]} before the change.")] if was_layers else []),
+           *[b for i, r in enumerate(rows) for b in (_block(picture([r], 620, grid=True)), _say(f"Above: {NAME[kind]} {i + 1} as your recipe draws it. " + ("Measured: " + "; ".join(wrong[i]) + "." if wrong[i] else "")))],
            _say("The recipes: " + json.dumps(recipes, ensure_ascii=False)),
            _say("You see them drawn for the first time. Look at each as a hard art director would: is it known at a glance as what was asked; " + LOOK[kind] +
                 " Mend what is not, and answer all of them whole, in the same order; one that is right goes back as it is. "
-                f"about is for the designer: say what the {kind} is, not what you mended.\nThe designer's request was: {request[:ai_client.REQUEST_MAX]}")]
+                f"about is for the designer: say what the {NAME[kind]} is, not what you mended.\nThe designer's request was: {request[:ai_client.REQUEST_MAX]}")]
     return out
 
 
@@ -568,8 +615,8 @@ def _ask(content, n, kind):
     import local_settings
     mode, model = local_settings.mode(), local_settings.model()
     if mode == "fake":
-        return {"hairs": [{"hair": EXAMPLE, "hat": EXAMPLE_HAT, "hood": EXAMPLE_HOOD}[kind]] * n}, ai_client._usage(0, 0, cost=0.0), mode
-    system = {"hair": HAIR, "hat": HAT, "hood": HOOD}[kind]
+        return {"hairs": [ASKED[kind][1]] * n}, ai_client._usage(0, 0, cost=0.0), mode
+    system = ASKED[kind][0]
     if mode == "api":
         return *ai_client._ask_api(system, content, model, EFFORT, schema(n, kind), MAX_TOKENS), mode
     return *ai_client._ask_claude_code(system, content, model, EFFORT, schema(n, kind)), mode
