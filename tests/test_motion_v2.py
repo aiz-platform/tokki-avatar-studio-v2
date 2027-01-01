@@ -469,6 +469,15 @@ def test_a_face_the_motion_steers_itself_is_held_to_its_channels():
     assert set(enum) == set(motion_v2.FACE) | set(motion_v2.CHANNELS)
 
 
+def test_no_part_of_a_face_jumps_in_one_frame():
+    """Why the 모션 점검 has no 「얼굴이 튐」: a look, a feeling or the face's turn told to leap is slowed as it is kept, whichever it is."""
+    for channel in ("faceTurn", "facePitch", *motion_v2.FACE):
+        lo, hi = {**motion_v2.CHANNELS, **motion_v2.FACE}[channel][:2]
+        keys = motion_v2.clean_motion({"frames": 60, "face": "", "tracks": {channel: [[0, 0], [30, 0], [31, hi], [32, lo], [33, hi], [60, 0]]}})[0]["tracks"][channel]
+        fastest = max(abs(w - v) / (g - f) for (f, v), (g, w) in zip(keys, keys[1:]))
+        assert fastest <= (0.12 if channel in ("faceTurn", "facePitch", "wind") else 0.5 if channel in ("blink", "blink_L", "blink_R", "wink") else 0.35) + 1e-9, channel
+
+
 def test_mending_a_motion_keeps_the_face_it_steers(monkeypatch):
     monkeypatch.setenv("MOTION_AI", "fake")
     was = motion_v2.clean_motion(raw({"gaze_x": LOOK, "head": [(30, 3)]}))[0]
