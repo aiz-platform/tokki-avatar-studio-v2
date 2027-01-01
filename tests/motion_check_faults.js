@@ -80,6 +80,8 @@ const PAGE = path.join(__dirname, '..', 'catalog', 'rig_test', 'index.html');
       const got = {}, says = (r) => Object.values(r).map((f) => [f.kind, f.level, f.frame, f.value]), drawn = rigSvg;
       wear({ top: 'top/top001', bottom: 'bottom/bottom008', shoes: '', socks: '' });
       got.knee = says(await mcShapes(['stomp'])).map(([k, l]) => [k, l]);
+      const least = MC.KEPT; MC.KEPT = 3;  // (the same knee, wider than what is let be)
+      try { got.wide = says(await mcShapes(['stomp'])).map(([k, l]) => [k, l]); } finally { MC.KEPT = least; }
       wear(setupWorn('setup045'));
       got.mended = says(await mcShapes(['wave']));
       const y = (f) => motionAt(MOTIONS.hop, f).angles.upperL, [small, big] = [y(5.3), y(5.6)], up = y(6) > y(5) ? 1 : -1;

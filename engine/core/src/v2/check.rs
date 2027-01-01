@@ -40,6 +40,7 @@ const H: usize = 560;
 const SEEN: u32 = 48; // colours this far apart (RGB summed) differ
 /// motion_check.js MC.SHAPE less a pixel: these pictures' edges are not soft, a jump is up to so much narrower in them
 const JUMP: f64 = 2.0;
+const KEPT: f64 = 6.0; // MC.KEPT
 const HALVES: usize = 7; // a frame cut in two this many times: 1/128
 const ROUGH: f64 = 0.12; // how far a curve may be off there
 /// poses alike within this (degrees; motion_check.js MC.ALIKE) and half a unit have one outline looked at
@@ -357,8 +358,8 @@ impl Look<'_> {
         p.to
     }
     /// mcShapeKept
-    fn kept(&self, a: &State, b: &State, at: P) -> Option<&'static str> {
-        if self.lifts(a, b) { Some("긴바지로 다리를 드는 순간") } else if self.banded && at[1] > KNEE_BANDS { Some("줄무늬 양말의 무릎") } else { None }
+    fn kept(&self, a: &State, b: &State, at: P, width: f64) -> Option<&'static str> {
+        if width >= KEPT { None } else if self.lifts(a, b) { Some("긴바지로 다리를 드는 순간") } else if self.banded && at[1] > KNEE_BANDS { Some("줄무늬 양말의 무릎") } else { None }
     }
     /// A leg going up in long trousers between two moments.
     fn lifts(&self, a: &State, b: &State) -> bool {
@@ -379,7 +380,7 @@ impl Look<'_> {
             let (width, at) = apart(&p, &q);
             if width < JUMP { continue }
             if cut == HALVES {
-                out.push(Found { kind: "튐", at, size: width, kept: self.kept(&self.kit.rig.state(m, x), &self.kit.rig.state(m, y), at), ..Found::default() });
+                out.push(Found { kind: "튐", at, size: width, kept: self.kept(&self.kit.rig.state(m, x), &self.kit.rig.state(m, y), at, width), ..Found::default() });
                 continue;
             }
             let mid = (x + y) / 2.0;
@@ -501,15 +502,17 @@ mod test {
         assert_eq!(found(holed, &none).iter().map(|f| f.0).collect::<Vec<_>>(), ["틈", "조각"]);
     }
 
-    /// The legs of setup044 are drawn another way as one goes up: wide, at one instant, and left as it is.
+    /// The legs are drawn another way as one goes up, at one instant: left as it is in setup048, over the hem in setup044 too wide to be.
     #[test]
     fn a_change_at_one_instant_is_a_jump_and_a_fast_one_is_not() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures/out/worn/v2");
         let file = |f: &str| -> serde_json::Value { serde_json::from_slice(&std::fs::read(dir.join(f)).expect("no fixtures: run engine/scripts/fixtures.sh")).unwrap() };
-        let asked = serde_json::json!({ "kit": file("kit.json"), "head": "<g></g>", "outfits": [{ "id": "setup/setup044", "items": [file("items/setup044.json")] }] }).to_string();
+        let outfits: Vec<_> = ["setup044", "setup048"].iter().map(|id| serde_json::json!({ "id": id, "items": [file(&format!("items/{id}.json"))] })).collect();
+        let asked = serde_json::json!({ "kit": file("kit.json"), "head": "<g></g>", "outfits": outfits }).to_string();
         let told = run(asked.as_bytes(), 4, &["stomp".into(), "wave".into()]).unwrap();
         let jumps: Vec<_> = told.found.iter().filter(|l| l.found.kind == "튐").collect();
         assert!(told.outlines > 20 && told.frames > 60, "{} {}", told.outlines, told.frames);
-        assert!(!jumps.is_empty() && jumps.iter().all(|l| l.motion.as_deref() == Some("stomp") && l.found.kept.is_some() && l.found.size > 5.0), "{jumps:?}");
+        assert!(jumps.iter().all(|l| l.motion.as_deref() == Some("stomp")), "{jumps:?}");
+        assert_eq!(jumps.iter().map(|l| (&l.id[..], l.found.kept.is_some())).collect::<Vec<_>>(), [("setup044", false), ("setup048", true)]);
     }
 }
