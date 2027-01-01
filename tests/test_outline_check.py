@@ -197,6 +197,20 @@ def test_the_torso_edge_filter_drawn_here_is_the_filter_resvg_draws():
     assert ring.any() and ring[:8 * 6, :].sum() == 0  # round the torso only: none farther than its 0.5 off
 
 
+def test_a_torso_edge_filter_used_for_both_arms_is_drawn_at_both():
+    """The engine's drawing has one filter for the lines by both arms: with the first alone drawn, 확인된 그림 told 41 outfits unchanged on
+    the screen as changed (2027-01-01)."""
+    import cv2
+    filt = ('<defs><filter id="v2-edge-1-dx" x="0" y="0" width="40" height="40"><feMorphology operator="dilate" radius="0.5"/>'
+            '<feFlood flood-opacity="0.15"/></filter><clipPath id="l"><path d="M0 0H20V40H0Z"/></clipPath><clipPath id="r"><path d="M20 0H40V40H20Z"/></clipPath>'
+            '<g id="v2-body-dx"><path d="M12 8H28V32H12Z" fill="#9A9FA4"/></g></defs>')
+    use = '<use href="#v2-body-dx" filter="url(#v2-edge-1-dx)"></use>'
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 40 40">{filt}<rect width="40" height="40" fill="#fff"/>'
+           f'<g clip-path="url(#l)">{use}</g><g clip-path="url(#r)">{use}</g></svg>')
+    row = cv2.imdecode(np.frombuffer(oc.svg_png(svg), np.uint8), cv2.IMREAD_GRAYSCALE)[160]
+    assert (row[:160] < 250).any() and (row[160:] < 250).any()
+
+
 @pytest.mark.skipif(not CHROME.exists() or not shutil.which("node"), reason="needs Chrome and node")
 @pytest.mark.parametrize("item,down", [("top/top015", 2), ("top/top010", 0), ("top/top005", 0)])
 def test_the_drawings_armpit_line_shows_with_the_arms_down_only(item, down):
