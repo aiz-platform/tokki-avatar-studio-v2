@@ -1,0 +1,238 @@
+{
+ "about": "두 팔로 안은 주황 무늬에 수염과 나풀 꼬리의 흰 비단잉어입니다",
+ "color": "#F6F1EA",
+ "mass": [
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    96.0,
+    186.0,
+    32.0,
+    16.0,
+    -3.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "path",
+   "at": [],
+   "d": "M120 180C127 175 132 167 142 165C139 174 136 180 137 186C138 193 140 199 143 204C133 202 126 195 120 191Z",
+   "mirror": false
+  },
+  {
+   "do": "cut",
+   "kind": "ellipse",
+   "at": [
+    80.5,
+    200.5,
+    4.6,
+    4.8,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "cut",
+   "kind": "ellipse",
+   "at": [
+    119.5,
+    200.5,
+    4.6,
+    4.8,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  }
+ ],
+ "details": [
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "strand",
+     "at": [
+      96.0,
+      172.0,
+      110.0,
+      162.0,
+      6.0,
+      -2.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "back",
+   "color": "#F07A2A",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": false
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M125 177C130 172 135 167 142 165C139 174 136 180 137 186C138 193 140 199 143 204C136 202 130 198 125 193C127 188 127 182 125 177Z",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#F49A50",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      74.0,
+      178.0,
+      10.0,
+      7.0,
+      -15.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      102.0,
+      176.0,
+      12.0,
+      8.0,
+      10.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#F07A2A",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "strand",
+     "at": [
+      127.0,
+      181.0,
+      141.0,
+      169.0,
+      2.0,
+      -1.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "strand",
+     "at": [
+      127.0,
+      189.0,
+      141.0,
+      200.0,
+      2.0,
+      1.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "strand",
+     "at": [
+      88.0,
+      190.0,
+      100.0,
+      196.0,
+      5.0,
+      1.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "",
+   "tone": 0.15,
+   "alpha": 1,
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "bar",
+     "at": [
+      66.0,
+      189.0,
+      58.0,
+      195.0,
+      0.9
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "bar",
+     "at": [
+      67.0,
+      185.0,
+      58.0,
+      186.0,
+      0.9
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#D9A88A",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": false
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      73.0,
+      183.0,
+      2.4,
+      2.4,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#1E1E1E",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  }
+ ],
+ "cannot": [],
+ "request": "두 팔로 안은 커다란 물고기"
+}

@@ -316,6 +316,7 @@ import accessories  # noqa: E402
 import app_paths  # noqa: E402
 import catalog_art  # noqa: E402
 import catalog_rig  # noqa: E402
+import auto_rig  # noqa: E402
 import catalog_store  # noqa: E402
 import hair_motion  # noqa: E402
 import hair_plan  # noqa: E402
@@ -2102,23 +2103,29 @@ def clean_words_request(body):
     if body.get("key") is None:
         slot = body.get("slot", "hair")
         if slot not in outfit_drafts.BY_WORDS:
-            raise ValueError("말로 만들기는 헤어 · 헤드웨어 · 헤드템 · 페이스템만 됩니다")
+            raise ValueError("말로 만들기를 할 수 없는 종류입니다")
         return {**asked, "name": outfit_drafts.clean_name(body.get("name")), "slot": slot, "base": words_base(slot, body.get("whole") is True)}
     if str(body["key"])[:-3] not in outfit_drafts.BY_WORDS:
-        raise ValueError("말로 고치기는 헤어 · 헤드웨어 · 헤드템 · 페이스템만 됩니다")
+        raise ValueError("말로 고치기를 할 수 없는 종류입니다")
     if isinstance(body.get("v"), bool) or not isinstance(body.get("v"), int):
         raise ValueError("고칠 버전이 없습니다")
     outfit_drafts.recipe(body["key"], body["v"])  # (there, and not 확정)
     return {**asked, "key": body["key"], "v": body["v"]}
 
 
+HELD_IN_ONE = ("item011", "Item035")  # the catalog's things in the left hand alone with no movement of their own
+
+
 def words_base(slot, whole):
     """The catalog's item a new one is moved as: the first of the same layers with no movement set for it alone and
-    no part besides of a colour the app changes (the nose in a pair of glasses: a new one would be said to have lost it). whole: a hair with its back, a hat that is a hood."""
+    no part besides of a colour the app changes (the nose in a pair of glasses: a new one would be said to have lost it). whole: a hair with its back, a hat that is a hood, a thing held in both arms (one moved whole: auto_rig.held_whole)."""
     catalog = Catalog()
-    keys = ["front_hair", "core_hair", *(["back_hair"] if whole else [])] if slot == "hair" else ["hood" if whole else "hat"] if slot == "headwear" else [slot]
+    keys = ["front_hair", "core_hair", *(["back_hair"] if whole else [])] if slot == "hair" else ["hood" if whole else "hat"] if slot == "headwear" else [{"bditem": "back_bditem", "bddeco": "front_bddeco"}.get(slot, slot)]
     own = {*hair_motion.load(), *accessories.load()}
-    for i in catalog.slots[slot]["items"]:
+    items = catalog.slots[slot]["items"]
+    if slot == "bddeco":  # (how one is held: what is in one hand is not to be begun from gloves or a box)
+        items = [i for i in items if (i["id"] in auto_rig.held_whole() if whole else i["id"] in HELD_IN_ONE)]
+    for i in items:
         layers = catalog.item_layers(slot, i["id"])
         if i["id"] not in own and sorted(x.layer_key for x in layers) == sorted(keys) and not item_effect._ids(layers) & set(catalog.bindings) - set(keys):
             try:
@@ -2142,7 +2149,9 @@ def run_words_make(job, progress):
             was, layers = outfit_drafts.recipe(inputs["key"], inputs["v"])
             was = {k: x for k, x in was.items() if k not in ("fixes", "request", "from")} if was else words_make.recipe_of(layers)
         keys = list(layers or outfit_drafts.base_layers(inputs["slot"], inputs["base"]))
-        got = words_make.make(inputs["request"], keys, inputs["images"], was, layers, progress)
+        base = inputs.get("base") or outfit_drafts.read(inputs["key"], inputs["v"])["base"]
+        note = "" if "front_bddeco" not in keys else "It is held in both arms." if base in auto_rig.held_whole() else "It is held in the one hand at the left of the picture."
+        got = words_make.make(inputs["request"], keys, inputs["images"], was, layers, progress, note)
         job["usage"] = got["usage"]
         for h in got["hairs"]:
             h["recipe"] = {**h["recipe"], "fixes": h["fixes"], "request": inputs["request"], **({"from": inputs["v"]} if "key" in inputs else {})}

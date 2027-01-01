@@ -249,6 +249,8 @@
     headwear: { name: "모자", whole: "머리 전체를 감싸고 얼굴만 보이는 탈", fix: "예: 챙을 더 넓게, 띠는 빨간색으로", like: "예: 살짝 꺾인 마법사 모자. 보라색에 노란 별 하나" },
     headitem: { name: "머리 장식", fix: "예: 조금 더 크게, 색은 파란색으로", like: "예: 오른쪽 머리에 꽂는 해바라기 핀" },
     faceitem: { name: "안경 · 가면", fix: "예: 테를 더 굵게, 렌즈는 분홍색으로", like: "예: 별 모양 렌즈의 노란 선글라스. 눈은 비쳐 보이게" },
+    bditem: { name: "등 장식", fix: "예: 양옆으로 더 넓게, 색은 하늘색으로", like: "예: 등에 비스듬히 멘 커다란 연필" },
+    bddeco: { name: "손에 드는 물건", whole: "두 팔로 안는 큰 물건", fix: "예: 더 크게, 손잡이는 갈색으로", like: "예: 손에 든 딸기 아이스크림콘" },
   };
   const HAIR_IMAGES = 3;
   let hairRefs = [];      // the reference pictures of the next ask: [{mediaType, data: base64}]
@@ -299,9 +301,14 @@
     for (const id of HAIR_WORDS) $(id).hidden = true;
     if (!BY_WORDS[d.slot] || d.catalog) return;
     $("hair-looks").hidden = false;
+    // (what is worn on the body: on a plain one, a back item behind it)
+    const plain = `<path d="M90 140h20l9 8 6 50h-10l-2 24H87l-2-24H75l6-50z" fill="#9AA0A3"/><circle cx="80" cy="200" r="5" fill="#F29C8B"/><circle cx="120" cy="200" r="5" fill="#F29C8B"/>`;
+    const face = `<ellipse cx="98.4" cy="99.5" rx="45" ry="44.4" fill="#F5B3A4"/><circle cx="140" cy="110" r="11" fill="#F5B3A4"/><circle cx="81" cy="103" r="4"/><circle cx="98" cy="103" r="4"/>`;
     $("hair-looks").replaceChildren(...d.looks.map((l) => {
       const b = button("", l.v === d.v, () => { draftOpen.v = l.v; showDraft(); });
-      const near = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="20 5 160 160">${l.back.replace(/^[^]*?(?=<svg)/, "")}<ellipse cx="98.4" cy="99.5" rx="45" ry="44.4" fill="#F5B3A4"/><circle cx="140" cy="110" r="11" fill="#F5B3A4"/><circle cx="81" cy="103" r="4"/><circle cx="98" cy="103" r="4"/>${l.svg.replace(/^[^]*?(?=<svg)/, "")}</svg>`;
+      const item = l.svg.replace(/^[^]*?(?=<svg)/, "");
+      const near = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${{ bditem: "10 55 180 180", bddeco: "10 75 170 170" }[d.slot] || "20 5 160 160"}">${
+        { bditem: item + plain + face, bddeco: plain + item + face }[d.slot] || l.back.replace(/^[^]*?(?=<svg)/, "") + face + item}</svg>`;
       b.append(Object.assign(document.createElement("img"), { src: hairUri(near), alt: "" }), `버전 ${l.v}`);
       b.setAttribute("aria-pressed", String(l.v === d.v)); b.title = l.about || `버전 ${l.v}`;
       return b;
