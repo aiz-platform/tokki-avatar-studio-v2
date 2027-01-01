@@ -4,6 +4,21 @@ use avatar_engine::V2Effects;
 use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen]
+extern "C" {
+    /// The page's object that says where what effects go with is ({ put, to }: page.html effectsSvg).
+    pub type Where;
+    #[wasm_bindgen(method)]
+    fn put(this: &Where, on: &str) -> String;
+    #[wasm_bindgen(method)]
+    fn to(this: &Where, on: &str, x: f64, y: f64, then: Option<f64>) -> Vec<f64>;
+}
+struct Page<'a>(&'a Where);
+impl avatar_engine::V2Goes for Page<'_> {
+    fn put(&self, on: &str) -> String { self.0.put(on) }
+    fn to(&self, on: &str, p: [f64; 2], then: Option<f64>) -> [f64; 2] { self.0.to(on, p[0], p[1], then).try_into().unwrap_or(p) }
+}
+
+#[wasm_bindgen]
 pub struct Effects { inner: V2Effects }
 
 #[wasm_bindgen]
@@ -12,8 +27,12 @@ impl Effects {
     pub fn new(json: &str) -> Result<Effects, JsError> {
         V2Effects::from_json(json).map(|inner| Effects { inner }).ok_or_else(|| JsError::new("effects the engine cannot read"))
     }
-    /// One layer at frame `f` of `n`: `head` and `body` are the matrix(..) each bone is moved by from its rest.
-    pub fn svg(&self, f: f64, n: f64, front: bool, head: &str, body: &str) -> String { self.inner.svg(f, n, front, head, body) }
+    /// Whether the app gets them as pictures (`layers`), and no Lottie.
+    pub fn ahead(&self) -> bool { self.inner.ahead() }
+    /// One layer at frame `f` of `n`.
+    pub fn svg(&self, f: f64, n: f64, layer: &str, goes: &Where) -> String { self.inner.svg(f, n, layer, &Page(goes)) }
+    /// Those of a motion of `frames` as FX layers for the app, or what is too much for one (JSON).
+    pub fn layers(&self, frames: f64) -> String { self.inner.layers(frames) }
 }
 
 #[wasm_bindgen]

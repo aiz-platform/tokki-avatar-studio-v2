@@ -500,11 +500,10 @@ def test_bad_images_are_refused_before_calling(monkeypatch, images, said):
 
 
 def test_the_studio_starts_without_the_anthropic_package():
-    """A .venv made before the AI features has no anthropic: ./studio.sh and ./run.sh install it (their import check has it),
+    """A .venv made before the AI features has no anthropic: ./studio.sh has ./run.sh install it (its import check has it),
     and till then the server still starts; only the API way of asking says the package is missing (Korean)."""
-    for script in ("studio.sh", "run.sh"):
-        check = next(line for line in (ROOT / script).read_text().splitlines() if '-c "import numpy' in line)
-        assert "anthropic" in check, script
+    assert any(line.startswith("./run.sh") for line in (ROOT / "studio.sh").read_text().splitlines())
+    assert "anthropic" in next(line for line in (ROOT / "run.sh").read_text().splitlines() if '-c "import numpy' in line)
     code = (
         "import sys; sys.modules['anthropic'] = None\n"  # (import anthropic raises ImportError)
         f"sys.path[:0] = [{str(ROOT / 'pipeline')!r}, {str(ROOT / 'tools')!r}]\n"

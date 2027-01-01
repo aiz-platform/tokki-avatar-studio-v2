@@ -17,6 +17,7 @@ import face_channels
 import hair_motion
 from export_svg import export_svg
 from fragments import EYE_COVER_FADE
+from generated import eye_circles
 from motion_v2 import FEEL, GAZE, WIND
 from motions import HEAD_TURN, HELD_ALL, HELD_L, HELD_LR, HELD_R
 from rig_model import LINEAR, BoneMotion, Track, hex_rgb, rgb_hex
@@ -208,8 +209,21 @@ def made_wind(made, frames):
     return keys and [curve(keys, f * made["frames"] / frames) for f in range(frames + 1)]
 
 
+def spots(catalog, selection, head_box, rigs):
+    """Where the face has its eyes (the left of the picture first) and its mouth, on the studio's canvas: what an effect on them is
+    put on (page.html goesWith; the engine's: worn.rs spots). None: no face of the catalog's."""
+    item = selection.get("faceexpression")
+    rig = rigs.get(("faceexpression", item), (None, None))[1]
+    part = rig and next((p for name in ("eye", "eye_pupil") for p in rig.parts if p["name"] == name), None)
+    eyes = eye_circles(part) if part else []
+    if len(eyes) < 2:
+        return None
+    off = [float(part["x"]), float(part["y"])]
+    return [[round(float(v) + o, 2) for v, o in zip(at, off)] for at in (eyes[0][0], eyes[-1][0])] + [[float(v) for v in rig.bones["mouth"].pivot]]
+
+
 def avatar(catalog, selection, motion, head_box, rigs, wind=None):
-    """{"frames", "skin": the body's colour, "layers": back to front}. rigs: kept between calls, as live_compose's."""
+    """{"frames", "skin": the body's colour, "spots", "layers": back to front}. rigs: kept between calls, as live_compose's."""
     shown = {}
     for layer in catalog.layers(selection):
         shown.setdefault((layer.slot, layer.item), set()).add(layer.layer_key)
@@ -219,4 +233,4 @@ def avatar(catalog, selection, motion, head_box, rigs, wind=None):
         if (slot == "base" or slot in SLOTS) and (slot, item) in shown:
             layers += item_layers(catalog, slot, item, shown[slot, item], motion, head_box, rigs, colors, wind)
     layers.sort(key=lambda l: l["band"])
-    return {"frames": motion.frames, "skin": colors.get("body"), "layers": layers}
+    return {"frames": motion.frames, "skin": colors.get("body"), "spots": spots(catalog, selection, head_box, rigs), "layers": layers}

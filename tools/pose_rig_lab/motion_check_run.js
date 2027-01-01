@@ -4,7 +4,7 @@
 //   an outfit whose key is the one given is as it was when that was made: {item, key}, not checked again. A key is all that is
 //   read here: the browser, this file, the page but for the outfits' own data, and that data of what is worn
 //   outfits: ("top/top001", "bottom/…", "setup/…", "shoes/…", "socks/…";
-//   "shoes/…+bottom/…": worn with that)
+//   "shoes/…+bottom/…": worn with that; "shoes/none")
 //   a motion (motion_v2's record): that one alone, one being made (pipeline/motion_outfits.py) -> {item, fit: fitWorn's, found: no png}
 //   motions: these alone (no key is told of then)
 //   -> a line an outfit: {item, key, found: [{motion, label, kind, level, frame, value, message, at?, png?}]}
@@ -26,7 +26,7 @@ async function main() {
         const worn = item.split('+'), [slot, id] = worn[0].split('/'), on = { outfitSetup: '' };
         if (slot === 'setup') on.outfitSetup = id;
         else Object.assign(on, { outfitV2: '', outfitV2Bottom: '', outfitShoes: slot === 'socks' && worn[1] ? 'none' : '', outfitSocks: '' },
-          Object.fromEntries(worn.map((w) => [{ top: 'outfitV2', bottom: 'outfitV2Bottom', shoes: 'outfitShoes', socks: 'outfitSocks' }[w.split('/')[0]], w])));
+          Object.fromEntries(worn.map((w) => [{ top: 'outfitV2', bottom: 'outfitV2Bottom', shoes: 'outfitShoes', socks: 'outfitSocks' }[w.split('/')[0]], w === 'shoes/none' ? 'none' : w])));
         for (const [sel, v] of Object.entries(on)) {
           const s = document.getElementById(sel);
           if (v && ![...s.options].some((o) => o.value === v)) throw new Error('no such outfit: ' + v);
@@ -37,8 +37,8 @@ async function main() {
         return JSON.stringify([PARTS_V2.filter((it) => mine(it.id)), ...[SHOES_V2, SOCKS_V2, SPITEMS_V2, NECKS_V2, BELLIES_V2, partOverrides, hipModes, topFits, itemRules].map(of)]);
       }, item);
       if (one) {
-        const r = await page.evaluate(async (feet) => ({ fit: fitWorn(), found: (await motionCheck(['draft'], undefined, true, feet)).filter((f) => f.level !== 'ok')
-          .map(({ kind, level, frame, value, message }) => ({ kind, level, frame, value, message })) }), !item.startsWith('top/'));  // (a top has no ankle)
+        const r = await page.evaluate(async (feet, shapes) => ({ fit: fitWorn(), found: (await motionCheck(['draft'], undefined, true, feet, shapes)).filter((f) => f.level !== 'ok')
+          .map(({ kind, level, frame, value, message }) => ({ kind, level, frame, value, message })) }), !/^top\/[^+]*$/.test(item), !!shapes);  // (a top has no ankle)
         process.stdout.write(JSON.stringify({ item, ...r }) + '\n');
         continue;
       }

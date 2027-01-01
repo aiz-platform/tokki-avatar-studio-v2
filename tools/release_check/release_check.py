@@ -147,13 +147,19 @@ def android(pack, out):
         raise RuntimeError("켜진 Android 에뮬레이터가 없습니다. 켜고 다시 돌리세요: emulator -avd <이름> -no-window")
     run(adb, "-s", phone, "install", "-r", app / "app/build/outputs/apk/debug/app-debug.apk")
     run(adb, "-s", phone, "shell", "pm", "clear", "dev.probe")  # (our own app's data)
-    run(adb, "-s", phone, "shell", "mkdir", "-p", f"{there}/in")
-    run(adb, "-s", phone, "push", f"{pack}/.", f"{there}/in/")
     run(adb, "-s", phone, "shell", "am", "start", "-n", "dev.probe/.Main")
-    for _ in range(300):
-        if subprocess.run([adb, "-s", phone, "shell", "ls", f"{there}/report.json"], capture_output=True).returncode == 0:
-            break
-        time.sleep(1)
+
+    def wait(name):
+        for _ in range(300):
+            if subprocess.run([adb, "-s", phone, "shell", "ls", f"{there}/{name}"], capture_output=True).returncode == 0:
+                return
+            time.sleep(1)
+        raise RuntimeError(f"앱이 {name}을 만들지 않았습니다. adb logcat에서 dev.probe를 보세요")
+
+    wait("in")
+    run(adb, "-s", phone, "push", f"{pack}/.", f"{there}/in/")
+    run(adb, "-s", phone, "shell", "touch", f"{there}/in/ready")
+    wait("report.json")
     run(adb, "-s", phone, "pull", f"{there}/out", out)
     run(adb, "-s", phone, "pull", f"{there}/report.json", out / "report.json")
     return json.loads((out / "report.json").read_text()), ("",)

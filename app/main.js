@@ -78,6 +78,7 @@ function withAccount(got) {
 
 let win = null;
 let guide = null;  // the user guide's window (openGuide)
+let examples = null;  // 「요청 예시」's window (openExamples)
 let server = null;      // the running one: {child, port, gone}; null while none runs or when it is being stopped
 let quitting = false;
 let restarting = false;
@@ -288,29 +289,41 @@ function openOutside(url) {
 }
 
 // The user guide in a window of its own, one at most: from the file, so it opens with the server stopped too.
-function openGuide() {
-  if (guide) {
-    if (guide.isMinimized()) guide.restore();
-    guide.focus();
-    return;
-  }
-  guide = new BrowserWindow({
-    width: 1100,
-    height: 800,
-    title: '도움말',
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
-  });
-  guide.on('closed', () => { guide = null; });
-  guide.webContents.setWindowOpenHandler(({ url }) => {
+// A window that only shows a page of ours: its links open in the browser. `closed`: when it goes away.
+function pageWindow(options, closed) {
+  const page = new BrowserWindow({ ...options, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true } });
+  page.on('closed', closed);
+  page.webContents.setWindowOpenHandler(({ url }) => {
     openOutside(url);
     return { action: 'deny' };
   });
-  guide.webContents.on('will-navigate', (event, url) => {
+  page.webContents.on('will-navigate', (event, url) => {
     event.preventDefault();
     openOutside(url);
   });
+  return page;
+}
+
+function bringUp(page) {
+  if (page.isMinimized()) page.restore();
+  page.focus();
+}
+
+function openGuide() {
+  if (guide) {
+    bringUp(guide);
+    return;
+  }
+  guide = pageWindow({ width: 1100, height: 800, title: '도움말' }, () => { guide = null; });
   guide.loadFile(path.join(lib.pythonCommand(process.resourcesPath, DEV, REPO).cwd, 'catalog', 'guide.html'))
     .catch(() => { /* the window went away */ });
+}
+
+// 「요청 예시」: from the server, not the file: a sentence picked there goes to the studio's page (a BroadcastChannel, the same origin)
+function openExamples(url) {
+  if (examples) bringUp(examples);
+  else examples = pageWindow({ width: 940, height: 860, title: '요청 예시' }, () => { examples = null; });
+  examples.loadURL(url).catch(() => { /* the window went away */ });
 }
 
 function createWindow() {
@@ -334,12 +347,14 @@ function createWindow() {
   win.on('closed', () => {
     win = null;
     if (guide) guide.close();  // (left open, the app would not quit)
+    if (examples) examples.close();
   });
   const contents = win.webContents;
   // The window shows this server's pages and the app's own; any other address opens in the browser.
   const studioUrl = (url) => lib.isStudioUrl(url, server ? server.port : -1);
   contents.setWindowOpenHandler(({ url }) => {
     if (lib.isGuideUrl(url, server ? server.port : -1)) openGuide();
+    else if (lib.isExamplesUrl(url, server ? server.port : -1)) openExamples(url);
     else openOutside(url);
     return { action: 'deny' };
   });

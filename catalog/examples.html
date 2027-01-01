@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>요청 예시</title><style>
+:root{--ink:#1d1f24;--sub:#646873;--line:#e2e3e8;--blue:#3b6ef6;--red:#e5484d}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:#fff;color:var(--ink);font:16px/1.7 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;word-break:keep-all;overflow-wrap:anywhere;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+main{max-width:860px;margin:0 auto;padding:64px 24px 80px}
+.kicker{margin:0;color:var(--blue);font-weight:700}h1{margin:4px 0 12px;font-size:42px;line-height:1.2;letter-spacing:-.02em}.lead{margin:0 0 28px;font-size:18px;color:var(--sub)}
+.toc{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:0 24px;border-top:1px solid var(--line)}
+.toc a{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}.toc a:hover{color:var(--blue)}.toc b{width:20px;color:var(--blue);text-align:right}
+section{padding-top:64px}h2{display:flex;gap:12px;align-items:baseline;margin:0 0 18px;padding-bottom:10px;border-bottom:2px solid var(--ink);font-size:27px;line-height:1.3}h2 b{color:var(--blue)}
+h3{margin:36px 0 10px;font-size:19px;line-height:1.4}p{margin:0 0 14px}
+ol,ul{margin:0 0 18px;padding-left:22px}li{margin:4px 0}
+.steps,.marks{list-style:none;padding:0;counter-reset:n}.steps>li,.marks>li{position:relative;margin:8px 0;padding-left:36px;counter-increment:n}
+.steps>li:before,.marks>li:before{content:counter(n);position:absolute;left:0;top:2px;width:24px;height:24px;border-radius:50%;font:700 13px/24px -apple-system,sans-serif;text-align:center}
+.steps>li:before{background:#e8eeff;color:var(--blue)}.marks>li:before{background:var(--red);color:#fff}.marks>li>b:first-child{margin-right:6px}
+figure{margin:20px 0}img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:10px}figcaption{margin-top:8px;font-size:14px;color:var(--sub)}.narrow{max-width:430px}.mid{max-width:600px}
+.box{margin:18px 0;padding:14px 18px;border-radius:10px;background:#f4f5f8}.box>:last-child{margin-bottom:0}.box p,.box ul{margin:4px 0 8px}.warn{background:#fff5e2}.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}.two .box{margin:0}
+table{width:100%;margin:16px 0 20px;border-collapse:collapse;font-size:15px}th,td{padding:9px 12px 9px 0;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{color:var(--sub);font-weight:600}td:first-child{width:34%;font-weight:600}
+code{padding:1px 5px;border-radius:5px;background:#eef0f4;font:.88em ui-monospace,Menlo,monospace}pre{margin:8px 0;padding:10px 12px;border-radius:8px;background:#1d1f24;color:#fff;font:13px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-all}
+footer{margin-top:64px;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--sub)}
+@media(max-width:560px){h1{font-size:34px}.two{grid-template-columns:1fr}main{padding-top:36px}}
+@page{size:A4;margin:16mm 15mm}
+@media print{body{font-size:10.5pt}main{max-width:none;padding:0}section{padding-top:0;break-before:page}h2,h3{break-after:avoid}figure,.box,table,li{break-inside:avoid}figure:not(.narrow):not(.mid) img{max-height:120mm;width:auto;max-width:100%}.toc{grid-template-columns:1fr 1fr}}
+main{max-width:920px;padding-top:28px}h1{margin-bottom:4px;font-size:28px}.lead{margin-bottom:12px;font-size:15px}section{padding-top:20px}h2{font-size:22px}h3{margin-top:28px}
+.tabs{position:sticky;top:0;z-index:1;display:flex;gap:4px;padding:10px 0;background:#fff}.tabs a{padding:7px 16px;border-radius:8px;color:var(--sub);font-weight:600;text-decoration:none}.tabs a:hover{background:#f4f5f8}.tabs a[aria-current]{background:#e8eeff;color:var(--blue)}
+@media(max-width:860px){.two{grid-template-columns:1fr}}
+@media screen{.js section:not(.on){display:none}}
+.pics{display:grid;grid-template-columns:repeat(auto-fill,minmax(195px,1fr));gap:16px;margin:14px 0}
+.ex{display:flex;flex-direction:column;margin:0}.ex img{aspect-ratio:5/7}.ex .says{margin:12px 0 4px;font-weight:600}.ex .why{margin:0 0 12px;font-size:14px;color:var(--sub)}
+.ex button{margin-top:auto;align-self:start;padding:7px 14px;border:1px solid var(--blue);border-radius:8px;background:#fff;color:var(--blue);font:600 14px/1.4 inherit;font-family:inherit;cursor:pointer}.ex button:hover{background:#e8eeff}button:focus-visible,a:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.parts b{padding:1px 6px;border-radius:5px;background:#e8eeff;font-weight:600}
+#said{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);max-width:90%;padding:10px 18px;border-radius:10px;background:#1d1f24;color:#fff;font-size:14px}#said:empty{display:none}
+</style></head><body><main>
+<header>
+<p class="kicker">모션 만들기 · 편집</p>
+<h1>요청 예시</h1>
+<p class="lead">요청을 어떻게 적으면 어떤 모션이 나오는지 보여 줍니다. 그림은 모두 AI가 그 문장으로 만든 결과입니다. 같은 문장이라도 결과는 매번 조금씩 다릅니다.</p>
+<nav class="tabs" aria-label="요청 예시"><a href="#how">요청 쓰는 법</a><a href="#effects">효과</a><a href="#edit">고치기</a><a href="#cannot">안 되는 것</a></nav>
+</header>
+
+<section id="how"><h2>요청에 적을 네 가지</h2>
+<table><tr><th>적을 것</th><th>예</th></tr>
+<tr><td>무엇을 하나</td><td>오른손을 머리 옆까지 들고 흔들어요</td></tr>
+<tr><td>어떤 기분인가</td><td>반가워서 활짝 웃으며</td></tr>
+<tr><td>얼마나, 몇 번, 몇 초</td><td>크게 세 번, 3초</td></tr>
+<tr><td>어떤 효과가 있나 (없어도 됩니다)</td><td>두 눈에서 불꽃이 타올라요</td></tr></table>
+<div class="box parts"><p>한 문장으로 이으면 이렇게 됩니다.</p><p><b>반가워서 활짝 웃으며</b> <b>오른손을 머리 옆까지 들고</b> <b>크게 세 번</b> 흔들어요. 몸도 살짝 통통 튀어요. <b>3초</b></p></div>
+<h3>같은 동작, 다른 요청</h3>
+<p>짧게 적으면 나머지는 AI가 정합니다. 원하는 모습이 있으면 적어야 나옵니다.</p>
+<div class="pics">
+<figure class="ex"><img src="examples/wave-short.webp" width="300" height="420" loading="lazy" alt="「손 흔들기」의 결과"><p class="says">「손 흔들기」</p><p class="why">표정은 옅은 미소이고, 몸은 거의 움직이지 않습니다.</p><button type="button" data-request="손 흔들기">이 문장 쓰기</button></figure>
+<figure class="ex"><img src="examples/wave.webp" width="300" height="420" loading="lazy" alt="「반가워서 활짝 웃으며 오른손을 머리 옆까지 들고 크게 세 번 흔들어요. 몸도 살짝 통통 튀어요. 3초」의 결과"><p class="says">「반가워서 활짝 웃으며 오른손을 머리 옆까지 들고 크게 세 번 흔들어요. 몸도 살짝 통통 튀어요. 3초」</p><p class="why">활짝 웃고, 손을 더 높이 들고, 박자에 맞춰 몸이 튑니다.</p><button type="button" data-request="반가워서 활짝 웃으며 오른손을 머리 옆까지 들고 크게 세 번 흔들어요. 몸도 살짝 통통 튀어요. 3초">이 문장 쓰기</button></figure>
+</div></section>
+
+<section id="effects"><h2>효과 부탁하기</h2>
+<table><tr><th>적을 것</th><th>예</th></tr>
+<tr><td>무엇이</td><td>불꽃, 별가루, 비눗방울, 연기</td></tr>
+<tr><td>어디서</td><td>손끝에서, 두 눈에서, 입에서, 몸 뒤로, 발밑에</td></tr>
+<tr><td>어떻게</td><td>계속 솟아요, 한 번 터져요, 옆으로 몰아쳐요</td></tr>
+<tr><td>언제</td><td>손을 들 때, 발을 구를 때</td></tr></table>
+<h3>「불」을 세 가지로 부탁하면</h3>
+<div class="pics">
+<figure class="ex"><img src="examples/fire-short.webp" width="300" height="420" loading="lazy" alt="「불이 나와요」의 결과"><p class="says">「불이 나와요」</p><p class="why">어디서 나오는지 적지 않아 AI가 입으로 정했습니다.</p><button type="button" data-request="불이 나와요">이 문장 쓰기</button></figure>
+<figure class="ex"><img src="examples/fire-breath.webp" width="300" height="420" loading="lazy" alt="「숨을 크게 들이마셨다가 입에서 불을 길게 뿜어요. 3초」의 결과"><p class="says">「숨을 크게 들이마셨다가 입에서 불을 길게 뿜어요. 3초」</p><p class="why">먼저 숨을 들이마시고, 불길이 더 길게 뻗습니다.</p><button type="button" data-request="숨을 크게 들이마셨다가 입에서 불을 길게 뿜어요. 3초">이 문장 쓰기</button></figure>
+<figure class="ex"><img src="examples/fire-eyes.webp" width="300" height="420" loading="lazy" alt="「화가 나서 두 주먹을 쥐고 부르르 떨어요. 두 눈에서 불꽃이 타올라요. 3초」의 결과"><p class="says">「화가 나서 두 주먹을 쥐고 부르르 떨어요. 두 눈에서 불꽃이 타올라요. 3초」</p><p class="why">두 눈에 불꽃이 붙습니다. 화난 얼굴을 부탁하면 이마의 화남 표시도 함께 나옵니다.</p><button type="button" data-request="화가 나서 두 주먹을 쥐고 부르르 떨어요. 두 눈에서 불꽃이 타올라요. 3초">이 문장 쓰기</button></figure>
+</div>
+<h3>다른 효과</h3>
+<div class="pics">
+<figure class="ex"><img src="examples/hearts.webp" width="300" height="420" loading="lazy" alt="「사랑에 빠진 얼굴로 두 손을 가슴 앞에 모아요. 큼직한 분홍 하트가 몸 왼쪽과 오른쪽에서 번갈아 떠올라 머리 옆에서 사라져요. 3초」의 결과"><p class="says">「사랑에 빠진 얼굴로 두 손을 가슴 앞에 모아요. 큼직한 분홍 하트가 몸 왼쪽과 오른쪽에서 번갈아 떠올라 머리 옆에서 사라져요. 3초」</p><p class="why">나오는 자리를 「몸 왼쪽과 오른쪽」으로 적어 얼굴이 가려지지 않습니다.</p><button type="button" data-request="사랑에 빠진 얼굴로 두 손을 가슴 앞에 모아요. 큼직한 분홍 하트가 몸 왼쪽과 오른쪽에서 번갈아 떠올라 머리 옆에서 사라져요. 3초">이 문장 쓰기</button></figure>
+<figure class="ex"><img src="examples/bubbles.webp" width="300" height="420" loading="lazy" alt="「신나서 몸을 좌우로 흔들어요. 크고 작은 비눗방울이 발밑 양옆에서 피어올라 몸 뒤로 넓게 흩어지며 머리 위까지 떠올라요. 3초」의 결과"><p class="says">「신나서 몸을 좌우로 흔들어요. 크고 작은 비눗방울이 발밑 양옆에서 피어올라 몸 뒤로 넓게 흩어지며 머리 위까지 떠올라요. 3초」</p><p class="why">「몸 뒤로」라고 적으면 효과가 아바타 뒤를 지나갑니다.</p><button type="button" data-request="신나서 몸을 좌우로 흔들어요. 크고 작은 비눗방울이 발밑 양옆에서 피어올라 몸 뒤로 넓게 흩어지며 머리 위까지 떠올라요. 3초">이 문장 쓰기</button></figure>
+<figure class="ex"><img src="examples/lightning.webp" width="300" height="420" loading="lazy" alt="「한 팔을 옆으로 뻗는 순간 하늘에서 번개가 손끝에 한 번 내리쳐요. 그 뒤로 손에 작은 전기가 지직거리다 사라져요. 3초」의 결과"><p class="says">「한 팔을 옆으로 뻗는 순간 하늘에서 번개가 손끝에 한 번 내리쳐요. 그 뒤로 손에 작은 전기가 지직거리다 사라져요. 3초」</p><p class="why">「뻗는 순간」이라고 적어 팔 동작과 번개의 때가 맞습니다.</p><button type="button" data-request="한 팔을 옆으로 뻗는 순간 하늘에서 번개가 손끝에 한 번 내리쳐요. 그 뒤로 손에 작은 전기가 지직거리다 사라져요. 3초">이 문장 쓰기</button></figure>
+<figure class="ex"><img src="examples/blizzard.webp" width="300" height="420" loading="lazy" alt="「추워서 몸을 웅크리고 오들오들 떨어요. 눈보라가 화면 옆에서 세차게 몰아쳐요. 3초」의 결과"><p class="says">「추워서 몸을 웅크리고 오들오들 떨어요. 눈보라가 화면 옆에서 세차게 몰아쳐요. 3초」</p><p class="why">흰 눈은 밝은 배경에서 잘 보이지 않아 어두운 배경에 그렸습니다.</p><button type="button" data-request="추워서 몸을 웅크리고 오들오들 떨어요. 눈보라가 화면 옆에서 세차게 몰아쳐요. 3초">이 문장 쓰기</button></figure>
+</div>
+<h3>부탁할 수 있는 효과</h3>
+<p>불꽃, 번개, 마법진, 후광, 폭죽, 오로라, 눈보라, 바람, 안개, 눈물, 입김, 연기, 비눗방울, 물 튀김, 하트, 별가루, 색종이, 꽃잎</p>
+<p>여기 없는 효과도 모양과 움직임을 적으면 만들 수 있습니다. 효과를 놓는 자리는 한 모션에 두 곳까지입니다.</p>
+</section>
+
+<section id="edit"><h2>만든 모션 고치기</h2>
+<p>전체를 다시 적지 말고 <b>바꿀 점만</b> 적습니다. 적지 않은 부분은 그대로 두라는 뜻이 됩니다.</p>
+<div class="two"><div><h3>표정과 횟수 바꾸기</h3>
+<div class="pics">
+<figure class="ex"><img src="examples/wave-short.webp" width="300" height="420" loading="lazy" alt="「손 흔들기」의 결과"><p class="says">고치기 전</p></figure>
+<figure class="ex"><img src="examples/wave-edited.webp" width="300" height="420" loading="lazy" alt="「활짝 웃고, 손을 두 번만 더 천천히 흔들어요」의 결과"><p class="says">「활짝 웃고, 손을 두 번만 더 천천히 흔들어요」</p><p class="why">웃는 얼굴로 바뀌고 느려졌습니다. 그런데 「두 번만 더」를 「두 번 추가」로 알아들어 세 번이 다섯 번이 되었습니다. 줄이려면 「모두 두 번만 흔들어요」라고 적습니다.</p></figure>
+</div>
+</div><div><h3>효과 더하기</h3>
+<div class="pics">
+<figure class="ex"><img src="examples/fire-breath.webp" width="300" height="420" loading="lazy" alt="「숨을 크게 들이마셨다가 입에서 불을 길게 뿜어요. 3초」의 결과"><p class="says">고치기 전</p></figure>
+<figure class="ex"><img src="examples/fire-edited.webp" width="300" height="420" loading="lazy" alt="「4초로 늘리고, 불이 끝나면 놀란 얼굴로 입에서 회색 연기를 크게 한 번 뭉게뭉게 내뿜어요」의 결과"><p class="says">「4초로 늘리고, 불이 끝나면 놀란 얼굴로 입에서 회색 연기를 크게 한 번 뭉게뭉게 내뿜어요」</p><p class="why">불길의 모양은 그대로이고, 끝에 놀란 얼굴과 연기가 더해졌습니다. 불을 뿜는 시간은 4초에 맞춰 조금 길어졌습니다.</p><button type="button" data-request="4초로 늘리고, 불이 끝나면 놀란 얼굴로 입에서 회색 연기를 크게 한 번 뭉게뭉게 내뿜어요">이 문장 쓰기</button></figure>
+</div>
+</div></div>
+<h3>크기나 세기만 바꿀 때는 「효과 조절」</h3>
+<p>크기, 세기, 빠르기, 자리, 붙는 곳, 빛나게는 시안 아래의 <b>효과 조절</b>에서 바꿉니다. AI를 부르지 않고 바로 바뀌니, 크기만 바꿀 때는 다시 부탁하지 않아도 됩니다.</p>
+<div class="pics">
+<figure class="ex"><img src="examples/fire-eyes.webp" width="300" height="420" loading="lazy" alt="「화가 나서 두 주먹을 쥐고 부르르 떨어요. 두 눈에서 불꽃이 타올라요. 3초」의 결과"><p class="says">처음 만든 것</p><p class="why">크기 100, 세기 100</p></figure>
+<figure class="ex"><img src="examples/fire-eyes-big.webp" width="300" height="420" loading="lazy" alt="「화가 나서 두 주먹을 쥐고 부르르 떨어요. 두 눈에서 불꽃이 타올라요. 3초」의 결과"><p class="says">「효과 조절」로 바꾼 것</p><p class="why">크기 170, 세기 200</p></figure>
+</div>
+<h3>막연한 말은 보이는 것으로 바꿔 적기</h3>
+<table><tr><th>이렇게 적기보다</th><th>이렇게 적습니다</th></tr>
+<tr><td>더 자연스럽게 해 줘요</td><td>팔을 내릴 때 천천히 내려요</td></tr>
+<tr><td>더 신나게 해 줘요</td><td>팔을 더 높이 들고, 무릎을 굽혔다 펴며 두 번 튀어요</td></tr>
+<tr><td>효과가 이상해요</td><td>불꽃이 이마가 아니라 눈에서 나오게 해요</td></tr></table>
+<p>한 번에 한두 가지만 바꾸면 무엇이 달라졌는지 보기 쉽습니다. 전 시안은 남으니 마음에 들지 않으면 돌아갈 수 있습니다.</p>
+</section>
+
+<section id="cannot"><h2>안 되는 것과 바꿔 쓰는 말</h2>
+<table><tr><th>안 되는 것</th><th>이렇게 바꿔 적습니다</th></tr>
+<tr><td>주먹 쥐기, 손가락 하나씩 움직이기</td><td>팔에 힘을 주고 부르르 떨어요</td></tr>
+<tr><td>손을 입이나 눈까지 올리기</td><td>손을 턱 밑에 대요</td></tr>
+<tr><td>화면 앞으로 날아오는 효과</td><td>옆으로 날아가며 점점 커져요</td></tr>
+<tr><td>입에서 나오는 작은 효과는 얼굴에 겹쳐 잘 안 보입니다</td><td>몸 양옆에서 큼직하게 떠올라요</td></tr>
+<tr><td>사진 같은 불이나 연기</td><td>아바타와 어울리는 그림체로 나옵니다</td></tr></table>
+<div class="box warn"><p><b>파일로 저장할 때</b></p><p>빛나는 효과, 불길처럼 계속 나오는 효과, 손 · 눈 · 입에 붙인 효과가 있으면 Lottie로 저장할 수 없습니다. GIF로 저장하세요. 앱 출시에는 넣을 수 있습니다.</p></div>
+</section>
+</main><div id="said" role="status"></div>
+<script>
+// a tab at a time (#how, ...): all of them one under another when printed
+const tabs = [...document.querySelectorAll(".tabs a")];
+function open() {
+  const at = tabs.find((a) => a.hash === location.hash) || tabs[0];
+  for (const a of tabs) {
+    if (a === at) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+    document.querySelector(a.hash).classList.toggle("on", a === at);
+  }
+  scrollTo({ top: 0, behavior: "instant" });
+}
+document.documentElement.classList.add("js"); addEventListener("hashchange", open); open();
+// 「이 문장 쓰기」: to the page that opened this one (?to=, its own number), which says when it has put it in its request
+const to = new URLSearchParams(location.search).get("to"), said = document.getElementById("said"), studio = to && new BroadcastChannel("motion-request");
+let due;
+const say = (text) => { clearTimeout(due); said.textContent = text; due = setTimeout(() => { said.textContent = ""; }, 4000); };
+if (studio) studio.onmessage = (e) => { if (e.data?.placed === to) say("요청 칸에 넣었습니다"); };
+for (const b of document.querySelectorAll("[data-request]")) {
+  b.hidden = !studio;  // (opened by itself: nowhere to put it)
+  b.onclick = () => { studio.postMessage({ to, request: b.dataset.request }); clearTimeout(due); due = setTimeout(() => say("넣지 못했습니다. 스튜디오에서 모션 만들기 화면을 연 뒤 다시 누르세요"), 600); };
+}
+</script></body></html>

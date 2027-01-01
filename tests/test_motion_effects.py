@@ -50,6 +50,45 @@ def test_what_is_alive_and_what_keeps_coming():
     assert made[0]["shapes"] == got[0]["shapes"] and motion_effects.clean(made, 60)[0]["bend"]["sway"] == 20 and made[1]["label"] == "불티"
 
 
+def test_light_and_what_it_goes_with():
+    flame, embers = motion_v2.FAKE_FIRE
+    was = {k: v for k, v in embers["stream"][0].items() if k != "stay"}
+    got = motion_effects.clean([{**flame, "on": "eyeL", "lit": True}, {**embers, "on": "handR", "lit": "yes", "stream": [{**was, "stay": 7}]}, {**embers, "name": "old", "on": "foot", "stream": [was]}], 60)
+    assert [(e["on"], e.get("lit")) for e in got] == [("eyeL", True), ("handR", None), ("stage", None)] and [e["stream"]["stay"] for e in got[1:]] == [1, 0]
+    assert motion_effects.clean(got, 60) == got
+    leaf = motion_effects.clean([LEAF], 60)[0]
+    assert [motion_effects.ahead([{**leaf, **x}]) for x in ({}, {"on": "head"}, {"on": "mouth"}, {"lit": True})] == [False, False, True, True]
+
+
+def test_a_face_tells_where_its_eyes_are():
+    import catalog_rig
+    import parts_v2_avatar
+    from catalog_scene import Catalog
+    catalog, rigs = Catalog(), {}
+    box = catalog_rig.reference_head_box(catalog)
+    for item, spots in (("faceexpression001-01", [[212.55, 280.68], [275.2, 280.68], [268.5, 325]]), ("faceexpression002-01", None)):
+        rigs[("faceexpression", item)] = catalog_rig.item_rig(catalog, "faceexpression", item, box, parts_v2_avatar.WORK)[:2]
+        left, right, mouth = parts_v2_avatar.spots(catalog, {"faceexpression": item}, box, rigs)
+        assert left[0] < mouth[0] and 50 < right[0] - left[0] < 75 and mouth[1] > left[1] + 30, item
+        assert spots is None or all(abs(a - b) < 1 for p, q in zip((left, right, mouth), spots) for a, b in zip(p, q)), (left, right, mouth)  # (page.html FACE_SPOTS)
+    assert parts_v2_avatar.spots(catalog, {}, box, rigs) is None
+
+
+def test_a_gradient_is_held_to_its_form():
+    curtain = motion_v2.FAKE_AURORA[0]
+    shape, stop = curtain["shapes"][0], {"at": 0.5, "color": "#112233", "opacity": 1}
+    shaded = lambda **more: motion_effects.clean([{**curtain, "shapes": [{**shape, **more}]}], 60)[0]["shapes"][0].get("shade")  # noqa: E731
+    kind = lambda stops, **more: [{"kind": "linear", "dir": 0, "stops": stops, **more}]  # noqa: E731
+    got = motion_effects.clean(motion_v2.FAKE_AURORA, 60)
+    assert [e["shapes"][0]["shade"]["stops"][0] for e in got] == [[0, "#2EE6A8", 0], [0, "#FFE9A8", 0.9]] and motion_effects.clean(got, 60) == got
+    assert motion_effects.ahead(got[:1]) and motion_effects.as_picked([{**curtain, "shapes": []}], got[:1])[0]["shapes"] == got[0]["shapes"]
+    assert shaded(shade=kind([{**stop, "at": 9}, {**stop, "at": -1, "opacity": 7}] * 4, dir=9999)) == {"kind": "linear", "dir": 360, "stops": [[0, "#112233", 1]] * 4}
+    # none but its form: the shape keeps its plain colour
+    for bad in ([], "x", kind([stop]), kind([stop, {**stop, "color": "url(#x)"}]), kind([stop, {**stop, "color": '"/><script>'}]), kind([stop, {**stop, "at": "0"}]), kind("x"), kind([stop, stop], kind="conic")):
+        assert shaded(shade=bad) is None, bad
+    assert shaded(shade=kind([stop, stop]), width=3) is None  # (a line)
+
+
 def test_a_version_is_mended_by_its_look(monkeypatch):
     import ai_client
     import local_settings
@@ -125,20 +164,29 @@ def test_the_page_draws_them_and_the_plan_shows_them(server, tmp_path, monkeypat
     assert got["root"] and got["tip"] and got["stream"][0] == 0 < got["stream"][1] and got["stream"][2] == 0, got["stream"]
     assert got["ahead"] == [False, True, True] and got["marked"], got["ahead"]
     assert got["tuned"] == [["flame", "cloud"], [[0, 1.5]], [10, 1.5], 20, 1, 0.75, [[0, 1.2]]], got["tuned"]
+    assert got["left"] == [True, True], got["left"]
     assert got["looks"] == [1, True] and got["tried"] == ["draft", "#FFD23F", True], got
+    assert got["order"] == [1, 1, 1, 1, True] and got["places"] == [["back", "front"], ["back"], ["face"], ["front"]] and "2곳까지" in got["spread"], got
+    assert got["dials"].pop("place") == ["추천 (맨 뒤)", "", "body"]
+    assert got["dials"].pop("fixed") == ["추천 (머리)", ["handR", [129, 197], True, True], ["head", True]], got["dials"]  # (on a hand, lit; as it was)
     assert got["dials"] == {"names": [["불길", 3], ["불티", 3]], "playing": [["flame", 1.65]], "whole": 2, "off": True,
-                            "kept": {"불길": {"size": 150}, "불티": {"off": True}}, "blocked": True}, got["dials"]
+                            "kept": {"불길": {"size": 150, "place": "body"}, "불티": {"off": True}}, "blocked": True}, got["dials"]
     assert got["seenBefore"] == 0 and got["polished"] == {"asked": "불길", "size": [1257, 1392], "sent": ["flame"], "from": 1, "request": "✨ AI가 보고 다듬기",
                                                           "seen": 1, "box": "쓰던 글", "live": 2}, got["polished"]
     clean = motion_v2.clean_work(got["work"], got["work"]["id"])
     assert [(v.get("fx"), v.get("seen")) for v in clean["versions"]] == [(v.get("fx"), v.get("seen")) for v in got["work"]["versions"]]
     name, effects, *off = got["fireSaved"]
-    assert effects == [["flame", 1.65]] and off == [True, True, False], got["fireSaved"]  # (as the dials stood; not to be sent out yet)
+    assert effects == [["flame", 1.65]] and off == [False, True, False], got["fireSaved"]  # (as the dials stood; no Lottie can hold it)
     assert re.fullmatch(rf"output/[\d_-]+/v2_{name}\.gif", got["gif"]) and (tmp_path / got["gif"]).is_file(), got["gif"]  # (but as a GIF)
-    with pytest.raises(ValueError, match="출시에 넣을 수 없습니다"):
-        motion_v2.trash({"do": "release", "name": name})
-    record = motion_v2.mine(name)
-    assert "release" not in motion_v2.record_of({**record, "release": True}, name)  # (one brought in as released)
+    # in the release: the engine's data holds it as pictures, a Lottie of it is refused; one of too many pieces is not put there
+    assert got["fxMany"] and "너무 많아" in got["fxMany"] and got["fxTurn"] < 60, got
+    motion_v2.trash({"do": "release", "name": name})
+    with pytest.raises(ValueError, match="불길.*엔진 데이터"):
+        studio_server.start_item_lottie({"motions": [name], "kind": "lottie"})
+    (tmp_path / "made.json").write_text(json.dumps(motion_v2.released()))
+    subprocess.run(["node", str(ROOT / "tools" / "pose_rig_lab" / "v2_kit.js"), str(tmp_path / "kit"), str(tmp_path / "made.json"), json.dumps([name])], check=True, cwd=ROOT, timeout=60)
+    told = json.loads((tmp_path / "kit" / "kit.json").read_text())["motions"][name]
+    assert "effects" not in told and [x["place"] for x in told["fx"]] == ["body"] and told["fx"][0]["layer"]["format"] == "avatar-fx", told
     assert got["picked"] == "true" and got["made"] == [["bits", "#FFD23F"]], got
     assert got["saved"] == [[["bits", "#FFD23F"]], True], got
     # Lottie 내보내기 draws the same

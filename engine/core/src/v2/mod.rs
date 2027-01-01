@@ -14,7 +14,7 @@ mod rig;
 mod svg;
 mod write;
 
-pub use effects::Effects;
+pub use effects::{Effects, Goes};
 use crate::EngineError;
 use item::*;
 use rig::*;
@@ -291,6 +291,17 @@ impl Wearing {
         let Some(m) = rig.motions.get(motion).map(|m| m.fitted(&self.outfit.hold)).filter(|m| !m.effects.is_empty()) else { return Default::default() };
         let w = if m.effects.iter().any(|e| e.on().is_some()) { draw::placed(&self.kit, &self.outfit, &rig.state(m, frame)).1 } else { rig.rest_w };
         effects::shapes(&m.effects, frame, m.frames as f64, &|b| mul(&w[b], &inv(&rig.rest_w[b])))
+    }
+    /// The FX layers of a motion.
+    pub(crate) fn fx(&self, motion: &str) -> &[(crate::FxPlace, crate::Fx)] { self.kit.rig.motions.get(motion).map_or(&[], |m| &m.fx) }
+    /// The head, the body and the hands (the left of the picture first) in a motion at a frame, from where they rest; and the lab with
+    /// what turns with the face.
+    pub(crate) fn moved(&self, motion: &str, frame: f64) -> [M; 5] {
+        let rig = &self.kit.rig;
+        let st = rig.motions.get(motion).map_or_else(|| rig.rest.clone(), |m| rig.state(m.fitted(&self.outfit.hold), frame));
+        let w = draw::placed(&self.kit, &self.outfit, &st).1;
+        let [h, t, l, r] = [HEAD, TORSO, fore(0), fore(1)].map(|b| mul(&w[b], &inv(&rig.rest_w[b])));
+        [h, t, l, r, rig.places(&st, &w)[1]]
     }
     /// What goes round by itself at a frame of its own (at the kit's fps): under the rest the engine draws, and over it.
     pub(crate) fn round(&self, f: f64) -> Option<[Vec<Leaf>; 2]> {

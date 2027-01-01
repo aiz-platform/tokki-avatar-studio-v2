@@ -38,6 +38,10 @@ pub struct AvatarEngine {
     hair_rules: Option<Arc<HairRules>>,
     /// the outfit of parts v2 worn in place of the scene's body, and what of the scene is drawn with it (worn.rs)
     worn: Option<(Arc<WornBody>, Live)>,
+    /// the FX layers over and under the worn body (fx.rs)
+    fx: crate::fx::Showing,
+    /// their light laid as plain shapes are (`set_simple_fx`)
+    simple_fx: bool,
     /// the bundle's shared data: `shared` is it, or while a body is worn a copy whose gestures leave the body alone
     bundled: Arc<Shared>,
 }
@@ -296,7 +300,7 @@ impl AvatarEngine {
         Ok(AvatarEngine { shared: Arc::clone(&bundle.shared), scene, target: Pose::default(), pose: Pose::default(),
                           follow: 0.06, pixmap: None, transparent: false, playing: None,
                           motions: bundle.motions.clone(), accessories, clock: 0.0, faces, hair_rules,
-                          worn: None, bundled: Arc::clone(&bundle.shared) })
+                          worn: None, fx: vec![], simple_fx: false, bundled: Arc::clone(&bundle.shared) })
     }
 
     /// Wears an outfit of parts v2 (`WornBody`) in place of the selection's own clothes and body, or takes it off (None).
@@ -315,10 +319,25 @@ impl AvatarEngine {
         body.at(&self.playing.as_ref()?.body, now)
     }
 
+    /// The FX layers shown from the moment `at` of the app's clock in place of those before (none: taken off), each once
+    /// through. Of layers in one place the later lies over the earlier. An error (nothing changes) for more than `MAX_FX`
+    /// or an `at` that is no time. Only an avatar wearing clothes of parts v2 shows them.
+    pub fn set_fx(&mut self, layers: Vec<(Arc<crate::Fx>, crate::FxPlace)>, at: f64) -> Result<(), EngineError> {
+        if layers.len() > crate::MAX_FX || !at.is_finite() {
+            return Err(EngineError::Input(format!("{} FX layers from {at} (at most {})", layers.len(), crate::MAX_FX)));
+        }
+        self.fx = layers.into_iter().map(|(fx, place)| (fx, place, at)).collect();
+        Ok(())
+    }
+
+    /// For a slow device: the light of FX layers (a motion's own too) laid as plain shapes are, not added up. The same picture otherwise,
+    /// darker where flames overlap, for one drawing less.
+    pub fn set_simple_fx(&mut self, on: bool) { self.simple_fx = on }
+
     /// The worn body at the moment shown, for the drawing.
     fn worn_now(&self) -> Option<Worn<'_>> {
         let (body, live) = self.worn.as_ref()?;
-        Some(Worn { body, live, shown: self.playing.as_ref().and_then(|p| body.at(&p.body, p.now)), effects: self.playing.as_ref().and_then(|p| body.effects_at(&p.body, p.now)), now: self.playing.as_ref().map_or(self.clock, |p| p.now) })
+        Some(Worn { body, live, simple_fx: self.simple_fx, shown: self.playing.as_ref().and_then(|p| body.at(&p.body, p.now)), effects: self.playing.as_ref().and_then(|p| body.effects_at(&p.body, p.now)), now: self.playing.as_ref().map_or(self.clock, |p| p.now), fx: &self.fx })
     }
 
     /// The bundle's shared data this engine reads (the Arc of the bundle it was made from; a copy while a body is worn).

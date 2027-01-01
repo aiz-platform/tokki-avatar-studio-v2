@@ -495,10 +495,18 @@ def fake_plan(request, plan):
         item("face", "웃는 얼굴입니다.", [], [{"label": "미소", "about": "살짝 웃습니다"}, {"label": "윙크", "about": "한쪽 눈을 감습니다"}]),
         item("arms", "화면 오른쪽 팔을 흔듭니다.", ["손이 머리 옆까지 올라갑니다"]),
         *([item("effect", "불길이 솟습니다.", [], [{"label": "불길", "about": "계속 일렁입니다", "effects": FAKE_FIRE}, {"label": "김", "about": "양옆으로 나옵니다", "effects": [FAKE_FIRE[1]]}])] if "불길" in request else []),
+        *([item("effect", "오로라가 일렁입니다.", [], [{"label": "오로라", "about": "초록에서 보라로 번집니다", "effects": FAKE_AURORA}, {"label": "빛", "about": "가운데가 밝습니다", "effects": [FAKE_AURORA[1]]}])] if "오로라" in request else []),
         *([item("effect", "색종이가 떨어집니다.", [], [{"label": label, "about": "", "effects": [fake_effect(color)]} for label, color in (("빨강", "#FF4D6D"), ("노랑", "#FFD23F"))])]
           if "색종이" in request else [])]}
 
 
+FAKE_AURORA = [
+    {"name": "aurora", "label": "오로라", "kind": "draw", "layer": "back", "on": "stage", "shapes": [{"d": "M-20 150C30 130 80 165 130 145C170 130 200 150 220 140L220 50C190 20 160 60 120 30C80 5 40 55 -20 30Z", "color": "#2EE6A8", "width": 0,
+        "shade": [{"kind": "linear", "dir": 0, "stops": [{"at": 0, "color": "#2EE6A8", "opacity": 0}, {"at": 0.25, "color": "#2EE6A8", "opacity": 0.8}, {"at": 0.6, "color": "#7C5CFF", "opacity": 0.5}, {"at": 1, "color": "#7C5CFF", "opacity": 0}]}]}],
+     "pivot": [100, 150], "tracks": [{"channel": "rotate", "keys": [{"f": 0, "v": -4}, {"f": 60, "v": 6}]}], "bend": [{"dir": 0, "sway": 12, "length": 110, "speed": 0.4, "lick": 0.4}], "stream": [], "scatter": []},
+    {"name": "glow", "label": "빛", "kind": "draw", "layer": "back", "on": "body", "shapes": [{"d": "M100 40C160 40 190 90 190 130C190 180 150 210 100 210C50 210 10 180 10 130C10 90 40 40 100 40Z", "color": "#FFE9A8", "width": 0,
+        "shade": [{"kind": "radial", "dir": 0, "stops": [{"at": 0, "color": "#FFE9A8", "opacity": 0.9}, {"at": 1, "color": "#FFB300", "opacity": 0}]}]}],
+     "pivot": [100, 125], "tracks": [{"channel": "scale", "keys": [{"f": 0, "v": 0.6}, {"f": 30, "v": 1.1}, {"f": 60, "v": 0.9}]}], "bend": [], "stream": [], "scatter": []}]
 FAKE_FIRE = [
     {"name": "flame", "label": "불길", "kind": "draw", "layer": "back", "on": "head", "shapes": [{"d": "M60 60C40 30 70 20 74 2C88 14 96 0 100 -6C108 6 118 10 126 0C132 24 160 34 140 60Z", "color": "#F4511E", "width": 0}],
      "pivot": [100, 60], "tracks": [{"channel": "scaleY", "keys": [{"f": 0, "v": 0}, {"f": 10, "v": 1.1}, {"f": 60, "v": 1}]}],
@@ -918,7 +926,7 @@ def record_of(r, name):
     if not isinstance(r, dict) or not NAME.fullmatch(name) or r.get("name") != name:
         raise ValueError("파일 이름과 모션 이름이 맞지 않습니다")
     return {**clean_motion(r)[0], "name": name, "request": str(r.get("request", ""))[:REQUEST_MAX], "created": str(r.get("created", ""))[:40],
-            **({"release": True} if r.get("release") is True and not motion_effects.ahead(r.get("effects")) else {})}
+            **({"release": True} if r.get("release") is True else {})}
 
 
 def _read(path, name):
@@ -996,8 +1004,6 @@ def trash(body):
     elif do in ("release", "test"):
         path = _kept(body.get("name"))
         record = {k: v for k, v in _read(path, path.stem).items() if k != "release"}
-        if do == "release" and motion_effects.ahead(record.get("effects")):
-            raise ValueError("일렁이거나 계속 나오는 효과는 아직 앱에서 그리지 못해 출시에 넣을 수 없습니다")
         _write({**record, "release": True} if do == "release" else record)
     elif do == "restore":
         path = _trashed(body.get("id"))
@@ -1099,7 +1105,8 @@ def clean_work(raw, work_id):
         if v.get("seen"):  # (what AI가 보고 다듬기 says it mended)
             got["seen"] = clean_mended(v["seen"])
         if isinstance(v.get("fx"), dict):  # (효과 조절: by the effects' labels)
-            got["fx"] = {_cut(k, 20): {**{d: max(0, min(300, x[d])) for d in ("size", "force", "fast") if type(x.get(d)) is int}, **({"off": True} if x.get("off") is True else {})}
+            got["fx"] = {_cut(k, 20): {**{d: max(0, min(300, x[d])) for d in ("size", "force", "fast") if type(x.get(d)) is int}, **({"place": x["place"]} if x.get("place") in motion_effects.LAYERS else {}),
+                                    **({"on": x["on"]} if x.get("on") in motion_effects.ON else {}), **({"lit": x["lit"]} if type(x.get("lit")) is bool else {}), **({"off": True} if x.get("off") is True else {})}
                          for k, x in list(v["fx"].items())[:motion_effects.MOST] if isinstance(x, dict)}
         for key, known in (("oldFits", FITS), ("left", (*FITS, "", "others"))):
             if key in v:

@@ -156,7 +156,7 @@ v2로 변환한 옷과 모션은 git의 데이터다(`tools/pose_rig_lab/made/`)
 「출시」의 「Lottie 파일」 내보내기(`tools/pose_rig_lab/item_lottie.py`)를 고치기 전에 `docs/item-lottie-v2.md`를 읽는다. 페이지가 그리는 순서를 바꾸면 이 도구의 `--check`로 겹친 그림이 같은지 본다.
 **옷이 휘는 규칙과 효과의 규칙은 Rust로 고친다**(`engine/core/src/v2`: 옷은 `draw.rs` · `bend.rs` · `item.rs`, 효과는 `effects.rs`). 스튜디오 페이지도 이 코드로 그린다. 보며 고치는 동안에는 `tools/pose_rig_lab/build.py --quick`(약 2초, wasm-pack 필요) 뒤 화면을 새로 고친다.
 커밋하기 전에 `build.py --page-only`(Rust가 바뀌었으면 약 20초)로 다시 만들고, 만든 파일 `tools/pose_rig_lab/engine_wasm.js`와 `catalog/rig_test/index.html`을 함께 커밋한다. 얼굴 · 헤어를 고쳤으면 `engine/scripts/fixtures.sh` → `cd engine && cargo test`로 본다.
-앱이나 Lottie가 아직 그리지 못하는 새 효과를 쓴 모션은 출시되지 않게 `motion_effects.ahead`(페이지는 `aheadFx`)에 더한다(`docs/parts-v2.md` 「엔진이 직접 그리기」). 조각이나 모션만 고쳤으면 `tools/pose_rig_lab/v2_kit.js`로 다시 내보낸다.
+앱이나 Lottie가 아직 그리지 못하는 새 효과를 쓴 모션은 출시되지 않게 `motion_effects.ahead`와 `effects.rs`의 `Effect::ahead`(페이지가 이것을 쓴다)에 더한다(`docs/parts-v2.md` 「엔진이 직접 그리기」). 조각이나 모션만 고쳤으면 `tools/pose_rig_lab/v2_kit.js`로 다시 내보낸다.
 바꾸거나 고친 조각은 「Claude 검사」(`pipeline/part_check.py`, AI 작업 큐 `partcheck`)가 리포트 카드와 수정 제안을 준다. AI의 수정 제안은 숫자 데이터(옮기기·크기·색·되돌리기·
 M/L/C/Z 경로)로만 받고 `part_check.clean_report`를 거친다. 화면은 AI의 글을 `esc`로만 넣는다.
 
@@ -181,7 +181,7 @@ M/L/C/Z 경로)로만 받고 `part_check.clean_report`를 거친다. 화면은 A
 - 어떤 아바타 조합에도 맞는 공통 모션으로 만든다.
 - 0프레임과 마지막 프레임은 쉬는 얼굴. 들어감(`on`) → 유지 → 돌아옴(`off`), `face_span`을 적는다.
 - 효과는 필요한 영역에만(무서움 그림자는 눈까지), 한 줄로 쭉 가지 말고 끊어서 자연스럽게.
-- 그래픽(땀방울·하트·기호)은 플랫하게: 테두리 없는 단색 면이나 단순한 선. 테두리·하이라이트·흰 테두리를 넣지 않는다.
+- 그래픽(땀방울·하트·기호)은 플랫하게: 테두리 없는 단색 면이나 단순한 선. 테두리·하이라이트·흰 테두리를 넣지 않는다. 그라데이션은 FX 레이어에서만 쓴다.
 - 팔은 위팔을 거의 두고 팔꿈치에서 접는다.
 - 입 모양은 얼굴 그림의 기본 입을 따른다. 그림에 없는 이를 만들지 않는다(인상 3은 이 없이 벌어진다).
 - 동물 탈 귀는 감정 모션의 `motions.ears`로 감정을 거든다. 15° 이하로 하고, 쫑긋은 몸이 들썩이는 순간에 맞춘다.

@@ -117,7 +117,7 @@ API (JSON)
   POST /api/motion-v2/create  {"plan"?, "request", "previous"?: the motion on show, "base"?: the page's own motion changed} -> 202 a job (the AI's queue): its "result" is
                               {"motion", "fixes", "usage", "mode"}; "drawn"?: AI가 보고 다듬기 (motion_v2.clean_request), "mended" in the result too
                               ("refs"?: what the AI is to look at (motion_v2.clean_refs), of either)
-  POST /api/motion-v2/outfits {"motion"} -> 202 a job: the motion being made seen in the outfits (의상 대응, motion_outfits.check), its "result" the outfits
+  POST /api/motion-v2/outfits {"motion", "worn"?, "whole"?: bool (전체 점검)} -> 202 a job: the motion being made seen in the outfits (의상 대응, motion_outfits.check), its "result" the outfits
   POST /api/motion-v2/tips    {"base"?, "previous", "problems"} -> 202 a job (the AI's queue): ways to mend what was found (motion_v2.ask_tips)
   POST /api/motion-v2/fix     {"base"?, "previous", "picks", "note"?} -> 202 a job (the AI's queue): those picked, made (motion_v2.ask_fix)
   POST /api/motion-v2/cancel  {"job"} -> {"state"}: a job of the five above stopped (중지): "stopped", or as it already ended; 400 for any other job
@@ -324,6 +324,7 @@ import memos  # noqa: E402
 import local_settings  # noqa: E402
 import lottie_compat  # noqa: E402
 import ai_client  # noqa: E402
+import motion_effects  # noqa: E402
 import motion_v2  # noqa: E402
 import motion_outfits  # noqa: E402
 import outfit_drafts  # noqa: E402
@@ -622,7 +623,7 @@ def export_rig_test(body):
             or not all(isinstance(f, str) for f in frames):
         raise ValueError(f"frames: 2 to {RIG_TEST_FRAMES} of them expected")
     if any("data-ahead" in f for f in frames):  # (motion_effects.ahead)
-        raise ValueError("일렁이거나 계속 나오는 효과는 아직 Lottie로 저장할 수 없습니다")
+        raise ValueError("빛나거나 손 · 눈 · 입에 붙거나 그라데이션이 있거나 일렁이거나 계속 나오거나 「몸 뒤」 · 「얼굴 위」에 놓은 효과는 Lottie로 저장할 수 없습니다")
     import parts_v2_lottie
     lottie = parts_v2_lottie.build(frames, f"v2_{motion}", Catalog().bindings)
     off = lottie_compat.problems(lottie)
@@ -759,7 +760,7 @@ def write_gif(motion, drawn, fr, folder=None):
 
 
 # ---------------------------------------------------------------- 작업 내보내기: the designer's work in one zip
-WORK_FORMAT = 3  # what a work zip holds: raised when an older studio or app could no longer read it right (none said: from before there was one; 2: a motion's own face and effects; 3: effects that bend and stream)
+WORK_FORMAT = 5  # what a work zip holds: raised when an older studio or app could no longer read it right (none said: from before there was one; 2: a motion's own face and effects; 3: effects that bend and stream; 4: effects behind the body, over the face and of gradients; 5: effects of light, and on a hand, an eye or the mouth)
 WORK_ZIP = re.compile(r"(?:work|memo)-\d{4}-\d{2}-\d{2}_\d{2,3}\.zip")  # work-2026-11-24_01.zip: a day's work exports numbered; memo-...: the memos alone
 
 
@@ -3828,6 +3829,8 @@ def start_item_lottie(body):
     kind = body.get("kind", "lottie")
     if not isinstance(kind, str) or kind not in RELEASE_KINDS:
         raise ValueError("kind: lottie나 data여야 합니다")
+    if kind == "lottie" and (ahead := [r["label"] for r in motion_v2.released() if r["name"] in names and motion_effects.ahead(r.get("effects"))]):
+        raise ValueError(f"빛나거나 손 · 눈 · 입에 붙거나 그라데이션이 있거나 일렁이거나 계속 나오거나 「몸 뒤」 · 「얼굴 위」에 놓은 효과가 든 모션은 Lottie로 저장할 수 없습니다: {', '.join(ahead)}. 이 모션을 빼거나 「엔진 데이터 (JSON)」로 내보내세요")
     action, label = RELEASE_KINDS[kind]
     with release_lock:
         with lock:
@@ -4212,8 +4215,8 @@ class Handler(SimpleHTTPRequestHandler):
                 except model_loader.Busy as e:
                     return self.send_json({"error": str(e)}, HTTPStatus.CONFLICT)
             if self.path == "/api/motion-v2/outfits":
-                motion = motion_v2.clean_motion(body.get("motion") if isinstance(body, dict) else None)[0]
-                return self.send_json(summary(new_job([], None, False, f"의상 대응: {motion['label']}", "motionoutfits", inputs=motion)), HTTPStatus.ACCEPTED)
+                asked = motion_outfits.clean_request(body)
+                return self.send_json(summary(new_job([], None, False, f"의상 대응: {asked['motion']['label']}", "motionoutfits", inputs=asked)), HTTPStatus.ACCEPTED)
             if self.path in ("/api/item-motion/plan", "/api/rig-test/parts/check",
                              "/api/motion-v2/create", "/api/motion-v2/plan", "/api/motion-v2/tips", "/api/motion-v2/fix"):
                 with create_lock:  # (the check and the queuing as one: two at once never both go)

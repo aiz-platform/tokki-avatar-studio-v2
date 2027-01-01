@@ -226,10 +226,12 @@ def test_the_app_runs_from_a_read_only_copy_and_writes_only_to_its_folders(tmp_p
         app.ask("PUT", "/api/rig-test/hips", {"item": "bottom/bottom001", "mode": "orig"})
         app.ask("PUT", "/api/rig-test/item-rules", {"item": "bottom/bottom014", "rules": {"thighL": [-2, 2]}})
         piece = {"3": {"from": "0123abcd", "paths": [{"d": "M0 0L9 0L9 9Z", "fill": "#112233"}]}}
+        pieces_in_app = app.get("/api/rig-test/parts")["saved"]
+        assert "top/top001" not in pieces_in_app
         app.ask("PUT", "/api/rig-test/parts", {"item": "top/top001", "pieces": piece})
         now = app.get("/api/rig-test/top-fits")["saved"]
         assert "top/top009" not in now and now["top/top001"] == {"length": "tuck"} and now["top/top015"] == fits["saved"]["top/top015"]
-        assert app.get("/api/rig-test/parts") == {"saved": {"top/top001": piece}, "canSave": True, "canCheck": False}
+        assert app.get("/api/rig-test/parts") == {"saved": {**pieces_in_app, "top/top001": piece}, "canSave": True, "canCheck": False}
         values = {"top_fits": {"top/top001": {"length": "tuck"}, "top/top009": None}, "hip_widths": {"bottom/bottom001": "orig"},
                   "item_rules": {"bottom/bottom014": {"thighL": [-2, 2]}}, "part_overrides": {"top/top001": piece}}
         assert json.loads((data / "outfit_values.json").read_text()) == values

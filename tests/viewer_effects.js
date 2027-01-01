@@ -37,11 +37,29 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
       res.root = JSON.stringify(p1[0]) === JSON.stringify([80, 60]) && JSON.stringify(p2[0]) === JSON.stringify([80, 60]); res.tip = Math.hypot(tip(p1)[0] - tip(p2)[0], tip(p1)[1] - tip(p2)[1]) > 2;
       res.stream = [5, 20, 58].map((f) => at(f, 'embers').length);
       res.ahead = [m, alive, madeMotion({ ...made, fits: { skirt: { tracks: {}, over: '', behind: '', about: '', cannot: '' } }, effects: [flame] })].map(fxAhead); res.marked = rigSvg(motionAt(alive, 20)).includes('data-ahead') && !rigSvg(motionAt(m, 20)).includes('data-ahead');
+      // for the engine: too many pieces are said; a bit whose way turns past the bottom goes on turning, not all the way back
+      try { fxLayers({ frames: 60, effects: Array.from({ length: 5 }, (_, i) => ({ ...embers, name: 'e_' + i, stream: { ...embers.stream, life: 30, rate: 60 }, shapes: Array(6).fill(embers.shapes[0]) })) }); } catch (e) { res.fxMany = e.message; }
+      res.fxTurn = Math.max(...fxLayers({ frames: 60, effects: [{ ...embers, stream: { ...embers.stream, dir: 180, spread: 60, wobble: 0 } }] })[0].layer.shapes.flatMap((s) => { let on = false; return s.k.map((k) => { const d = k && on ? Math.abs(k[4]) / 10 : 0; on = !!k; return d; }); }));
+      // where they lie: 추천 as told, all of a scatter where it is put, more places than two said
+      const four = ['back', 'body', 'face', 'front'].map((layer, i) => ({ ...flame, name: 'p' + 'abcd'[i], layer })), svg = rigSvg(motionAt(madeMotion({ ...made, effects: four }), 30));
+      res.order = ['pa', 'pb', 'pc', 'pd'].map((n) => svg.split(`"effect-${n}"`).length - 1).concat(['pa', 'pb', 'pc', 'pd'].map((n) => svg.indexOf(`"effect-${n}"`)).every((x, i, l) => !i || x > l[i - 1]));
+      const set = (place) => tuned([effects[2]], { '효과 1': { place } });
+      res.places = [placesOf([effects[2]]), ...['back', 'face', 'front'].map((p) => placesOf(set(p)))];
+      try { fxLayers({ frames: 60, effects: four }); } catch (e) { res.spread = e.message; }
       const t = tuned([flame, embers, effects[1]], { 불길: { size: 150, force: 200, fast: 50 }, '효과 2': { off: true }, '효과 3': { size: 120 } });
       res.tuned = [t.map((e) => e.name), t[0].tracks.scaleX, t[0].tracks.scaleY[1], t[0].bend.sway, t[0].bend.lick, t[0].bend.speed, t[1].tracks.scale];
       box.remove(); res.frames = Array.from({ length: 61 }, (_, f) => rigSvg(motionAt(m, f)));
       return res;
     });
+    // what a shaking head leaves behind is where the head was, with a face of the studio's own too; a ring drawn on ends as round as it is, in the app too
+    out.left = await page.evaluate(() => { const ring = 'M30 236C30 227 61 221 100 221C139 221 170 227 170 236C170 245 139 251 100 251C61 251 30 245 30 236Z';
+      const m = madeMotion({ name: 'x', label: 'x', frames: 96, face: 'angry', over: '', tracks: { head: [[0, 0], [20, 12], [40, -12], [60, 0]] }, effects: [{ name: 'ring', kind: 'draw', layer: 'back', on: 'stage', lit: true, shapes: [{ d: ring, color: '#3366FF', width: 3 }], pivot: [100, 236], tracks: { to: [[0, 0], [30, 1], [60, 1]] } }] });
+      const at = (s) => apply(goesWith('head', s, worlds(s, true)), [46, 60]), a = at(motionAt(m, 20)), b = at(motionAt(m, 44).effects.ago(24));
+      const s = fxLayers(m)[0].layer.shapes[0], sum = []; s.k.slice(0, 20).forEach((k) => k && k.forEach((v, i) => { sum[i] = (sum[i] || 0) + v; }));  // (frame 38: all of it)
+      const pts = []; for (let i = 6; i < sum.length; i += 6) pts.push([sum[i] / 10 + 100, sum[i + 1] / 10 + 236]);
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path'); path.setAttribute('d', ring);
+      const off = Array.from({ length: 101 }, (_, i) => path.getPointAtLength(path.getTotalLength() * i / 100)).map(({ x, y }) => Math.min(...pts.slice(1).map((q, i) => { const p = pts[i], dx = q[0] - p[0], dy = q[1] - p[1], u = clampV(((x - p[0]) * dx + (y - p[1]) * dy) / ((dx * dx + dy * dy) || 1), 0, 1); return Math.hypot(x - p[0] - u * dx, y - p[1] - u * dy); })));
+      return [Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.01, Math.max(...off) < 0.3]; });
     // the 연출안: its 효과 asked, shown moving close up, the same place in all and picked (the fake connection's)
     await page.evaluate(() => { $('btnNewMotion').click(); $('makeRequest').value = '색종이 뿌려 줘'; $('btnPlan').click(); });
     const looks = () => page.waitForFunction(() => document.querySelectorAll('#planCard [data-effects] svg').length === 2 && [...document.querySelectorAll('#planCard [data-effects]')].every((e) => e.querySelector('g path')), { timeout: 20000 });
@@ -67,6 +85,9 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     await page.waitForFunction(() => made?.versions.length === 1 && !going, { timeout: 20000 });
     out.dials = await page.evaluate(() => { const rows = () => [...document.querySelectorAll('[data-fx]')], turn = (i, k, v) => { const r = rows()[i].querySelector(`[data-dial="${k}"]`); r.value = v; r.dispatchEvent(new Event('input')); r.dispatchEvent(new Event('change')); };
       const res = { names: rows().map((r) => [r.dataset.fx, r.querySelectorAll('[data-dial]').length]) }; turn(0, 'size', 150); rows()[1].querySelector('[data-fx-off]').click();
+      const at = rows()[0].querySelector('[data-place]'); res.place = [at.options[0].text, at.value]; at.value = 'body'; at.dispatchEvent(new Event('change')); res.place.push(MOTIONS.draft.effects[0].layer);
+      const pick = (q, v) => { const s = rows()[0].querySelector(`[data-${q}]`); s.value = v; s.dispatchEvent(new Event('change')); }, first = () => MOTIONS.draft.effects[0], drawn = () => rigSvg(motionAt(MOTIONS.draft, 30)).includes('mix-blend-mode:plus-lighter');
+      res.fixed = [rows()[0].querySelector('[data-on]').options[0].text]; pick('on', 'handR'); pick('lit', '1'); res.fixed.push([first().on, first().pivot, first().lit, drawn()]); pick('on', ''); pick('lit', ''); res.fixed.push([first().on, !first().lit && !drawn()]);
       return { ...res, playing: MOTIONS.draft.effects.map((e) => [e.name, e.tracks.scaleY[1][1]]), whole: made.versions[0].motion.effects.length, off: rows()[1].classList.contains('off'), kept: JSON.parse(workTexts.get(made.id)).versions[0].fx, blocked: $('btnExport').disabled }; });
     out.seenBefore = await page.evaluate(() => document.querySelectorAll('.polish.seen').length);
     await page.evaluate(() => { const was = window.fetch; window.fetch = (u, o) => { if (String(u).endsWith('/create')) window.sent = JSON.parse(o.body); return was(u, o); }; $('makeRequest').value = '쓰던 글'; document.querySelector('[data-do="polish"]').click(); });

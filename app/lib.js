@@ -110,6 +110,11 @@ function isGuideUrl(url, port) {
   return isStudioUrl(url, port) && new URL(url).pathname === '/guide.html';
 }
 
+/** Whether `url` is this server's 「요청 예시」 page (the motion maker's button): a window of the app too. */
+function isExamplesUrl(url, port) {
+  return isStudioUrl(url, port) && new URL(url).pathname === '/examples.html';
+}
+
 /** Whether `url` may be handed to the system (`shell.openExternal`): a web page or a mail address, nothing that starts an app. */
 function isOpenableUrl(url) {
   try {
@@ -224,6 +229,6 @@ async function reapOrphanOrLog(pidFile, log, graceMs) {
 }
 
 module.exports = {
-  freePort, APP_NAME, dataDir, serverEnv, pythonCommand, isStudioUrl, isGuideUrl, isAppPage, isOpenableUrl, killTree,
+  freePort, APP_NAME, dataDir, serverEnv, pythonCommand, isStudioUrl, isGuideUrl, isExamplesUrl, isAppPage, isOpenableUrl, killTree,
   readPidFile, writePidFile, removePidFile, isStudioServerPid, reapOrphan, reapOrphanOrLog,
 };

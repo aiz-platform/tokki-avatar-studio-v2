@@ -230,6 +230,8 @@
   .maker-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
   .maker-col p { margin: 0; }
   .maker-col .note:empty { display: none; }
+  #checkAllSays { position: relative; padding-left: 20px; }
+  #checkAllSays::before { content: ""; position: absolute; left: 8px; top: calc(.5lh - 2.5px); width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
   .maker-label { font-size: 13px; color: var(--muted); margin-left: 4px; }
   .maker-col :is(input:not([type="radio"]), select) { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: 10px; background-color: var(--panel); color: inherit; }
   .maker-col select { padding-right: 24px; }
@@ -318,6 +320,7 @@
   .fx { margin-top: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; } .fx .note { font-size: 12px; flex: 1 1 160px; }
   .fx-row { display: grid; grid-template-columns: 132px repeat(3, minmax(0, 1fr)); gap: 12px; align-items: center; padding-top: 7px; }
   .fx-row label { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); white-space: nowrap; } .fx-row input { flex: 1; min-width: 0; width: 0; }
+  .fx-row .fx-place { grid-column: 2 / -1; } .fx-place select { font-size: 12px; padding: 2px 6px; } .fx [data-fx-spread]:empty { display: none; } .fx [data-fx-spread] { padding-top: 7px; }
   .fx-name { display: flex; gap: 6px; align-items: center; white-space: nowrap; min-width: 0; } .fx-name b { overflow: hidden; text-overflow: ellipsis; } .fx-name i { display: flex; padding-right: 5px; } .fx-name u { width: 12px; height: 12px; border-radius: 50%; margin-right: -5px; border: 1px solid #fff; }
   .fx-name .link { border: 0; background: none; padding: 0; margin: 0; font-size: 12px; color: var(--muted); text-decoration: underline; } .fx-row.off b { text-decoration: line-through; color: var(--muted); }
   .plan.past .plan-chips button { cursor: default; }
@@ -558,7 +561,7 @@
                 <input type="file" id="refFile" accept=".json,application/json,image/png,image/jpeg,image/webp,image/gif" multiple hidden>
                 <span class="note" id="refSays" role="status"></span>
                 <div class="make-acts"><button type="button" id="btnRefFile" title="참고할 이미지나 Lottie(.json). 화면에 끌어다 놓거나 요청 칸에 붙여넣어도 됩니다">📎 파일</button>
-                  <button type="button" id="btnRefLink" aria-expanded="false">🔗 링크</button><span class="note grow" id="makeState" role="status"></span>
+                  <button type="button" id="btnRefLink" aria-expanded="false">🔗 링크</button><button type="button" id="btnExamples" title="요청을 어떻게 적으면 어떤 모션이 나오는지 별도 창에서 봅니다">요청 예시</button><span class="note grow" id="makeState" role="status"></span>
                   <button type="button" id="btnPlan" title="만들기 전에 AI가 어떻게 만들지 문장으로 먼저 보여 줍니다. 고르고, 빼고, 코멘트한 뒤 만듭니다">연출안 받기</button>
                   <button type="button" class="primary" id="btnMake">바로 만들기</button><button type="button" id="btnStop" hidden>■ 중지</button></div></div></div>
             <div class="maker-col"><label class="maker-label" for="makeBase">베이스</label>
@@ -566,6 +569,7 @@
               <span class="maker-label">시안</span><div id="makeHistory"></div>
               <span class="note" id="makeTreeNote"></span>
               <label class="maker-label" for="madeName">모션 이름</label><input id="madeName" maxlength="40">
+              <button type="button" id="btnCheckAll">전체 점검</button><span class="note" id="checkAllSays" role="status"></span>
               <button type="button" class="primary" id="btnMadeSave">저장</button><button type="button" id="btnMadeSaveNew">새 모션으로 저장</button>
               <button type="button" id="btnMadeDrop">모두 삭제</button></div></div>
           </div>
@@ -985,6 +989,7 @@ let ownMarks = false;
 const ownedBy = (whose, svg) => (ownMarks && svg ? `<g id="own-${whose}">${svg}</g>` : svg);
 const BODY_SLOTS = ["bditem", "bddeco"];
 const liveMark = (where) => `<path data-v2="live:${where}" d="M0 0H1V1Z"/>`;
+const FACE_BAND = 720;  // the face's own, and a hood that frames it: glasses and hats lie over it (engine/core/src/worn.rs)
 const BODY_BAND = 135;  // the catalog's layerBands: what is under it lies behind the body
 // the studio's hanging forearm (canvas -> lab) onto this body's: elbow to hand the same way, the hands together
 const heldPlace = (sd) => {
@@ -1020,10 +1025,10 @@ function heldAt(m, f, held) {
   const span = heldSpans.get(m)[held];
   return span ? Math.max(0, Math.min(1, Math.max(span[0] - f, f - span[1]) / 4)) : 1;
 }
-function avatarLayers(av, W, st, bone, over) {
+function avatarLayers(av, W, st, bone, over, band = () => true) {
   const both = bone === "both", fc = st.face;
   const turn = studioTurn(fc), whole = tr((fc?.turn || 0) * FACE_K.headPx, (fc?.pitch || 0) * FACE_K.headPx);
-  return av.layers.filter((l) => l.bone === bone && (l.band >= BODY_BAND) === over && (!bodyOnly || BODY_SLOTS.includes(l.slot))).map((l) => {
+  return av.layers.filter((l) => l.bone === bone && (l.band >= BODY_BAND) === over && band(l.band) && (!bodyOnly || BODY_SLOTS.includes(l.slot))).map((l) => {
     const shown = l.held ? st.held?.[l.held] ?? (armsOff(st, l.held) ? 0 : 1) : 1;
     if (!shown) return "";
     const m = both ? mul(bothPlace(W, l.item), STUDIO_FACE.xform) :
@@ -1089,13 +1094,13 @@ function rigSvg(st) {
   const drawn = byEngine.of.svg(JSON.stringify({ angles, offsets: $("useOffsets").checked ? st.offsets : {}, root, order, front, raised, foot: foot || {}, moving: !!moving, clock: clock || 0, studio: st.studio && !st.studio.still ? st.studio.t : null }));
   const at = [...byEngine.of.at()], W = Object.fromEntries(ENGINE_BONES.map((b, i) => [b, at.slice(i * 6, i * 6 + 6)]));
   st = { ...st, angles: Object.fromEntries(ENGINE_BONES.map((b, i) => [b, at[66 + i]])) };
-  const av = avatarAt(st), worn = (bone, over) => (av ? avatarLayers(av, W, st, bone, over) : ""), FM = st.face ? faceMarkup(st.face) : null;
+  const av = avatarAt(st), worn = (bone, over, band) => (av ? avatarLayers(av, W, st, bone, over, band) : ""), FM = st.face ? faceMarkup(st.face) : null;
   const sf = !av && !bodyOnly && st.studio && STUDIO_FACE && STUDIO_FACE.motions[st.studio.worn];
   const faceLayer = (layer) => sf && sf.layers[layer] ? ownedBy("head", `<g transform="matrix(${mul(W.head, mul(studioTurn(st.face), STUDIO_FACE.xform)).map(f6).join(" ")})" fill="none">${studioFaceAt(sf, layer, st.studio.t)}</g>`) : "";
   const head = () => bodyOnly ? liveMark("head") + worn("head", true) : st.order.filter((id) => BONE_OF[id] === "head" && !(sf && STUDIO_FACE_PARTS.includes(id))).map((id, i) =>
-    (id === "front_hair" ? faceLayer("under") : "") + ownedBy("head", av ? (i ? "" : worn("head", true)) : `<g transform="matrix(${W.head.map(f6).join(" ")})">${(FM && FM[id]) || MARKUP[id]}</g>`) + (id === "front_hair" ? faceLayer("over") : "")).join("");
+    (id === "front_hair" ? faceLayer("under") : "") + ownedBy("head", av ? (i ? "" : worn("head", true, (n) => n <= FACE_BAND) + effectsSvg(st, W, "face") + worn("head", true, (n) => n > FACE_BAND)) : `<g transform="matrix(${W.head.map(f6).join(" ")})">${(FM && FM[id]) || MARKUP[id]}</g>`) + (id === "front_hair" ? faceLayer("over") + (av ? "" : effectsSvg(st, W, "face")) : "")).join("");
   const marks = {
-    "item:0": () => (bodyOnly ? "" : effectsSvg(st, W, "back")) + faceLayer("back").replace('id="own-head"', 'id="own-back"') + worn("torso", false),
+    "item:0": () => (bodyOnly ? "" : effectsSvg(st, W, "back")) + faceLayer("back").replace('id="own-head"', 'id="own-back"') + worn("torso", false) + (bodyOnly ? "" : effectsSvg(st, W, "body")),
     "live:back": () => (bodyOnly ? liveMark("back") : "") + worn("head", false), "live:head": head,
     "item:1": () => worn("torso", true), "item:2": () => worn("foreL", false), "item:3": () => worn("foreL", true), "item:4": () => worn("foreR", false), "item:5": () => worn("foreR", true), "item:7": () => worn("both", true),
   };
@@ -2396,23 +2401,53 @@ const mirror = (keys) => keys.map(([f, v]) => [f, -v]);
 // "bend"), a "scatter" of bits or a "stream" of them that keeps coming. All but a stream is always there, clear while it is not seen: Lottie 내보내기 follows each through the frames.
 // Drawn by the engine's own code (engine/core/src/v2/effects.rs), so the app and the studio cannot differ: a change is made there, then build.py.
 /*ENGINE_JS*/
-// what the engine and Lottie 내보내기 do not draw yet (motion_effects.ahead)
-const aheadFx = (e) => e.kind === "stream" || !!e.bend || !!(e.tracks?.scaleX || e.tracks?.scaleY);
-const fxAhead = (m) => [m, ...Object.values(m?.fits || {})].some((x) => x?.effects?.some(aheadFx));
+const effectsRead = new WeakMap();  // (a list of effects -> as the engine reads it)
+const engineFx = (list) => effectsRead.get(list) || (effectsRead.set(list, new EngineEffects(JSON.stringify(list.map((e) => (SPOTS.includes(e.on) ? { ...e, spot: ON[e.on][0] } : e))))), effectsRead.get(list));
+const PLACES = { back: "맨 뒤", body: "몸 뒤", face: "얼굴 위", front: "맨 앞" };  // (in order; body: over what is on the back, face: under glasses and hats)
+const between = (e) => e.layer === "body" || e.layer === "face";
+const placesOf = (list) => Object.keys(PLACES).filter((p) => list.some((e) => (e.kind !== "scatter" || between(e) ? e.layer === p : p === "back" ? e.scatter.front < 1 : p === "front" && e.scatter.front > 0)));
+// what an effect goes with: where it is drawn for it on the stage (the left of the picture first), its name in Korean. A bone's turns with
+// it; the eyes and the mouth are put where the avatar's own face has them (FACE_SPOTS: the sample's, on the studio's canvas; parts_v2_avatar.spots)
+const ON = { stage: [null, "화면"], body: [null, "몸"], head: [null, "머리"], handL: [[71, 197], "왼손"], handR: [[129, 197], "오른손"], eyeL: [[78, 102.9], "왼눈"], eyeR: [[101, 102.9], "오른눈"], mouth: [[98.5, 119.2], "입"] };
+const SPOTS = ["eyeL", "eyeR", "mouth"], FACE_SPOTS = [[212.5, 280.5], [275.2, 280.5], [268.5, 325]];
+function goesWith(on, st, W) {
+  const i = SPOTS.indexOf(on), bone = { head: "head", body: "torso", handL: "foreL", handR: "foreR" }[on];
+  if (i < 0) return mul(W[bone], inv(worlds(down)[bone]));
+  const to = apply(mul(W.head, mul(studioTurn(st.face), STUDIO_FACE.xform)), (avatarAt(st)?.spots || FACE_SPOTS)[i]);
+  return mul([...W.head.slice(0, 4), ...to], tr(-ON[on][0][0], -ON[on][0][1]));
+}
+// whether some no Lottie can hold (motion_effects.ahead): the app gets the effects of such a motion as pictures, its FX layers
+const fxAhead = (m) => [m, ...Object.values(m?.fits || {})].some((x) => x?.effects?.length && engineFx(x.effects).ahead());
+const FX_PLACES = 2, tooSpread = (used) => `효과를 놓을 수 있는 자리는 한 모션에 ${FX_PLACES}곳까지입니다(지금 ${used.map((p) => PLACES[p]).join(" · ")}). 「효과 조절」에서 자리를 모아 주세요`;
+// those pictures: [{ place, layer }], a layer for each of the PLACES something is at. An Error (Korean) for more than a layer holds.
+function fxLayers(m) {
+  const used = placesOf(m.effects);
+  if (used.length > FX_PLACES) throw new Error(tooSpread(used));
+  const got = JSON.parse(engineFx(m.effects).layers(m.frames));
+  if (got.outline) throw new Error(`「${got.outline}」 효과의 윤곽이 너무 복잡해 앱에서 그릴 수 없습니다. 모양을 더 단순하게 해 달라고 부탁해 주세요`);
+  if (got.many) { const [place, most, all] = got.many; throw new Error(`효과의 조각이 너무 많아 앱에서 그릴 수 없습니다(${PLACES[place]}: 한꺼번에 ${most}개, 모두 ${all}개. 한도는 256개, 1024개). 효과를 하나 빼거나 조각을 줄여 달라고 부탁해 주세요`); }
+  return got;
+}
 // the effects of a drawing (st.effects: { list, f, n }; `mark`: where they go, said in their place) on one layer
-const FX_MARK = "<!--effects-->", effectsRead = new WeakMap();  // (a list of effects -> as the engine reads it)
+const FX_MARK = "<!--effects-->";
 function effectsSvg(st, W, layer) {
   if (!st.effects) return "";
   if (st.effects.mark) return FX_MARK;
-  const { list, f, n } = st.effects, rest = worlds(down), moved = (b) => mat(mul(W[b], inv(rest[b])));
-  if (!effectsRead.has(list)) effectsRead.set(list, new EngineEffects(JSON.stringify(list)));
-  return effectsRead.get(list).svg(f, n, layer === "front", moved("head"), moved("torso"));
+  const { list, f, n } = st.effects, then = new Map();
+  return engineFx(list).svg(f, n, layer, {  // (where what an effect goes with is at this frame, or was)
+    put: (on) => mat(goesWith(on, st, W)),
+    to: (on, x, y, born) => {
+      if (born === undefined || !st.effects.ago) return apply(goesWith(on, st, W), [x, y]);
+      if (!then.has(born)) { const s = ruled(st.effects.ago(f - born)); then.set(born, [s, worlds(s, $("useOffsets").checked)]); }
+      return apply(goesWith(on, ...then.get(born)), [x, y]);
+    },
+  });
 }
 // what a motion's face is asked of the studio by (askAvatar): the motion's it wears, or the one it steers itself
 const faceOf = (m) => m.ownFace || m.studioFace || "";
 function trackState(m, f) {
   const s = clone(down); s.moving = true; s.clock = f / 30;
-  if (m.effects) s.effects = { list: m.effects, f: m.effectsOver ? f % m.effectsOver : f, n: m.effectsOver || m.frames };
+  if (m.effects) s.effects = { list: m.effects, f: m.effectsOver ? f % m.effectsOver : f, n: m.effectsOver || m.frames, ago: ((now) => (a) => trackState(m, Math.max(0, now - a)))(f) };  // (f itself goes on to be its face's)
   for (const [ch, keys] of Object.entries(m.tracks)) {
     const v = curve(keys, f);
     if (ch === "rx") s.root.move[0] = v; else if (ch === "ry") s.root.move[1] = v; else if (ch === "ra") s.root.angle = v;
@@ -3155,8 +3190,8 @@ function drawMotionBtns() {
   if (!picked) $("motionMemo").close();
   $("btnMadeTrash").hidden = $("btnMadeRelease").hidden = !motionsView || !picked?.startsWith("m2_");
   $("btnMadeRelease").textContent = kept2[picked]?.release ? "출시에서 빼기" : "출시에 넣기";
-  $("btnMadeRelease").disabled = !!going || notYet();
-  $("btnMadeRelease").title = notYet() ? NOT_YET : "출시에 넣은 모션만 「출시」 탭에서 모든 아이템으로 내보낼 수 있고 앱의 엔진 데이터에 들어갑니다. 고쳐서 저장하면 다시 빠집니다";
+  $("btnMadeRelease").disabled = !!going;
+  $("btnMadeRelease").title = "출시에 넣은 모션만 「출시」 탭에서 모든 아이템으로 내보낼 수 있고 앱의 엔진 데이터에 들어갑니다. 고쳐서 저장하면 다시 빠집니다";
   // (every item's files are the 출시 tab's: a motion made here is put there first, the page's own are there, REST_GROUPS never)
   const group = picked ? motionGroupOf(picked, MOTIONS[picked]) : "";
   $("exportAll").hidden = !group || REST_GROUPS.includes(group);
@@ -3203,12 +3238,12 @@ $("motionSize").addEventListener("input", () => {
 // Lottie 내보내기: the motion picked, on the outfits worn here and in its 모션 크기, every frame as rigSvg draws it, sent to
 // the studio, which makes it one Lottie in output/ (pipeline/parts_v2_lottie.py). Opened as a file there is no studio
 let exporting = false;
-const NOT_YET = "일렁이거나 계속 나오는 효과는 아직 앱과 Lottie에서 그리지 못합니다. 지금은 스튜디오에서만 볼 수 있습니다";
+const NOT_YET = "빛나거나 손 · 눈 · 입에 붙거나 그라데이션이 있거나 일렁이거나 계속 나오거나 「몸 뒤」 · 「얼굴 위」에 놓은 효과는 Lottie로 저장할 수 없습니다. GIF로 저장하거나, 저장한 모션을 「출시에 넣기」로 앱에 보내세요";
 function exportReady() {
   const file = location.protocol === "file:";
   for (const [id, how] of [["btnExport", "Lottie 파일 하나로"], ["btnExportGif", "GIF로"], ["btnExportData", "엔진이 재생하는 몸 데이터(JSON)로"]]) {
     const ahead = id === "btnExportData" && (MOTIONS[picked]?.ownFace || MOTIONS[picked]?.effects);  // (this file is a body alone, bent beforehand: the 출시 tab's data has the face and the effects too)
-    const live = id !== "btnExportGif" && fxAhead(MOTIONS[picked]);  // (a GIF is the page's own pictures)
+    const live = id === "btnExport" && fxAhead(MOTIONS[picked]);  // (a GIF is the page's own pictures)
     $(id).disabled = !picked || exporting || file || !!ahead || live;
     $(id).title = live ? NOT_YET : ahead ? "시선이나 표정, 효과를 직접 만든 모션은 이 파일에 담기지 않습니다. 「출시」 탭의 「엔진 데이터 (JSON)」로 내보내세요" : file ? "스튜디오에서 열어야 내보낼 수 있습니다" : picked ? `지금 입은 옷과 고른 모션을 ${how} 저장합니다` : "모션을 고르면 내보낼 수 있어요";
   }
@@ -3303,7 +3338,7 @@ const isEdit = (w = made) => !!(w?.base || w?.name);
 const fromNow = () => made.versions[made.at]?.n ?? (isEdit() ? 0 : null);
 const nextN = (w = made) => Math.max(w.lastN || 0, ...w.versions.map((v) => v.n), ...(going?.work === w && !going.plan ? [going.n] : [])) + 1;  // (a number never used again)
 const fromSays = (from) => (from === 0 ? "원본에서 이어서" : from ? `시안 ${from}에서 이어서` : "");
-// 효과 조절: a version's effects by what they are called (its parts together), each with its dials in percent, or out (v.fx: {label: {size, force, fast, off}}).
+// 효과 조절: a version's effects by what they are called (its parts together), each with its dials in percent, or out (v.fx: {label: {size, force, fast, place, off}}; no place: 추천, where the AI put it).
 // The version keeps what the AI made; what is played, saved and gone on from has them worked in (motionOf)
 const DIALS = { size: ["크기", 50, 180], force: ["세기", 0, 250], fast: ["빠르기", 30, 220] };
 function fxGroups(effects) {
@@ -3325,11 +3360,20 @@ function tunedOne(e, t) {
   return { ...e, tracks: t.size === undefined ? e.tracks : { ...e.tracks, ...Object.fromEntries(size.map((ch) => [ch, times(e.tracks[ch] || [[0, 1]], k("size"))])) },
     ...(b && { bend: { ...b, sway: near(b.sway * k("force"), 120), lick: near(b.lick * k("force"), 2), speed: near(b.speed * k("fast"), 12) } }) };
 }
-const tuned = (effects, fx) => { const own = new Map([...fxGroups(effects)].flatMap(([name, list]) => list.map((e) => [e, fx[name]]))); return effects.filter((e) => !own.get(e)?.off).map((e) => (own.get(e) ? tunedOne(e, own.get(e)) : e)); };
+const placed = (e, at) => (!at ? e : e.kind === "scatter" ? { ...e, layer: at, scatter: { ...e.scatter, front: at === "front" ? 1 : 0 } } : { ...e, layer: at });
+const lightened = (e, lit) => (lit === undefined ? e : { ...e, lit });
+// gone with something else: what has a place of its own there is moved to it, by where it comes out or its root
+function carried(e, on) {
+  if (!on || on === e.on || e.kind === "scatter") return e;
+  const [x, y] = ON[on][0] || (e.kind === "stream" ? [e.stream.x, e.stream.y] : e.pivot);
+  if (e.kind === "stream") return { ...e, on, stream: { ...e.stream, x, y } };
+  const by = [x - e.pivot[0], y - e.pivot[1]];
+  return { ...e, on, pivot: [x, y], shapes: e.shapes.map((p) => ({ ...p, d: p.d.replace(/([MLCQ])([^MLCQZ]*)/g, (_, c, n) => c + n.trim().split(/[\s,]+/).map((v, i) => +(Number(v) + by[i % 2]).toFixed(2)).join(" ")) })) };
+}
+const tuned = (effects, fx) => { const own = new Map([...fxGroups(effects)].flatMap(([name, list]) => list.map((e) => [e, fx[name]]))); return effects.filter((e) => !own.get(e)?.off).map((e) => (own.get(e) ? lightened(carried(placed(tunedOne(e, own.get(e)), own.get(e).place), own.get(e).on), own.get(e).lit) : e)); };
 const motionOf = (v) => (v?.motion && v.fx && Object.keys(v.fx).length && v.motion.effects ? { ...v.motion, effects: tuned(v.motion.effects, v.fx) } : v?.motion);
 const madeNow = () => motionOf(made?.versions[made.at]) || (made?.name && kept2[made.name]) || null;  // (a motion of the page's own as it is: none)
 const liveOf = (w) => w.versions.filter((v) => !v.gone);
-const notYet = () => fxAhead(MOTIONS[picked]) && !kept2[picked]?.release;
 const secsOf = (job) => `${Math.round((Date.now() - job.began) / 1000)}초`;
 const partsOf = (m) => [...new Set(Object.keys(m?.tracks || {}).map((c) => (c === "wind" ? "헤어" : isFace(c) ? "얼굴" : PART_OF[c.replace(/[LR]$/, "")])).filter(Boolean)), ...(m?.effects?.length ? ["효과"] : [])].join(" · ");
 // the versions from the first to the one numbered n, each the one it goes on from
@@ -3419,7 +3463,7 @@ function drawMade() {
   $("btnMake").hidden = mine; $("btnStop").hidden = !mine;
   if (mine) $("makeState").innerHTML = `${going.plan ? "연출안 쓰는 중" : `시안 ${going.n} 만드는 중`} · <span class="going-secs">${secsOf(going)}</span>`;
   for (const id of ["makeBase", "btnMadeSaveNew", "btnMadeDrop"]) $(id).disabled = mine;
-  $("btnMadeTrash").disabled = busy; $("btnMadeRelease").disabled = busy || notYet();  // (편집 opens a work while another is being made into: the result goes to the one it was asked in)
+  $("btnMadeTrash").disabled = busy; $("btnMadeRelease").disabled = busy;  // (편집 opens a work while another is being made into: the result goes to the one it was asked in)
   $("btnMadeSave").disabled = mine || !madeNow();
   $("btnMadeSave").textContent = made?.name ? "이 모션에 저장" : made?.base ? "새 모션으로 저장" : made?.at >= 0 ? `시안 ${made.versions[made.at].n} 저장` : "저장";
   $("btnMadeSave").title = made?.name ? "이전 모션은 휴지통에 남습니다. 저장하면 이 작업은 작업 내역에서 지워집니다" : "저장하면 이 작업은 작업 내역에서 지워집니다";
@@ -3434,7 +3478,7 @@ function drawMade() {
   $("makeTreeNote").textContent = made?.versions.length ? "누르면 그 시안을 보고 이어서 고칩니다." : "";
   if (made) drawBases();
   basisText();
-  drawThread(); drawTree(); drawRefs(); drawWorks();
+  drawThread(); drawTree(); drawRefs(); drawWorks(); drawCheckAll();
 }
 // what the asks go by: the outfit on, and in one with a movement of its own that movement (the one being played)
 const playedFit = () => { const m = madeNow(), kind = fitWorn(); return (kind && m?.fits && (m.fits[kind] ? kind : m.fits.skirt && "skirt")) || ""; };
@@ -3452,13 +3496,15 @@ function drawBases() {
 const POLISH = "✨ AI가 보고 다듬기";
 const lookHtml = (d) => `${d.seen?.length ? `<div class="polish seen"><b>✨ AI가 고친 것</b><ul>${d.seen.map((x) => `<li>${escText(x)}</li>`).join("")}</ul></div>` : ""}<div class="polish"><div><b>${POLISH}</b>
   <span class="note">AI가 완성된 장면을 보고 약하거나 어색한 곳을 고쳐 새 시안을 만듭니다. 지금 시안은 남습니다 · 1분쯤</span></div><button type="button" data-do="polish"${going ? " disabled" : ""}>다듬기</button></div>`;
+const spreadSays = (d) => { const used = placesOf(motionOf(d).effects || []); return used.length > FX_PLACES ? escText(tooSpread(used)) : ""; };
 function fxHtml(d) {
   const groups = d.fit ? new Map() : fxGroups(d.motion.effects), fx = d.fx || {};
   if (!groups.size) return "";
   return `<div class="fx"><div class="fits-head"><b>효과 조절</b><span class="note">AI를 부르지 않고 바로 바뀝니다</span><button type="button" data-fx-reset${Object.keys(fx).length ? "" : " hidden"}>처음 값으로</button></div>${[...groups].map(([name, list]) => {
     const t = fx[name] || {}, colors = [...new Set(list.flatMap((e) => e.shapes.map((x) => x.color)))].slice(0, 4);
     return `<div class="fx-row${t.off ? " off" : ""}" data-fx="${escText(name)}"><span class="fx-name"><i aria-hidden="true">${colors.map((c) => `<u style="background:${escText(c)}"></u>`).join("")}</i><b>${escText(name)}</b><button type="button" class="link" data-fx-off>${t.off ? "되돌리기" : "빼기"}</button></span>${
-      t.off ? "" : dialsOf(list).map((k) => `<label>${DIALS[k][0]}<input type="range" min="${DIALS[k][1]}" max="${DIALS[k][2]}" value="${t[k] ?? 100}" data-dial="${k}" aria-label="${escText(name)} ${DIALS[k][0]}"></label>`).join("")}</div>`; }).join("")}</div>`;
+      t.off ? "" : dialsOf(list).map((k) => `<label>${DIALS[k][0]}<input type="range" min="${DIALS[k][1]}" max="${DIALS[k][2]}" value="${t[k] ?? 100}" data-dial="${k}" aria-label="${escText(name)} ${DIALS[k][0]}"></label>`).join("") + `<label class="fx-place">자리<select data-place aria-label="${escText(name)} 자리"><option value="">추천 (${placesOf(list).map((p) => PLACES[p]).join(" · ")})</option>${Object.entries(PLACES).map(([p, says]) => `<option value="${p}"${t.place === p ? " selected" : ""}>${says}</option>`).join("")}</select></label>${
+        list.every((e) => e.kind === "scatter") ? "" : `<label class="fx-place">붙는 곳<select data-on aria-label="${escText(name)} 붙는 곳" title="왼쪽 · 오른쪽은 화면에서 보이는 쪽입니다"><option value="">추천 (${[...new Set(list.map((e) => ON[e.on][1]))].join(" · ")})</option>${Object.entries(ON).map(([o, [, says]]) => `<option value="${o}"${t.on === o ? " selected" : ""}>${says}</option>`).join("")}</select></label>`}<label class="fx-place">빛나게<select data-lit aria-label="${escText(name)} 빛나게" title="겹친 곳이 더 밝아집니다"><option value="">추천 (${list.some((e) => e.lit) ? "켬" : "끔"})</option><option value="1"${t.lit === true ? " selected" : ""}>켬</option><option value="0"${t.lit === false ? " selected" : ""}>끔</option></select></label>`}</div>`; }).join("")}<div class="note" data-fx-spread role="status">${spreadSays(d)}</div></div>`;
 }
 function wireFx(box) {
   const v = made.versions[made.at], reset = box.querySelector("[data-fx-reset]");
@@ -3468,6 +3514,12 @@ function wireFx(box) {
   const change = (name, by) => { v.fx = { ...v.fx, [name]: { ...v.fx?.[name], ...by } }; show(); };
   box.querySelectorAll("[data-fx]").forEach((row) => {
     row.querySelectorAll("[data-dial]").forEach((r) => { r.oninput = () => { change(row.dataset.fx, { [r.dataset.dial]: Number(r.value) }); reset.hidden = false; }; r.onchange = () => keepWork(); });
+    const at = row.querySelector("[data-place]");
+    if (at) at.onchange = () => { change(row.dataset.fx, { place: at.value || undefined }); reset.hidden = false; box.querySelector("[data-fx-spread]").innerHTML = spreadSays(v); keepWork(); };
+    for (const [q, read] of [["on", (v) => v || undefined], ["lit", (v) => (v ? v === "1" : undefined)]]) {
+      const pick = row.querySelector(`[data-${q}]`);
+      if (pick) pick.onchange = () => { change(row.dataset.fx, { [q]: read(pick.value) }); reset.hidden = false; keepWork(); };
+    }
     row.querySelector("[data-fx-off]").onclick = () => { change(row.dataset.fx, { off: !v.fx?.[row.dataset.fx]?.off }); keepWork(); drawThread(); };
   });
   reset.onclick = () => { delete v.fx; show(); keepWork(); drawThread(); };
@@ -3533,10 +3585,10 @@ function legsLeft(m, kind) {
   }
   return all / (m.frames / 2) < 6 ? null : left / all;
 }
-// 점검하기: the version on show (원본 too) seen in the outfits that stand for all (POST /api/motion-v2/outfits, pipeline/motion_outfits.py),
+// 점검하기: the version on show (원본 too) seen in what is worn and the outfits that stand for all, 전체 점검 in every one (POST /api/motion-v2/outfits, pipeline/motion_outfits.py),
 // then ways to mend what was found asked of the AI (tips), those picked made into the next version (mend). Kept while the page is open, by what the motion is
 const outfitChecks = new Map();  // (checkKey -> {state: "going" | "done" | "failed", done, total, rows: [{item, fit, found}], error, and by a row's kind:
-                                 //  tips: [{label, about}], pick, says, off: left as it is; note: said of all; tipping, tipsError})
+                                 //  tips: [{label, about}], pick, says, off: left as it is; note: said of all; tipping, tipsError; whole: 전체 점검's, was: what was known before it, wholeError})
 let checking = null, looksOpen = "";  // (the check or the ask for tips going: {c, key, run: {stopped, asked}})
 const checkKey = (m) => JSON.stringify([m.base || "", m.frames, m.face, m.over, m.behind, m.tracks, m.fits || null, itemRulesSaved]);
 const shownMotion = () => mainOf(madeNow());
@@ -3544,7 +3596,7 @@ function stopCheck() {
   if (!checking) return;
   const { c, key, run } = checking;
   run.stopped = true; checking = null;
-  if (c.state === "going") outfitChecks.delete(key); else c.tipping = false;
+  if (c.state === "going") c.was ? outfitChecks.set(key, c.was) : outfitChecks.delete(key); else c.tipping = false;
   if (!run.asked) return;
   const told = settling = run.asked.then((got) => api("/api/motion-v2/cancel", { job: got.id })).catch(() => {}).finally(() => { if (settling === told) settling = null; });
 }
@@ -3561,17 +3613,23 @@ async function runJob(run, path, body, each) {
   if (got.state !== "done") throw new Error(got.failures?.[0]?.error || got.message);
   return got.result;
 }
-async function checkOutfits(m) {
-  const key = checkKey(m), v = made.versions[made.at];
-  if (outfitChecks.has(key) && outfitChecks.get(key).state !== "failed") return;
+async function checkOutfits(m, whole = false) {
+  const key = checkKey(m), v = made.versions[made.at], had = outfitChecks.get(key);
+  if (whole ? had?.whole && had.state !== "failed" : had && had.state !== "failed") return;
   stopCheck();
-  const c = { state: "going", done: 0, total: 0, tips: {}, pick: {}, says: {}, note: "", off: Object.fromEntries((v?.left || []).map((k) => [k, true])) }, run = {};
+  const was = whole && had?.state === "done" ? had : null, before = was && Object.fromEntries(outfitRows(madeNow()).rows.map((r) => [r.kind, foundIn(r).join()]));
+  const c = { state: "going", whole, was, done: 0, total: 0, tips: {}, pick: {}, says: { ...was?.says }, note: was?.note || "", off: was ? { ...was.off } : Object.fromEntries((v?.left || []).map((k) => [k, true])) }, run = {};
   outfitChecks.set(key, c); checking = { c, key, run }; drawFits();
   try {
-    const rows = await runJob(run, "/api/motion-v2/outfits", { motion: m }, (got) => { Object.assign(c, { done: got.done, total: got.total }); if (!run.stopped) drawFits(); });
+    const rows = await runJob(run, "/api/motion-v2/outfits", { motion: m, worn: wornItem(fitBack || wornNow()), whole }, (got) => { Object.assign(c, { done: got.done, total: got.total }); if (!run.stopped) drawFits(); });
     if (!rows) return;
-    Object.assign(c, { state: "done", rows });
-  } catch (e) { if (run.stopped) return; Object.assign(c, { state: "failed", error: e.message }); }
+    Object.assign(c, { state: "done", rows, was: null });
+    // (what the AI said of the same findings holds: not asked again)
+    if (was) for (const r of outfitRows(madeNow()).rows) if (was.tips[r.kind] && before[r.kind] === foundIn(r).join()) { c.tips[r.kind] = was.tips[r.kind]; c.pick[r.kind] = was.pick[r.kind]; }
+  } catch (e) {
+    if (run.stopped) return;
+    if (was) outfitChecks.set(key, Object.assign(was, { wholeError: e.message })); else Object.assign(c, { state: "failed", error: e.message });
+  }
   checking = null; drawFits();
   if (c.state === "done") await askTips();
 }
@@ -3653,7 +3711,7 @@ function outfitRows(motion) {
 }
 const warns = (r) => !!(r.list.length || r.low || r.old);
 const foundIn = (r) => [...r.list.map((f) => `${f.message} (${f.frame}프레임)`), r.low && `다리 움직임이 ${Math.round(r.left * 100)}%만 보입니다`, r.old && "이 의상용 움직임은 바탕 모션을 고치기 전 것입니다"].filter(Boolean);
-const outfitName = (item) => { const [slot, id] = item.split("/"); return `${{ top: "상의", bottom: "하의", setup: "셋업" }[slot]} ${id.replace(/^\D+/, "")}`; };
+const outfitName = (item) => { if (item.includes("+")) return "입고 있던 옷"; const [slot, id] = item.split("/"); return `${id.startsWith("spitem") ? "스페셜" : { top: "상의", bottom: "하의", setup: "셋업", shoes: "신발", socks: "양말" }[slot]} ${id.replace(/^\D+/, "")}`; };
 function fitsHtml(motion) {
   const { c, rows } = outfitRows(motion), v = made.versions[made.at], off = going ? " disabled" : "", done = c?.state === "done", now = fitWorn();
   const bad = done ? rows.filter(warns) : [], todo = bad.filter((r) => !c.off[r.kind]), kept = bad.length - todo.length, tipped = todo.filter((r) => c.tips[r.kind]).length;
@@ -3675,16 +3733,28 @@ function fitsHtml(motion) {
   };
   const notes = done ? c.items ||= itemNotes(MOTIONS[v ? "draft" : MOTIONS[made.name] ? made.name : made.base]) : [];
   return `<div class="fits"><div class="fits-head"><b>${done ? "점검 결과" : c?.state === "going" ? "점검 중" : "점검"}</b>${sum}${fitBack ? '<button type="button" data-do="unlook" style="margin-left:auto">입던 옷으로</button>' : ""}</div>${
-    c?.state === "going" ? bar(c.total ? `이 모션과 대표 의상 ${c.total}벌을 보는 중 (${c.done} / ${c.total})` : "점검을 준비합니다", c.total ? c.done / c.total : 0) :
+    c?.state === "going" ? bar(c.total ? `${c.whole ? "전체 의상" : "지금 의상과 대표 의상"} ${c.total}벌을 보는 중 (${c.done} / ${c.total})` : "점검을 준비합니다", c.total ? c.done / c.total : 0) :
     c?.state === "failed" ? checkRow(`점검하지 못했습니다: ${escText(c.error)}`, "다시 점검하기") : done ? "" : checkRow("다른 의상에서도 괜찮은지 봅니다", v?.mended ? "다시 점검하기" : "점검하기")}${
     (done ? rows.filter((r) => r.items.length || r.own || warns(r)) : rows.filter((r) => r.own)).map(rowHtml).join("")}${
+    done && c.whole ? '<span class="note">옷과 신발 · 양말을 하나씩 모두 봤습니다. 모자 · 안경 · 손에 든 것과 상의 · 하의를 바꿔 입은 조합은 보지 않았습니다.</span>' : ""}${
     notes.length ? `<div class="item-notes"><b>아이템 참고</b> <span class="note">입혀 본 결과는 아닙니다</span><dl>${notes.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join("")}</dl></div>` : ""}${
     !todo.length ? "" : c.tipping ? bar("찾은 문제를 AI가 읽고 추천을 쓰는 중") : `${
       tipped < todo.length ? `<div class="make-acts"><span class="note" role="status">${c.tipsError ? `추천을 받지 못했습니다: ${escText(c.tipsError)}` : "추천이 없는 것이 있습니다"}</span><button type="button" data-do="tips"${off}>추천 받기</button></div>` : ""}
       <textarea rows="1" maxlength="300" data-says="note" aria-label="전체에 덧붙일 말" placeholder="전체에 덧붙일 말 (선택)"${off}>${escText(c.note)}</textarea>
       <div class="make-acts"><span class="note">고치지 않고 이대로 저장해도 됩니다</span><button type="button" class="primary" data-do="mend"${off}>${tipped ? `고른 추천 ${tipped}개로 고치기` : "코멘트로 고치기"}</button></div>`}</div>`;
 }
+// 전체 점검, over 저장: how much of the version on show was looked at; never needed to save it
+function drawCheckAll() {
+  const c = made && madeNow() && outfitChecks.get(checkKey(shownMotion())), on = c?.state === "going", b = $("btnCheckAll");
+  const bad = c?.state === "done" ? outfitRows(madeNow()).rows.filter((r) => warns(r) && !c.off[r.kind]).length : 0;
+  b.textContent = on && c.whole ? "전체 점검 중지" : "전체 점검"; b.disabled = !made || !madeNow() || !!going || (!!c?.whole && c.state === "done");
+  b.title = "옷 · 신발 · 양말을 하나씩 모두 입혀 보고, 옷 모양이 튀는지도 봅니다. 1분쯤 걸립니다. 점검하지 않아도 저장할 수 있습니다";
+  $("checkAllSays").textContent = !made || !madeNow() ? "" : !c ? "아직 점검하지 않았습니다" : on ? (c.total ? `보는 중 (${c.done} / ${c.total})` : "점검을 준비합니다") :
+    c.wholeError ? `전체 점검을 하지 못했습니다: ${c.wholeError}` : c.state === "failed" ? "점검하지 못했습니다" : `${c.whole ? "모든 옷을" : "일부 옷만"} 점검했습니다 (${c.rows.length}벌)${bad ? ` · 고치면 좋은 것 ${bad}가지` : ""}`;
+}
+$("btnCheckAll").onclick = () => { const c = outfitChecks.get(checkKey(shownMotion())); if (c?.whole && c.state === "going") { stopCheck(); drawFits(); } else checkOutfits(shownMotion(), true); };
 function drawFits() {
+  drawCheckAll();
   const el = made && $("makeThread").querySelector(".fits");
   if (!el || !(made.versions[made.at] || isEdit())) return;
   const all = "button, input, textarea", at = el.contains(document.activeElement) && [...el.querySelectorAll(all)].indexOf(document.activeElement);
@@ -3692,7 +3762,13 @@ function drawFits() {
   wireFits($("makeThread"));
   if (at !== false) $("makeThread").querySelector(".fits").querySelectorAll(all)[at]?.focus({ preventScroll: true });
 }
-function wearOnly(item) { const [slot, id] = item.split("/"); $("outfitSetup").value = slot === "setup" ? id : ""; wear(slot === "setup" ? setupWorn(id) : { top: "", bottom: "", shoes: "", socks: "", [slot]: item }); }
+// (an outfit of the check's put on: "top/…", or what was worn, "top/…+bottom/…"; "shoes/none" and a sock alone: no shoes)
+function wearOnly(item) {
+  const [slot, id] = item.split("/"), own = Object.fromEntries(item.split("+").map((w) => [w.split("/")[0], w === "shoes/none" ? "none" : w]));
+  $("outfitSetup").value = slot === "setup" ? id : "";
+  wear(slot === "setup" ? setupWorn(id) : { top: "", bottom: "", shoes: item.startsWith("socks/") ? "none" : "", socks: "", ...own });
+}
+const wornItem = (w) => w.setup ? `setup/${w.setup}` : [w.top, w.bottom, w.shoes === "none" ? "shoes/none" : w.shoes, w.socks].filter(Boolean).join("+");
 const wornNow = () => ({ setup: $("outfitSetup").value, top: $("outfitV2").value, bottom: $("outfitV2Bottom").value, shoes: $("outfitShoes").value, socks: $("outfitSocks").value });
 const wornIs = () => JSON.stringify(wornNow());
 // an outfit put on to be looked at, the motion held at a frame of it
@@ -3784,7 +3860,7 @@ function closeUp(lists) {
   for (const list of lists) {
     const seen = [], n = looksFor(list);
     for (let k = 1; k < 7; k++) {
-      box.innerHTML = lookAtFrame(list, n * k / 7, "back") + lookAtFrame(list, n * k / 7, "front");
+      box.innerHTML = Object.keys(PLACES).map((p) => lookAtFrame(list, n * k / 7, p)).join("");
       for (const p of box.querySelectorAll("path")) { const q = p.getBoundingClientRect(); if (Number(p.closest("[opacity]").getAttribute("opacity")) > 0.05) seen.push([q.left - at.left, q.top - at.top, q.right - at.left, q.bottom - at.top]); }
     }
     const big = seen.filter(([l, t, r, b]) => (r - l) * (b - t) >= 60);  // (not wider for a few small bits flying off)
@@ -3803,8 +3879,8 @@ async function drawEffectPics(el, plan) {
   if (!el.isConnected) return;
   const parts = rigSvg({ ...clone(down), effects: { mark: true } }).split(FX_MARK), lists = places.map((e) => { const [i, k] = e.dataset.effects.split("-"); return plan.items[i].options[k].effects; });
   const view = closeUp(lists).join(" "), picture = (inner) => `<image width="200" height="280" href="data:image/svg+xml;charset=utf-8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 280" width="600" height="840">${inner}</svg>`)}"/>`;
-  places.forEach((e) => { e.innerHTML = `<svg viewBox="${view}" aria-hidden="true">${picture(parts[0])}<g></g>${picture(parts.slice(1).join(""))}<g></g></svg>`; });
-  const show = (ms) => places.forEach((e, i) => { const f = ms === null ? looksFor(lists[i]) / 2 : ms * 0.03 % looksFor(lists[i]), [back, front] = e.querySelectorAll("g"); back.innerHTML = lookAtFrame(lists[i], f, "back"); front.innerHTML = lookAtFrame(lists[i], f, "front"); });
+  places.forEach((e) => { e.innerHTML = `<svg viewBox="${view}" aria-hidden="true">${parts.map(picture).join("<g></g>")}</svg>`; });
+  const show = (ms) => places.forEach((e, i) => { const f = ms === null ? looksFor(lists[i]) / 2 : ms * 0.03 % looksFor(lists[i]), gs = e.querySelectorAll(":scope > svg > g"); Object.keys(PLACES).forEach((p, j) => { gs[j].innerHTML = lookAtFrame(lists[i], f, p); }); });
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return show(null);
   const began = performance.now(), timer = setInterval(() => (el.isConnected ? document.hidden || show(performance.now() - began) : clearInterval(timer)), LOOK_TICK);
   show(0);
@@ -3929,6 +4005,18 @@ function closeMaker() {
   drawMade();
 }
 $("btnMakeBack").onclick = closeMaker;
+// 요청 예시 (catalog/examples.html, a window of its own): a sentence picked there comes back to this page alone (its number)
+const examplesTo = Math.random().toString(36).slice(2), examplesSay = new BroadcastChannel("motion-request");
+let lastExample = "";
+$("btnExamples").onclick = () => window.open(`../examples.html?to=${examplesTo}${isEdit() ? "#edit" : ""}`, "motion-examples", "width=940,height=860")?.focus();  // (null in the app: its shell opens it)
+examplesSay.onmessage = ({ data }) => {
+  if (data?.to !== examplesTo || typeof data.request !== "string" || !makerOpen()) return;
+  const t = $("makeRequest"), typed = t.value.trim(), request = data.request.slice(0, 400);
+  t.value = !typed || typed === lastExample ? request : `${typed}\n${request}`.slice(0, t.maxLength);  // (what was typed stays)
+  lastExample = typed && typed !== lastExample ? "" : request;
+  t.dispatchEvent(new Event("input")); keepWork();
+  examplesSay.postMessage({ placed: examplesTo });
+};
 $("btnNewMotion").onclick = () => openMaker(newWork());
 const makerFor = (key, request = "", refs = []) => { const m = kept2[key]; return newWork({ ...(m ? { name: key, base: m.base } : key && { base: key }), label: MOTIONS[key]?.label || "", request, refs }); };
 $("makeBase").onchange = () => { made.request = $("makeRequest").value; openMaker(makerFor($("makeBase").value, made.request, made.refs)); };
@@ -4298,6 +4386,7 @@ $("btnMadeTrash").onclick = () => {
 $("btnMadeRelease").onclick = async () => {
   const m = kept2[picked], key = picked;
   if (!m) return;
+  try { if (!m.release && fxAhead(MOTIONS[key])) fxLayers(MOTIONS[key]); } catch (e) { barToast(e.message); return; }  // (more than the app draws)
   // (said over the bar, where it was pressed: the 출시 tab lists the motions released)
   const done = await trashDo({ do: m.release ? "test" : "release", name: m.name }, "");
   barToast(!done ? $("listSays").textContent : m.release ? `「${m.label}」 모션을 출시 탭에서 뺐습니다` : `「${m.label}」 모션을 출시 탭에 추가했습니다`);

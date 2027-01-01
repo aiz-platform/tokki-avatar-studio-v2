@@ -1,5 +1,5 @@
 // 점검하기 in the maker: asked for, never by itself; what it found put on and looked at; the ways to mend it picked, left out, said of, made in
-// one ask; checked again; saved unasked. usage: node tests/viewer_motion_outfits.js <url of rig_test/index.html?view=motions>
+// one ask; checked again; saved unasked; 전체 점검 over 저장. usage: node tests/viewer_motion_outfits.js <url of rig_test/index.html?view=motions>
 const puppeteer = require('../tools/node_modules/puppeteer-core');
 const up = (...v) => v.map((x, i) => [i * 15, x]);
 const WALK = { label: '걷기', about: '', cannot: '', frames: 60, face: '', over: '', tracks: { legL: up(0, 30, 0, 30, 0), kneeL: up(0, -30, 0, -30, 0), legR: up(0, 30, 0, 30, 0), kneeR: up(0, 0, 0, 0, 0) } };
@@ -36,6 +36,14 @@ const WALK = { label: '걷기', about: '', cannot: '', frames: 60, face: '', ove
       press('looks', 'skirt'); await new Promise((r) => setTimeout(r, 600));
       const pic = rowOf('skirt').querySelector('.looks img'); await pic.decode(); const n = [document.querySelectorAll('.looks img').length, pic.naturalWidth, wearing()];
       press('unlook'); return { at, n, back: wearing(), playing }; });
+    // 전체 점검: stopped, what was known is there again; let go on, seen whole, the AI not asked again of the same findings
+    out.whole = await page.evaluate(async () => { const b = $('btnCheckAll'), says = () => [b.textContent, b.disabled, $('checkAllSays').textContent], n = asked.length, r = { before: says() };
+      r.over = !!(b.compareDocumentPosition($('btnMadeSave')) & Node.DOCUMENT_POSITION_FOLLOWING);
+      b.click(); r.on = b.textContent; b.click(); if (settling) await settling; r.stopped = [says(), !!document.querySelector('.fits [data-do="mend"]')];
+      const was = window.fetch; window.fetch = async (u, o) => (/outfits$/.test(u) ? new Response('{"error":"<b>안 됨</b>"}', { status: 500 }) : was(u, o));
+      await checkOutfits(shownMotion(), true); r.failed = [says(), !!document.querySelector('.fits [data-do="mend"]')]; window.fetch = was;
+      await checkOutfits(shownMotion(), true); r.done = says(); r.tips = rowOf('skirt').querySelectorAll('.tip').length;
+      r.asked = asked.slice(n).map(([k, body]) => [k, body.whole, body.worn]); return r; });
     // the second way picked, said of; the long ones left as they are: one ask, one version, seen again when asked for
     await page.evaluate(() => { const type = (sel, text) => { const t = document.querySelector(sel); t.value = text; t.dispatchEvent(new Event('input')); };
       rowOf('skirt').querySelectorAll('.tip input')[1].click(); type('[data-says="skirt"]', '<b>더 작게</b>'); type('[data-says="note"]', '천천히'); if (rowOf('long')?.querySelector('[data-do="leave"]')) press('leave', 'long');

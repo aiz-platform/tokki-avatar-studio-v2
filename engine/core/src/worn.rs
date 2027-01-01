@@ -6,6 +6,7 @@
 use crate::assemble::Scene;
 use crate::bundle::{FaceData, Held, MotionClip, MotionClips, Shared};
 use crate::draw::{Line, Shape};
+use crate::fx::FxPlace;
 use crate::geom::{inv, mul, Mat};
 use crate::performance::Performance;
 use crate::v2::{curve, Keys, Kit, Wearing};
@@ -27,6 +28,8 @@ const LIVE_SLOTS: [&str; 7] = ["faceexpression", "hair", "headwear", "headitem",
 /// What the avatar carries: on the back and in the hands (parts_v2_avatar.BODY_SLOTS); under this band it lies behind the body.
 const CARRIED_SLOTS: [&str; 2] = ["bditem", "bddeco"];
 const BODY_BAND: f64 = 135.0;
+/// The face's own band (the catalog's layerBands): hats, beards and glasses lie over it.
+const FACE_BAND: f64 = 720.0;
 const TURNING: [&str; 4] = ["faceexpression", "faceitem", "beard", "facedeco"];
 /// Frames a motion let go of midway takes to its rest: this share of the frames it has left, within these.
 const LEAVE: f64 = 0.8;
@@ -83,7 +86,7 @@ struct Bent { runs: [Vec<Bit>; 3], at: [Mat; 8], held: [f32; 3] }
 /// A shape, or where what an avatar carries comes: its place, whether over that bone's shapes, and how much of it shows.
 enum Bit { Piece(Piece), Item(Place, bool, f32) }
 /// Clothes the engine bends itself, and the frame bent last with its motion and number: a screen shows each more than once.
-struct Rigged { on: Wearing, last: Mutex<Option<(String, usize, Arc<Bent>)>> }
+struct Rigged { on: Wearing, last: Mutex<Option<(String, usize, Arc<Bent>)>>, /** of a motion, where its bones are at the frames asked for (what an FX layer lets go of) */ freed: Mutex<(String, HashMap<usize, [Mat; 5]>)> }
 
 /// An outfit's body over its motions. Every motion begins and ends at the same rest.
 pub struct WornBody { fps: f64, to_canvas: Mat, motions: BTreeMap<String, BodyMotion>, outlines: Vec<Piece>, shapes: Vec<(usize, Mat)>, rigged: Option<Rigged> }
@@ -166,7 +169,7 @@ impl WornBody {
     pub fn wearing(kit: &Arc<Kit>, items: &[&[u8]]) -> Result<WornBody, EngineError> {
         let motions = kit.motions().map(|(n, last, face, look)| (n.clone(), BodyMotion { face: face.clone(), look: look.to_vec(), last, frames: Vec::new() })).collect();
         Ok(WornBody { fps: kit.fps, to_canvas: inv(&kit.xform().map(|v| v as f32)), motions, outlines: Vec::new(), shapes: Vec::new(),
-                      rigged: Some(Rigged { on: Wearing::of(kit, items)?, last: Mutex::new(None) }) })
+                      rigged: Some(Rigged { on: Wearing::of(kit, items)?, last: Mutex::new(None), freed: Mutex::default() }) })
     }
 
     pub fn motion_names(&self) -> Vec<String> { self.motions.keys().cloned().collect() }
@@ -401,9 +404,41 @@ fn made_face(name: &str, fps: f64, m: &BodyMotion, data: &FaceData) -> Result<Mo
     Ok(MotionClips { name: name.into(), fps, frames: n, face_span, types: BTreeMap::from([("human".to_string(), 0)]), clips: vec![clip] })
 }
 
+fn with_spots([head, body, left, right, face]: [Mat; 5], spots: &[[f32; 2]; 3]) -> crate::fx::Moved {
+    // (a spot: that point of the studio's canvas where the face has it, turned as the head is)
+    let [eye_l, eye_r, mouth] = spots.map(|[x, y]| { let to = crate::geom::apply(&face, x, y); [head[0], head[1], head[2], head[3], to[0], to[1]] });
+    [head, body, left, right, eye_l, eye_r, mouth]
+}
+
+/// Where the face has its eyes (the left of the picture first) and its mouth, on the studio's canvas (parts_v2_avatar.spots).
+fn spots(scene: &Scene) -> [[f32; 2]; 3] {
+    let [mut left, mut right, mut mouth] = [[212.5, 280.5], [275.2, 280.5], [268.5, 325.0]];
+    let of = |name: &str| scene.layers.iter().find(|l| l.spec.name == name && scene.items[l.item_index].slot == "faceexpression");
+    if let Some(l) = of("eye").or_else(|| of("eye_pupil")) {
+        let mut at: Vec<[f32; 2]> = l.spec.paths.iter().flat_map(|p| &p.subs).filter(|s| !s.pts.is_empty()).map(|s| std::array::from_fn(|k| {
+            let v = || s.pts.iter().map(|p| p[k]);
+            (v().fold(f32::MAX, f32::min) + v().fold(f32::MIN, f32::max)) / 2.0 + [l.spec.x, l.spec.y][k]
+        })).collect();
+        at.sort_by(|a, b| a[0].total_cmp(&b[0]));
+        if let [first, .., last] = at[..] { (left, right) = (first, last) }
+        if let Some(b) = scene.items[l.item_index].bones.get("mouth") { mouth = [b.pivot[0], b.pivot[1]] }
+    }
+    [left, right, mouth]
+}
+
 fn piece(l: &crate::v2::Leaf) -> Piece { Piece { subs: crate::v2::subs(&l.shape), rgb: l.rgb(), alpha: l.alpha as f32, line: l.line.map(|w| w as f32), evenodd: l.evenodd() } }
 
 impl Rigged {
+    /// What an FX layer's shapes go with in a motion at a frame, the face's own `spots` among them.
+    fn moved(&self, motion: &str, frame: f64, spots: &[[f32; 2]; 3]) -> crate::fx::Moved {
+        with_spots(self.on.moved(motion, frame).map(|m| m.map(|v| v as f32)), spots)
+    }
+    fn moved_then(&self, motion: &str, frame: usize, spots: &[[f32; 2]; 3]) -> crate::fx::Moved {
+        let mut then = self.freed.lock().unwrap_or_else(|e| e.into_inner());
+        if then.0 != motion { *then = (motion.into(), HashMap::new()) }
+        with_spots(*then.1.entry(frame).or_insert_with(|| self.on.moved(motion, frame as f64).map(|m| m.map(|v| v as f32))), spots)
+    }
+
     fn bent(&self, motion: &str, frame: usize) -> Arc<Bent> {
         let mut last = self.last.lock().unwrap_or_else(|e| e.into_inner());
         if let Some((_, _, b)) = last.as_ref().filter(|(m, f, _)| m == motion && *f == frame) {
@@ -426,7 +461,7 @@ pub(crate) enum Place { Head, Face, Chest, /** carried: on the back, in a hand, 
 
 /// What the engine draws of a scene when a body is worn: a place for every layer (None: the body has it), and how many
 /// of the layers, from the back, lie behind the body.
-pub(crate) struct Live { pub(crate) places: Vec<Option<Place>>, behind: usize, skin: [f32; 3], carried: HashMap<usize, Carried> }
+pub(crate) struct Live { pub(crate) places: Vec<Option<Place>>, behind: usize, /** the layers up to the face's own, from the back */ face: usize, /** the eyes and the mouth on it */ spots: [[f32; 2]; 3], skin: [f32; 3], carried: HashMap<usize, Carried> }
 /// What the avatar carries, a layer of it (its number, front to back): whose arms' moving hides it (Bent::held), whether it is over its
 /// bone's parts, and the bone whose moves the body makes itself.
 pub(crate) struct Carried { held: Option<usize>, over: bool, by: Option<String> }
@@ -468,12 +503,13 @@ impl Live {
         let base = scene.layers.iter().rposition(|l| scene.items[l.item_index].slot == "base" && l.spec.name == "body");
         let skin = base.and_then(|i| scene.layers[i].spec.paths.iter().find_map(|p| p.fill)).unwrap_or([1.0; 3]);
         // (the layers are front to back)
-        Live { behind: base.map_or(0, |i| places.len() - 1 - i), places, skin, carried }
+        let face = scene.layers.iter().filter(|l| l.spec.band <= FACE_BAND).count();
+        Live { face, behind: base.map_or(0, |i| places.len() - 1 - i), places, spots: spots(scene), skin, carried }
     }
 }
 
 /// A body worn at a moment, to draw.
-pub(crate) struct Worn<'a> { pub(crate) body: &'a WornBody, pub(crate) live: &'a Live, pub(crate) shown: Option<(&'a str, f64)>, /** the motion, the frame and the share of the effects round it */ pub(crate) effects: Option<(&'a str, f64, f64)>, /** the clock what goes round by itself goes by */ pub(crate) now: f64 }
+pub(crate) struct Worn<'a> { pub(crate) body: &'a WornBody, pub(crate) live: &'a Live, pub(crate) shown: Option<(&'a str, f64)>, /** the motion, the frame and the share of the effects round it */ pub(crate) effects: Option<(&'a str, f64, f64)>, /** the clock what goes round by itself goes by */ pub(crate) now: f64, pub(crate) fx: &'a crate::fx::Showing, /** their light laid plainly */ pub(crate) simple_fx: bool }
 
 impl Worn<'_> {
     /// Of a layer the avatar carries: how much of it shows (none: as the layer says), and its bones' moves to be undone.
@@ -498,17 +534,33 @@ pub(crate) fn compose<'a>(worn: &Worn<'a>, live: Vec<(usize, Place, Shape<'a>)>,
             subs: p.subs.iter().map(|(q, closed)| (Cow::Owned(q.iter().map(put).collect()), *closed)).collect(),
             transform: lab,
             fill: p.line.is_none().then_some((rgb, p.alpha, p.evenodd)),
+            shade: None,
             stroke: p.line.map(|width| (rgb, p.alpha, Line { width, cap: "butt".into(), join: "round".into() })),
+            lit: false,
         }
     };
     let off = inv(on);
+    let own = worn.effects.zip(body.rigged.as_ref()).map(|((of, f, share), r)| (r.on.fx(of), f, share as f32, move |then: Option<usize>| match then {
+        Some(then) => r.moved_then(of, then, &worn.live.spots),
+        None => r.moved(of, f, &worn.live.spots),
+    }));
+    // (the app's own go with what is played now, let go of or not)
+    let theirs = |_| body.rigged.as_ref().map_or([crate::geom::IDENTITY; 7], |r| r.moved(name, frame as f64, &worn.live.spots));
+    // (the motion's own, then the app's over it)
+    let fx = |place| {
+        let mut out: Vec<Shape> = own.iter().flat_map(|(layers, at, share, moved)| layers.iter().filter(|l| l.0 == place).flat_map(|l| l.1.shapes(*at / body.fps, &lab, moved, *share))).collect();
+        out.extend(crate::fx::at_place(worn.fx, place, worn.now, &lab, &theirs));
+        if worn.simple_fx { out.iter_mut().for_each(|s| s.lit = false) }
+        out
+    };
     let mut out;
     match &body.rigged {
         None => {
             let pose = &motion.frames[frame];
             let own = |i: &usize| { let (outline, m) = &body.shapes[*i]; put(&body.outlines[*outline], m) };
             let places = pose.at.map(|m| mul(&mul(&lab, &m), &off));
-            out = pose.shapes[..pose.back].iter().map(own).collect::<Vec<_>>();
+            out = [fx(FxPlace::Back), fx(FxPlace::Body)].concat();
+            out.extend(pose.shapes[..pose.back].iter().map(own));
             let mut front = Vec::new();
             for (layer, place, mut s) in live {
                 let Some(m) = places.get(place as usize) else { continue };
@@ -517,18 +569,20 @@ pub(crate) fn compose<'a>(worn: &Worn<'a>, live: Vec<(usize, Place, Shape<'a>)>,
             }
             out.extend(pose.shapes[pose.back..pose.head].iter().map(own));
             out.extend(front);
+            out.extend(fx(FxPlace::Face));
             out.extend(pose.shapes[pose.head..].iter().map(own));
+            out.extend(fx(FxPlace::Front));
         }
         Some(r) => {
             let b = r.bent(name, frame);
             let places = b.at.map(|m| mul(&mul(&lab, &m), &off));
-            let (mut back, mut front, mut carried) = (Vec::new(), Vec::new(), Vec::new());
+            let (mut back, mut front, mut carried, mut over_face) = (Vec::new(), Vec::new(), Vec::new(), 0);
             for (layer, place, mut s) in live {
                 s.transform = mul(&places[place as usize], &s.transform);
                 match worn.live.carried.get(&(worn.live.places.len() - 1 - layer)) {
                     Some(c) => carried.push((if place == Place::BothLeft { Place::Both } else { place }, c.over, s)),
                     None if layer < worn.live.behind => back.push(s),
-                    None => front.push(s),
+                    None => { front.push(s); if layer < worn.live.face { over_face = front.len() } }
                 }
             }
             // (what goes round by itself: the ends of its lines are round)
@@ -548,8 +602,13 @@ pub(crate) fn compose<'a>(worn: &Worn<'a>, live: Vec<(usize, Place, Shape<'a>)>,
                     s
                 }).collect(),
             }).collect::<Vec<_>>();
-            out = behind;
-            out.extend(bits(&b.runs[0]));
+            front.splice(over_face..over_face, fx(FxPlace::Face));
+            let on_back = b.runs[0].iter().rposition(|x| matches!(x, Bit::Item(Place::Torso, false, _))).map_or(0, |i| i + 1);
+            out = fx(FxPlace::Back);
+            out.extend(behind);
+            out.extend(bits(&b.runs[0][..on_back]));
+            out.extend(fx(FxPlace::Body));
+            out.extend(bits(&b.runs[0][on_back..]));
             out.extend(back);
             out.extend(bits(&b.runs[1]));
             out.extend(under);
@@ -557,6 +616,7 @@ pub(crate) fn compose<'a>(worn: &Worn<'a>, live: Vec<(usize, Place, Shape<'a>)>,
             out.extend(bits(&b.runs[2]));
             out.extend(over);
             out.extend(before);
+            out.extend(fx(FxPlace::Front));
         }
     }
     out
