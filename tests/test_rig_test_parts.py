@@ -83,8 +83,18 @@ def test_what_changed_alone_is_asked_for_but_not_in_the_app(server, monkeypatch)
             break
         time.sleep(0.1)
     assert asked == [{"groups": ["move"], "quick": False, "items": [], "changed": True}]
+    commit = studio_server.check_all.page_commits()[0]["id"]
+    for bad in ("--help", "HEAD~1; ls", "0000000"):
+        server.post("/api/check-runs", {"groups": ["diff"], "before": bad}, expect=400)
+    server.post("/api/check-runs", {"groups": ["diff"], "before": commit}, expect=202)
+    for _ in range(50):
+        if len(asked) > 1:
+            break
+        time.sleep(0.1)
+    assert asked[1:] == [{"groups": ["diff"], "quick": False, "items": [], "before": commit}]
     monkeypatch.setattr(studio_server, "APP_MODE", True)
-    server.post("/api/check-runs", {"groups": ["move"], "changed": True}, expect=404)
+    for groups in ({"groups": ["move"], "changed": True}, {"groups": ["diff"]}):
+        server.post("/api/check-runs", groups, expect=404)
 
 
 def test_the_page_saves_over_http_and_another_site_cannot(server, tmp_path, monkeypatch):  # noqa: F811

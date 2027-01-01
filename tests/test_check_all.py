@@ -275,7 +275,7 @@ def test_an_outfit_changed_from_its_kept_pictures_is_found_and_one_with_none_is_
 
 
 def test_the_checks_are_of_the_outfits_converted():
-    assert list(check_all.GROUPS) == ["move", "outline", "combo", "same"]
+    assert check_all.USUAL == ["move", "outline", "combo", "same"]
     path = list(sys.path)
     outfits = check_all.v2_outfits()
     assert sys.path == path  # (the lab's folder is not left in front of the pipeline's)
@@ -347,10 +347,12 @@ def test_the_check_tab_shows_its_checks_and_the_outlines_poses(runs, tmp_path):
     from studio_fixtures import run_server
     make_run("20260101-000000", [outline("bottom/bottom001", "베이직", [80.5, 195.9]),
                                  outline("bottom/bottom001", "팔짱", [81.2, 196.4]),
-                                 kept_picture("top/top018", "대기")], groups=("outline", "same"))
+                                 kept_picture("top/top018", "대기"),
+                                 {"group": "diff", "target": "top/top001", "kind": "redrawn", "motion": "nod", "label": "끄덕끄덕", "mode": "move", "frame": 9, "changed": ["top/top001", "setup/setup051"],
+                                  "level": "look", "message": "움직임이 바뀜 · 2벌, 가장 큰 곳의 넓이 3"}], groups=("outline", "same", "diff"))
     now_picture("20260101-000000", "top/top018", "대기")
     told = check_all.RUNS / "20260101-000000" / "summary.json"
-    told.write_text(json.dumps({**json.loads(told.read_text()), "changed": {"outfits": ["bottom/bottom001"], "motions": ["고개 끄덕"]}}))
+    told.write_text(json.dumps({**json.loads(told.read_text()), "changed": {"outfits": ["bottom/bottom001"], "motions": ["고개 끄덕"]}, "before": {"id": "abc1234", "at": 1798761600, "title": "Nod <b>"}}))
     env = {"AVATAR_CHECK_BASE": str(check_all.BASE), "AVATAR_CHECK_RUNS": str(check_all.RUNS), "AVATAR_CHECK_KEPT": str(check_all.KEPT),
            "AVATAR_CHECK_IGNORES": str(check_all.IGNORES),
            "AVATAR_CHECK_FIXED": str(check_all.FIXED), "AVATAR_CHECKLIST": str(check_all.CHECKLIST)}
@@ -360,14 +362,17 @@ def test_the_check_tab_shows_its_checks_and_the_outlines_poses(runs, tmp_path):
         shown = json.loads(out)
         break
     assert shown["errors"] == []
-    assert shown["groups"] == ["move", "outline", "combo", "same"]
+    assert shown["groups"] == ["move", "outline", "combo", "same", "diff"]
     assert shown["sizes"] == ["types", "changed", "all", "quick"]
     assert shown["changed"].startswith("바뀐 모션 1개는 모든 옷에서 봤습니다: 고개 끄덕. 바뀐 옷 1벌은 모든 모션에서 봤습니다: "), shown["changed"]
     assert shown["menu"] == ["점검 항목 전체", "점검 항목 3개", "점검 항목 전체"], shown["menu"]
+    # 모션 전후 비교: not one of 전체; what to compare with shows once it is picked
+    assert shown["diff"]["before"] == [True, False] and shown["diff"]["commits"] > 0 and shown["diff"]["menu"] == "점검 항목 전체 + 전후 비교", shown["diff"]
+    assert "Nod <b>" in shown["diff"]["note"] and "달라진 옷: " in shown["diff"]["card"] and "문제 아님" not in shown["diff"]["card"] and "열기" in shown["diff"]["card"], shown["diff"]
     # 확인된 그림: no 숨기기 on its card, 기준으로 저장 keeps the picture and closes it
     assert shown["base"] == {"dismiss": False, "all": True, "left": 0}, shown["base"]
     assert (check_all.BASE / "top-top018-대기.png").read_bytes() == b"now"
-    assert shown["cards"] == 2 and "외곽선" in shown["summary"]
+    assert shown["cards"] == 3 and "외곽선" in shown["summary"]
     assert "꺾임" in shown["tags"] and shown["where"] == "리깅 테스트 · 베이직 포즈"
     assert "팔짱 포즈" in shown["also"] and "꺾임" in shown["measure"]
 
@@ -415,6 +420,27 @@ def test_an_outfits_outline_problem_in_many_motions_is_a_line_with_the_worst_fir
     assert [i["new"] for i in again["issues"]] == [False, False]
     more = make_run("20260103-000000", [in_motion("top/top001", "wave", 3, 0.8), in_motion("top/top001", "nod", 9, 0.9), in_motion("top/top001", "run", 1, 0.4), outline("top/top001", "베이직", [1, 1])], groups=("outline",))
     assert sorted((i.get("motion") or "", i["new"], len(i.get("also", []))) for i in more["issues"]) == [("", False, 0), ("nod", False, 0), ("wave", True, 1)]
+
+
+@pytest.mark.skipif(not CHROME.exists() or not shutil.which("node"), reason="needs Chrome and node")
+def test_what_a_change_did_to_the_motions_is_listed_with_its_pictures_and_only_when_asked_for(runs, monkeypatch):
+    mc = check_all._compare()
+    was, now = mc.PAGE, runs / "now.html"
+    old, new = "ry: T([[0, 0], [10, 0.6]", "ry: T([[0, 0], [10, 1.6]"
+    text = was.read_text()
+    assert old in text
+    now.write_text(text.replace(old, new, 1))
+    asked = []
+    monkeypatch.setattr(mc, "page_of", lambda commit, folder: asked.append(commit) or was)
+    monkeypatch.setattr(mc, "PAGE", now)
+    monkeypatch.setattr(mc, "commits", lambda n=15: [{"id": "abc1234", "at": 1, "title": "Nod"}])
+    monkeypatch.setattr(sys, "argv", ["check_all.py", "--groups", "diff", "--before", "abc1234", "--items", "top/top001", "bottom/bottom001", "--workers", "2"])
+    assert check_all.main() == 0 and asked == ["abc1234"]
+    (got,) = [json.loads(p.read_text()) for p in check_all.RUNS.glob("*/summary.json")]
+    (one,) = got["issues"]
+    assert (one["motion"], one["changed"], one["level"], one["new"]) == ("nod", ["top/top001", "bottom/bottom001"], "look", False) and got["before"]["title"] == "Nod", one
+    assert (check_all.RUNS / got["id"] / one["image"]).exists() and "모든 옷" in one["message"] and not got["failed"]
+    assert "diff" not in check_all.USUAL and not check_all.KEYS.exists()
 
 
 def test_outlines_looked_for_another_way_are_not_all_new(runs, monkeypatch):

@@ -1,6 +1,6 @@
 """The studio's 점검 tab: every check at once, kept as a run to look through and compare with the last.
 
-usage: .venv/bin/python tools/check_all.py [--groups move outline combo same] [--changed | --types | --quick] [--workers 4] [--progress-json]
+usage: .venv/bin/python tools/check_all.py [--groups move outline combo same diff] [--before HEAD] [--changed | --types | --quick] [--workers 4] [--progress-json]
   -> build/check_runs/<run id>/summary.json (+ images/): the issues found, each marked new (not in the last run
      that checked its group) or ignored (catalog/check_ignores.json: dismissed in the studio as no problem), and
      against the checklist (mark): the same case hidden in an earlier run, or once fixed (catalog/check_fixed.json)
@@ -18,6 +18,8 @@ groups (of the outfits converted to parts v2, as the 리깅 테스트 page draws
            (tools/pose_rig_lab/combo_check.py: the backdrop through the waist or over a shoe, slivers of a garment past the other)
   same     (확인된 그림) the same outfits (and the one-piece ones) and poses against the pictures of them looked at and kept (check_base/, git
            ignores it; approve): whatever changed since, in any way. One with none kept is listed too, never passed by itself
+  diff     (모션 전후 비교; only when asked for) the v2 motions as the page drew them in a commit (--before) and as it does now: each that
+           differs, a fault or not, with its worst frame before and after (tools/pose_rig_lab/motion_compare.py)
 --quick: a few outfits of the outlines and combinations (QUICK_*); every outfit's motions but 모양이 튐.
 --changed (바뀐 것만 점검): a motion made or changed since it was last looked at, on every outfit, and an outfit made or changed, in every
            motion (looked; the drawing's rules changed: everything). What is new and still open is looked at again the next time.
@@ -33,6 +35,7 @@ import os
 import re
 import shutil
 import sys
+import tempfile
 import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from importlib.metadata import version
@@ -54,13 +57,14 @@ KEYS = RUNS.parent / f"{RUNS.name}_keys.json"  # what each group last looked at 
 IGNORES = Path(os.environ.get("AVATAR_CHECK_IGNORES") or data_path("catalog", "check_ignores.json"))
 FIXED = Path(os.environ.get("AVATAR_CHECK_FIXED") or ROOT / "catalog" / "check_fixed.json")  # written as they are fixed
 CHECKLIST = Path(os.environ.get("AVATAR_CHECKLIST") or ROOT / "docs" / "check-checklist.md")  # made from the two
-GROUPS = {"move": "모션 v2", "outline": "외곽선", "combo": "조합", "same": "확인된 그림"}  # (run in this order)
+GROUPS = {"move": "모션 v2", "outline": "외곽선", "combo": "조합", "same": "확인된 그림", "diff": "모션 전후 비교"}  # (run in this order)
+USUAL = [g for g in GROUPS if g != "diff"]  # (diff: what a change did, no fault: asked for)
 OUTLINE_KINDS = {"꺾임": "kink", "턱": "step", "틈": "gap", "조각": "speck", "각진 곡선": "facet", "끊김": "apart", "맨살 선": "seam", "안쪽 꺾임": "inner", "무늬 빠짐": "lost", "피부 비침": "skin", "맨다리 틈": "legslit"}  # (outline_check's)
 ALL_KINDS = {"pop": "깜빡임", "jump": "급변", "rest": "시작·끝 자세",
              "waist_gap": "허리 틈", "shoe_gap": "신발 틈", "top_out": "상의 조각", "bottom_out": "하의 조각", "shoe_out": "신발 조각", "skin_out": "살 조각", "belly_out": "배 위 하의", "arm_out": "팔 비침", "side_step": "옆선 턱",
              "speed": "관절이 튐", "swap": "앞뒤가 튐", "hand": "숨은 손이 보임", "foot": "발이 들뜸", "ankle": "발목 길이가 바뀜", "shape": "모양이 튐", "clasp": "두 손이 겹침", "hat": "손이 모자 뒤로 감",  # (motion_check.js's; its "rest" as above)
              "hat_wide": "모자가 기준보다 넓음", "hat_low": "모자가 팔꿈치를 가림",  # (hat_check.py's)
-             "changed": "기준과 다름", "nobase": "기준 없음", **{k: v for v, k in OUTLINE_KINDS.items()}}  # (as the 점검 tab names them)
+             "changed": "기준과 다름", "nobase": "기준 없음", "redrawn": "전과 다름", **{k: v for v, k in OUTLINE_KINDS.items()}}  # (as the 점검 tab names them)
 OUTLINE_SAME = 2.0  # lab units (the asset's 200 x 280): an outfit's finding this near another pose's is the same one
 OUTLINE_CELL = 2.0  # lab: where an outline finding is, in cells this big (a fix may move it a little)
 GROWN = 1.5  # an outline's finding in a motion this much bigger than it was is new again
@@ -139,7 +143,7 @@ def level_of(issue):
         return "base"
     if issue["group"] == "outline" and issue["kind"] in SMALL and issue["size"] < 1:
         return "small"
-    return "fix" if issue.get("fixedBefore") else issue["level"] if issue["group"] == "move" and issue.get("level") else "look"
+    return "fix" if issue.get("fixedBefore") else issue["level"] if issue["group"] in ("move", "diff") and issue.get("level") else "look"
 
 
 def members(issue):
@@ -330,7 +334,7 @@ def looked(run, keys):
     until it is mended, hidden or in a full run), and a group that failed."""
     every = last_looked()
     for g in run.summary["groups"]:
-        if any(f["group"] == g for f in run.summary["failed"]):
+        if g == "diff" or any(f["group"] == g for f in run.summary["failed"]):
             continue
         again = [m for i in run.summary["issues"] if i["group"] == g and i.get("new") and not i.get("ignored") and i["level"] in ("fix", "look") for m in members(i)]
         motions = {m["motion"] for m in again if m.get("motion")}
@@ -375,6 +379,8 @@ class Run:
             if not old.get("finished") or old.get("items") or "changed" in old or (old.get("types") and not self.summary.get("types")):
                 continue  # (a run still going, or stopped; or of a few outfits only: --items, --types, --changed)
             for g in old.get("groups", {}):
+                if g == "diff":
+                    continue  # (new beside a commit, not beside the last run)
                 if g == "outline" and bool(old.get("engine")) != self.engine:
                     continue  # (looked for another way: every one of them would be new)
                 last.setdefault(g, {m["id"]: size_of(m) for i in old["issues"] if i["group"] == g for m in members(i)})
@@ -800,6 +806,42 @@ def run_same(run, workers, progress):
     return len(todo)
 
 
+def _compare():
+    if str(ROOT / "tools" / "pose_rig_lab") not in sys.path:
+        sys.path.append(str(ROOT / "tools" / "pose_rig_lab"))
+    import motion_compare
+    return motion_compare
+
+
+def page_commits():
+    """What diff can compare with (motion_compare.commits)."""
+    return _compare().commits()
+
+
+def run_diff(run, workers, progress, before="HEAD"):
+    """모션 전후 비교: each motion drawn otherwise than in the commit, once, in the outfit it differs most in."""
+    mc = _compare()
+    todo = run.summary.get("items") or mc.outfits()
+    todo = standing(todo) if run.summary["quick"] or run.summary.get("types") or "changed" in run.summary else todo
+    run.summary["before"] = next((c for c in mc.commits() if before in (c["id"], "HEAD")), {"id": before})  # (HEAD's page: the last commit's it changed in)
+    progress(0, len(todo), f"모션 전후 비교: 옷 {len(todo)}벌")
+    done = []
+    with tempfile.TemporaryDirectory(prefix="avatar_motion_compare_") as tmp:
+        results, shots = mc.compare(mc.page_of(before, tmp), mc.PAGE, todo, chromes=min(8, workers),
+                                    progress=lambda r: (done.append(r), progress(len(done), len(todo), f"모션 전후 비교 {r['item']}")))
+    for r in results:
+        if "error" in r:
+            run.summary["failed"].append({"group": "diff", "target": r["item"], "error": r["error"]})
+    for c in mc.fold(results):
+        seen = c["seen"]
+        worst = "" if c["frame"] is None or not seen else f", 가장 큰 곳의 넓이 {c['area']}"
+        run.add({"group": "diff", "target": c["worst"], "kind": "redrawn", "motion": c["motion"], "label": c["label"], "changed": c["items"], "level": "look" if seen else "small",
+                 **({} if c["frame"] is None else {"mode": "move", "frame": c["frame"]}),
+                 "message": f"{mc.KINDS[c['kind']]}{'' if seen else ' (눈에 보이는 차이는 없음)'} · {'모든 옷' if len(c['items']) == len(todo) else str(len(c['items'])) + '벌'}{worst}"},
+                shots.get(c["motion"], {}).get("png"))
+    return len(todo)
+
+
 def approve(run_id, issue_id=None):
     """기준으로 저장: the pictures a run drew of an outfit (its 확인된 그림 issue; None: all still open) kept as right
     in BASE, the issue marked so in the run -> how many outfits."""
@@ -829,7 +871,8 @@ def approve(run_id, issue_id=None):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--groups", nargs="+", choices=list(GROUPS), default=list(GROUPS))
+    ap.add_argument("--groups", nargs="+", choices=list(GROUPS), default=USUAL)
+    ap.add_argument("--before", default="HEAD", help="the commit diff compares with")
     ap.add_argument("--quick", action="store_true")
     ap.add_argument("--types", action="store_true", help="of the v2 outfits only those standing for the rest: one a shape, plain and patterned, and the ones often mended (tools/pose_rig_lab/item_types.py)")
     ap.add_argument("--changed", action="store_true", help="only the motions and outfits made or changed since each group last looked (needs Node)")
@@ -857,7 +900,7 @@ def main():
 
     for n, group in enumerate(order):
         started = time.time()
-        if args.changed:
+        if args.changed and group != "diff":
             outfits, motions = changed_since(keys, was.get(group, {}))
             run.items = [i for i in outfits if group == "combo" or not i.startswith("shoes/")]
             run.only = {o["id"]: motions for o in run.asked["outfits"] if motions} if group in ("move", "outline") else {}
@@ -872,7 +915,8 @@ def main():
         checked = {"move": lambda: run_move(run, args.quick, args.workers, progress),
                    "outline": lambda: run_outline(run, args.quick, args.workers, progress),
                    "combo": lambda: run_combo(run, args.quick, args.workers, progress),
-                   "same": lambda: run_same(run, args.workers, progress)}[group]()
+                   "same": lambda: run_same(run, args.workers, progress),
+                   "diff": lambda: run_diff(run, args.workers, progress, args.before)}[group]()
         run.summary["groups"][group] = {"checked": checked, "seconds": round(time.time() - started)}
         run.save()  # (the 점검 tab shows each group as it is done)
     summary = run.finish()

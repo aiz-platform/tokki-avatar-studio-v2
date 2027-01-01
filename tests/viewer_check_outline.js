@@ -26,6 +26,15 @@ const openTab = require('./open_tab');
                tags: card.querySelector('.tags').textContent, where: where[0]?.textContent,
                also: card.querySelector('.where.also')?.textContent || '', measure: card.querySelector('.measure').textContent };
     });
+    const diff = await page.evaluate(async () => {
+      const pick = document.querySelector('.check-group[value="diff"]'), before = document.getElementById('check-before'), was = before.hidden;
+      pick.click();
+      for (let k = 0; k < 100 && !before.options.length; k++) await new Promise((r) => setTimeout(r, 100));
+      const out = { before: [was, before.hidden], commits: before.options.length, menu: document.getElementById('btn-check-menu').textContent, note: document.querySelector('p.check-before')?.textContent,
+                    card: [...document.querySelectorAll('.check-issue')].find((c) => c.dataset.id.startsWith('diff')).textContent };
+      pick.click();
+      return out;
+    });
     // 확인된 그림: its card's button keeps the picture; 모두 기준으로 저장 shows with its group picked
     const base = await page.evaluate(async () => {
       const mine = () => [...document.querySelectorAll('.check-issue')].filter((c) => c.dataset.id.startsWith('same'));
@@ -35,7 +44,7 @@ const openTab = require('./open_tab');
       for (let k = 0; k < 100 && mine().length; k++) await new Promise((r) => setTimeout(r, 100));
       return { ...out, left: mine().length };
     });
-    process.stdout.write(JSON.stringify({ ...shown, base, errors }));
+    process.stdout.write(JSON.stringify({ ...shown, diff, base, errors }));
   } finally {
     await browser.close();
   }

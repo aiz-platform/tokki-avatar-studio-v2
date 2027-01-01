@@ -130,8 +130,9 @@ API (JSON)
   PUT  /api/rig-test/hips     {"item": "bottom/<id>", "mode": "" | "match" | "half" | "orig"} -> written to
                               tools/pose_rig_lab/hip_widths.json (git: the page is built from it, docs/parts-v2.md);
                               the app answers it as a left-out feature's (the file is in its bundle)
-  POST /api/check-runs        {"groups": ["parts", "arm", "motions", "acting", "move", "outline", "combo", "same"], "quick": bool, "types"?: bool (대표 점검), "changed"?: bool (바뀐 것만 점검), "items"?: [v2 outfit]} -> a job running
+  POST /api/check-runs        {"groups": ["move", "outline", "combo", "same", "diff"], "quick": bool, "types"?: bool (대표 점검), "changed"?: bool (바뀐 것만 점검), "before"?: a commit of /api/page-commits (diff), "items"?: [v2 outfit]} -> a job running
                               tools/check_all.py (the 점검 tab); its "result": {"run": id, ...}
+  GET  /api/page-commits      [{"id", "at", "title"}]: the commits the rig page changed in, newest first (모션 전후 비교)
   GET  /api/check-runs        [{"id", "started", "finished", "quick", "groups", "kept"}], newest first: the runs
                               (build/check_runs) and the ones kept (check_kept)
   GET  /api/check-runs/<id>   the run's summary.json, "ignored" as catalog/check_ignores.json says now; its pictures
@@ -3582,6 +3583,8 @@ def run_check_all(job, progress):
         cmd.append("--types")
     if request.get("changed"):
         cmd.append("--changed")
+    if request.get("before"):
+        cmd += ["--before", request["before"]]
     if request.get("items"):
         cmd += ["--items", *request["items"]]
     env = {**os.environ, "AVATAR_RIG_PAGE": str(own_rig_page())} if app_paths.in_app_data() else None
@@ -4074,6 +4077,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json(reflect_info())
         if path == "/api/models":
             return self.send_json(models_info())
+        if path == "/api/page-commits":
+            return self.send_json(APP_REFUSAL if APP_MODE else check_all.page_commits(), HTTPStatus.NOT_FOUND if APP_MODE else HTTPStatus.OK)
         if path == "/api/check-runs":
             return self.send_json(check_runs())
         if path == "/api/engine-package":
@@ -4299,22 +4304,25 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path == "/api/check-runs":
             try:
                 body = json.loads(self.rfile.read(length))
-                groups = body.get("groups") or list(check_all.GROUPS)
+                groups = body.get("groups") or check_all.USUAL
                 if not isinstance(groups, list) or not groups or not all(g in check_all.GROUPS for g in groups):
                     raise ValueError(f"groups: some of {', '.join(check_all.GROUPS)}")
                 items = body.get("items") or []
-                if not isinstance(items, list) or (items and (set(groups) - {"move", "outline", "combo", "same"} or not set(items) <= set(check_all.v2_outfits()))):
+                if not isinstance(items, list) or (items and (set(groups) - set(check_all.USUAL) or not set(items) <= set(check_all.v2_outfits()))):
                     raise ValueError('items: v2 옷의 목록, groups는 "move", "outline", "combo", "same"만')
             except (ValueError, TypeError, AttributeError) as e:
                 return self.send_refusal(e)
             quick, types = bool(body.get("quick")), bool(body.get("types")) and not items
             changed = bool(body.get("changed")) and not (quick or types or items)
-            if changed and APP_MODE:  # (it asks Node what changed)
+            if (changed or "diff" in groups) and APP_MODE:  # (it asks Node what changed; there is no git)
                 return self.send_json(APP_REFUSAL, HTTPStatus.NOT_FOUND)
+            before = body.get("before")
+            if before is not None and ("diff" not in groups or before not in [c["id"] for c in check_all.page_commits()]):
+                return self.send_json({"error": "before: /api/page-commits에 있는 커밋만"}, HTTPStatus.BAD_REQUEST)
             label = ("빠른 점검: " if quick else "대표 점검: " if types else "바뀐 것만 점검: " if changed else "전체 점검: ") + ", ".join(check_all.GROUPS[g] for g in groups)
             if items:
                 label = f"옷 점검: {', '.join(items)}"[:80]
-            job = new_job([], None, False, label, "checkall", {"groups": groups, "quick": quick, "items": items, **({"types": True} if types else {}), **({"changed": True} if changed else {})})
+            job = new_job([], None, False, label, "checkall", {"groups": groups, "quick": quick, "items": items, **({"types": True} if types else {}), **({"changed": True} if changed else {}), **({"before": before} if before else {})})
             return self.send_json(summary(job), HTTPStatus.ACCEPTED)
         if self.path == "/api/engine-package":
             if not ENGINE_BUILD:

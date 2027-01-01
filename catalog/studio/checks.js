@@ -7,9 +7,9 @@
   // (tools/check_all.py as a job, POST api/check-runs): the motions, the outfits' outlines and joins in the poses; each run
   // kept, its issues new or not against the last, dismissible
   // (as the 점검 항목 list says them; the logs and docs/check-checklist.md keep check_all.py's names)
-  const CHECK_GROUPS = { move: "모션 움직임", outline: "옷 외곽선", combo: "옷 사이 틈", same: "레퍼런스와 비교" };
+  const CHECK_GROUPS = { move: "모션 움직임", outline: "옷 외곽선", combo: "옷 사이 틈", same: "레퍼런스와 비교", diff: "모션 전후 비교" };
   const CHECK_ORDER = Object.keys(CHECK_GROUPS);  // (as the rows)
-  const ALL_KINDS = { pop: "깜빡임", jump: "급변", rest: "시작·끝 자세", speed: "관절이 튐", swap: "앞뒤가 튐", hand: "숨은 손이 보임", foot: "발이 들뜸", ankle: "발목 길이가 바뀜", shape: "모양이 튐", clasp: "두 손이 겹침", hat: "손이 모자 뒤로 감", hat_wide: "모자가 기준보다 넓음", hat_low: "모자가 팔꿈치를 가림", kink: "꺾임", step: "턱", gap: "틈", speck: "조각", facet: "각진 곡선", apart: "끊김", seam: "맨살 선", inner: "안쪽 꺾임", lost: "무늬 빠짐", skin: "피부 비침", legslit: "맨다리 틈", waist_gap: "허리 틈", shoe_gap: "신발 틈", top_out: "상의 조각", bottom_out: "하의 조각", shoe_out: "신발 조각", skin_out: "살 조각", belly_out: "배 위 하의", arm_out: "팔 비침", side_step: "옆선 턱", changed: "기준과 다름", nobase: "기준 없음" };
+  const ALL_KINDS = { pop: "깜빡임", jump: "급변", rest: "시작·끝 자세", speed: "관절이 튐", swap: "앞뒤가 튐", hand: "숨은 손이 보임", foot: "발이 들뜸", ankle: "발목 길이가 바뀜", shape: "모양이 튐", clasp: "두 손이 겹침", hat: "손이 모자 뒤로 감", hat_wide: "모자가 기준보다 넓음", hat_low: "모자가 팔꿈치를 가림", kink: "꺾임", step: "턱", gap: "틈", speck: "조각", facet: "각진 곡선", apart: "끊김", seam: "맨살 선", inner: "안쪽 꺾임", lost: "무늬 빠짐", skin: "피부 비침", legslit: "맨다리 틈", waist_gap: "허리 틈", shoe_gap: "신발 틈", top_out: "상의 조각", bottom_out: "하의 조각", shoe_out: "신발 조각", skin_out: "살 조각", belly_out: "배 위 하의", arm_out: "팔 비침", side_step: "옆선 턱", changed: "기준과 다름", nobase: "기준 없음", redrawn: "전과 다름" };
   const FOLD_SHOWN = 20;  // an outfit's cards at first and with each 더 보기; more than this in all: every outfit starts folded
   let checkFolds = { run: null };  // {run, <outfit>: {open, shown}}: as left, until another run is shown
   // 보기: what of a run to show (an issue's level: check_all.level_of). What is new may be small: shown all the same
@@ -33,9 +33,21 @@
   const checkSize = (r) => (r.quick ? "빠른 점검" : r.types ? "대표 점검" : r.changed ? "바뀐 것만 점검" : "전체 점검");
   const checkKnown = (g) => g in CHECK_GROUPS;  // (a run kept from before may hold parts v1's groups: left out)
   if (window.AVATAR_APP) $("check-size").querySelector('[value="changed"]').remove();  // (it needs Node)
+  if (window.AVATAR_APP) document.querySelector('.check-group[value="diff"]').closest("label").remove();  // (... and git)
   function showCheckRows() {
-    const all = [...document.querySelectorAll(".check-group")], on = all.filter((b) => b.checked).length;
-    $("btn-check-menu").textContent = `점검 항목 ${on === all.length ? "전체" : on ? `${on}개` : "없음"}`;
+    const all = [...document.querySelectorAll(".check-group")], on = all.filter((b) => b.checked).length, diff = all.find((b) => b.value === "diff");
+    // (모션 전후 비교 tells what changed, no fault: not one of 전체)
+    const usual = all.filter((b) => b !== diff), whole = usual.every((b) => b.checked);
+    $("btn-check-menu").textContent = `점검 항목 ${whole ? `전체${diff?.checked ? " + 전후 비교" : ""}` : on ? `${on}개` : "없음"}`;
+    $("check-before").hidden = !diff?.checked;
+    if (diff?.checked && !$("check-before").options.length) listCommits();
+  }
+  const shortDay = (t) => new Date(t * 1000).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
+  async function listCommits() {  // what 모션 전후 비교 can compare with
+    try {
+      const list = await fetchJson("api/page-commits");
+      $("check-before").innerHTML = list.map((c, i) => `<option value="${esc(c.id)}">${i ? "" : "마지막 커밋 · "}${esc(shortDay(c.at))} · ${esc(c.title.slice(0, 60))}</option>`).join("");
+    } catch (e) { noteBox("check-fail", "비교할 커밋을 읽지 못했습니다: " + e.message); }
   }
   function checkMenuShow(open) {
     $("check-list").hidden = !open;
@@ -108,7 +120,7 @@
     } catch (e) { toast((run.kept ? "해제하지 못했습니다: " : "보관하지 못했습니다: ") + e.message); }
   };
   // the items an issue is about ([slot, item]): one item (the target), or a combination's
-  const issueOne = (it) => ["move", "outline", "same"].includes(it.group) && it.target.includes("/");
+  const issueOne = (it) => ["move", "outline", "same", "diff"].includes(it.group) && it.target.includes("/");
   const issueParts = (it) => (issueOne(it) ? [it.target.split("/")] : (it.items || []).map((i) => i.split("/")));
   // 부위 · 의상 (multi): an issue shows when one of its items is of a part picked (none picked: any) and is one of the
   // outfits picked (none picked: any). Each chip counts the issues it would show among those shown otherwise
@@ -182,9 +194,10 @@
     const shown = partFilter(base).sort(worst);
     const day = (t) => new Date(t * 1000).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" });
     if (checkFolds.run !== run.id) checkFolds = { run: run.id };
+    const few = (all, name) => `${all.slice(0, 5).map(name).join(", ")}${all.length > 5 ? ` 외 ${all.length - 5}개` : ""}`;
     const card = (it) => {
       const one = issueOne(it), inMotion = it.mode === "move" && it.group === "outline";
-      const where = it.mode === "move" ? `${it.label} · ${it.frame}프레임${it.kind.startsWith("hat_") || inMotion ? "" : " (왼쪽이 바로 앞 프레임)"}${it.times > 1 ? ` · 이 모션의 ${it.times}프레임에서` : ""}` : it.mode === "pose" ? `리깅 테스트 · ${poseLabel(it.pose)} 포즈` : "";
+      const where = it.mode === "move" ? `${it.label} · ${it.frame}프레임${it.kind.startsWith("hat_") || inMotion ? "" : it.group === "diff" ? (it.image ? " (왼쪽이 고치기 전, 오른쪽이 지금)" : "") : " (왼쪽이 바로 앞 프레임)"}${it.times > 1 ? ` · 이 모션의 ${it.times}프레임에서` : ""}` : it.mode === "pose" ? `리깅 테스트 · ${poseLabel(it.pose)} 포즈` : it.label || "";
       const named = (i) => (one ? itemName(...i.target.split("/")) : i.items ? i.items.map((x) => itemName(...x.split("/"))).join(" · ") : i.target);
       // (the outline's: one outfit at the same place in other poses, or in other motions)
       const alsoName = (a) => (inMotion ? `${a.label} ${a.frame}프레임` : it.mode === "pose" && !it.items ? `${poseLabel(a.pose)} 포즈` : named(a));
@@ -200,8 +213,9 @@
         `<span>${esc(ALL_KINDS[it.kind] || it.kind)}</span>${it.also?.length ? `<span>같은 문제 ${it.also.length + 1}곳</span>` : ""}</div>` +
         `<div><b>${esc(PLAIN[it.kind] && it.group === "outline" ? sideOf(it) + PLAIN[it.kind] : it.message)}</b></div><div class="where">${esc(where)}</div>` +
         (PLAIN[it.kind] && it.group === "outline" ? `<div class="where measure">${esc(it.message)}</div>` : "") + also +
-        `<div class="acts"><button type="button" class="open">열기</button><button type="button" class="memo">메모로 남기기</button>` +
-        (it.group !== "same" ? `<button type="button" class="dismiss">${it.ignored ? "다시 보이기" : "문제 아님 (숨기기)"}</button>` :
+        (it.changed ? `<div class="where also">달라진 옷: ${esc(few(it.changed, (i) => itemName(...i.split("/"))))}</div>` : "") +
+        `<div class="acts">${it.mode ? `<button type="button" class="open">열기</button><button type="button" class="memo">메모로 남기기</button>` : ""}` +
+        (it.group === "diff" ? "" : it.group !== "same" ? `<button type="button" class="dismiss">${it.ignored ? "다시 보이기" : "문제 아님 (숨기기)"}</button>` :
           it.approved ? `<span class="note" style="margin:0">기준으로 저장함</span>` : run.finished ? `<button type="button" class="keep-base">기준으로 저장</button>` : "") + `</div></div>` +
         (it.image ? `<a class="shot" href="check-runs/${esc(run.id)}/${esc(it.image)}" target="_blank" title="크게 보기">` +
           `<img src="check-runs/${esc(run.id)}/${esc(it.image)}" alt="" loading="lazy"></a>` : "") + `</div>`;
@@ -219,10 +233,11 @@
         `<div>${unfolded ? list.slice(0, fold.shown).map(card).join("") + (left > 0 ? `<button type="button" class="more">더 보기 (남은 ${left}개)</button>` : "") : ""}</div></details>`;
     };
     // 바뀐 것만 점검: what it looked at
-    const few = (all, name) => `${all.slice(0, 5).map(name).join(", ")}${all.length > 5 ? ` 외 ${all.length - 5}개` : ""}`, { outfits = [], motions = [] } = run.changed || {};
+    const { outfits = [], motions = [] } = run.changed || {};
     const looked = !run.changed ? "" : `<p class="note check-changed">${esc([motions.length ? `바뀐 모션 ${motions.length}개는 모든 옷에서 봤습니다: ${few(motions, (m) => m)}.` : "",
       outfits.length ? `바뀐 옷 ${outfits.length}벌은 모든 모션에서 봤습니다: ${few(outfits, (i) => itemName(...i.split("/")))}.` : ""].filter(Boolean).join(" ") || (run.finished ? "지난 점검 뒤로 바뀐 모션과 옷이 없습니다." : ""))}</p>`;
-    $("check-issues").innerHTML = looked + (shown.length ? byOutfit.map(line).join("") : `<p class="note">${checkFilter.slots.size || checkFilter.items.size ? "고른 부위·의상에 문제가 없습니다"
+    const beside = run.before?.at ? `<p class="note check-before">모션 전후 비교는 ${esc(shortDay(run.before.at))}의 그림(${esc(run.before.title)})과 비교했습니다. 달라진 것이 모두 문제는 아닙니다.</p>` : "";
+    $("check-issues").innerHTML = looked + beside + (shown.length ? byOutfit.map(line).join("") : `<p class="note">${checkFilter.slots.size || checkFilter.items.size ? "고른 부위·의상에 문제가 없습니다"
       : !Object.keys(run.groups).some(checkKnown) ? "이 기록에는 지금 점검 항목의 결과가 없습니다" : `${checkFilter.show === "ignored" ? "숨긴 문제" : SHOWS[checkFilter.show][0]}: 없습니다`}</p>`);
     $("check-issues").querySelectorAll(".check-fold").forEach((el) => {
       const fold = checkFolds[el.dataset.key];
@@ -231,8 +246,8 @@
     });
     $("check-issues").querySelectorAll(".check-issue").forEach((card) => {
       const it = run.issues.find((i) => i.id === card.dataset.id);
-      card.querySelector(".open").onclick = () => openIssue(it);
-      card.querySelector(".memo").onclick = () => openIssue(it, true);
+      card.querySelector(".open")?.addEventListener("click", () => openIssue(it));
+      card.querySelector(".memo")?.addEventListener("click", () => openIssue(it, true));
       card.querySelector(".keep-base")?.addEventListener("click", () => saveBase(run, it.id));
       if (card.querySelector(".dismiss")) card.querySelector(".dismiss").onclick = async () => {
         // hidden with why (optional): kept in the checklist, shown when the same case comes back
@@ -310,7 +325,7 @@
     if (!groups.length) { toast("점검할 것을 고르세요"); return; }
     try {
       const job = await fetchJson("api/check-runs", { method: "POST", headers: { "Content-Type": "application/json" },
-                                                     body: JSON.stringify({ groups, ...Object.fromEntries(["quick", "types", "changed"].map((k) => [k, $("check-size").value === k])) }) });
+                                                     body: JSON.stringify({ groups, ...Object.fromEntries(["quick", "types", "changed"].map((k) => [k, $("check-size").value === k])), ...(groups.includes("diff") && $("check-before").value ? { before: $("check-before").value } : {}) }) });
       followCheck(job.id);
     } catch (e) { noteBox("check-fail", "점검하지 못했습니다: " + e.message); }
   };
