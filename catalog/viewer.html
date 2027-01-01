@@ -531,6 +531,12 @@
   .lab-frame[hidden] { display: none; }
   .draft-views { display: flex; gap: 8px 18px; flex-wrap: wrap; margin: 10px 0; }
   .draft-views > [hidden] { display: none; }
+  .draft-layers { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 10px 0; font-size: 13px; }
+  .draft-layers[hidden], .draft-effect[hidden] { display: none; }
+  .draft-layers span { display: inline-flex; gap: 6px; align-items: center; }
+  .draft-effect { margin: 10px 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 13px; }
+  .draft-effect ul { margin: 4px 0 0; padding-left: 18px; color: var(--muted); }
+  .draft-effect ul:empty { display: none; }
   .cell.upload .none { border: 1.5px dashed var(--line); font-size: 20px; }
   .cell.upload:hover .none { color: var(--accent); border-color: var(--accent); }
   /* the picture, over it that it moves on its own (a play mark) and the picked one's button: the cells stay one height */
@@ -844,7 +850,7 @@
       </section>
     </div>
 
-    <!-- 시안 (drafts.js): a top or a bottom uploaded as SVG, in every pose of the 리깅 테스트 page with it in -->
+    <!-- 시안 (drafts.js): an item uploaded as SVG or begun from one of the catalog's, in every pose of the 리깅 테스트 page with it in -->
     <div class="panel" id="panel-draft" hidden>
       <div class="create-top">
         <button type="button" id="btn-draft-back">← 목록</button>
@@ -860,7 +866,9 @@
       <div class="warn need-note" id="draft-done" role="status" hidden><span class="need-text"></span>
         <span class="need-acts"><a class="button" id="btn-draft-svg">SVG 내려받기</a> <button type="button" class="primary" id="btn-draft-adopt"></button>
           <button type="button" id="btn-draft-unlock">확정 풀기</button></span></div>
-      <div class="draft-views"><nav class="seg" id="draft-view" aria-label="보기"></nav><nav class="chips" id="draft-versions" aria-label="버전"></nav></div>
+      <div class="draft-layers" id="draft-layers" hidden></div>
+      <div class="draft-effect" id="draft-effect" role="status" hidden><b></b><ul></ul></div>
+      <div class="draft-views"><nav class="seg" id="draft-view" aria-label="보기"></nav><nav class="chips" id="draft-versions" aria-label="버전"></nav><nav class="chips" id="draft-hat" aria-label="모자" hidden></nav></div>
       <iframe class="lab-frame" id="draft-frame" title="시안"></iframe>
       <input type="file" id="draft-file" accept=".svg,image/svg+xml" hidden>
     </div>

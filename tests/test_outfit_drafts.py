@@ -420,7 +420,7 @@ def test_a_pair_uploaded_is_worn_checked_and_becomes_the_catalogs(slot, name, dr
         od.set_parts(good["key"], 1, good["id"], {})
     monkeypatch.setattr(studio_server, "V2_FEET", tmp_path)
     monkeypatch.setattr(studio_server, "build_rig_test", lambda: None)
-    monkeypatch.setattr(od, "in_catalog", lambda s, text: [f"{slot}099"])
+    monkeypatch.setattr(od, "in_catalog", lambda *_: [f"{slot}099"])
     (tmp_path / f"{slot}_v2").mkdir()
     to, at = tmp_path / f"{slot}_v2" / f"{slot}099.svg", {"key": good["key"], "v": 1}
     od.confirm({**at, "on": True})
@@ -491,3 +491,199 @@ def test_a_log_that_is_no_text_does_not_lose_the_check(monkeypatch):
     assert outline_check.poses_of("page", "item") == {"가": 1}
     monkeypatch.setattr(combo_check, "page_script", runner('{"bottom": "b", "pose": "가", "drawn": "<g/>"}'))
     assert combo_check.drawn("item", {("b", "가")}) == {("b", "가"): "<g/>"}
+
+
+# ---------------------------------------------------------------- a 시안 begun from an item of the catalog (베이스)
+@pytest.fixture(scope="module")
+def head_box():
+    import catalog_rig
+    from catalog_model import Catalog
+    return catalog_rig.reference_head_box(Catalog())
+
+
+def begun(slot, base):
+    key, v = od.add({"slot": slot, "name": "변형", "base": base})
+    od._going.clear()
+    return key, od.layer_files(od.folder() / key, v)
+
+
+# (what hangs on the base's number: a skirt cut as one, a hem let down, a bottom drawn again with fewer points; one with none of it)
+@pytest.mark.parametrize("slot,base", [("bottom", "bottom004"), ("bottom", "bottom006"), ("bottom", "bottom012"), ("top", "top013")])
+def test_a_copy_of_an_outfit_is_cut_as_its_base_is(slot, base, drafts):
+    import draft
+    made = {i["id"]: i for i in json.loads((ROOT / "tools" / "pose_rig_lab" / "made" / "parts_v2.json").read_text())}
+    key, files = begun(slot, base)
+    items = draft.convert(f"{slot}/{key}", files[slot], base)
+    assert [i["id"] for i in items] == [f"{slot}/{key}{m}" for m in (("", "#half", "#orig") if slot == "bottom" else ("",))]
+    for i in json.loads(json.dumps(items)):
+        was = made[i["id"].replace(key, base)]
+        assert {**i, "id": ""} == {**was, "id": ""}, i["id"]
+    import item_effect
+    assert item_effect.outfit([made[f"{slot}/{base}"]], items) == []
+
+
+def test_a_skirt_uploaded_with_no_base_is_cut_as_a_skirt(drafts):
+    """Its pleat was read as the line between two legs: 13 pieces of shorts, 4 of a skirt."""
+    import draft
+    skirt = next((ASSETS / "bottom").glob("bottom004.*.svg")).read_text()
+    key, v = od.add({"slot": "bottom", "name": "치마", "svg": skirt, "skirt": True})
+    info = json.loads((drafts / key / "draft.json").read_text())
+    assert info["base"] in ("bottom004", "bottom028", "bottom032") and info["layers"] == ["bottom"]  # (the short ones)
+    at = drafts / key / f"v{v}" / "drawing.svg"
+    assert draft.convert(f"bottom/{key}", at, info["base"])[0].get("skirt") is True
+    assert not draft.convert(f"bottom/{key}", at)[0].get("skirt")
+    od._going.clear()
+    key, _ = od.add({"slot": "bottom", "name": "바지", "svg": TROUSERS})
+    assert "base" not in json.loads((drafts / key / "draft.json").read_text())
+
+
+# (a hair of three layers that has a wind of its own, a hat with ears, a thing in the hand that moves, a box in both arms and
+# glasses that are exceptions in fixes.json)
+@pytest.mark.parametrize("slot,base", [("hair", "hair004"), ("headwear", "headwear030"), ("bddeco", "item005"), ("bddeco", "item016"), ("faceitem", "faceitem004")])
+def test_a_copy_of_what_is_worn_on_is_drawn_and_moved_as_its_base_is(slot, base, drafts, head_box, tmp_path, monkeypatch):
+    import accessories
+    import catalog_rig
+    import item_effect
+    import motions
+    import parts_v2_avatar
+    from catalog_model import Catalog
+    monkeypatch.setattr(parts_v2_avatar, "WORK", tmp_path / "work")
+    monkeypatch.setattr(accessories, "ACCESSORY_PARTS", ROOT / "catalog" / "accessory_parts.json")  # (the store the browser tests run on has none)
+    motion = next(m for m in (make() for make in motions.ALL) if m.name == "wave")
+    key, files = begun(slot, base)
+    catalog, face, rigs = Catalog(), {"faceexpression": "faceexpression001-01"}, {}
+    here, selection, signs = od.worn(catalog, {**face, slot: f"{key}@1"})
+    assert selection == {**face, slot: base} and signs[slot].startswith(key)
+    was = parts_v2_avatar.avatar(catalog, {**face, slot: base}, motion, head_box, rigs)
+    assert parts_v2_avatar.avatar(here, selection, motion, head_box, rigs, None, signs) == was
+    assert item_effect.effect(catalog, here, slot, base, head_box, tmp_path / "e") == {"same": True, "says": [], "notes": []}
+    assert catalog.item_layers(slot, base)[0].svg.parent.name == slot  # (the catalog itself as it was)
+    if slot == "headwear":  # the ears' names gone: they move no more, and it is said
+        f = files["hood"] if "hood" in files else files["hat"]
+        f.write_text(re.sub(r' id="(Subtract|Ellipse)[^"]*"', "", f.read_text()))
+        got = item_effect.effect(catalog, here, slot, base, head_box, tmp_path / "e2")
+        assert not got["same"] and sum("움직임이 없어졌습니다" in s for s in got["says"]) == 2, got
+    if slot == "faceitem":  # a drawing with nothing over the eyes, in its base's place: the base is still read from its own
+        files["faceitem"].write_text(svg('<path d="M95 60H105V62H95Z" fill="#112233"/>'))
+        here, selection, signs = od.worn(catalog, {**face, slot: f"{key}@1"})
+        parts_v2_avatar.avatar(here, selection, motion, head_box, rigs, None, signs)
+        assert parts_v2_avatar.avatar(catalog, {**face, slot: base}, motion, head_box, rigs) == was
+        assert catalog_rig.covers_eyes(rigs[slot, base][0], slot, base) is False
+
+
+def test_without_its_base_standing_in_the_box_in_both_arms_is_another_thing(head_box, tmp_path, monkeypatch):
+    """What the base's number gives item016 (catalog/fixes.json heldWhole): with it off the box is cut at the arms."""
+    import auto_rig
+    import item_effect
+    from catalog_model import Catalog
+    on = item_effect._rigged(Catalog(), "bddeco", "item016", head_box, tmp_path / "a")["on"]
+    monkeypatch.setattr(auto_rig, "held_whole", set)
+    assert item_effect._rigged(Catalog(), "bddeco", "item016", head_box, tmp_path / "b")["on"] != on
+
+
+def test_a_draft_with_a_base_its_layers_and_what_is_refused(drafts):
+    key, files = begun("hair", "hair004")
+    layers = list(files)
+    assert layers[0] == "front_hair" and files["front_hair"].name == "drawing.svg" and files["core_hair"].name == "drawing.core_hair.svg"
+    one = od.read(key)
+    assert (one["base"], [l["key"] for l in one["layers"]], one["state"]) == ("hair004", layers, "stopped")
+    # the next version: that layer's drawing new, the others the last one's
+    new = svg(PATH)
+    assert od.add({"key": key, "svg": new, "layer": "core_hair"}) == (key, 2)
+    od._going.clear()
+    got = {l["key"]: l["svg"] for l in od.read(key)["layers"]}
+    assert got["core_hair"] == new and got["front_hair"] == files["front_hair"].read_text()
+    for body, why in (({"key": key, "svg": new, "layer": "../x"}, "레이어"), ({"slot": "hair", "name": "a", "svg": new}, "베이스"),
+                      ({"slot": "hair", "name": "a", "base": "hair999"}, "카탈로그에 없"), ({"slot": "hair", "name": "a", "base": "../hair"}, "카탈로그에 없"),
+                      ({"slot": "shoes", "name": "a", "base": "shoes001"}, "베이스를 고를 수 없"), ({"slot": "setup", "name": "a", "base": "setup001"}, "만들 수 없"),
+                      ({"slot": "headwear", "name": "a", "base": "headwear001"}, "베이스로 쓸 수 없")):
+        with pytest.raises(ValueError, match=why):
+            od.add(body)
+    assert [p.name for p in drafts.iterdir()] == [key]
+    from catalog_model import Catalog
+    for selection in ({"hair": f"{key}@9"}, {"hair": "hair999@1"}, {"headwear": f"{key}@1"}):
+        with pytest.raises(ValueError, match="그 시안이 없습니다"):
+            od.worn(Catalog(), selection)
+    # a copy of its base is not the base come into the catalog
+    assert od.in_catalog("hair", {k: f.read_text() for k, f in files.items()}) == ["hair004"]
+    assert od.in_catalog("hair", {k: f.read_text() for k, f in files.items()}, "hair004") == []
+
+
+def test_a_draft_of_a_hair_is_compared_with_its_base_for_real(drafts):
+    key, _ = begun("hair", "hair004")
+    od.make(key, 1, lambda *_: None)
+    one = od.read(key)
+    assert one["state"] == "ready" and one["effect"] == {"same": True, "says": [], "notes": []} and one["places"] == []
+
+
+def test_the_studio_draws_the_avatar_with_a_draft_on_and_not_an_old_version(drafts, tmp_path, monkeypatch):
+    import parts_v2_avatar
+    import studio_server
+    monkeypatch.setattr(studio_server, "RIG_TEST_KEPT", tmp_path / "kept")
+    monkeypatch.setattr(parts_v2_avatar, "WORK", tmp_path / "work")
+    key, files = begun("headitem", "headitem003")
+    face = {"faceexpression": "faceexpression001-01"}
+    drawn = lambda item: [l for l in studio_server.rig_test_avatar({"selection": {**face, "headitem": item}, "motion": "idle"})["layers"] if l["slot"] == "headitem"]  # noqa: E731
+    assert drawn(f"{key}@1") == drawn("headitem003")
+    od.add({"key": key, "svg": svg(PATH)})
+    assert "#112233" in str(drawn(f"{key}@2")) and drawn(f"{key}@1") == drawn("headitem003")
+    with pytest.raises(ValueError, match="그 시안이 없습니다"):
+        drawn(f"{key}@3")
+
+
+def test_a_draft_of_another_base_takes_its_fits_to_the_page_and_to_the_item_it_becomes(tmp_path, monkeypatch):
+    import draft
+    import studio_server
+    page = draft.page_with({"id": "top/top901", "name": "x", "base": "top009", "items": []})
+    assert '"fits": {"fit": {"length": "normal", "skirt": "out"}}' in page
+    assert '"fits": {}' in draft.page_with({"id": "top/top901", "name": "x", "items": []})
+    types = tmp_path / "types.json"
+    types.write_text(od.ITEM_TYPES.read_text())
+    monkeypatch.setattr(od, "ITEM_TYPES", types)
+    saved = []
+    monkeypatch.setattr(studio_server, "OUTFIT_KINDS", {k: (*v[:4], lambda item, value, k=k: saved.append((k, item, value))) for k, v in studio_server.OUTFIT_KINDS.items()})
+    studio_server.inherit_base("top/top009", "top/top038")
+    studio_server.inherit_base("bottom/bottom004", "bottom/bottom038")
+    studio_server.inherit_base("bottom/bottom004", "bottom/bottom038")
+    assert saved == [("top_fits", "top/top038", {"length": "normal", "skirt": "out"})]
+    was, now = json.loads((ROOT / "tools" / "pose_rig_lab" / "item_types.json").read_text()), json.loads(types.read_text())
+    assert now["bottom"] == [{"name": "치마 · bottom038", "skirt": True, "items": ["bottom038"]}, *was["bottom"]] and {**now, "bottom": 0} == {**was, "bottom": 0}
+
+
+def test_a_work_zip_takes_a_drafts_base_and_layers(drafts):
+    key, files = begun("hair", "hair004")
+    data = {n: d.decode() for n, d in od.for_zip().items()}
+    assert set(data) == {f"drafts/{key}/draft.json", *(f"drafts/{key}/v1/{f.name}" for f in files.values())}
+    assert all(od.WORK_FILE.fullmatch(n) for n in data)
+    got = {n.split("/", 2)[2]: json.loads(d) if n.endswith(".json") else d for n, d in data.items()}
+    assert od.clean_files(key, got, None) == got and od.against(key, got) == "same"
+    od.trash({"key": key})
+    assert od.take_in(key, got) == (key, 1) and od.read(key)["base"] == "hair004"
+    od._going.clear()
+    info = got["draft.json"]
+    for bad in ({**got, "draft.json": {**info, "base": "../x"}}, {**got, "draft.json": {**info, "layers": ["front_hair", "../x"]}},
+                {**got, "draft.json": {"slot": "hair", "name": "a"}}, {k: v for k, v in got.items() if "core_hair" not in k},
+                {**got, "v1/drawing.core_hair.svg": svg(PATH + "<script>1</script>")}):
+        with pytest.raises(ValueError):
+            od.clean_files(key, bad, None)
+
+
+def test_a_hair_and_a_top_are_begun_from_one_of_the_lists_and_seen_beside_it(store, drafts, tmp_path):  # noqa: F811
+    """「이걸로 새로 만들기」, the poses on the avatar, the base beside the 시안, a layer uploaded again (tests/viewer_draft_base.js)."""
+    hair = next((ASSETS / "hair").glob("hair004.*.svg")).read_text()
+    (tmp_path / "new.svg").write_text(hair.replace("</svg>", PATH + "</svg>"))
+    for server in run_server(store, {"AVATAR_OUTFIT_DRAFTS_DIR": str(drafts), "AVATAR_RIG_TEST_KEPT_DIR": str(tmp_path / "kept")}):
+        done = subprocess.run(["node", str(ROOT / "tests" / "viewer_draft_base.js"), server, str(tmp_path / "new.svg")],
+                              capture_output=True, text=True, cwd=ROOT)
+        assert done.returncode == 0, done.stderr[-3000:]
+    out = json.loads(done.stdout)
+    assert out["errors"] == [], out
+    assert out["hair"]["bar"] == ["모션 수정", "이걸로 새로 만들기"] and out["top"]["bar"] == ["포즈별로 보기", "이걸로 새로 만들기"], out
+    assert "베이스" in out["hair"]["about"] and out["hair"]["effect"] == ["움직임은 베이스와 같습니다", 0], out["hair"]
+    assert out["hair"]["layers"][0] == "앞머리" and len(out["hair"]["layers"]) >= 2 and out["hair"]["views"] == ["포즈별로 보기", "움직여 보기", "베이스와 나란히"], out["hair"]
+    assert out["hair"]["poses"] == {"cells": 11, "hair": 11, "picker": False}, out["hair"]
+    assert out["hair"]["pair"] == {"same": True, "moved": True, "hair": True, "says": ""}, out["hair"]
+    assert out["hair"]["hat"] is True
+    assert out["again"] == {"about": True, "drawn": [False, True], "notes": True}, out["again"]
+    assert out["top"]["effect"] == ["움직임은 베이스와 같습니다", 0] and out["top"]["pair"]["same"] and out["top"]["pair"]["moved"], out["top"]
+    assert out["cells"] >= 2

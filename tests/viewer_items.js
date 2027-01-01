@@ -196,7 +196,7 @@ const openTab = require('./open_tab');
     // new drawing) has the dot of what is left to do with the reason, filtered by 할 일, said in its editor too. The version had no previous one
     // (manifest.catalog empty): none of it shows. Put back as it was after each
     const REASON = '그림이 바뀌었습니다. 움직임을 확인해 주세요';
-    const catalogCells = () => page.evaluate(() => [...document.querySelectorAll('#grid .cell')].filter((c) => c.querySelector('.name').textContent !== '없음').map((c) => ({
+    const catalogCells = () => page.evaluate(() => [...document.querySelectorAll('#grid .cell:not(.upload)')].filter((c) => c.querySelector('.name').textContent !== '없음').map((c) => ({
       name: c.querySelector('.name').textContent,
       realign: c.querySelector('.cell-todo')?.title ?? null, facts: c.querySelector('.cell-facts').textContent })));
     await page.evaluate(() => loadWorks());  // (the one asked last: no answer still to come draws the grid anew under the presses below)

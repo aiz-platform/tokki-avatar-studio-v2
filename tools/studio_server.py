@@ -94,14 +94,15 @@ API (JSON)
                               (export_rig_test; some seconds, up to 512 MB of body; the app has it too)
   POST /api/rig-test/export-gif {"motion", "pictures": [each frame, a PNG in base64]} -> as /api/motion-create/export-gif: v2_<motion>.gif
   POST /api/rig-test/export-data {"motion", "data"} -> as /api/export/lottie: the motion as data (v2_<motion>_data.json)
-  POST /api/rig-test/avatar   {"selection", "motion": a name, or {"face", "frames", "tracks"} steered} -> {"frames", "skin", "layers"}: the face, hair, hats, glasses and
+  POST /api/rig-test/avatar   {"selection" ("hair901@2": that version of a 시안), "motion": a name, or {"face", "frames", "tracks"} steered} -> {"frames", "skin", "layers"}: the face, hair, hats, glasses and
                               what is on the back and in the hands of 편집's avatar, by that motion, for the page to lay
                               on its bones (parts_v2_avatar; under a second)
-  GET  /api/outfit-drafts     [시안: the tops, bottoms, shoes and socks uploaded as SVG (pipeline/outfit_drafts.py saved)]
+  GET  /api/outfit-drafts     [시안: the items uploaded as SVG or begun from one of the catalog's (pipeline/outfit_drafts.py saved)]
   GET  /api/outfit-drafts/<key>?v=<version>  one version (the newest with no v): its state, its drawing, the places to look at
                               (a catalog's outfit made parts v2, "top001": its memos; /note, /memos and the page take it too)
   GET  /api/outfit-drafts/items  {"top/top001": how many memos}, the catalog's outfits with one
-  POST /api/outfit-drafts     {"slot", "name", "svg"} | {"key", "svg"} (the next version) -> 202 a job with "key", "v": made
+  POST /api/outfit-drafts     {"slot", "name", "svg", "skirt"?} | {"slot", "name", "base": a copy of that item of the catalog} |
+                              {"key", "svg", "layer"?} (the next version) -> 202 a job with "key", "v": made
                               parts v2 and checked; /again {"key", "v"}: the same for a version cut off; /trash {"key"} -> the list
                               /note {"key", "v", "pose", "with", "ok"?, "memo"?} -> {"notes"}: a picture fine as it is, a memo on it;
                               /parts {"key", "v", "item", "pieces"} -> 202: its pieces changed (as PUT /api/rig-test/parts), checked again;
@@ -554,13 +555,13 @@ RIG_TEST_KEPT_MAX = 600  # an avatar in a motion each, some 150 KB: ten avatars 
 RIG_TEST_CODE = hashlib.sha256(b"".join(p.read_bytes() for p in sorted((ROOT / "pipeline").glob("*.py")))).hexdigest()
 
 
-def rig_test_kept(folder, selection, motion):
+def rig_test_kept(folder, selection, motion, drafts=None):
     """The file an avatar's drawing in a motion is kept in: named by all it is made of (the code, the catalog, the items'
     and the hair's moves, the fixes), so one made before any of it changed is not found."""
     made_of = [folder / "catalog.json", folder / "art.json", accessories.ACCESSORY_PARTS, hair_motion.HAIR_MOTION,
                *(ROOT / "catalog" / f"{n}.json" for n in ("fixes", "joint_rules", "special_limbs")), ROOT / "rig_overrides.json"]
     parts = [RIG_TEST_CODE, str(folder), *(hashlib.sha256(p.read_bytes()).hexdigest() if p.exists() else "" for p in made_of),
-             json.dumps(selection, sort_keys=True), motion]
+             json.dumps(selection, sort_keys=True), motion, json.dumps(drafts or {}, sort_keys=True)]
     return RIG_TEST_KEPT / f"{hashlib.sha256(json.dumps(parts).encode()).hexdigest()[:32]}.json"
 
 
@@ -588,9 +589,9 @@ def rig_test_avatar(body):
     if not isinstance(name, str):
         raise ValueError("motion: 모르는 모션입니다")
     import parts_v2_avatar
-    catalog = Catalog()
+    catalog, selection, drafts = outfit_drafts.worn(Catalog(), selection)  # (a 시안's "hair901@2": its base, drawn by it)
     with rig_test_lock:
-        kept = rig_test_kept(catalog.dir, selection, name)
+        kept = rig_test_kept(catalog.dir, selection, name, drafts)
         try:
             got = json.loads(kept.read_text(encoding="utf-8"))
             os.utime(kept)
@@ -604,8 +605,8 @@ def rig_test_avatar(body):
         if rig_test_state["head_box"] is None:
             rig_test_state["head_box"] = catalog_rig.reference_head_box(catalog)
         got = parts_v2_avatar.avatar(catalog, selection, motion, rig_test_state["head_box"], rig_test_state["rigs"],
-                                     parts_v2_avatar.made_wind(made, motion.frames) if made else None)
-        if rig_test_kept(catalog.dir, selection, name) == kept:  # (settings saved meanwhile: not known which it was made with)
+                                     parts_v2_avatar.made_wind(made, motion.frames) if made else None, drafts)
+        if rig_test_kept(catalog.dir, selection, name, drafts) == kept:  # (settings saved meanwhile: not known which it was made with)
             keep_rig_test(kept, got)
         return got
 
@@ -760,7 +761,7 @@ def write_gif(motion, drawn, fr, folder=None):
 
 
 # ---------------------------------------------------------------- 작업 내보내기: the designer's work in one zip
-WORK_FORMAT = 5  # what a work zip holds: raised when an older studio or app could no longer read it right (none said: from before there was one; 2: a motion's own face and effects; 3: effects that bend and stream; 4: effects behind the body, over the face and of gradients; 5: effects of light, and on a hand, an eye or the mouth)
+WORK_FORMAT = 6  # what a work zip holds: raised when an older studio or app could no longer read it right (none said: from before there was one; 2: a motion's own face and effects; 3: effects that bend and stream; 4: effects behind the body, over the face and of gradients; 5: effects of light, and on a hand, an eye or the mouth; 6: a 시안's base, its layers, and 시안 of hair and accessories)
 WORK_ZIP = re.compile(r"(?:work|memo)-\d{4}-\d{2}-\d{2}_\d{2,3}\.zip")  # work-2026-11-24_01.zip: a day's work exports numbered; memo-...: the memos alone
 
 
@@ -3296,6 +3297,23 @@ def piece_hash(d):
     return f"{h:08x}"
 
 
+def inherit_base(base, item):
+    """The 의상 조정 of a 시안's base (top/top009) saved for the item it became, and a skirt put into item_types.json as one (a type
+    of its own: its outline is not its base's), which build.py --convert reads."""
+    for kind in ("top_fits", "hip_widths", "item_rules"):
+        _, of, read, _, save = OUTFIT_KINDS[kind]
+        value = read().get(base) if of.fullmatch(item) else None
+        if value and item not in read():
+            save(item, value)
+    slot, name = item.split("/")
+    text = outfit_drafts.ITEM_TYPES.read_text()
+    types = json.loads(text).get(slot, [])
+    if any(t.get("skirt") and base.split("/")[1] in t["items"] for t in types) and not any(name in t["items"] for t in types):
+        line = json.dumps({"name": f"치마 · {name}", "skirt": True, "items": [name]}, ensure_ascii=False)
+        head, rest = text.split(f' "{slot}": [\n', 1)
+        outfit_drafts.ITEM_TYPES.write_text(f'{head} "{slot}": [\n  {line},\n{rest}')
+
+
 def adopt_draft(body):
     """POST /api/outfit-drafts/adopt {"key"}: a 시안 확정 whose drawing the catalog now has put in as that item: an item with
     no parts v2 yet gets the draft's pieces (the ones checked; no other outfit is converted again) and is kept in V2_ADDED;
@@ -3328,6 +3346,8 @@ def adopt_draft(body):
         added = json.loads(V2_ADDED.read_text()) if V2_ADDED.exists() else []
         if new and item not in added:
             write_json(V2_ADDED, sorted([*added, item]))
+        if new and outfit_drafts.base_of(key):  # (what its base has by its number, under the new one's: it is drawn as the 시안 was)
+            inherit_base(f"{item.split('/')[0]}/{outfit_drafts.base_of(key)}", item)
         if new:
             tmp = V2_MADE.with_suffix(".tmp")
             tmp.write_text("[\n" + ", \n".join(json.dumps(i, ensure_ascii=False) for i in made + items) + "\n]\n")  # (as parts_v2.py writes it)
@@ -4119,7 +4139,7 @@ class Handler(SimpleHTTPRequestHandler):
                 got = outfit_drafts.read(path.rsplit("/", 1)[1], int(asked["v"][0]) if "v" in asked else None)
             except ValueError as e:
                 return self.send_json({"error": str(e)}, HTTPStatus.NOT_FOUND)
-            return self.send_json({k: v for k, v in got.items() if k not in ("items", "parts")} | {"converted": bool(got["items"] or got.get("catalog")), "fixed": sum(map(len, got["parts"].values()))})
+            return self.send_json({k: v for k, v in got.items() if k not in ("items", "parts")} | {"converted": bool(got["items"] or got.get("catalog") or got["slot"] in outfit_drafts.WORN_ON), "fixed": sum(map(len, got["parts"].values()))})
         if path == "/api/item-lottie":
             try:
                 return self.send_json(item_lottie_motions())

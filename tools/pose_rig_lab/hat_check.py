@@ -20,7 +20,7 @@ BODY_BAND = 135  # (the page's: under it a layer lies behind the body)
 
 
 def _layers(task):
-    item, head_box = task
+    item, head_box, catalog = task
     sys.path.insert(0, str(ROOT / "pipeline"))
     import catalog_rig
     import motions
@@ -30,7 +30,7 @@ def _layers(task):
     with tempfile.TemporaryDirectory() as tmp:  # (its scenes apart from the studio's, which may be at work)
         catalog_rig.RIGGED, catalog_rig.WORK, parts_v2_avatar.WORK = Path(tmp) / "rigged", Path(tmp) / "items", Path(tmp) / "v2"
         idle = next(m for m in (make() for make in motions.ALL) if m.name == "idle")
-        catalog = Catalog()
+        catalog = catalog or Catalog()
         face = catalog.slots["faceexpression"]["items"][0]["id"]
         avatar = parts_v2_avatar.avatar(catalog, {"faceexpression": face, slot: name}, idle, head_box, {})
     return item, {"layers": [l for l in avatar["layers"] if l["slot"] == slot and l["bone"] == "head" and l["band"] >= BODY_BAND], "avatar": avatar}
@@ -43,15 +43,15 @@ def items():
     return [f"{s}/{i['id']}" for s in SLOTS for i in slots.get(s, {}).get("items", [])]
 
 
-def check(todo, workers=6):
-    """[{item, kind, value, message, png}] of these, those looked at and kept left out."""
+def check(todo, workers=6, catalog=None):
+    """[{item, kind, value, message, png}] of these, those looked at and kept left out. catalog: one with a 시안 standing in."""
     sys.path.insert(0, str(ROOT / "pipeline"))
     import catalog_rig
     from app_paths import page_script
     from catalog_model import Catalog
     box = catalog_rig.reference_head_box(Catalog())
     with ProcessPoolExecutor(workers) as pool:
-        hats = {item: got for item, got in pool.map(_layers, [(i, box) for i in todo]) if got["layers"]}
+        hats = {item: got for item, got in pool.map(_layers, [(i, box, catalog) for i in todo]) if got["layers"]}
     with tempfile.TemporaryDirectory() as tmp:
         (Path(tmp) / "hats.json").write_text(json.dumps(hats))
         page = os.environ.get("AVATAR_RIG_PAGE") or ROOT / "catalog" / "rig_test" / "index.html"

@@ -160,8 +160,9 @@ v2로 변환한 옷과 모션은 git의 데이터다(`tools/pose_rig_lab/made/`)
 바꾸거나 고친 조각은 「Claude 검사」(`pipeline/part_check.py`, AI 작업 큐 `partcheck`)가 리포트 카드와 수정 제안을 준다. AI의 수정 제안은 숫자 데이터(옮기기·크기·색·되돌리기·
 M/L/C/Z 경로)로만 받고 `part_check.clean_report`를 거친다. 화면은 AI의 글을 `esc`로만 넣는다.
 
-디자이너가 올린 상의 · 하의 SVG(「시안」, 아이템 탭의 「+ SVG 올리기」: `pipeline/outfit_drafts.py`, `tools/pose_rig_lab/draft.py`, `catalog/studio/drafts.js`)를 고치기 전에
+디자이너가 올린 SVG와 카탈로그의 아이템에서 시작한 것(「시안」, 아이템 탭의 「+ SVG 올리기」 · 「이걸로 새로 만들기」: `pipeline/outfit_drafts.py`, `item_effect.py`, `tools/pose_rig_lab/draft.py`, `catalog/studio/drafts.js`)을 고치기 전에
 `docs/parts-v2.md`의 「시안」을 읽는다. 올린 SVG는 밖에서 온 입력이다: `clean_svg`가 허용한 태그와 속성만 받고, 고쳐서 받지 않고 거절한다.
+베이스가 있는 시안은 베이스의 번호로 계산한다(`outfit_drafts.stand_in`). 아이템 번호로 정하는 예외를 새로 만들어도 시안용을 따로 두지 않는다.
 
 ## 모아보기
 

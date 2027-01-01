@@ -1,8 +1,10 @@
-"""An outfit's or a pair of shoes' or socks' SVG that is not in the catalog (a designer's draft, pipeline/outfit_drafts.py) made parts v2 and checked.
+"""An item's SVG that is not in the catalog (a designer's draft, pipeline/outfit_drafts.py) made parts v2 and checked.
 
     .venv/bin/python tools/pose_rig_lab/draft.py top/top901 <drawing.svg> <out folder>
 
-writes items.json (the outfit converted as parts_v2.py's main converts one of the catalog) and then found.json: what the
+(the folder is the draft's version: its base and the item's other layers are read there). Writes items.json (the outfit
+converted as parts_v2.py's main converts one of the catalog, as its base is; none for what is worn on the head, the back or in
+a hand, which only moves) and, with a base, effect.json (pipeline/item_effect.py), then found.json: what the
 outline check and the combination check find in the page's poses and 모션 점검 in its motions (pose: "<motion's label>@<frame>"),
 [{"kind", "pose", "at": [x, y], "bottom", ...}]. Prints
 "converted" between the two. The page with the draft put in is page_with's.
@@ -35,7 +37,9 @@ def lab_build():
 def page_with(draft):
     """The 리깅 테스트 page with a draft in it, {"id", "name", "items", ...} (its outfit first among the page's), its neck's
     hole told as the page's own are (a lifted arm's sleeve came over a V without)."""
-    data = json.dumps({**draft, "necks": lab_build().necks_v2(draft["items"])}, ensure_ascii=False).replace("<", "\\u003c")
+    of = f"{draft['id'].split('/')[0]}/{draft.get('base')}"  # (its base's 의상 조정, by the base's number in these files)
+    fits = {k: v for k, f in (("fit", "top_fits"), ("hip", "hip_widths"), ("rules", "item_rules")) if (v := json.loads((HERE / f"{f}.json").read_text()).get(of))}
+    data = json.dumps({**draft, "fits": fits, "necks": lab_build().necks_v2(draft["items"])}, ensure_ascii=False).replace("<", "\\u003c")
     return PAGE.read_text().replace(MARK, data, 1)
 
 
@@ -51,12 +55,13 @@ def feet(key, svg):
         return [{"id": key, "svg": drawn, **(build.shoes_v2 if slot == "shoes" else build.socks_v2)([f])[key]}]
 
 
-def convert(key, svg):
+def convert(key, svg, base=None):
+    """The drawing as the page's items; with a base (top001), cut as that item is, whose number the exceptions go by."""
     if key.startswith(("shoes/", "socks/")):
         return feet(key, svg)
     import catalog_rig
     import parts_v2
-    slot, item = key.split("/")
+    slot, item = key.split("/")[0], base or key.split("/")[1]
 
     class WithDraft(parts_v2.WithSetups):
         def item_layers(self, s, i):
@@ -67,10 +72,36 @@ def convert(key, svg):
     cat = WithDraft()
     head_box = catalog_rig.reference_head_box(cat)
     if slot == "top":
-        return [parts_v2.convert(cat, head_box, slot, item)]
-    import parts_v2_legs
-    lab = parts_v2_legs.lab_legs()
-    return [parts_v2_legs.convert(cat, head_box, slot, item, lab, m) for m in (None, *parts_v2_legs.SPREADS)]
+        out = [parts_v2.convert(cat, head_box, slot, item)]
+    else:
+        import parts_v2_legs
+        lab = parts_v2_legs.lab_legs()
+        out = [parts_v2_legs.convert(cat, head_box, slot, item, lab, m) for m in (None, *parts_v2_legs.SPREADS)]
+    return [{**i, "id": i["id"].replace(f"{slot}/{item}", key, 1)} for i in out]
+
+
+def effect(key, base, files, items, work):
+    """effect.json: what moves otherwise than in the base (pipeline/item_effect.py), and a hat or hair's by a raised hand."""
+    import catalog_rig
+    import item_effect
+    import outfit_drafts
+    from catalog_model import Catalog
+    slot, catalog = key.split("/")[0], Catalog()
+    here = outfit_drafts.stand_in(catalog, slot, base, files)
+    pieces = (convert(f"{slot}/{base}", base_svg(catalog, slot, base), base), items) if items else None
+    got = item_effect.effect(catalog, here, slot, base, catalog_rig.reference_head_box(catalog), work, pieces)
+    import hat_check
+    if slot in hat_check.SLOTS:
+        was, now = ({f["kind"]: f["message"] for f in hat_check.check([f"{slot}/{base}"], 1, c)} for c in (catalog, here))
+        got["says"] += [now[k] for k in now if k not in was]
+        got["same"] = not got["says"]
+    return got
+
+
+def base_svg(catalog, slot, base):
+    import parts_v2
+    again = parts_v2.BOTTOMS_V2 / f"{base}.svg"
+    return again if slot == "bottom" and again.exists() else catalog.item_layers(slot, base)[0].svg
 
 
 def outline_pose(pose, figs, rest, bottom):
@@ -111,18 +142,27 @@ def main(key, svg, out):
     out.mkdir(parents=True, exist_ok=True)
     sys.path[:0] = [str(ROOT / "pipeline"), str(HERE)]
     import catalog_rig
+    import outfit_drafts
+    draft = out.parent / "draft.json"  # (none: a drawing looked at by hand)
+    base = json.loads(draft.read_text()).get("base") if draft.exists() else None
+    slot = key.split("/")[0]
     with tempfile.TemporaryDirectory() as tmp:
         catalog_rig.WORK = Path(tmp) / "work"  # (never the folder other jobs write)
         if (out / "items.json").exists():  # (checked again, its pieces as the designer changed them: parts.json)
             items = json.loads((out / "items.json").read_text())
         else:
-            items = convert(key, Path(svg).resolve())
+            items = [] if slot in outfit_drafts.WORN_ON else convert(key, Path(svg).resolve(), base)
             (out / "items.new").write_text(json.dumps(items, ensure_ascii=False))
             (out / "items.new").replace(out / "items.json")
         parts = json.loads((out / "parts.json").read_text()) if (out / "parts.json").exists() else {}
         print("converted", flush=True)
+        if base:
+            (out / "effect.json").write_text(json.dumps(effect(key, base, outfit_drafts.layer_files(out.parent, int(out.name[1:])), items, Path(tmp) / "effect"), ensure_ascii=False))
+        if slot in outfit_drafts.WORN_ON:
+            (out / "found.json").write_text("[]")
+            return
         page = Path(tmp) / "index.html"
-        page.write_text(page_with({"id": key, "name": key, "items": items, "parts": parts}))
+        page.write_text(page_with({"id": key, "name": key, "base": base, "items": items, "parts": parts}))
         with ThreadPoolExecutor(3) as pool:
             found = [f for job in [pool.submit(check, key, page) for check in (outline, combos, moves)] for f in job.result()]
     (out / "found.json").write_text(json.dumps(found, ensure_ascii=False))
