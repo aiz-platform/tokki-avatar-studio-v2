@@ -37,7 +37,7 @@ FX_WORN = {"trousers": ("wind", {"top": "top/top002", "bottom": "bottom/bottom00
            "long": ("gloves", "setup016", {}),
            "trousers_3": ("wind", {"top": "top/top001", "bottom": "bottom/bottom001", "shoes": "", "socks": ""}, {"faceexpression": "faceexpression003-01"})}
 FX_FRAMES = 9               # of a motion, evenly from its first to its last
-FX_OFF = 50                 # px of 545x763 an effect is otherwise in the engine: over it is a defect (16 of 18 motions 10 at most; the least effect the 모션 점검 calls seen is 74)
+FX_OFF = 50                 # px of 545x763 an effect is otherwise in the engine: over it is a defect (18 motions: 10 at most; the least effect the 모션 점검 calls seen is 74)
 SDK = Path(os.environ.get("ANDROID_HOME") or Path.home() / "Library" / "Android" / "sdk")
 STUDIO_JDK = Path("/Applications/Android Studio.app/Contents/jbr/Contents/Home")
 

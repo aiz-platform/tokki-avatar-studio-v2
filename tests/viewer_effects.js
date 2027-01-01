@@ -55,7 +55,7 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     out.left = await page.evaluate(() => { const ring = 'M30 236C30 227 61 221 100 221C139 221 170 227 170 236C170 245 139 251 100 251C61 251 30 245 30 236Z';
       const m = madeMotion({ name: 'x', label: 'x', frames: 96, face: 'angry', over: '', tracks: { head: [[0, 0], [20, 12], [40, -12], [60, 0]] }, effects: [{ name: 'ring', kind: 'draw', layer: 'back', on: 'stage', lit: true, shapes: [{ d: ring, color: '#3366FF', width: 3 }], pivot: [100, 236], tracks: { to: [[0, 0], [30, 1], [60, 1]] } }] });
       const at = (s) => apply(goesWith('head', s, worlds(s, true)), [46, 60]), a = at(motionAt(m, 20)), b = at(motionAt(m, 44).effects.ago(24));
-      const s = fxLayers(m)[0].layer.shapes[0], sum = []; s.k.slice(0, 20).forEach((k) => k && k.forEach((v, i) => { sum[i] = (sum[i] || 0) + v; }));  // (frame 38: all of it)
+      const s = fxLayers(m)[0].layer.shapes[0], sum = []; s.k.slice(0, 39).forEach((k) => k && k.forEach((v, i) => { sum[i] = (sum[i] || 0) + v; }));  // (frame 38: all of it)
       const pts = []; for (let i = 6; i < sum.length; i += 6) pts.push([sum[i] / 10 + 100, sum[i + 1] / 10 + 236]);
       const path = document.createElementNS('http://www.w3.org/2000/svg', 'path'); path.setAttribute('d', ring);
       const off = Array.from({ length: 101 }, (_, i) => path.getPointAtLength(path.getTotalLength() * i / 100)).map(({ x, y }) => Math.min(...pts.slice(1).map((q, i) => { const p = pts[i], dx = q[0] - p[0], dy = q[1] - p[1], u = clampV(((x - p[0]) * dx + (y - p[1]) * dy) / ((dx * dx + dy * dy) || 1), 0, 1); return Math.hypot(x - p[0] - u * dx, y - p[1] - u * dy); })));
