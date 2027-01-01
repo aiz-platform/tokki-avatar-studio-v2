@@ -1,5 +1,5 @@
 // The page's part of worn_reference.py: told.json's cases worn on the 리깅 테스트 page, each motion's body (motionData) and
-// the picked frames of the whole avatar, on the studio's canvas. usage: node engine/fixtures/worn_reference.js <folder>
+// the picked frames of the whole avatar, on the studio's canvas. usage: node engine/fixtures/worn_reference.js <folder> [whole: no pages.jsonl]
 const fs = require('fs'), http = require('http'), path = require('path');
 const puppeteer = require('../../tools/node_modules/puppeteer-core');
 (async () => {
@@ -22,7 +22,7 @@ const puppeteer = require('../../tools/node_modules/puppeteer-core');
         const body = { motions: {} }, shots = {}, back = inv(STUDIO_FACE.xform).join(' ');
         for (const m of c.motions) {
           if (c.baked) { const d = motionData(m); body.xform = d.xform; Object.assign(body.motions, d.motions); }
-          motionFrames(MOTIONS[m]).forEach((s, f) => { if (c.frames.includes(f)) shots[`${m}__${f}`] = `<svg xmlns="http://www.w3.org/2000/svg" width="545" height="763"><g transform="matrix(${back})">${s.replace(MARKUP['-'], '')}</g></svg>`; });
+          motionFrames(MOTIONS[m]).forEach((s, f) => { if (c.frames[m].includes(f)) shots[`${m}__${f}`] = `<svg xmlns="http://www.w3.org/2000/svg" width="545" height="763"><g transform="matrix(${back})">${s.replace(MARKUP['-'], '')}</g></svg>`; });
         }
         return { body, shots };
       }, c);
@@ -35,6 +35,7 @@ const puppeteer = require('../../tools/node_modules/puppeteer-core');
       }
       await one.close();
     }
+    if (process.argv[3] === 'whole') return;
     // pages.jsonl: every item, among others, in a motion or two: {items, motion, frame, svg, at}
     const count = await page.evaluate((made) => {
       sampleOn = true; editSelection = null; bodyOnly = true;

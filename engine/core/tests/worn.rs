@@ -16,13 +16,16 @@ fn body(case: &str) -> Arc<WornBody> {
     Arc::new(WornBody::from_json(&std::fs::read(path).expect("no fixtures: run engine/scripts/fixtures.sh")).unwrap())
 }
 
+/// The pictures of the page, what they are of and the kit: the fixtures', or AVATAR_WORN's (tools/release_check: motions of the designer's).
+fn pages() -> std::path::PathBuf { std::env::var_os("AVATAR_WORN").map_or_else(|| out_dir().join("worn"), Into::into) }
+
 /// The same clothes put on the kit, bent by the engine itself.
 fn rigged(kit: &Arc<V2Kit>, items: &[&str]) -> Arc<WornBody> {
-    let files: Vec<Vec<u8>> = items.iter().map(|id| std::fs::read(out_dir().join(format!("worn/v2/items/{id}.json"))).unwrap()).collect();
+    let files: Vec<Vec<u8>> = items.iter().map(|id| std::fs::read(pages().join(format!("v2/items/{id}.json"))).unwrap()).collect();
     Arc::new(WornBody::wearing(kit, &files.iter().map(|f| &f[..]).collect::<Vec<_>>()).unwrap())
 }
 fn kit() -> Arc<V2Kit> {
-    Arc::new(V2Kit::from_json(&std::fs::read(out_dir().join("worn/v2/kit.json")).expect("no fixtures: run engine/scripts/fixtures.sh")).unwrap())
+    Arc::new(V2Kit::from_json(&std::fs::read(pages().join("v2/kit.json")).expect("no fixtures: run engine/scripts/fixtures.sh")).unwrap())
 }
 
 /// The fixture bundle with the things carried, which are not among its own.
@@ -53,8 +56,8 @@ fn what_a_hand_holds_is_drawn_once_under_an_arms_copy_in_front() {
 #[test]
 fn a_worn_bodys_motions_are_the_pages() {
     let bundle = bundle_carried();
-    let picks: Vec<serde_json::Value> = serde_json::from_slice(&std::fs::read(out_dir().join("worn/picks.json")).unwrap()).unwrap();
-    let native = out_dir().join("native");
+    let picks: Vec<serde_json::Value> = serde_json::from_slice(&std::fs::read(pages().join("picks.json")).unwrap()).unwrap();
+    let native = if std::env::var_os("AVATAR_WORN").is_some() { pages().join("engine") } else { out_dir().join("native") };
     std::fs::create_dir_all(&native).unwrap();
     let kit = kit();
     let (mut worst, mut far) = ((0.0, String::new()), vec![]);
@@ -73,7 +76,7 @@ fn a_worn_bodys_motions_are_the_pages() {
         let rgba = engine.render(545, 763).to_vec();
         tiny_skia::Pixmap::from_vec(rgba.clone(), tiny_skia::IntSize::from_wh(545, 763).unwrap()).unwrap()
             .save_png(native.join(format!("worn__{name}{}.png", if live { "__live" } else { "" }))).unwrap();
-        let reference = tiny_skia::Pixmap::load_png(out_dir().join(format!("worn/{name}.png"))).unwrap();
+        let reference = tiny_skia::Pixmap::load_png(pages().join(format!("{name}.png"))).unwrap();
         let o = off(&rgba, &reference, background(&combo));
         println!("{name}{}: {o:.5}", if live { " bent here" } else { "" });
         if o >= if motion == "auto_celebrate" || case == "barbell" && frame == 3 { MAX_OFF_CONFETTI } else { MAX_OFF } { far.push(format!("{name} {live} {o:.5}")) }
