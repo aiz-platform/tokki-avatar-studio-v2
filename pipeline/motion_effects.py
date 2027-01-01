@@ -89,12 +89,12 @@ def _number(v):
 _ARITY = {"M": 2, "L": 2, "H": 1, "V": 1, "C": 6, "Q": 4, "Z": 0}
 
 
-def path(d):
-    """A path's data as absolute M L C Q Z of plain numbers; ValueError for anything else in it."""
+def path(d, most=POINTS):
+    """A path's data as absolute M L C Q Z of plain numbers, `most` letters and numbers in all; ValueError for anything else in it."""
     if not isinstance(d, str) or not re.fullmatch(r"[\sMmLlHhVvCcQqZz0-9eE.,+-]+", d):
         raise ValueError("path")
     tokens = re.findall(r"[MmLlHhVvCcQqZz]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?", d)
-    if not tokens or tokens[0] not in "Mm" or len(tokens) > POINTS or re.sub(r"[\s,]", "", d) != "".join(tokens):
+    if not tokens or tokens[0] not in "Mm" or len(tokens) > most or re.sub(r"[\s,]", "", d) != "".join(tokens):
         raise ValueError("path")
     out, cur, start, cmd, i = [], (0.0, 0.0), (0.0, 0.0), "", 0
     while i < len(tokens):
