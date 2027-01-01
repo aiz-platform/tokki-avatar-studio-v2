@@ -197,6 +197,20 @@ def test_the_torso_edge_filter_drawn_here_is_the_filter_resvg_draws():
     assert ring.any() and ring[:8 * 6, :].sum() == 0  # round the torso only: none farther than its 0.5 off
 
 
+@pytest.mark.skipif(not CHROME.exists() or not shutil.which("node"), reason="needs Chrome and node")
+def test_a_skirt_drawn_over_its_top_is_there_when_the_asset_is_read_against_it():
+    """setup017's skirt lies over the cloth of its top under the belt: left out of the outfit's picture, that cloth was told as 없던 띠
+    though nobody sees it (2027-01-01). And what is told is shown with the arms down, as it was read."""
+    sys.path.insert(0, str(Path(oc.__file__).resolve().parents[1]))
+    import check_all
+    import engine_check
+    for own in (oc.poses_of(oc.DEFAULT_PAGE, "setup/setup017")[oc.REST_POSE]["restOwn"], engine_check.asked(["setup/setup017"])["outfits"][0]["own"]):
+        assert "v2-tuck-" in own and oc.strips_added(oc.original_mask("setup/setup017"), own) == []
+    first = list(oc.poses_of(oc.DEFAULT_PAGE, "top/top020")).index(oc.REST_POSE)
+    told = [f for f in check_all._outline_job("top/top020", first, 100) if f["finding"]["kind"] == "없던 띠"]
+    assert [f["pose"] for f in told] == [oc.DOWN_POSE]
+
+
 def test_a_torso_edge_filter_used_for_both_arms_is_drawn_at_both():
     """The engine's drawing has one filter for the lines by both arms: with the first alone drawn, 확인된 그림 told 41 outfits unchanged on
     the screen as changed (2027-01-01)."""

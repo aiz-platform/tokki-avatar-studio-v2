@@ -84,6 +84,7 @@ INNER_MIN = 1.0     # lab²: a patch of one paint this small is not read
 INNER_DIFF = 24      # the two pictures' paints this far apart (RGB summed) differ (a line drawn a shade darker: top016's, 67)
 INNER_HAIR = 0.025   # lab: a difference this thin or less is the edges' antialiasing (0.04: an 8-piece curve's 0.05 apart, top004)
 TORSO_GREY = 50     # the torso's grey in the bones figure (outline_poses.js BONE_GREY)
+DOWN_POSE = "대기"  # the arms down as the asset is drawn: what 없던 띠 is read in, and shown in
 REST_POSE = "베이직"  # the pose an outfit is drawn in: its torso as drawn (v2Torso bends nothing there)
 LOST_SCALE = 6      # px per lab unit the asset and the outfit are drawn at for 무늬 빠짐
 LOST_NEAR = 24      # how far (0-255, any channel) a pixel is from a colour still of it
