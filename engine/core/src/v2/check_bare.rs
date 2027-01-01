@@ -398,7 +398,7 @@ mod test {
             vec![("a 1.00".to_string(), vec![vec![[85.0, 90.0], [115.0, 90.0], line[2], line[1], line[0]]]), ("b 1.00".to_string(), vec![vec![line[0], line[1], line[2], [115.0, 130.0], [85.0, 130.0]]])]
         };
         let whole: Area = vec![vec![[85.0, 90.0], [115.0, 90.0], [115.0, 130.0], [85.0, 130.0]]];
-        let s = Shown { visible: whole.clone(), alone: whole.clone(), pieces: vec![Piece { bone: Some("torso".into()), around: [85.0, 90.0, 115.0, 130.0], area: whole }] };
+        let s = Shown { visible: whole.clone(), alone: whole.clone(), pieces: vec![Piece { skin: false, bone: Some("torso".into()), around: [85.0, 90.0, 115.0, 130.0], area: whole }] };
         let told = |now: f64, rest: f64| kinks(&cloth(now), &s, &Rest(cloth(rest)), &|q| q).len();
         assert_eq!([told(0.0, 0.0), told(1.5, 0.0), told(1.5, 1.5), told(1.6, 1.5), told(1.5, 4.0)], [0, 1, 0, 0, 1]);
     }

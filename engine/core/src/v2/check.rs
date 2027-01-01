@@ -27,6 +27,7 @@ const SMALL: f64 = 4.0; // GAP, SPECK
 const CRUMB: f64 = 0.02;
 const HAIR: f64 = 0.02; // a gap or a piece this thin over its length is not drawn at all
 const HIDDEN: f64 = 0.075; // HIDDEN_PX
+const SKIN_GRID: usize = 40; // points across a hole, each way
 const FACET_RUN: usize = 3;
 const FACET_GAP: f64 = 3.0;
 /// two pieces side by side leave a slit between them no wider than twice this (a pixel of outline_check.py's): closed, it is not seen
@@ -66,7 +67,7 @@ pub struct Found {
 
 // ---- the outline
 
-pub struct Piece { pub bone: Option<Arc<str>>, pub area: Area, pub around: [f64; 4] }
+pub struct Piece { /** of the body's colour */ pub skin: bool, pub bone: Option<Arc<str>>, pub area: Area, pub around: [f64; 4] }
 /// What shows of the outfit, all of it as if nothing lay over it, and its pieces back to front with what lies between.
 pub struct Shown { pub visible: Area, pub alone: Area, pub pieces: Vec<Piece> }
 
@@ -100,7 +101,7 @@ fn shown(leaves: &[Leaf]) -> Shown {
         if area.is_empty() { continue }
         if ours != run_ours { close(&mut run, run_ours, &mut visible); run_ours = ours }
         run.extend(area.iter().cloned());
-        pieces.push(Piece { bone: l.what().filter(|_| ours).map(Arc::from), around: bounds(area.iter().flatten().copied()), area });
+        pieces.push(Piece { skin: l.rgb().is_none(), bone: l.what().filter(|_| ours).map(Arc::from), around: bounds(area.iter().flatten().copied()), area });
     }
     close(&mut run, run_ours, &mut visible);
     let alone = put(&alone, &Area::new(), OverlayRule::Subject);
@@ -167,9 +168,20 @@ pub fn points(e: &Edge, s: &Shown) -> Vec<Point> {
     out
 }
 
+fn top_at(s: &Shown, q: P) -> Option<&Piece> {
+    s.pieces.iter().rev().find(|p| q[0] >= p.around[0] && q[0] <= p.around[2] && q[1] >= p.around[1] && q[1] <= p.around[3] && inside(&p.area, q))
+}
 /// Whose the topmost piece at a point is (none: nothing's, or not the outfit's).
-pub fn bone_at(s: &Shown, q: P) -> Option<Arc<str>> {
-    s.pieces.iter().rev().find(|p| q[0] >= p.around[0] && q[0] <= p.around[2] && q[1] >= p.around[1] && q[1] <= p.around[3] && inside(&p.area, q)).and_then(|p| p.bone.clone())
+pub fn bone_at(s: &Shown, q: P) -> Option<Arc<str>> { top_at(s, q).and_then(|p| p.bone.clone()) }
+/// A hole in the outfit that is the body's skin going on into a bare arm's: one colour, no hole to the eye (a neckline by a bare
+/// shoulder). Skin with cloth all round it is one.
+fn skin_on(r: &[P], e: &Edge, s: &Shown) -> bool {
+    let (b, ring) = (bounds(r.iter().copied()), vec![r.to_vec()]);
+    let at = |k: usize, lo: f64, hi: f64| lo + (hi - lo) * (k as f64 + 0.5) / SKIN_GRID as f64;
+    let skin = |q: P| top_at(s, q).is_some_and(|p| p.skin);
+    let within: Vec<bool> = (0..SKIN_GRID * SKIN_GRID).map(|k| [at(k % SKIN_GRID, b[0], b[2]), at(k / SKIN_GRID, b[1], b[3])]).filter(|&q| inside(&ring, q)).map(skin).collect();
+    let of = |n: usize, all: usize| n as f64 / all.max(1) as f64;
+    of(within.iter().filter(|s| **s).count(), within.len()) > 0.95 && of((0..e.n()).filter(|&i| skin(e.beside(i, -HIDDEN))).count(), e.n() as usize) > 0.05
 }
 /// bones whose pieces meet at their joints: a gap among them is the drawing's own
 const CHAINS: [&[&str]; 4] = [&["upperL", "foreL"], &["upperR", "foreR"], &["torso", "pelvis", "thighL", "calfL"], &["torso", "pelvis", "thighR", "calfR"]];
@@ -189,6 +201,7 @@ fn outline(s: &Shown) -> Vec<Found> {
         if size <= SMALL {
             if size < CRUMB || 2.0 * size / length(r) < HAIR { continue }
             let e = Edge::of(r);
+            if hole && skin_on(r, &e, s) { continue }
             let passing = if hole {
                 let round: HashSet<Option<Arc<str>>> = (0..e.n()).step_by(4).map(|i| bone_at(s, e.beside(i, -HIDDEN))).collect();
                 !CHAINS.iter().any(|c| round.iter().all(|b| b.as_deref().is_some_and(|b| c.contains(&b))))
@@ -538,10 +551,25 @@ mod test {
         assert_eq!(found(holed.clone(), &none).iter().map(|f| f.0).collect::<Vec<_>>(), ["틈", "조각"]);
         // ... the hole in one leg, and the same between an arm and the body: no fault in a motion
         let passing = |right: &str| {
-            let half = |x: f64, bone: &str| Piece { bone: Some(bone.into()), around: [x, 80.0, x + 15.0, 110.0], area: vec![box_of(x, 80.0, 15.0, 30.0)] };
+            let half = |x: f64, bone: &str| Piece { skin: false, bone: Some(bone.into()), around: [x, 80.0, x + 15.0, 110.0], area: vec![box_of(x, 80.0, 15.0, 30.0)] };
             outline(&Shown { visible: holed.clone(), alone: holed.clone(), pieces: vec![half(80.0, "thighL"), half(95.0, right)] }).iter().find(|f| f.kind == "틈").unwrap().passing
         };
         assert_eq!([passing("calfL"), passing("foreL"), passing("thighR")], [false, true, true]);
+    }
+
+    /// The neck within a neckline, by a bare shoulder (setup051, every motion): one skin, no hole. Nothing behind it, or cloth all round it, is one.
+    #[test]
+    fn skin_going_on_into_skin_is_no_hole_in_the_outfit() {
+        let box_of = |x: f64, w: f64| vec![[x, 80.0], [x + w, 80.0], [x + w, 110.0], [x, 110.0]];
+        let holed = vec![box_of(80.0, 30.0), back(ring(40, [95.0, 95.0], 0.5))];
+        let holes = |neck: bool, bare: bool| {
+            let piece = |skin: bool, bone: Option<&str>, area: Area| Piece { skin, bone: bone.map(Arc::from), around: bounds(area.iter().flatten().copied()), area };
+            let arm = vec![vec![[95.0, 80.0], [110.0, 80.0], [110.0, 110.0], [95.0, 110.0], [95.0, 95.5], [95.5, 95.0], [95.0, 94.5]]];
+            let mut pieces = vec![piece(false, Some("torso"), holed.clone()), piece(bare, Some("upperR"), arm)];
+            if neck { pieces.insert(0, piece(true, None, vec![box_of(90.0, 10.0)])) }
+            outline(&Shown { visible: holed.clone(), alone: holed.clone(), pieces }).iter().filter(|f| f.kind == "틈").count()
+        };
+        assert_eq!([holes(true, true), holes(true, false), holes(false, true)], [0, 1, 1]);
     }
 
     /// The legs are drawn another way as one goes up, at one instant: left as it is where narrow (setup048) or looked at (setup044, setup006), told where wide (setup006 by another name).
