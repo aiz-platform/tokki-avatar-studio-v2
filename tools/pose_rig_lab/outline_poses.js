@@ -67,7 +67,7 @@ async function main() {
         svg.innerHTML = rig.innerHTML;
         for (const el of svg.querySelectorAll(SHAPES)) {
           if (el.closest('clipPath,mask,defs')) continue;
-          const group = el.closest('[data-v2]');
+          const group = el.closest('[data-v2]') || (bone === null && el.closest('[clip-path^="url(#v2-tuck-"]'));  // (a skirt drawn over its top)
           // (an outline drawn only where it lies over other clothes, by design: not the piece's own line)
           if (group && bone === null) continue;  // (all of it as the page draws it, its outlines over the arms too)
           if (group && group.dataset.v2 === bone && el.getAttribute('data-outline') !== '1') continue;

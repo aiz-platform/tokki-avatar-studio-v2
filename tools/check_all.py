@@ -484,8 +484,9 @@ def _outline_job(item, part=0, of=1):
             x, y = f["at"]
             r = OUTLINE_SHOT
             here = f'<circle cx="{x}" cy="{y}" r="2.4" fill="none" stroke="#ff00c8" stroke-width="0.4"/>'
-            png = cv2.imencode(".png", oc.render_color(svg + here, (x - r, y - r, 2 * r, 2 * r), 12))[1]
-            found.append({"pose": pose, "finding": f,
+            down = f["kind"] == "없던 띠" and oc.DOWN_POSE in poses
+            png = cv2.imencode(".png", oc.render_color((poses[oc.DOWN_POSE]["drawn"] if down else svg) + here, (x - r, y - r, 2 * r, 2 * r), 12))[1]
+            found.append({"pose": oc.DOWN_POSE if down else pose, "finding": f,
                           "image": base64.b64encode(png.tobytes()).decode()})
         keep(found)
         every += [{**f, "n": n} for f in found]
@@ -562,7 +563,7 @@ def run_engine(run, quick, workers, progress):
         lost = {o["id"]: pool.submit(_lost_job, o["id"], o["own"]) for o in todo if o["id"] in wanted}
         for item, job in lost.items():
             try:
-                issues += [{"group": "outline", "target": item, "kind": OUTLINE_KINDS[f["kind"]], "mode": "pose", "pose": oc.REST_POSE, "at": f["at"], "message": outline_message(f)} for f in job.result()]
+                issues += [{"group": "outline", "target": item, "kind": OUTLINE_KINDS[f["kind"]], "mode": "pose", "pose": oc.DOWN_POSE if f["kind"] == "없던 띠" else oc.REST_POSE, "at": f["at"], "message": outline_message(f)} for f in job.result()]
             except Exception as e:  # noqa: BLE001
                 run.summary["failed"].append({"group": "outline", "target": item, "error": str(e)[:300]})
         # a picture for each problem once: the one fold shows
