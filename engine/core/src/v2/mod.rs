@@ -430,6 +430,19 @@ mod test {
         }
     }
 
+    /// The cloth filled in by an armhole stays on the shoulder: on a narrow strap it came out into the neck's hole (setup051, every pose).
+    #[test]
+    fn the_cloth_by_an_armhole_is_no_wider_than_its_strap() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures/out/worn/v2");
+        let kit = Arc::new(Kit::from_json(&std::fs::read(dir.join("kit.json")).expect("no fixtures: run engine/scripts/fixtures.sh")).unwrap());
+        for (id, corner, widest) in [("setup051", 92.387, 2.6), ("setup055", 92.387, 2.6), ("setup056", 92.387, 2.6), ("top/top014", 86.313, 4.6), ("top/top029", 87.623, 4.6)] {
+            let worn = Wearing::of(&kit, &[&std::fs::read(dir.join(format!("items/{id}.json"))).unwrap()]).unwrap();
+            let flare = worn.outfit.top.as_ref().unwrap().placed.flare[0].as_ref().unwrap();
+            let wide = bounds(points(&flare.d))[2] - corner;
+            assert!(if widest < 4.6 { wide > 0.5 && wide <= widest } else { (wide - widest).abs() < 1e-6 }, "{id} {wide}");
+        }
+    }
+
     /// What write.rs writes, read again, is the drawing it was given.
     #[test]
     fn the_text_of_a_frame_is_the_frame() {

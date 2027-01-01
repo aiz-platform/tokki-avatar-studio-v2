@@ -244,6 +244,20 @@ fn area(d: &[Seg]) -> f64 {
     rings(d).iter().map(|r| (0..r.len()).map(|i| { let (a, b) = (r[i], r[(i + 1) % r.len()]); a[0] * b[1] - b[0] * a[1] }).sum::<f64>() / 2.0).sum::<f64>().abs()
 }
 
+/// How far in from a shoulder's corner its cloth goes on to the neck: over no neck where the strap is narrow.
+fn strap(d: &[Seg], c: P, s: usize) -> Option<f64> {
+    let rings = rings(d);
+    let top = bounds(points(d))[1];
+    let edges = |y: f64| {  // from the outside in
+        let mut at: Vec<f64> = rings.iter().flat_map(|r| (0..r.len()).map(move |i| (r[i], r[(i + 1) % r.len()]))).filter(|(a, b)| (a[1] > y) != (b[1] > y))
+            .map(|(a, b)| way(s) * (c[0] - a[0] - (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]))).collect();
+        at.sort_by(f64::total_cmp);
+        at
+    };
+    if edges(c[1]).first()?.abs() > 0.5 { return None }
+    (0..).map(|k| c[1] - 0.25 * k as f64).take_while(|y| *y > top).filter_map(|y| edges(y).get(1).copied()).min_by(f64::total_cmp)
+}
+
 fn placed(rig: &Rig, arms: &[Arm; 2], item: &TopJson, pieces: &[Piece], warp: Option<&Warp>) -> Result<Placed, String> {
     let w = &rig.rest_w;
     let mut out = Placed::default();
@@ -286,8 +300,11 @@ fn placed(rig: &Rig, arms: &[Arm; 2], item: &TopJson, pieces: &[Piece], warp: Op
     for (s, f) in item.flare.both().into_iter().enumerate() {
         let Some(Flare { corner: c, below: b, paint }) = f else { continue };
         let k = FLARE_UP / (b[1] - c[1]);
-        let (up, x) = ([c[0] + (c[0] - b[0]) * k, c[1] - FLARE_UP], c[0] - way(s) * FLARE_IN);
-        out.flare[s] = Some(Path::new(poly(&[b, c, up, [x, up[1]], [x, b[1]]]), Paint { fill_opacity: None, opacity: None, ..paint.paint()? }));
+        let paint = paint.paint()?;
+        let own = pieces.iter().filter(|p| p.bone == TORSO && p.paint.fill == paint.fill).filter_map(|p| strap(&p.d, c, s)).min_by(f64::total_cmp);
+        let inn = own.map_or(FLARE_IN, |v| v.min(FLARE_IN));
+        let (up, x) = ([c[0] + (c[0] - b[0]) * k, c[1] - FLARE_UP], c[0] - way(s) * inn);
+        out.flare[s] = Some(Path::new(poly(&[b, c, up, [x, up[1]], [x, b[1]]]), Paint { fill_opacity: None, opacity: None, ..paint }));
     }
     let mut base_fill: [Option<Arc<str>>; 11] = Default::default();
     for p in pieces { if p.base { base_fill[p.bone] = p.paint.fill.clone() } }
