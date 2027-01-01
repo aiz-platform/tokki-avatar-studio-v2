@@ -172,24 +172,24 @@ EDGE_FILTER = re.compile(r'<filter id="(v2-edge-[^"]+)"([^>]*)>(.*?)</filter>', 
 
 
 def flat_edge(svg):
-    """svg with each torso edge filter (page.html behindLine) applied here: its <use> an image of the line."""
+    """svg with each torso edge filter (page.html behindLine) applied here: each <use> of it an image of the line."""
     for m in list(EDGE_FILTER.finditer(svg)):
         fid, attrs, body = m.groups()
         a = dict(re.findall(r'(\w+)="([^"]*)"', attrs))
         box = tuple(float(a[k]) for k in ("x", "y", "width", "height"))
         radius = float(re.search(r'operator="dilate" radius="([^"]+)"', body).group(1))
         alpha = float(re.search(r'flood-opacity="([^"]+)"', body).group(1))
-        use = re.search(rf'<use[^>]*filter="url\(#{re.escape(fid)}\)"[^>]*?(?:/>|></use>)', svg)
-        if not use:
-            continue
-        ref = re.search(r'href="#([^"]+)"', use.group(0)).group(1)
-        at = svg.find(f'<g id="{ref}"')
         vb = re.search(r'<svg[^>]*\swidth="([\d.]+)"[^>]*\sviewBox="[^"]*\s([\d.]+)\s[\d.]+"', svg)
         k = float(vb.group(1)) / float(vb.group(2)) if vb else SKIN_MASK_SCALE
-        cut = _edged(svg[at:_balanced_g(svg, at)], box, k, radius, alpha) if at >= 0 else None
-        image = (f'<image x="{cut[0]}" y="{cut[1]}" width="{cut[2]}" height="{cut[3]}" preserveAspectRatio="none" '
-                 f'href="data:image/png;base64,{cut[4]}"/>' if cut else "")
-        svg = svg[:use.start()] + image + svg[use.end():]
+
+        def line(use, svg=svg):
+            ref = re.search(r'href="#([^"]+)"', use.group(0)).group(1)
+            at = svg.find(f'<g id="{ref}"')
+            cut = _edged(svg[at:_balanced_g(svg, at)], box, k, radius, alpha) if at >= 0 else None
+            return (f'<image x="{cut[0]}" y="{cut[1]}" width="{cut[2]}" height="{cut[3]}" preserveAspectRatio="none" '
+                    f'href="data:image/png;base64,{cut[4]}"/>' if cut else "")
+        # (every one of them: the engine's drawing has one filter for both arms' lines)
+        svg = re.sub(rf'<use[^>]*filter="url\(#{re.escape(fid)}\)"[^>]*?(?:/>|></use>)', line, svg)
     return EDGE_FILTER.sub("", svg)
 
 
