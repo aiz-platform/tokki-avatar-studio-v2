@@ -142,7 +142,7 @@
   // rigTestSend, as the tab opens or its page says it is ready), which would take its place
   function openMotionMemo(m) {
     const frame = $("motionv2-frame"), loaded = !!frame.contentWindow?.showMotionAt;
-    const show = () => frame.contentWindow.postMessage({ type: "rig-test:memo", motion: m.target, frame: m.place, memo: m.memo, worn: m.worn }, location.origin);
+    const show = () => frame.contentWindow.postMessage({ type: "rig-test:memo", motion: m.target, frame: m.place, memo: m.memo, worn: m.worn, says: m.says }, location.origin);
     setMode("motionv2");
     if (loaded) return show();
     const ready = (e) => {

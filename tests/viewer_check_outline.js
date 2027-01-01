@@ -23,7 +23,7 @@ const openTab = require('./open_tab');
       return { groups, menu: [menuAll, menuSome, menu.textContent], cards: document.querySelectorAll('.check-issue').length,
                summary: document.querySelector('#check-sum').textContent,
                tags: card.querySelector('.tags').textContent, where: where[0]?.textContent,
-               also: where[1]?.textContent || '' };
+               also: card.querySelector('.where.also')?.textContent || '', measure: card.querySelector('.measure').textContent };
     });
     // 확인된 그림: its card's button keeps the picture; 모두 기준으로 저장 shows with its group picked
     const base = await page.evaluate(async () => {

@@ -103,6 +103,30 @@ def _same(a, b):
     return False  # (a kept run's of parts v1)
 
 
+# a finding's measure in its words (outline_message, combo_check's), and what of it is 1: what shows at a glance, to put the
+# big ones first. Below 1 the kinds of SMALL are 「작은 것」
+MEASURE = {"kink": (r"([\d.]+) 벗어", 0.2), "inner": (r"([\d.]+) 벗어", 0.2), "gap": (r"넓이 ([\d.]+)", 0.1), "speck": (r"넓이 ([\d.]+)", 0.1),
+           "step": (r"둘이 ([\d.]+)", 0.8), "facet": (r"점 (\d+)개", 5), "skin": (r"길이 ([\d.]+)", 5), "legslit": (r"길이 ([\d.]+)", 1.5)}
+SMALL = ("kink", "inner", "gap", "speck")
+
+
+def size_of(issue):
+    """How big a finding is beside what shows at a glance (1); 1 where nothing is measured."""
+    at, one = MEASURE.get(issue["kind"], (r"폭 ([\d.]+)", 0.75))
+    got = re.search(at, issue.get("message", ""))
+    return round(float(got[1]) / one, 3) if got else 1.0
+
+
+def level_of(issue):
+    """"fix" 꼭 고칠 것 · "look" 눈으로 볼 것 · "small" 작은 것 · "base" no picture kept to compare with: no problem.
+    The motions' own say theirs (motion_check.js); one that was fixed and is back is to be fixed again."""
+    if issue["kind"] == "nobase":
+        return "base"
+    if issue["group"] == "outline" and issue["kind"] in SMALL and issue["size"] < 1:
+        return "small"
+    return "fix" if issue.get("fixedBefore") else issue["level"] if issue["group"] == "move" and issue.get("level") else "look"
+
+
 def members(issue):
     """An issue and the ones folded under it."""
     return [issue, *issue.get("also", [])]
@@ -134,7 +158,7 @@ def fold(issues):
 def tally(summary):
     """Each group's open issues and new ones counted, as its issues are now (folded, marked)."""
     for g, info in summary.get("groups", {}).items():
-        mine = [i for i in summary["issues"] if i["group"] == g and not i.get("ignored")]
+        mine = [i for i in summary["issues"] if i["group"] == g and not i.get("ignored") and i["kind"] != "nobase"]  # (no picture kept yet: nothing wrong)
         info.update(issues=len(mine), new=sum(1 for i in mine if i.get("new")))
     return summary
 
@@ -167,6 +191,8 @@ def mark(issues, run_id, ignores=None, fixed=None):
         issue["hiddenBefore"] = {"at": before["at"], "note": before.get("note", "")} if before else None
         was = next((fixed_cases[c] for c in cases if c in fixed_cases), None)
         issue["fixedBefore"] = {k: was[k] for k in ("date", "what", "fix")} if was else None
+        issue["size"] = size_of(issue)
+        issue["level"] = level_of(issue)
     return issues
 
 
@@ -193,7 +219,7 @@ def write_checklist():
         cases = "<br>".join(cell(case_text(c)) for c in f["cases"])
         lines.append(f"| {f['date']} | {cases} | {cell(f['what'])} | {cell(f['cause'])} | {cell(f['fix'])} | {cell(f['guard'])} |")
     lines += ["", "## 문제 아님으로 숨긴 것", "",
-              "같은 경우가 다시 나오면 점검 결과의 열린 문제 맨 아래에 **이전에 숨김**으로 나온다.", "",
+              "같은 경우가 다시 나오면 점검 결과의 「볼 것」 맨 아래에 **이전에 숨김**으로 나온다.", "",
               "| 숨긴 날 | 묶음 | 대상 | 모션 | 문제 | 내용 | 이유 |", "|---|---|---|---|---|---|---|"]
     rows = sorted(load_ignores().items(), key=lambda kv: kv[1].get("at", 0), reverse=True)
     for fid, e in rows:

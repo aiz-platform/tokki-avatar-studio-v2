@@ -97,6 +97,19 @@ def test_the_same_problem_on_other_targets_is_listed_once(runs):
     assert third["issues"][0]["hiddenBefore"] == {"at": 1, "note": "주머니"}
 
 
+def test_how_big_a_finding_is_is_read_from_what_every_kind_says():
+    """(the words of outline_message and the measures read from them, together: a kind said otherwise has no size)"""
+    f = {"deg": 9, "off": 0.5, "corners": 10, "length": 2, "area": 0.5, "gap": 1, "share": [0.2, 0.1], "colour": "#fff"}
+    def level(kind, **of):  # noqa: E306
+        said = check_all.outline_message({**f, "deg": [3, 4] if kind == "각진 곡선" else 9, **of, "kind": kind})
+        (one,) = check_all.mark([{"id": "a|b|c", "group": "outline", "target": "top/top001", "pose": "대기", "kind": check_all.OUTLINE_KINDS[kind], "message": said}], "r", {}, [])
+        return one["size"], one["level"]
+    assert {k: level(k)[0] for k, v in check_all.OUTLINE_KINDS.items() if v in check_all.MEASURE} == {
+        "꺾임": 2.5, "안쪽 꺾임": 2.5, "틈": 5, "조각": 5, "턱": 2.5, "각진 곡선": 2, "피부 비침": 0.4, "맨다리 틈": 1.333}
+    assert level("꺾임", off=0.19)[1] == "small" and level("꺾임", off=0.2)[1] == "look" and level("틈", area=0.09)[1] == "small"
+    assert level("피부 비침")[1] == "look"  # (thin, but never put away)
+
+
 def test_a_kept_run_of_parts_v1_is_still_read(runs):
     old = [{"group": "arm", "target": f"setup/{i}", "kind": "arm", "motion": "think", "frame": 1, "message": "px"} for i in ("setup021", "setup022")]
     assert check_all.mark(check_all.fold(old_ids(old)), "20260101-000000") and check_all.fold(old_ids(old)) == old_ids(old)
@@ -169,7 +182,10 @@ def test_the_check_tab_lists_and_dismisses(runs, tmp_path):
     assert shown["picks"]["parts"][:1] == ["전체"] and "상의 2" in shown["picks"]["parts"], shown["picks"]
     assert shown["picks"]["outfits"] == ["전체", "top003 1", "top004 1"], shown["picks"]  # (상의 picked: its outfits only)
     assert shown["picks"]["top"] == 2 and shown["picks"]["one"] == 1 and shown["picks"]["two"] == 2 and shown["picks"]["all"] == 2, shown["picks"]
-    assert shown["folds"] == [False, 20, True, 25, False], shown["folds"]
+    assert shown["folds"] == [1, False, 0, True, 20, "x24", 24, False, 1], shown["folds"]
+    assert shown["levels"] == ["볼 것 2", "새로 생긴 것 1", "꼭 고칠 것 0", "눈으로 볼 것 2", "작은 것 0", "숨긴 것 0"], shown["levels"]
+    assert shown["memo"][1].startswith("[꺾임] ") and shown["memo"][2:] == [True, 1, True, "check"], shown["memo"]
+    assert shown["moved"] == ["nod", 7, "[관절이 튐] 목이 돕니다", ["top/top004"]], shown["moved"]
     assert json.loads(check_all.IGNORES.read_text()) == {}  # dismissed, then shown again
     # 기록: the latest shown first of the two; the older one picked shows its own issue, and is kept under a name
     assert shown["runs"] == 2 and shown["older"] == 1 and shown["keptButton"] == "보관 해제"
@@ -347,7 +363,7 @@ def test_the_check_tab_shows_its_checks_and_the_outlines_poses(runs, tmp_path):
     assert (check_all.BASE / "top-top018-대기.png").read_bytes() == b"now"
     assert shown["cards"] == 2 and "외곽선" in shown["summary"]
     assert "꺾임" in shown["tags"] and shown["where"] == "리깅 테스트 · 베이직 포즈"
-    assert "팔짱 포즈" in shown["also"]
+    assert "팔짱 포즈" in shown["also"] and "꺾임" in shown["measure"]
 
 
 def test_a_type_stands_for_its_items_plain_and_patterned_apart(monkeypatch):

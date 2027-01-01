@@ -365,7 +365,7 @@ function showMotionAt(key, at, memo) {
 // a memo opened from the studio's list (work.js): what was worn put on, then its frame (none kept, the sample or the inner wear: what is on stays)
 window.addEventListener("message", (e) => {
   if (e.source !== parent || e.origin !== location.origin || e.data?.type !== "rig-test:memo") return;
-  const { motion, frame: at, memo, worn } = e.data, of = (slot) => worn.find((w) => w.startsWith(`${slot}/`)) || "";
+  const { motion, frame: at, memo, worn, says } = e.data, of = (slot) => worn.find((w) => w.startsWith(`${slot}/`)) || "";
   const whole = (of("setup") || of("spitem")).split("/")[1] || "";
   if (worn.length) {
     $("outfitSetup").value = whole;
@@ -373,6 +373,7 @@ window.addEventListener("message", (e) => {
     $("avatarNote").hidden = true; wornChanged();
   }
   showMotionAt(motion, at, memo);
+  if (says && MOTIONS[motion]) memoWrite(says, worn.length ? worn : undefined);  // (the 점검 tab's 메모로 남기기)
 });
 let memoAt = null, memoKept = "", memoFirst = "";  // (the memo as kept, and the words the window opened with)
 const memoReady = () => { $("motionMemoSave").disabled = $("motionMemoText").value.trim() === memoKept; };

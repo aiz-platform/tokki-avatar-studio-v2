@@ -6269,7 +6269,7 @@ function showMotionAt(key, at, memo) {
 // a memo opened from the studio's list (work.js): what was worn put on, then its frame (none kept, the sample or the inner wear: what is on stays)
 window.addEventListener("message", (e) => {
   if (e.source !== parent || e.origin !== location.origin || e.data?.type !== "rig-test:memo") return;
-  const { motion, frame: at, memo, worn } = e.data, of = (slot) => worn.find((w) => w.startsWith(`${slot}/`)) || "";
+  const { motion, frame: at, memo, worn, says } = e.data, of = (slot) => worn.find((w) => w.startsWith(`${slot}/`)) || "";
   const whole = (of("setup") || of("spitem")).split("/")[1] || "";
   if (worn.length) {
     $("outfitSetup").value = whole;
@@ -6277,6 +6277,7 @@ window.addEventListener("message", (e) => {
     $("avatarNote").hidden = true; wornChanged();
   }
   showMotionAt(motion, at, memo);
+  if (says && MOTIONS[motion]) memoWrite(says, worn.length ? worn : undefined);  // (the 점검 tab's 메모로 남기기)
 });
 let memoAt = null, memoKept = "", memoFirst = "";  // (the memo as kept, and the words the window opened with)
 const memoReady = () => { $("motionMemoSave").disabled = $("motionMemoText").value.trim() === memoKept; };
@@ -6544,8 +6545,8 @@ function drawDraft() {
       $("gridZoomSpots").append(b);
     }
     spot(-1);
-    $("draftNote").hidden = false; $("draftOk").hidden = !c.says || !!DRAFT.confirmed;  // (확정: memos alone)
-    $("draftFix").hidden = parent === window || !!DRAFT.confirmed || DRAFT_WHOLE; $("draftAi").hidden = $("draftFix").hidden || !c.at?.length || !!noteOf(c).ok;
+    $("draftNote").hidden = false; $("draftOk").hidden = !c.says || !!DRAFT.confirmed || !!DRAFT.catalog;  // (확정, the catalog's: memos alone)
+    $("draftFix").hidden = parent === window || !!DRAFT.confirmed || DRAFT_WHOLE; $("draftAi").hidden = $("draftFix").hidden || !!DRAFT.catalog || !c.at?.length || !!noteOf(c).ok;
     $("draftOk").textContent = noteOf(c).ok ? "다시 볼 곳으로" : "이대로 괜찮음";
     $("draftMemo").value = noteOf(c).memo || ""; $("draftNoteSays").textContent = "";
     $("gridZoom").hidden = false;
@@ -6592,13 +6593,27 @@ function drawDraft() {
   });
   $("draftWith").onchange = show;
   show();
+  return { large, spot };
 }
 if (DRAFT && new URLSearchParams(location.search).get("view") === "draft") {
   document.body.classList.add("grid-view", "draft-view");
   $("draftView").hidden = false;
   if (DRAFT.slot === "spitem") $("outfitSetup").value = DRAFT.key;  // (what special() draws)
-  drawDraft();
-  window.addEventListener("load", () => Promise.all(savedReads).then(() => $("draftWith").onchange()));
+  // (?place=: a catalog's outfit opened from the 점검 tab at what it found, {pose, with, at, says, memo})
+  const place = DRAFT.catalog && JSON.parse(new URLSearchParams(location.search).get("place") || "null");
+  if (place && !(place.pose in POSES) && !Object.values(MOTIONS).some((m) => m.label === place.pose.split("@")[0])) place.pose = POSE_NAMES[0];
+  if (place) DRAFT.places = [place];
+  const view = drawDraft();
+  window.addEventListener("load", () => Promise.all(savedReads).then(() => {
+    $("draftWith").onchange();
+    if (!place) return;
+    view.large(0);
+    if (place.at?.length) view.spot(0);
+    if (!place.memo) return;
+    const was = $("draftMemo").value, says = place.says.join(" · ");
+    $("draftMemo").value = was.includes(says) ? was : [was, says].filter(Boolean).join("\n");
+    $("draftMemo").focus();
+  }));
 } else if (new URLSearchParams(location.search).get("view") !== "grid") loadMade();
 else {
   document.body.classList.add("grid-view");
