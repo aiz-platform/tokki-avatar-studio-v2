@@ -20,7 +20,8 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
       const box = document.body.appendChild(document.createElement('div'));
       const seen = (f) => { box.innerHTML = `<svg>${rigSvg(motionAt(m, f))}</svg>`; return [...box.querySelectorAll('[data-v2^="effect-"]')].filter((g) => Number(g.getAttribute('opacity')) > 0.002); };
       const line = (f) => (seen(f).find((g) => g.dataset.v2 === 'effect-wind')?.firstChild.getAttribute('d').match(/-?[\d.]+/g) || []).map(Number);
-      const bits = bitsAt(effects[2], 30), res = {};
+      const bitsOn = (layer) => { box.innerHTML = `<svg>${effectsSvg({ effects: { list: [effects[2]], f: 30, n: 60 } }, worlds(down), layer)}</svg>`; return [...box.querySelectorAll('g')].map((g) => { const [x, y] = g.getAttribute('transform').match(/-?[\d.]+/g).map(Number); return { x, y, front: layer === 'front' }; }); };
+      const bits = [...bitsOn('back'), ...bitsOn('front')], res = {};
       res.ends = [0, 60].map((f) => seen(f).length); res.mid = seen(30).length;
       res.same = rigSvg(motionAt(m, 33)) === rigSvg(motionAt(m, 33));
       res.line = [line(20), line(40)].map((v) => [v[0], Math.round(Math.min(...v.filter((_, i) => i % 2 === 0)))]);
@@ -56,7 +57,8 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
       const at = (s) => apply(goesWith('head', s, worlds(s, true)), [46, 60]), a = at(motionAt(m, 20)), b = at(motionAt(m, 44).effects.ago(24));
       const s = fxLayers(m)[0].layer.shapes[0], sum = []; s.k.slice(0, 20).forEach((k) => k && k.forEach((v, i) => { sum[i] = (sum[i] || 0) + v; }));  // (frame 38: all of it)
       const pts = []; for (let i = 6; i < sum.length; i += 6) pts.push([sum[i] / 10 + 100, sum[i + 1] / 10 + 236]);
-      const off = pointsOf(ring)[0].map(([x, y]) => Math.min(...pts.slice(1).map((q, i) => { const p = pts[i], dx = q[0] - p[0], dy = q[1] - p[1], u = clampV(((x - p[0]) * dx + (y - p[1]) * dy) / ((dx * dx + dy * dy) || 1), 0, 1); return Math.hypot(x - p[0] - u * dx, y - p[1] - u * dy); })));
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path'); path.setAttribute('d', ring);
+      const off = Array.from({ length: 101 }, (_, i) => path.getPointAtLength(path.getTotalLength() * i / 100)).map(({ x, y }) => Math.min(...pts.slice(1).map((q, i) => { const p = pts[i], dx = q[0] - p[0], dy = q[1] - p[1], u = clampV(((x - p[0]) * dx + (y - p[1]) * dy) / ((dx * dx + dy * dy) || 1), 0, 1); return Math.hypot(x - p[0] - u * dx, y - p[1] - u * dy); })));
       return [Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.01, Math.max(...off) < 0.3]; });
     // the 연출안: its 효과 asked, shown moving close up, the same place in all and picked (the fake connection's)
     await page.evaluate(() => { $('btnNewMotion').click(); $('makeRequest').value = '색종이 뿌려 줘'; $('btnPlan').click(); });

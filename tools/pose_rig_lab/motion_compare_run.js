@@ -32,10 +32,9 @@ function differing(before, after) {
 function putOn(item) {
   const [slot, id] = item.replace('spitem/', 'setup/').split('/'), at = { setup: 'outfitSetup', top: 'outfitV2', bottom: 'outfitV2Bottom', shoes: 'outfitShoes', socks: 'outfitSocks' };
   if (![...document.getElementById(at[slot]).options].some((o) => o.value === (slot === 'setup' ? id : item))) return null;
-  for (const [of, sel] of Object.entries(at)) {  // (not by wearOnly: a page of before 2026-12-30 has none)
-    const s = document.getElementById(sel);
-    s.value = of === slot ? (of === 'setup' ? id : item) : ''; s.dispatchEvent(new Event('input'));
-  }
+  const put = (sel, v) => { const s = document.getElementById(sel); s.value = v; s.dispatchEvent(new Event('input')); };  // (not by wearOnly: a page of before 2026-12-30 has none)
+  for (const [of, sel] of Object.entries(at)) if (of !== slot) put(sel, '');
+  put(at[slot], slot === 'setup' ? id : item);  // (the last: a one-piece outfit is taken off by any of the others)
   return Object.values(at).map((s) => document.getElementById(s).value);
 }
 // in the page: {motion: {label, poses: [a hash a frame], drawn: {frame: hash}}}

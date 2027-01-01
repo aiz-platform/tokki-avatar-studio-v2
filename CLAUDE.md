@@ -154,7 +154,9 @@ git 파일을 고치면 시험과 앞으로의 첫 불러오기가 바뀌고, �
 v2로 변환한 옷과 모션은 git의 데이터다(`tools/pose_rig_lab/made/`). `build.py --convert <옷>` · `--motions`로 시킬 때만 다시 변환하고, `git diff`에 나온 옷을 확인한다. 손으로 고치지 않는다.
 페이지의 그림에 새 태그나 필터를 쓰면 「Lottie 내보내기」(`pipeline/parts_v2_lottie.py`)도 읽게 한다. 모르는 것은 거절한다(`docs/parts-v2.md` 「Lottie 내보내기」).
 「출시」의 「Lottie 파일」 내보내기(`tools/pose_rig_lab/item_lottie.py`)를 고치기 전에 `docs/item-lottie-v2.md`를 읽는다. 페이지가 그리는 순서를 바꾸면 이 도구의 `--check`로 겹친 그림이 같은지 본다.
-페이지의 휘는 규칙(`rigSvg`와 그 아래 함수)을 고치면 `engine/core/src/v2`도 같이 고치고 `engine/scripts/fixtures.sh` → `cargo test`로 같은지 본다(`docs/parts-v2.md` 「엔진이 직접 그리기」). 조각이나 모션만 고쳤으면 `tools/pose_rig_lab/v2_kit.js`로 다시 내보낸다.
+**옷이 휘는 규칙과 효과의 규칙은 Rust로 고친다**(`engine/core/src/v2`: 옷은 `draw.rs` · `bend.rs` · `item.rs`, 효과는 `effects.rs`). 스튜디오 페이지도 이 코드로 그린다. 보며 고치는 동안에는 `tools/pose_rig_lab/build.py --quick`(약 2초, wasm-pack 필요) 뒤 화면을 새로 고친다.
+커밋하기 전에 `build.py --page-only`(Rust가 바뀌었으면 약 20초)로 다시 만들고, 만든 파일 `tools/pose_rig_lab/engine_wasm.js`와 `catalog/rig_test/index.html`을 함께 커밋한다. 얼굴 · 헤어를 고쳤으면 `engine/scripts/fixtures.sh` → `cd engine && cargo test`로 본다.
+앱이나 Lottie가 아직 그리지 못하는 새 효과를 쓴 모션은 출시되지 않게 `motion_effects.ahead`와 `effects.rs`의 `Effect::ahead`(페이지가 이것을 쓴다)에 더한다(`docs/parts-v2.md` 「엔진이 직접 그리기」). 조각이나 모션만 고쳤으면 `tools/pose_rig_lab/v2_kit.js`로 다시 내보낸다.
 바꾸거나 고친 조각은 「Claude 검사」(`pipeline/part_check.py`, AI 작업 큐 `partcheck`)가 리포트 카드와 수정 제안을 준다. AI의 수정 제안은 숫자 데이터(옮기기·크기·색·되돌리기·
 M/L/C/Z 경로)로만 받고 `part_check.clean_report`를 거친다. 화면은 AI의 글을 `esc`로만 넣는다.
 
@@ -219,7 +221,7 @@ M/L/C/Z 경로)로만 받고 `part_check.clean_report`를 거친다. 화면은 A
 ## 실시간 엔진 (`engine/`)
 
 Rust 엔진은 파이썬의 얼굴 규칙과 연기 재생, 대사에서 연기 계획을 만드는 규칙(`acting.perform`의 채팅 경로), 연기 모델에 보낼
-요청과 답 읽기(`chat_classify.py`의 v4 경로)를 옮긴 것이다. 파이썬을 고치면 엔진과 어긋날 수 있다. 엔진을 고치기 전에
+요청과 답 읽기(`chat_classify.py`의 v4 경로)를 옮긴 것이다. 파이썬을 고치면 엔진과 어긋날 수 있다. 맞추는 때는 고칠 때마다가 아니라 사용자가 괜찮다고 한 뒤, 커밋하기 전 한 번이다. 엔진을 고치기 전에
 `engine/README.md`를 읽는다. 자주 틀릴 규칙:
 
 - `pipeline/face_channels.py`, `acting.py`, `chat_classify.py`, `expressions.py`, 몸짓·기호·효과 모션과 정해진 모션 클립(`motions.py`, 묶음의 `motions/`),

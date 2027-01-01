@@ -1,6 +1,6 @@
 """The effects of a motion made by words (효과: a gust with leaves, a rain cloud, confetti), drawn by the AI as data. Three
 kinds: "draw", one drawing moved by keys (and alive by its "bend": fire), "scatter", many small bits whose own paths the page works out
-from a few numbers, and "stream", bits that keep coming out of a place (page.html effectsSvg, bitsAt, streamAt). Flat paint on the page's 200 × 280 stage; no code, no picture. Light and gas may be painted with a gradient ("shade"). motion_v2 tells the AI of them
+from a few numbers, and "stream", bits that keep coming out of a place (engine/core/src/v2/effects.rs, for the page too). Flat paint on the page's 200 × 280 stage; no code, no picture. Light and gas may be painted with a gradient ("shade"). motion_v2 tells the AI of them
 (TEXT, schema) and holds what it answers (clean). docs/parts-v2.md 「효과」."""
 import math
 import re

@@ -8,17 +8,7 @@ const puppeteer = require('puppeteer-core'), fs = require('fs'), path = require(
 // (in the page)
 function told(made = []) {
   for (const r of made) MOTIONS[r.name] = { ...madeMotion(r), group: 'released' };
-  const some = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined && o[k] !== null && o[k] !== false && o[k] !== '').map((k) => [k, o[k]]));
-  const flags = ['base', 'frontLine', 'capPast', 'seam', 'outline', 'band', 'near'];
-  const piece = (p) => ({ ...some(p, ['bone', 'd', 'fill', 'fill-opacity', 'opacity', 'part', 'edge', 'side']), ...Object.fromEntries(flags.filter((k) => p[k]).map((k) => [k, true])) });
-  const found = (id) => PARTS_V2.find((it) => it.id === id);
-  const top = (id) => { const it = found(id);
-    return { ...some(it, ['hemSide', 'outlineStrips', 'joints', 'sleeves', 'creases', 'seams', 'flare', 'sleeveHem']), pieces: it.pieces.map(piece),
-      ...some({ fit: topFits[id], neck: (NECKS_V2 || {})[id], belly: (BELLIES_V2 || {})[id] }, ['fit', 'neck', 'belly']) }; };
-  const legs = (id) => { const it = found(id);
-    return { ...some(it, ['hem', 'crotch', 'pelvisRows', 'knees', 'brief', 'stripeRows', 'skirt', 'noSkin']), pieces: it.pieces.map(piece) }; };
-  const bottom = (id) => { const own = found(id + hipSfx(id)) ? id + hipSfx(id) : id;
-    return { ...legs(own), ...some({ hipMode: hipModes[id], rules: itemRules[id], dress: isDress(id), skin: LEGS_PLACED['base/legs' + hipSfx(id)] && hipSfx(id) }, ['hipMode', 'rules', 'dress', 'skin']) }; };
+  const { some, found, top, legs, bottom, kit: kitOf } = engineFiles();
   const items = {}, setup = (id) => id.split('/')[1].startsWith('setup');
   const put = (id, parts) => { items[id] = { format: 'avatar-v2-item', version: 1, id, parts }; };
   for (const { id } of PARTS_V2) {
@@ -43,14 +33,7 @@ function told(made = []) {
     const one = (m) => ({ frames: m.frames, face: sf ? [m.studioFace, m.group === 'studio' ? 1 : sf.frames / m.frames] : null, tracks: Object.fromEntries(Object.entries(m.tracks).map(([ch, keys]) => [ch, curved(keys)])), ...some(m, ['orders', 'front', 'raised', 'round', 'still']), ...(m.ownFace && { look: short(m.faceTracks) }), ...(m.effects && !fxAhead(m) && { effects: short(m.effects) }) });
     motions[name] = { ...one(m), ...(fxAhead(m) && { fx: fxLayers(m) }), ...(m.fits && { fits: Object.fromEntries(Object.entries(m.fits).map(([kind, own]) => [kind, one(own)])) }) };
   }
-  const live = (e) => BONE_OF[e.id] === 'head' || e.id === '-';  // (the head is the engine's, the backdrop nobody's)
-  const kit = { format: 'avatar-v2-kit', version: 1, fps: 30,
-    rig: { bones: Object.fromEntries(BONES.map((b) => [b, { parent: RIG.bones[b].parent }])), boneOf: BONE_OF, pivots: RIG.pivots, root_pivot: RIG.root_pivot,
-      elements: RIG.elements.map((e) => ({ id: e.id, markup: live(e) ? '' : e.markup })) },
-    rest: { angles: down.angles, offsets: down.offsets, root: down.root, order: down.order }, rules: rulesSaved, gripLeft: GRIP_LEFT, feet: { skin: FEET_SIDE.skin, sample: FEET_SIDE['shoes/shoes002'] },
-    xform: STUDIO_FACE.xform, eyes: [(EYES[0].c[0] + EYES[1].c[0]) / 2, EYES[0].c[1]], motions,
-    body: top('base/body'), legs: Object.fromEntries(PARTS_V2.filter((it) => it.id.split('#')[0] === 'base/legs').map((it) => [it.id.slice(9), legs(it.id)])) };
-  return { kit, items };
+  return { kit: kitOf(motions), items };
 }
 
 module.exports = { told };

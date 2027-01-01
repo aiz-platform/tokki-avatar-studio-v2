@@ -788,7 +788,7 @@ BAND_NEAR = 4.0    # canvas px: its lines read this near the strip
 PATCHED = {"setup037", "setup040"}  # their sleeves' marks are patches, ending where drawn: not carried on to the sleeve's inner edge as a stripe is
 STRIPE_TO_EDGE = 3.0  # canvas px: a long sleeve's stripe carried on over its own paint this near its inner edge
 SWEEP_EDGE = 0.6   # canvas px: the slice of a sleeve's pattern along the strip's edge that is carried across into it
-FRONT_LINE_WIDTH = 0.35  # canvas px: a forearm's outline come in front, as the page's BEHIND_LINE_WIDTH (the studio's copies' 1.4 looked thick, 2026-12-24)
+FRONT_LINE_WIDTH = 0.35  # canvas px: a forearm's outline come in front, as the engine's BEHIND_LINE (v2/draw.rs) (the studio's copies' 1.4 looked thick, 2026-12-24)
 FRONT_LINE_ELBOW = 2.8   # canvas px: none this near past the elbow's round
 FRONT_LINE_ALPHA = 0.15  # black over the color, like the outfits' own lines (auto_rig.ARM_FRONT_LINE_ALPHA)
 

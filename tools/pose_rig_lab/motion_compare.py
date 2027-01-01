@@ -60,6 +60,24 @@ def fold(results, expect=()):
     return sorted(out, key=lambda c: (c["meant"], not c["seen"], -c["area"]))
 
 
+def outfits():
+    """Every v2 outfit, shoes, socks and special items too."""
+    return [i for i in json.loads((PAGE.parent / "v2_items.json").read_text()) if i.split("/")[0] in ("top", "bottom", "setup", "shoes", "socks", "spitem")]
+
+
+def page_of(commit, folder):
+    """The page as a commit has it, written in a folder."""
+    page = Path(folder) / "index.html"
+    page.write_bytes(subprocess.run(["git", "show", f"{commit}:{PAGE.relative_to(ROOT)}"], cwd=ROOT, check=True, stdout=subprocess.PIPE).stdout)
+    return page
+
+
+def commits(n=15):
+    """[{"id", "at", "title"}]: the last commits the page changed in, newest first: what it can be compared with."""
+    told = subprocess.run(["git", "log", f"-{n}", "--format=%h%x09%ct%x09%s", "--", str(PAGE.relative_to(ROOT))], cwd=ROOT, check=True, stdout=subprocess.PIPE, text=True).stdout
+    return [{"id": i, "at": int(at), "title": title} for i, at, title in (row.split("\t", 2) for row in told.splitlines())]
+
+
 def line(c, total):
     where = "모든 옷" if len(c["items"]) == total else f"{len(c['items'])}벌: {', '.join(c['items'][:6])}{' …' if len(c['items']) > 6 else ''}"
     worst = "" if c["frame"] is None else f", 가장 큰 곳 {c['worst']} {c['frame']}프레임 넓이 {c['area']}"
@@ -93,13 +111,11 @@ def main():
     args = ap.parse_args()
     sys.path[:0] = [str(ROOT / "pipeline"), str(ROOT / "tools"), str(ROOT / "tools" / "pose_rig_lab")]
     import item_types
-    every = [i for i in json.loads((PAGE.parent / "v2_items.json").read_text()) if i.split("/")[0] in ("top", "bottom", "setup", "shoes", "socks", "spitem")]
-    items = args.items or (every if args.all_items else item_types.representatives(every))
+    items = args.items or (outfits() if args.all_items else item_types.representatives(outfits()))
     with tempfile.TemporaryDirectory(prefix="avatar_motion_compare_") as tmp:
         before = Path(args.before)
         if not before.is_file():
-            before = Path(tmp) / "index.html"
-            before.write_bytes(subprocess.run(["git", "show", f"{args.before}:catalog/rig_test/index.html"], cwd=ROOT, check=True, stdout=subprocess.PIPE).stdout)
+            before = page_of(args.before, tmp)
         done = []
         results, shots = compare(before.resolve(), args.after.resolve(), items, 1 if args.every_frame else STEP, args.workers, args.motions,
                                  lambda r: (done.append(r), print(f"\r{len(done)}/{len(items)}", end="", file=sys.stderr, flush=True)))

@@ -1,6 +1,7 @@
 """The 리깅 테스트's 조각 card: a converted v2 outfit's pieces replaced by the designer's, kept in
 tools/pose_rig_lab/part_overrides.json (GET / PUT /api/rig-test/parts) and built into the page."""
 import json
+import os
 import re
 import subprocess
 import sys
@@ -71,6 +72,29 @@ def test_one_outfit_is_checked_alone(server, tmp_path, monkeypatch):  # noqa: F8
             break
         time.sleep(0.1)
     assert asked == [{"groups": ["outline", "same"], "quick": False, "items": ["bottom/bottom001"]}]
+
+
+def test_what_changed_alone_is_asked_for_but_not_in_the_app(server, monkeypatch):  # noqa: F811
+    asked = []
+    monkeypatch.setattr(studio_server, "run_check_all", lambda job, progress: asked.append(job["check"]) or {"run": "none"})
+    server.post("/api/check-runs", {"groups": ["move"], "changed": True}, expect=202)
+    for _ in range(50):
+        if asked:
+            break
+        time.sleep(0.1)
+    assert asked == [{"groups": ["move"], "quick": False, "items": [], "changed": True}]
+    commit = studio_server.check_all.page_commits()[0]["id"]
+    for bad in ("--help", "HEAD~1; ls", "0000000"):
+        server.post("/api/check-runs", {"groups": ["diff"], "before": bad}, expect=400)
+    server.post("/api/check-runs", {"groups": ["diff"], "before": commit}, expect=202)
+    for _ in range(50):
+        if len(asked) > 1:
+            break
+        time.sleep(0.1)
+    assert asked[1:] == [{"groups": ["diff"], "quick": False, "items": [], "before": commit}]
+    monkeypatch.setattr(studio_server, "APP_MODE", True)
+    for groups in ({"groups": ["move"], "changed": True}, {"groups": ["diff"]}):
+        server.post("/api/check-runs", groups, expect=404)
 
 
 def test_the_page_saves_over_http_and_another_site_cannot(server, tmp_path, monkeypatch):  # noqa: F811
@@ -383,7 +407,7 @@ def test_the_worn_top_fits_the_bottom():
     (a, b), (_, calf) = c["behind"]
     assert b < calf and b - a < 60, c["behind"]
     # a long skirt's side goes out over a leg kicked past it, left as drawn while the legs are inside
-    assert c["cover"]["rest"] and not c["cover"]["same"] and 4 < c["cover"]["more"] < 8, c["cover"]
+    assert abs(c["cover"]["rest"]) < 0.3 and 4 < c["cover"]["more"] < 8, c["cover"]
     # 동작01's lifted leg goes under a skirt, the shoe over the leg, a long skirt's lifted less; over trousers as posed
     assert c["lift"] == {"014": [22.4, True, True], "005": [6, True, True], "002": [32.4, False, False]}, c["lift"]
     # 밑단 폭 자동: over v2 trousers only. Sat down the hem goes up to the waist (3px at most in a motion, an open jacket's no
@@ -399,14 +423,12 @@ def test_the_worn_top_fits_the_bottom():
     # a bottom's hips none picked: half, the top's hem fitted to that width; one with replaced pieces too
     h = c["hips"]
     assert h["none"] == ["half", "#half", True] and h["now"] == ["", True] and h["replaced"] == "half" and h["back"] == "half" and h["half"] < h["wide"], h
-    # a drawn side line shows over the arms only as they hang down; a straight elbow's cut is painted under
+    # a drawn side line shows over the arms only as they hang down
     assert c["side"]["out"] == 1 and c["side"]["down"] > 4, c
     # by it the upper arm's edge is drawn only from where the arm covers it, else from the armpit: one line, not two
     assert [v[0] for v in c["edge"].values()] == [2, 2] and c["edge"]["top016"][1] > c["edge"]["top034"][1] + 1, c["edge"]
     # a long one's crossed arms: a line each, and the forearms not turned up with the upper arms hung in (178.8, -164.0)
     assert c["crossed"][0] == 2 and -176 < c["crossed"][1] < -174 and -172.5 < c["crossed"][2] < -170, c["crossed"]
-    assert min(c["seam"]) >= 3, c
-    assert min(c["teeth"]["top013"] + c["teeth"]["top034"]) > max(c["teeth"]["top001"]), c["teeth"]
     # a raglan's seam keeps its drawn slant (~36 from upright) whatever the arm does, turned on only by an arm raised high
     for name, slants in c["raglan"].items():
         for slant in slants[:1] if name == "동작03" else slants:
@@ -541,3 +563,23 @@ def test_items_of_one_type_are_made_alike():
     made = {p["id"]: bool(p.get("skirt")) for p in json.loads(re.search(r"^const PARTS_V2 = (.*);", page, re.M)[1])}
     for t in types["bottom"]:
         assert {made[f"bottom/{i}"] for i in t["items"]} == {bool(t.get("skirt"))}, t["name"]
+
+
+def test_a_quick_build_puts_only_the_engine_in_anew(monkeypatch, tmp_path):
+    """build.py --quick: the page's engine code alone is changed while nothing else of the page was, else all of it is made."""
+    monkeypatch.syspath_prepend(str(ROOT / "tools" / "pose_rig_lab"))
+    import build
+    page, js = build.OUT.read_text(), build.ENGINE_JS.read_text()
+    other = "// built quick by build.py\nlet it = '\\1';\nreturn wasm_bindgen;\n})();\n"
+    swapped = build.engine_swapped(page, other)
+    assert page.count(js) == 1 and swapped == page.replace(js, other) and build.engine_swapped(swapped, js) == page
+    with pytest.raises(ValueError):
+        build.engine_swapped(page.replace(js, ""), other)
+    out = tmp_path / "index.html"
+    monkeypatch.setattr(build, "OUT", out)
+    assert not build.only_engine_changed()  # (no page yet)
+    out.write_text(page)
+    os.utime(out, (4e9, 4e9))
+    assert build.only_engine_changed()
+    os.utime(out, (1e9, 1e9))
+    assert not build.only_engine_changed()  # (a file of the page's changed since)

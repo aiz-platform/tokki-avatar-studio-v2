@@ -51,7 +51,7 @@ pub struct State {
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Role { Other, Pants, Shoe, Shirt, Hand }
 
-pub struct Element { pub bone: Option<usize>, pub role: Role, pub nodes: Nodes }
+pub struct Element { pub id: String, pub bone: Option<usize>, pub role: Role, pub nodes: Nodes }
 
 #[derive(Deserialize)]
 struct RigJson { bones: HashMap<String, BoneJson>, #[serde(rename = "boneOf")] bone_of: HashMap<String, String>, pivots: HashMap<String, P>, root_pivot: P, elements: Vec<ElementJson> }
@@ -63,6 +63,18 @@ struct ElementJson { id: String, markup: String }
 struct RootJson { angle: f64, #[serde(rename = "move")] go: P }
 #[derive(Deserialize)]
 struct StateJson { angles: HashMap<String, f64>, offsets: HashMap<String, P>, root: RootJson, order: Vec<String> }
+
+/// The body as the page has it (its sliders, a motion not saved): a state in its own words.
+#[derive(Deserialize)]
+struct Shown { bones: Vec<String>, a: f64 }
+#[derive(Deserialize, Default)]
+struct FeetTurned { #[serde(default, rename = "L")] l: f64, #[serde(default, rename = "R")] r: f64 }
+#[derive(Deserialize)]
+pub(super) struct PosedJson {
+    #[serde(flatten)] state: StateJson, front: Option<Shown>, raised: Option<Shown>, #[serde(default)] foot: FeetTurned,
+    /// the seconds a tail swings by, whether it is a motion's frame, and where what goes round by itself is
+    studio: Option<f64>, #[serde(default)] moving: bool, #[serde(default)] pub(super) clock: f64,
+}
 
 pub type Keys = Vec<(f64, f64)>;
 /// Keys a curve can be drawn through: each later than the one before.
@@ -163,7 +175,27 @@ const SWAY: f64 = 3.0;
 const SWAY_LEAN: f64 = 4.0;
 const SWAY_LIFT: f64 = 30.0;
 
+impl StateJson {
+    fn state(&self, elements: &[Element]) -> Result<State, String> {
+        let (mut angles, mut offsets) = ([0.0; 11], [None; 11]);
+        let on = |n: &str| bone(n).ok_or_else(|| format!("no bone {n:?}"));
+        for (n, v) in &self.angles { angles[on(n)?] = *v }
+        for (n, v) in &self.offsets { offsets[on(n)?] = Some(*v) }
+        let order = self.order.iter().map(|n| elements.iter().position(|e| e.id == *n).ok_or_else(|| format!("no part {n:?}"))).collect::<Result<_, _>>()?;
+        Ok(State { angles, offsets, root_angle: self.root.angle, root_move: self.root.go, order, front: None, raised: None, turn: 0.0, foot: [0.0; 2], pitch: 0.0, studio: None, moving: false })
+    }
+}
+
 impl Rig {
+    pub(super) fn posed(&self, p: &PosedJson) -> Result<State, String> {
+        let shown = |s: &Option<Shown>| s.as_ref().map(|s| Ok::<_, String>((s.bones.iter().map(|b| bone(b).ok_or_else(|| format!("no bone {b:?}"))).collect::<Result<_, _>>()?, s.a))).transpose();
+        Ok(State { front: shown(&p.front)?, raised: shown(&p.raised)?, foot: [p.foot.l, p.foot.r], studio: p.studio, moving: p.moving, ..p.state.state(&self.elements)? })
+    }
+    /// the joints' ranges as the page has them now (none: every joint free)
+    pub(super) fn ranged(&mut self, rules: &HashMap<String, [f64; 2]>) -> Result<(), String> {
+        self.rules = rules.iter().map(|(b, r)| Ok((bone(b).ok_or("the rules' bone")?, *r))).collect::<Result<_, String>>()?;
+        Ok(())
+    }
     pub(super) fn of(f: RigFile) -> Result<Rig, String> {
         let bad = |w: &str| format!("the kit's {w}");
         for (b, name) in BONES.iter().enumerate() {
@@ -183,13 +215,10 @@ impl Rig {
                 _ => Role::Other,
             };
             let bone = match f.rig.bone_of.get(&e.id) { Some(b) => Some(bone(b).ok_or_else(|| bad("bones"))?), None => None };
-            Ok(Element { bone, role, nodes: read(&e.markup).ok_or_else(|| format!("the drawing of {:?}", e.id))? })
+            Ok(Element { id: e.id.clone(), bone, role, nodes: read(&e.markup).ok_or_else(|| format!("the drawing of {:?}", e.id))? })
         }).collect::<Result<Vec<_>, String>>()?;
         let order = |o: &[String]| o.iter().map(|n| id(n)).collect::<Result<Vec<_>, _>>();
-        let (mut angles, mut offsets) = ([0.0; 11], [None; 11]);
-        for (n, v) in &f.rest.angles { angles[bone(n).ok_or_else(|| bad("rest"))?] = *v }
-        for (n, v) in &f.rest.offsets { offsets[bone(n).ok_or_else(|| bad("rest"))?] = Some(*v) }
-        let rest = State { angles, offsets, root_angle: f.rest.root.angle, root_move: f.rest.root.go, order: order(&f.rest.order)?, front: None, raised: None, turn: 0.0, foot: [0.0; 2], pitch: 0.0, studio: None, moving: false };
+        let rest = f.rest.state(&elements)?;
         let one = |name: &str, m: MotionJson| -> Result<Motion, String> {
             let wrong = || format!("the motion {name:?}");
             if !(1..=300).contains(&m.frames) || m.face.as_ref().is_some_and(|(_, r)| !(r.is_finite() && *r > 0.0 && *r < 100.0)) { return Err(wrong()) }

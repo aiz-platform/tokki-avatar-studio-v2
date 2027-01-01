@@ -15,7 +15,11 @@ const puppeteer = require(R + '/tools/node_modules/puppeteer-core');
       const T = pick(ids, 'top/top'), B = pick(ids, 'bottom/bottom'), S = pick(Object.keys(SHOES_V2), 'shoes/shoes'), K = pick(Object.keys(SOCKS_V2), 'socks/socks'), put = (...ms) => ms.reduce(mul), X = STUDIO_FACE.xform;
       const drawn = (items, w, motion, frame) => {
         if (typeof w === 'string') { wear({ top: '', bottom: '', shoes: '', socks: '' }); $('outfitSetup').value = w; } else { $('outfitSetup').value = ''; wear(w); }
-        const st = motionAt(MOTIONS[motion], frame), W = worlds(ruled(st), true), fc = st.face; if (special()?.loop) W.head = inBowl(W.head);
+        const st = motionAt(MOTIONS[motion], frame), W = worlds(ruled(st), true), fc = st.face;
+        if (special()?.loop) {  // (the head in a bowl that stays where it is goes 6 px up and 9 down at most: draw.rs)
+          const at = (m) => apply(m, [100, RIG.pivots.head[1]])[1], dy = at(W.head) - at(worlds(down, true).head), most = dy < 0 ? 6 : 9;
+          W.head = mul(tr(0, most * Math.tanh(dy / most) - dy), W.head);
+        }
         return { items, motion, frame, svg: rigSvg(st), at: [put(W.head, tr((fc?.turn || 0) * FACE_K.headPx, (fc?.pitch || 0) * FACE_K.headPx), X), put(W.head, studioTurn(fc), X), put(W.torso, X)] };
       };
       window.pages = []; let n = 0;

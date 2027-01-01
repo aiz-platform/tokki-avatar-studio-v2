@@ -13,9 +13,12 @@ the page does not change with the catalog loaded on this Mac. The outfits are re
 AVATAR_CATALOG_DIR), which has to have them all: top035-037 are new in 0.54. The page embeds the base's parts, the skeleton (bones,
 pivots), each pose's angles/offsets/draw order, and each pose file's own SVG for comparison."""
 import argparse
+import base64
+import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -45,6 +48,9 @@ SETUPS_V2 = HERE / "setups_v2"  # the one-piece outfits: top and bottom as drawn
 PART_OVERRIDES = HERE / "part_overrides.json"  # the pieces the designer replaced (the page's 조각 card, PUT /api/rig-test/parts)
 PARTS_EDIT = HERE / "parts_edit.js"            # the 조각 card's script, put into the page
 MOTION_CHECK = HERE / "motion_check.js"        # 모션 점검, put into the page (check_all.py runs the same: motion_check.py)
+ENGINE_JS = HERE / "engine_wasm.js"            # the engine's drawing of the clothes and the effects (효과) as the page runs it, built (engine_js): in git, for a Mac without Rust
+# (check.rs, check_bare.rs: the checks alone, engine_check.py; never in the page)
+ENGINE_SOURCES = [*sorted(f for f in (ROOT / "engine" / "core" / "src" / "v2").glob("*.rs") if not f.name.startswith("check")), ROOT / "engine" / "ffi" / "page" / "src" / "lib.rs", ROOT / "engine" / "Cargo.lock"]
 JOINT_RULES_V2 = HERE / "joint_rules_v2.json"  # the 각도 룰 saved on the page (PUT /api/rig-test/rules); none: joints free
 ITEM_RULES = HERE / "item_rules.json"  # each outfit's own 다리 허용 범위 (a skirt's; PUT /api/rig-test/item-rules); none: the default
 TOP_FITS = HERE / "top_fits.json"  # each top's own 길이 · 밑단 폭 · 치마와 입을 때 (의상 조정; PUT /api/rig-test/top-fits); none: length as drawn, width by itself, tucked
@@ -210,7 +216,55 @@ def one_line(made):
     return made.read_text().replace("\n", "")
 
 
-def main():
+def engine_stamp():
+    return "// built by build.py from " + hashlib.sha256(b"".join(f.read_bytes() for f in ENGINE_SOURCES)).hexdigest()
+
+
+def engine_built(stamp, *how, env=None):
+    with tempfile.TemporaryDirectory() as out:
+        subprocess.run(["wasm-pack", "build", str(ROOT / "engine" / "ffi" / "page"), *how, "--target", "no-modules", "--no-typescript", "--out-dir", out], check=True, env=env)
+        glue, wasm = (Path(out) / "avatar_page.js").read_text(), base64.b64encode((Path(out) / "avatar_page_bg.wasm").read_bytes()).decode()
+    return f"""{stamp}
+const {{ Effects: EngineEffects, Clothes: EngineClothes }} = (() => {{
+{glue}
+wasm_bindgen.initSync({{ module: Uint8Array.from(atob("{wasm}"), (c) => c.charCodeAt(0)) }});
+return wasm_bindgen;
+}})();
+"""
+
+
+def engine_js(quick=False):
+    """ENGINE_JS, built anew when its Rust has changed (a Mac without wasm-pack: the one in git, said). quick: for a rule being
+    looked at, built in some seconds and put in the page alone."""
+    if quick:
+        return engine_built("// built quick by build.py", "--profile", "quick", "--no-opt")
+    if all(f.exists() for f in ENGINE_SOURCES) and not (ENGINE_JS.exists() and ENGINE_JS.read_text().startswith(engine_stamp() + "\n")):
+        if not shutil.which("wasm-pack"):
+            print("그리기의 Rust 코드가 바뀌었지만 wasm-pack이 없어 git에 있는 것을 씁니다 (cargo install wasm-pack)", file=sys.stderr)
+        else:
+            # (the paths of this Mac stay out of the file: it goes into git)
+            ENGINE_JS.write_text(engine_built(engine_stamp(), "--release", env={**os.environ, "RUSTFLAGS": f"--remap-path-prefix={ROOT}=. --remap-path-prefix={Path.home()}=~"}))
+    return ENGINE_JS.read_text()
+
+
+def engine_swapped(page, js):
+    """The page built before with `js` in place of its ENGINE_JS (engine_built's text, from its stamp to its end)."""
+    page, n = re.subn(r"^// built (?:quick )?by build\.py.*?^return wasm_bindgen;\n\}\)\(\);\n", lambda _: js, page, flags=re.S | re.M)
+    if n != 1:
+        raise ValueError(f"ENGINE_JS: {n} in the page")
+    return page
+
+
+def only_engine_changed():
+    """Whether the page was built after all it is made from but the engine was last changed (a folder: a file added or gone)."""
+    made_from = [HERE, *(f for f in HERE.rglob("*") if f != ENGINE_JS and "__pycache__" not in f.parts), *(ROOT / "pipeline").glob("*.py")]
+    return OUT.exists() and OUT.stat().st_mtime > max(f.stat().st_mtime for f in made_from)
+
+
+def main(quick=False):
+    if quick and only_engine_changed():
+        OUT.write_text(engine_swapped(OUT.read_text(), engine_js(quick)))
+        return print(OUT, "그리기의 Rust만 바꿈")
     base = POSES / f"{BASE}.svg"
     poses = sorted(p for p in POSES.glob("*.svg") if p != base)
     rig = solve(str(base), [str(p) for p in poses])
@@ -233,6 +287,7 @@ def main():
                    .replace("/*BELLIES_V2*/null", json.dumps(bellies_v2()))
                    .replace("/*SPITEMS_V2*/null", json.dumps(spitems_v2()))
                    .replace("/*TOP_FITS*/null", TOP_FITS.read_text() if TOP_FITS.exists() else "{}")
+                   .replace("/*ENGINE_JS*/", engine_js(quick))
                    .replace("/*PARTS_EDIT_JS*/", PARTS_EDIT.read_text())
                    .replace("/*MOTION_CHECK_JS*/", MOTION_CHECK.read_text()))
     V2_LIST.write_text(json.dumps([*V2_ITEMS, *(f"{slot}/{f.stem}" for slot, at in (("setup", SETUPS_V2), ("shoes", SHOES_V2), ("socks", SOCKS_V2), ("spitem", SPITEMS_V2)) for f in sorted(at.glob("*.svg"))), *(f"spitem/{f.stem}" for f in sorted(SPITEMS_V2.glob("*.json")))]) + "\n")
@@ -249,6 +304,7 @@ if __name__ == "__main__":
     ap.add_argument("--page-only", action="store_true", help="the page alone (as with nothing given)")
     ap.add_argument("--convert", nargs="*", metavar="top/top038", help="convert these outfits anew first; none named: every one")
     ap.add_argument("--motions", action="store_true", help="export the studio's motions anew first")
+    ap.add_argument("--quick", action="store_true", help="the engine's Rust built in some seconds, for a drawing rule being looked at; build with --page-only before a commit")
     args = ap.parse_args()
     if args.page_only and (args.motions or args.convert is not None):
         ap.error("--page-only는 --convert, --motions와 함께 쓰지 않습니다")
@@ -256,4 +312,4 @@ if __name__ == "__main__":
         studio_motions()
     if args.convert is not None:
         outfits_v2(args.convert)
-    main()
+    main(args.quick)

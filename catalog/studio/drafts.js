@@ -65,8 +65,8 @@
     } catch (e) { toast(`올리지 못했습니다: ${e.message}`); }
   };
 
-  function openDraft(key, v = null, view = draftOpen?.view || "poses") {
-    draftOpen = { key, v, view, shown: "" };
+  function openDraft(key, v = null, view = draftOpen?.view || "poses", place = null) {  // (place: what the 점검 tab found, opened large)
+    draftOpen = { key, v, view, place, from: mode === "check" ? "check" : "edit", shown: "" };
     setMode("draft");
     $("draft-title").textContent = ""; $("draft-about").textContent = "불러오는 중…";
     $("draft-frame").hidden = true; $("draft-state").hidden = true;
@@ -119,7 +119,7 @@
     if (shown && shown !== open.shown) {
       frame.classList.toggle("rigtest-frame", open.view === "moves");
       frame.style.height = "";
-      frame.src = `rig_test/index.html?draft=${open.key}&v=${d.v}${open.view === "poses" ? "&view=draft" : open.fix ? `&fix=${encodeURIComponent(JSON.stringify(open.fix))}` : ""}&at=${Date.now()}`;
+      frame.src = `rig_test/index.html?draft=${open.key}&v=${d.v}${open.view === "poses" ? `&view=draft${open.place ? `&place=${encodeURIComponent(JSON.stringify(open.place))}` : ""}` : open.fix ? `&fix=${encodeURIComponent(JSON.stringify(open.fix))}` : ""}&at=${Date.now()}`;
     }
     open.shown = shown;
     if (d.state === "making") setTimeout(() => { if (token === draftToken && mode === "draft") showDraft(); }, DRAFT_POLL);
@@ -130,7 +130,7 @@
     else if (e.data?.type === "joint-lab:height" && e.data.height > 0 && draftOpen.view === "poses") $("draft-frame").style.height = `${Math.ceil(e.data.height)}px`;
     else if (e.data?.type === "draft:noted") { countMemos(); if (mode === "draft") showDraft(); }
   });
-  $("btn-draft-back").onclick = () => setMode("edit");
+  $("btn-draft-back").onclick = () => setMode(draftOpen?.from || "edit");
   $("btn-draft-upload").onclick = async () => {
     if (draftOpen.fixed && !(await askYes("SVG를 다시 올릴까요?", `버전 ${draftOpen.v}에서 고친 조각 ${draftOpen.fixed}개는 새 버전으로 옮겨지지 않습니다.\n버전 ${draftOpen.v}은(는) 그대로 남습니다.`, { ok: "SVG 고르기" }))) return;
     pickDraft({ key: draftOpen.key });

@@ -49,7 +49,10 @@ const puppeteer = require('../../tools/node_modules/puppeteer-core');
       const drawn = (items, w, motion, frame) => {
         if (typeof w === 'string') { wear({ top: '', bottom: '', shoes: '', socks: '' }); $('outfitSetup').value = w; } else { $('outfitSetup').value = ''; wear(w); }
         const st = motionAt(MOTIONS[motion], frame), W = worlds(ruled(st), true), fc = st.face;
-        if (special()?.loop) W.head = inBowl(W.head);
+        if (special()?.loop) {  // (the head in a bowl that stays where it is goes 6 px up and 9 down at most: draw.rs)
+          const at = (m) => apply(m, [100, RIG.pivots.head[1]])[1], dy = at(W.head) - at(worlds(down, true).head), most = dy < 0 ? 6 : 9;
+          W.head = mul(tr(0, most * Math.tanh(dy / most) - dy), W.head);
+        }
         return { items, motion, frame, svg: rigSvg(st), at: [put(W.head, tr((fc?.turn || 0) * FACE_K.headPx, (fc?.pitch || 0) * FACE_K.headPx), X), put(W.head, studioTurn(fc), X), put(W.torso, X)] };
       };
       window.pages = list.flatMap(([items, w], i) => [0, 1].map((k) => () => {

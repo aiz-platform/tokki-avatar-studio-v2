@@ -1,5 +1,5 @@
 // 모션 점검 of motions broken on purpose (test_motion_check.py): node motion_check_faults.js -> {name: [[kind, level]]}
-const fs = require('fs'), os = require('os'), path = require('path');
+const path = require('path');
 const puppeteer = require('../tools/node_modules/puppeteer-core');
 const PAGE = path.join(__dirname, '..', 'catalog', 'rig_test', 'index.html');
 (async () => {
@@ -80,6 +80,11 @@ const PAGE = path.join(__dirname, '..', 'catalog', 'rig_test', 'index.html');
       const got = {}, says = (r) => Object.values(r).map((f) => [f.kind, f.level, f.frame, f.value]), drawn = rigSvg;
       wear({ top: 'top/top001', bottom: 'bottom/bottom008', shoes: '', socks: '' });
       got.knee = says(await mcShapes(['stomp'])).map(([k, l]) => [k, l]);
+      const least = MC.KEPT; MC.KEPT = 3;  // (the same knee, wider than what is let be)
+      try { got.wide = says(await mcShapes(['stomp'])).map(([k, l]) => [k, l]); } finally { MC.KEPT = least; }
+      wear(setupWorn('setup044')); document.getElementById('outfitSetup').value = 'setup044';
+      got.over = says(await mcShapes(['stomp'])).map(([k, l, , v]) => [k, l, v > least]);
+      document.getElementById('outfitSetup').value = '';
       wear(setupWorn('setup045'));
       got.mended = says(await mcShapes(['wave']));
       const y = (f) => motionAt(MOTIONS.hop, f).angles.upperL, [small, big] = [y(5.3), y(5.6)], up = y(6) > y(5) ? 1 : -1;
@@ -87,16 +92,18 @@ const PAGE = path.join(__dirname, '..', 'catalog', 'rig_test', 'index.html');
       try { got.broken = says(await mcShapes(['hop'])); } finally { rigSvg = drawn; }
       return got;
     });
-    // the sample's shoe over its bare leg in every order, and as it was before that rule (rigSvg: SAMPLE_SHOE_TOP)
-    const html = fs.readFileSync(PAGE, 'utf8'), old = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'motion_check_')), 'old.html');
-    const unruled = html.replace('+ HEM_LOW > SAMPLE_SHOE_TOP) continue', '+ HEM_LOW > -1e9) continue');
-    if (unruled === html) throw new Error('the rule has moved');
-    fs.writeFileSync(old, unruled);
-    for (const [name, file] of [['ankle', PAGE], ['ankleBefore', old]]) {
-      await page.goto('file://' + file, { waitUntil: 'load' });
-      out[name] = await page.evaluate(async () => { wear({ top: '', bottom: 'bottom/bottom001', shoes: '', socks: '' }); return Object.keys(await mcAnkles(['idle', 'march', 'dance_combo'])); });
-    }
-    fs.rmSync(path.dirname(old), { recursive: true });
+    // the sample's shoe over its bare leg in every order; and drawn under it in some orders, as it was before that rule
+    out.ankle = await page.evaluate(async () => { wear({ top: '', bottom: 'bottom/bottom001', shoes: '', socks: '' }); return Object.keys(await mcAnkles(['idle', 'march', 'dance_combo'])); });
+    out.ankleBefore = await page.evaluate(async () => {
+      const drawn = rigSvg, legs = (order) => order.filter((id) => SHOE_SIDE[id] || SAMPLE_PANTS.includes(id)).join(), rest = legs(down.order);
+      rigSvg = (st) => {
+        if (legs(st.order) === rest) return drawn(st);
+        const box = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); box.innerHTML = drawn(st);
+        for (const id of Object.keys(SHOE_SIDE).reverse()) { let g = box.querySelector(mcIds([id])); while (g.parentNode !== box) g = g.parentNode; box.prepend(g); }
+        return box.innerHTML;
+      };
+      try { return Object.keys(await mcAnkles(['idle', 'march', 'dance_combo'])); } finally { rigSvg = drawn; }
+    });
   } finally { await browser.close(); }
   process.stdout.write(JSON.stringify(out), () => process.exit(0));
 })().catch((e) => { console.error(e); process.exit(1); });

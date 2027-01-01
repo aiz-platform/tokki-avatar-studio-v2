@@ -14,11 +14,11 @@ impl<T> Default for LR<T> { fn default() -> Self { LR { l: None, r: None } } }
 impl<T: Clone> LR<T> { pub fn both(&self) -> Sides<T> { [self.l.clone(), self.r.clone()] } }
 
 #[derive(Deserialize, Clone, Default)]
-pub(super) struct PaintJson { fill: Option<String>, #[serde(rename = "fill-opacity")] fill_opacity: Option<String>, opacity: Option<String> }
+pub(super) struct PaintJson { fill: Option<String>, #[serde(rename = "fill-opacity")] fill_opacity: Option<String>, opacity: Option<String>, #[serde(rename = "data-color")] name: Option<String> }
 impl PaintJson {
     fn paint(&self) -> Result<Paint, String> {
         let n = |v: &Option<String>| match v { Some(s) => s.parse::<f64>().ok().filter(|v| (0.0..=1.0).contains(v)).map(Some).ok_or("an opacity".to_string()), None => Ok(None) };
-        Ok(Paint { fill: self.fill.as_deref().map(Arc::from), fill_opacity: n(&self.fill_opacity)?, opacity: n(&self.opacity)?, ..Paint::default() })
+        Ok(Paint { fill: self.fill.as_deref().map(Arc::from), fill_opacity: n(&self.fill_opacity)?, opacity: n(&self.opacity)?, name: self.name.as_deref().map(Arc::from), ..Paint::default() })
     }
 }
 #[derive(Deserialize)]
@@ -244,6 +244,20 @@ fn area(d: &[Seg]) -> f64 {
     rings(d).iter().map(|r| (0..r.len()).map(|i| { let (a, b) = (r[i], r[(i + 1) % r.len()]); a[0] * b[1] - b[0] * a[1] }).sum::<f64>() / 2.0).sum::<f64>().abs()
 }
 
+/// How far in from a shoulder's corner its cloth goes on to the neck: over no neck where the strap is narrow.
+fn strap(d: &[Seg], c: P, s: usize) -> Option<f64> {
+    let rings = rings(d);
+    let top = bounds(points(d))[1];
+    let edges = |y: f64| {  // from the outside in
+        let mut at: Vec<f64> = rings.iter().flat_map(|r| (0..r.len()).map(move |i| (r[i], r[(i + 1) % r.len()]))).filter(|(a, b)| (a[1] > y) != (b[1] > y))
+            .map(|(a, b)| way(s) * (c[0] - a[0] - (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]))).collect();
+        at.sort_by(f64::total_cmp);
+        at
+    };
+    if edges(c[1]).first()?.abs() > 0.5 { return None }
+    (0..).map(|k| c[1] - 0.25 * k as f64).take_while(|y| *y > top).filter_map(|y| edges(y).get(1).copied()).min_by(f64::total_cmp)
+}
+
 fn placed(rig: &Rig, arms: &[Arm; 2], item: &TopJson, pieces: &[Piece], warp: Option<&Warp>) -> Result<Placed, String> {
     let w = &rig.rest_w;
     let mut out = Placed::default();
@@ -269,7 +283,7 @@ fn placed(rig: &Rig, arms: &[Arm; 2], item: &TopJson, pieces: &[Piece], warp: Op
         let joint = dir(j.shoulder, j.elbow);
         if own.is_some_and(|o| (o - joint).abs() > SLEEVE_OFF_ARM) { anchor[s] = Some(turn(joint, up, 1.0)) }
         if let Some(l) = sl {
-            if let Some(p) = &l.paint { out.whole[s] = true; out.paint[s] = Paint { fill: p.fill.as_deref().map(Arc::from), ..Paint::default() } }
+            if let Some(p) = &l.paint { out.whole[s] = true; let p = p.paint()?; out.paint[s] = Paint { fill: p.fill, name: p.name, ..Paint::default() } }
             if let (Some(lo), Some(hi)) = (l.lo, l.hi) {
                 let (mu, mf) = (mul(&inv(&w[upper(s)]), &place[upper(s)]), mul(&inv(&w[fore(s)]), &place[fore(s)]));
                 out.elbow[s] = Some(Elbow { up: upper(s), down: fore(s), skin: arm.half, knee: false, lines: [lo, hi].iter().map(|e| Line { u0: ap(&mu, e[0]), u1: ap(&mu, e[1]), f0: ap(&mf, e[0]), f1: ap(&mf, e[2]) }).collect() });
@@ -281,13 +295,16 @@ fn placed(rig: &Rig, arms: &[Arm; 2], item: &TopJson, pieces: &[Piece], warp: Op
         if let Some(j) = j { out.seam[s] = Some(Seam { pit: j.pit, out: j.out, low: j.low, line: match j.line { Some(l) => Some((l.half, l.paint.paint()?)), None => None } }) }
     }
     for (s, h) in item.sleeve_hem.both().into_iter().enumerate() {
-        if let Some(h) = h { let m = mul(&inv(&w[upper(s)]), &place[upper(s)]); out.sleeve_hem[s] = Some(([ap(&m, h.out), ap(&m, h.inn)], Paint { fill: h.paint.paint()?.fill, ..Paint::default() })) }
+        if let Some(h) = h { let m = mul(&inv(&w[upper(s)]), &place[upper(s)]); out.sleeve_hem[s] = Some(([ap(&m, h.out), ap(&m, h.inn)], Paint { fill_opacity: None, opacity: None, ..h.paint.paint()? })) }
     }
     for (s, f) in item.flare.both().into_iter().enumerate() {
         let Some(Flare { corner: c, below: b, paint }) = f else { continue };
         let k = FLARE_UP / (b[1] - c[1]);
-        let (up, x) = ([c[0] + (c[0] - b[0]) * k, c[1] - FLARE_UP], c[0] - way(s) * FLARE_IN);
-        out.flare[s] = Some(Path::new(poly(&[b, c, up, [x, up[1]], [x, b[1]]]), Paint { fill: paint.paint()?.fill, ..Paint::default() }));
+        let paint = paint.paint()?;
+        let own = pieces.iter().filter(|p| p.bone == TORSO && p.paint.fill == paint.fill).filter_map(|p| strap(&p.d, c, s)).min_by(f64::total_cmp);
+        let inn = own.map_or(FLARE_IN, |v| v.min(FLARE_IN));
+        let (up, x) = ([c[0] + (c[0] - b[0]) * k, c[1] - FLARE_UP], c[0] - way(s) * inn);
+        out.flare[s] = Some(Path::new(poly(&[b, c, up, [x, up[1]], [x, b[1]]]), Paint { fill_opacity: None, opacity: None, ..paint }));
     }
     let mut base_fill: [Option<Arc<str>>; 11] = Default::default();
     for p in pieces { if p.base { base_fill[p.bone] = p.paint.fill.clone() } }
@@ -604,6 +621,9 @@ const TUCK_OVER: f64 = 1.0;
 pub const WAIST_IN: f64 = 1.0;
 const TOP_LENGTH: f64 = 183.43;
 pub const HEM_FROM: f64 = 143.0;
+/// The sample's trousers from the waist down to the crotch ([height, left, right]): what a top with no bottom is tucked into (samplePelvis).
+#[derive(Deserialize)]
+pub(super) struct Waist { rows: Vec<P3>, crotch: f64 }
 struct Warp { cx: f64, y0: f64, from: f64, k: f64, even: f64, reach: Option<[Reach; 2]>, side: Option<(P, f64)>, auto: bool, hem: Option<P3> }
 impl Warp {
     fn y(&self, y: f64) -> f64 { if y <= self.from { y } else { self.from + (y - self.from) * self.k } }
@@ -627,13 +647,13 @@ impl Warp {
         let m = self.at(c);
         warped(d, &|p| [p[0] + m[0] - c[0], p[1] + m[1] - c[1]])
     }
-    fn of(rig: &Rig, top: &TopJson, pieces: &[Piece], legs: Option<&Leg>) -> Result<Option<Warp>, String> {
+    fn of(rig: &Rig, top: &TopJson, pieces: &[Piece], legs: Option<&Leg>, sample: Option<&Waist>) -> Result<Option<Warp>, String> {
         let (fit, cx) = (&top.fit, rig.cx());
         let auto = fit.width.is_empty() && legs.is_some();
         if fit.width.is_empty() && fit.length.is_empty() && !auto { return Ok(None) }
         let skirt = legs.filter(|l| l.skirt).map(|l| l.skirt_rows());
-        let rows: Vec<P3> = match (&skirt, legs) { (Some(r), _) => if fit.skirt == "out" { r.1.clone() } else { vec![] }, (None, Some(l)) => l.rows.clone(), _ => vec![] };
-        let crotch = legs.map_or(f64::INFINITY, |l| l.crotch);
+        let rows: Vec<P3> = match (&skirt, legs) { (Some(r), _) => if fit.skirt == "out" { r.1.clone() } else { vec![] }, (None, Some(l)) => l.rows.clone(), _ => sample.map_or(vec![], |s| s.rows.clone()) };
+        let crotch = legs.map(|l| l.crotch).or(sample.map(|s| s.crotch)).unwrap_or(f64::INFINITY);
         let waist = rows.first().map(|r| r[0]);
         let j = top.joints.both();
         let y0 = j.iter().flatten().map(|j| j.shoulder[1]).fold(f64::MIN, f64::max);
@@ -837,12 +857,12 @@ fn hip_fit(cx: f64, hem: Option<P3>, rows: &[P3], crotch: f64) -> Option<LegFit>
 pub(super) fn body_skin(rig: &Rig, arms: &[Arm; 2], item: &TopJson) -> Result<Placed, String> { placed(rig, arms, item, &pieces(&item.pieces)?, None) }
 
 /// A top put on over a bottom (which is fitted to it in turn).
-pub(super) fn put_on(rig: &Rig, arms: &[Arm; 2], top: &TopJson, legs: Option<&mut Leg>) -> Result<Top, String> {
+pub(super) fn put_on(rig: &Rig, arms: &[Arm; 2], top: &TopJson, legs: Option<&mut Leg>, sample: Option<&Waist>) -> Result<Top, String> {
     let cx = rig.cx();
     let own = pieces(&top.pieces)?;
     let out = top.fit.skirt == "out";
     let bottom = legs.as_deref();
-    let warp = Warp::of(rig, top, &own, bottom)?;
+    let warp = Warp::of(rig, top, &own, bottom, sample)?;
     let mut worn = own.clone();
     if let Some(b) = bottom.filter(|b| b.skirt && !out) { ties_up(cx, &mut worn, b) }
     let placed = placed(rig, arms, top, &worn, warp.as_ref())?;

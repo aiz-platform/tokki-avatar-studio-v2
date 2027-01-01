@@ -205,7 +205,7 @@ def test_a_forearms_line_in_front_is_thin_and_off_its_own_sleeve():
     folded, up = poses["bottom/bottom002", "팔짱"], poses["bottom/bottom002", "동작03"]
     assert "v2-over-foreL-" in folded and "-own" not in folded and "-own" in up
     import parts_v2
-    assert f"BEHIND_LINE_WIDTH = {parts_v2.FRONT_LINE_WIDTH}" in cc.PAGE.read_text()
+    assert f"const BEHIND_LINE: f64 = {parts_v2.FRONT_LINE_WIDTH};" in (cc.ROOT / "engine/core/src/v2/draw.rs").read_text()
 
 
 @pytest.mark.skipif(not CHROME.exists() or not shutil.which("node"), reason="needs Chrome and node")

@@ -194,9 +194,19 @@ def test_the_app_draws_the_checks_itself_as_node_and_chrome_do(monkeypatch, tmp_
     assert run("../../tests/open_tab.js").returncode == 2  # (only those, by name)
 
 
+SHOE_UNDER = """function rigSvg(st) {
+  const legs = (order) => order.filter((id) => SHOE_SIDE[id] || SAMPLE_PANTS.includes(id)).join(), s = rigSvg0(st);
+  if (document.readyState === "loading" || legs(st.order) === legs(down.order)) return s;  // (mcIds: not there yet)
+  const box = document.createElementNS("http://www.w3.org/2000/svg", "svg"); box.innerHTML = s;
+  for (const id of Object.keys(SHOE_SIDE).reverse()) { let g = box.querySelector(mcIds([id])); if (!g) return s; while (g.parentNode !== box) g = g.parentNode; box.prepend(g); }
+  return box.innerHTML;
+}
+"""
+
+
 @pytest.mark.skipif(not ELECTRON.exists(), reason="app/node_modules (cd app && npm install)")
 def test_an_upload_is_checked_in_the_motions_too_in_the_app_as_well(monkeypatch, tmp_path):
-    """draft.py moves(): bottom001 as a draft, on the page as it was before the sample's shoe was kept over its leg (as
+    """draft.py moves(): bottom001 as a draft, on a page with the sample's shoe under its leg in some orders (as
     motion_check_faults.js): its ankles are found, as places to look at in a motion's frame; the page as it is has none."""
     sys.path.insert(0, str(ROOT / "tools" / "pose_rig_lab"))
     import draft
@@ -206,13 +216,13 @@ def test_an_upload_is_checked_in_the_motions_too_in_the_app_as_well(monkeypatch,
     html = draft.page_with({"id": "bottom/bottom901", "name": "바지", "items": items, "parts": {}})
     now, old = tmp_path / "now.html", tmp_path / "old.html"
     now.write_text(html)
-    old.write_text(html.replace("+ HEM_LOW > SAMPLE_SHOE_TOP) continue", "+ HEM_LOW > -1e9) continue"))
+    old.write_text(html.replace("function rigSvg(", SHOE_UNDER + "function rigSvg0(", 1))
     assert old.read_text() != html, "the rule has moved"
     with ThreadPoolExecutor(2) as pool:
         none, found = pool.map(lambda page: draft.moves("bottom/bottom901", page), [now, old])
     assert none == [] and {(f["kind"], f["with"]) for f in found} == {("발목 길이가 바뀜", "top/top001"), ("모양이 튐", "top/top001")}, (none, found)  # (the shoe's edge, at once)
     spots = od.places(found)
-    assert any(p["pose"].startswith("제자리 걷기@") for p in spots) and spots[0]["says"] == ["움직이다가 신발 위 발목이 길어지거나 짧아집니다"], spots
+    assert any(p["pose"].startswith("제자리 걷기@") for p in spots) and "움직이다가 신발 위 발목이 길어지거나 짧아집니다" in spots[0]["says"], spots  # (the whole shoe under: its shape too)
     monkeypatch.setenv("AVATAR_PAGE_RUNNER", json.dumps([str(ELECTRON), str(ROOT / "app")]))
     assert draft.moves("bottom/bottom901", old) == found
 

@@ -38,12 +38,13 @@ Rust + tiny-skia로 아이템별 묶음을 조립해 계산하고 그린다. 글
 | 카탈로그 전체 묶음 | `.venv/bin/python pipeline/engine_bundle.py --all` → `build/engine_bundle` (약 1분 30초). 고른 아이템만: `--items top/top003 hair/hair001 --out 폴더` |
 | 전체 묶음 확인 | `cd engine && cargo test -p avatar-engine --release --test whole -- --ignored --nocapture` (모든 아이템을 읽고, 기본 아바타에 입혀 팔·다리를 움직여 그린다. 전체 묶음을 먼저 만든다) |
 | 웹 | `engine/scripts/build-web.sh`, `engine/scripts/serve-web.sh` → http://127.0.0.1:8790 (묶음 `bundle`과 샘플 대화 `chat_samples.json`을 함께 내준다) |
+| 스튜디오 페이지의 옷과 효과 | `.venv/bin/python tools/pose_rig_lab/build.py --page-only` (`ffi/page`를 wasm으로 만들어 페이지에 넣는다. `core/src/v2`를 고쳤으면 돌리고, 바뀐 `engine_wasm.js`를 함께 커밋한다. 보며 고칠 때는 `--quick`) |
 | 웹 맥과 같은 계획·그림 확인 | `node engine/web/test/parity.mjs` (`build-web.sh`가 만든 `pkg-node`와, `cd engine && cargo test`가 쓰는 `engine/fixtures/out/native/*`가 필요하다. 맥의 기준 파일은 커밋하지 않고 `cargo test`가 쓰므로 `cargo test`를 먼저 돌린다) |
 | 웹 예제 시험 | `node engine/web/test/example_smoke.mjs` (가짜 시계로 메시지·샘플·30초 재계획·autodemo를 돌린다) |
 | iOS | 순서대로: `engine/scripts/example-bundle.sh`(이 맥의 지금 카탈로그 전체, v2 옷, 모션 이름, 다른 버전은 `AVATAR_CATALOG_DIR=catalogs/<버전>`), `engine/scripts/build-ios.sh`, `cd engine/apple/Example && xcodegen generate`, Xcode에서 서명 팀을 골라 실행 |
 | iOS 시뮬레이터 빌드 | `xcodebuild -project AvatarExample.xcodeproj -scheme AvatarExample -destination 'platform=iOS Simulator,name=iPhone 15 Pro,OS=17.5' build` (`engine/apple/Example`에서) |
 | Android | `engine/scripts/build-android.sh`, `cd engine/android && ./gradlew assembleDebug` (.aar는 아직 없고, .so와 바인딩이 예제 앱에 바로 들어간다. `build-android.sh`가 묶음, v2 옷(`v2/`), `chat_samples.json`을 앱 assets로 복사한다) |
-| 앱에 넘길 패키지 | 스튜디오의 「패키지」 탭에서 플랫폼을 고르고 「패키지 만들기」, 또는 `.venv/bin/python tools/engine_package.py [--platforms ios android] [--model [--no-model-file]]` → `build/engine_package/`. iOS는 Swift 패키지 `AvatarEngine`이고, 「iOS에서 연기 모델 사용」(`--model`)을 켜면 모델을 돌리는 Swift 패키지 `ActingModel`과 모델 파일(`ios/models/`, 베이스 2.09 GB와 연기 어댑터 48 MB, 먼저 tokki-models에서 `git lfs pull`)이 함께 들어간다. 모델은 둘 다 있어야 돈다. 앱이 모델 파일을 따로 내려받게 할 때만 「모델 파일 포함」을 끈다(`--no-model-file`). Android는 `.so` 3종과 Kotlin 바인딩이고, 둘 다 카탈로그 전체 묶음 `bundle/`이 들어간다. `package.json`에 만든 시각·커밋·아이템 수·파일 크기가 남는다. 카탈로그 전체 묶음을 스스로 만들므로 `fixtures.sh`는 필요 없다. Android는 `build-android.sh --libs 폴더`로 라이브러리와 바인딩만 만들어 예제 앱은 건드리지 않는다. 빌드가 실패하면 이전 패키지가 그대로 남는다. 앱에서 쓰는 법과 「바뀐 것과 앱이 할 일」을 적은 `docs/engine-app-guide.md`가 패키지 폴더에 `engine-app-guide.md`로 함께 들어간다(패키지를 만든 때의 문서) |
+| 앱에 넘길 패키지 | 스튜디오의 「패키지」 탭에서 플랫폼을 고르고 「패키지 만들기」, 또는 `.venv/bin/python tools/engine_package.py [--platforms ios android] [--model [--no-model-file]]` → `build/engine_package/`. iOS는 Swift 패키지 `AvatarEngine`이고, 「iOS에서 연기 모델 사용」(`--model`)을 켜면 모델을 돌리는 Swift 패키지 `ActingModel`과 모델 파일(`ios/models/`, 베이스 2.09 GB와 연기 어댑터 48 MB, 먼저 tokki-models에서 `git lfs pull`)이 함께 들어간다. 모델은 둘 다 있어야 돈다. 앱이 모델 파일을 따로 내려받게 할 때만 「모델 파일 포함」을 끈다(`--no-model-file`). Android는 `.so` 3종과 Kotlin 바인딩이고, 둘 다 카탈로그 전체 묶음 `bundle/`이 들어간다. `package.json`에 만든 시각·커밋·아이템 수·파일 크기가 남는다. 먼저 기준을 새로 만들어 스튜디오와 비교하고(`fixtures.sh` → `cargo test --release` → `release_check.py engine`), 다르면 만들지 않는다. 카탈로그 전체 묶음은 스스로 만든다. Android는 `build-android.sh --libs 폴더`로 라이브러리와 바인딩만 만들어 예제 앱은 건드리지 않는다. 빌드가 실패하면 이전 패키지가 그대로 남는다. 앱에서 쓰는 법과 「바뀐 것과 앱이 할 일」을 적은 `docs/engine-app-guide.md`가 패키지 폴더에 `engine-app-guide.md`로 함께 들어간다(패키지를 만든 때의 문서) |
 
 주의
 - 처음 `build-web.sh`는 wasm-pack을 설치하느라 10분 넘게 걸린다.
@@ -54,6 +55,7 @@ Rust + tiny-skia로 아이템별 묶음을 조립해 계산하고 그린다. 글
 파츠 v2 옷을 입히는 방법은 둘이다(`core/src/worn.rs`). 입힌 뒤에는 똑같이 쓴다.
 
 - **아이템을 공용 파일에 얹기**: 엔진이 프레임마다 휘어 그린다(`core/src/v2`). 앱은 이것을 쓴다. 파일은 `tools/pose_rig_lab/v2_kit.js`가 만든다(`docs/parts-v2.md` 「엔진이 직접 그리기」).
+- **옷 점검**(`core/src/v2/check.rs` · `check_bare.rs`, cargo 기능 `check`, 실행 파일 `v2_check`): 스튜디오가 옷의 외곽선과 튐을 찾는 데만 쓴다. 앱의 라이브러리에는 들어가지 않는다. 부르는 것은 `tools/pose_rig_lab/engine_check.py`(`docs/parts-v2.md` 「Rust 점검」).
 - **미리 그려 둔 몸**(`avatar-v2-body`, `docs/parts-v2.md` 「데이터 내보내기」): 옷차림 하나의 모션을 프레임마다 그려 둔 파일. 코어와 웹에만 있다.
 
 | | Rust | Swift / Kotlin | 웹(wasm) |

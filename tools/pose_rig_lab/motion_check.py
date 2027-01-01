@@ -16,19 +16,20 @@ PAGE = Path(os.environ.get("AVATAR_RIG_PAGE") or ROOT / "catalog" / "rig_test" /
 LEVELS = {"fix": "꼭 고칠 것", "look": "눈으로 볼 것"}
 
 
-def check(items, page=PAGE, shapes=False):
+def check(items, page=PAGE, shapes=False, motions=None):
     """Each outfit in every motion: yields (outfit, its findings); shapes: 모양이 튐 too, half a minute an outfit. One as it was
-    when last checked (the key motion_check_run.js makes) is told from then; AVATAR_CHECK_CACHE=off keeps nothing."""
+    when last checked (the key motion_check_run.js makes) is told from then; AVATAR_CHECK_CACHE=off keeps nothing.
+    motions: these alone, and nothing kept."""
     sys.path.insert(0, str(ROOT / "pipeline"))
     from app_paths import data_path, page_script
-    off, kept = os.environ.get("AVATAR_CHECK_CACHE") == "off", {}
+    off, kept = bool(motions) or os.environ.get("AVATAR_CHECK_CACHE") == "off", {}
     file = lambda item: data_path("build", "motion_cache", f"{item.replace('/', '-')}{'-shapes' if shapes else ''}.json")  # noqa: E731
     for item in [] if off else items:
         try:
             kept[item] = json.loads(file(item).read_text())
         except (OSError, ValueError):
             pass
-    p = subprocess.Popen([*page_script("motion_check_run.js"), str(page), json.dumps(items), "shapes" if shapes else "", json.dumps({i: k["key"] for i, k in kept.items()})], cwd=ROOT / "tools", stdout=subprocess.PIPE, text=True)
+    p = subprocess.Popen([*page_script("motion_check_run.js"), str(page), json.dumps(items), "shapes" if shapes else "", json.dumps({i: k["key"] for i, k in kept.items()}), "", json.dumps(motions) if motions else ""], cwd=ROOT / "tools", stdout=subprocess.PIPE, text=True)
     for line in p.stdout:
         r = json.loads(line)
         if "found" in r and not off:

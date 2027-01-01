@@ -1,5 +1,5 @@
-//! A frame of an outfit: rigSvg of tools/pose_rig_lab/page.html, its pieces by the same names, as a tree (svg.rs) instead
-//! of markup.
+//! A frame of an outfit, for the apps and the studio's page alike, as a tree (svg.rs). Its pieces have the names they had in
+//! the page's rigSvg (git show 63c3eb20:tools/pose_rig_lab/page.html, with what was written by each).
 use super::bend::*;
 use super::flat::ITEM;
 use super::item::*;
@@ -77,16 +77,16 @@ fn deg(m: &M) -> f64 { m[1].atan2(m[0]).to_degrees() }
 fn black(line: f64, alpha: f64) -> Paint { Paint { fill: Some("none".into()), stroke: Some("#000".into()), width: Some(line), stroke_opacity: Some(alpha), ..Paint::default() } }
 fn drawn(d: Vec<Seg>, paint: Paint) -> Node { Node::Path(Path::new(Arc::new(d), paint)) }
 /// all under a height, in a space (`h`: M-1000 h H1000 V1000 H-1000 Z)
-fn below(m: M, h: f64) -> Arc<Clip> { Arc::new(Clip { shapes: vec![(poly(&[[-1000.0, h], [1000.0, h], [1000.0, 1000.0], [-1000.0, 1000.0]]), m, false)], and: None }) }
+fn below(m: M, h: f64) -> Arc<Clip> { Arc::new(Clip { shapes: vec![(poly(&[[-1000.0, h], [1000.0, h], [1000.0, 1000.0], [-1000.0, 1000.0]]), m, false)], ..Clip::default() }) }
 fn without(rings: &[Vec<P>], nodes: Nodes) -> Nodes { if rings.is_empty() || nodes.is_empty() { nodes } else { vec![clipped(Clip::without(rings), nodes)] } }
-fn clip_of(shapes: Vec<(D, M, bool)>) -> Arc<Clip> { Arc::new(Clip { shapes, and: None }) }
+fn clip_of(shapes: Vec<(D, M, bool)>) -> Arc<Clip> { Arc::new(Clip { shapes, ..Clip::default() }) }
 fn own_paths(nodes: &[Node]) -> Nodes { nodes.iter().filter(|n| matches!(n, Node::Path(_))).cloned().collect() }
 fn faded(opacity: f64, kids: Nodes) -> Node { group(Group { opacity, kids, ..Group::default() }) }
 
 /// elbowFillet: what is added where two halves of a limb meet, and what is cut of them (in the world)
 #[derive(Default)]
-struct Fillet { fill: Vec<D>, trim: Vec<Seg> }
-fn fillet(rig: &Rig, w: &Worlds, edges: Option<&Elbow>) -> Fillet {
+pub(super) struct Fillet { pub(super) fill: Vec<D>, pub(super) trim: Vec<Seg> }
+pub(super) fn fillet(rig: &Rig, w: &Worlds, edges: Option<&Elbow>) -> Fillet {
     let Some(edges) = edges else { return Fillet::default() };
     let (u_, f_) = (&w[edges.up], &w[edges.down]);
     let (mut d, mut trim): (Vec<D>, Vec<Seg>) = (vec![], vec![]);
@@ -236,7 +236,7 @@ impl Sleeves {
 
 type Done = (&'static str, usize);
 /// A frame's drawing: under the engine's back hair, under the rest it draws of its own, and over them.
-pub struct Drawn { pub runs: [Nodes; 3], pub names: HashMap<Name, Arc<Clip>> }
+pub struct Drawn { pub runs: [Nodes; 3], pub names: HashMap<Name, Arc<Clip>>, /** how the top's body bends (none: it does not), for the outline check */ pub bend: Option<TorsoMove> }
 
 struct Draw<'a> {
     k: &'a Kit, o: &'a Outfit, /** the shoe (or the sock alone) worn, as its feet are turned */ shoe: Option<&'a Shoe>, w: Worlds, st: State,
@@ -280,13 +280,13 @@ pub fn draw(k: &Kit, o: &Outfit, posed: &State) -> (Drawn, Worlds) {
     for id in &order {
         let bone = k.rig.elements[*id].bone;
         if bone == Some(HEAD) { if !head { head = true; run = 2 } continue }
-        if let Some(sp) = &o.special { if bone.is_some() { if !sp.over && d.done.insert(("special", 0)) { runs[run].extend(special(&d)) } continue } }
+        if let Some(sp) = &o.special { if bone.is_some() { if d.done.insert(("special", 0)) { if !sp.over { runs[run].extend(special(&d)) } runs[run].push(item(ON_TORSO, true)) } continue } }
         if d.top.is_some() && bone.is_some() && d.done.insert(("bodySkin", 0)) { runs[run].extend(d.body_skin()) }
         let body_on = d.done.contains(&("torso", 0));
         let got = d.dressed(*id, &order);
         runs[run].extend(got);
         if bone.is_none() && run == 0 { runs[0].push(item(ON_TORSO, false)); run = 1 }
-        if !body_on && d.done.contains(&("torso", 0)) && d.done.contains(&("skirt", 0)) { let t = d.tucked(); runs[run].extend(t) }
+        if !body_on && d.done.contains(&("torso", 0)) && d.done.contains(&("skirt", 0)) { let t = o.owned("tuck", d.tucked()); runs[run].extend(t) }
         if d.top.is_some() { let c = d.creased(); runs[run].extend(c) }
     }
     if o.special.as_ref().is_some_and(|s| s.over) { runs[2].extend(special(&d)) }
@@ -314,7 +314,7 @@ pub fn draw(k: &Kit, o: &Outfit, posed: &State) -> (Drawn, Worlds) {
         }
         runs[2].push(faded((a.min(1.0) * 1e3).round() / 1e3, kids));
     }
-    (Drawn { runs, names: d.names }, w)
+    (Drawn { runs, names: d.names, bend: d.mv }, w)
 }
 /// shortToe (page.html)
 fn short_toe(nodes: &[Node], x0: f64, g: f64) -> Nodes {
@@ -337,12 +337,15 @@ fn turned_feet(k: &Kit, o: &Outfit, foot: [f64; 2]) -> Option<Shoe> {
         let short = |kids: Nodes| if g >= 1.0 { kids } else { short_toe(&kids, x0, g) };
         let mut kids = if side.shows == 0 { vec![] } else if let Some(u) = under { u.under.get(side.shows - 1).cloned().unwrap_or_default() } else {
             let skin = k.side_skin.get(side.shows - 1).cloned().unwrap_or_default();
-            match sock.and_then(|s| s.fill.as_ref()) { Some(c) => each_path(&skin, &mut |p| vec![Node::Path(Path { paint: Paint { fill: Some(c.clone()), ..p.paint.clone() }, ..p.clone() })]), None => skin }
+            match sock.and_then(|s| s.fill.as_ref().map(|c| (s, c))) { Some((s, c)) => each_path(&skin, &mut |p| vec![Node::Path(Path { paint: Paint { fill: Some(c.clone()), name: s.named(c), ..p.paint.clone() }, ..p.clone() })]), None => skin }
         };
+        if sock.is_some_and(|s| under.is_some() || s.fill.is_some()) { kids = o.owned("sock", kids) }
+        if !alone { kids = o.owned(if under.is_some() { "under" } else { "foot" }, kids) }
         kids.extend(side.m.iter().cloned());
+        kids = if alone { o.owned("sock", kids) } else { o.told(["data-shoe=\"L\"", "data-shoe=\"R\""][s], kids) };
         out.sides[s] = turn(n, ANKLE[0], short(kids));
         out.toe[s] = Some([v.signum(), ANKLE[s] - (ANKLE[0] - x0 + (side.tip - ANKLE[0] + x0) * g + 0.3) * n]);
-        if alone { out.sock_foot[s] = Some(turn(n, ANKLE[0], short(side.foot.clone()))) }
+        if alone { out.sock_foot[s] = Some(turn(n, ANKLE[0], short(o.owned("sock", side.foot.clone())))) }
     }
     Some(out)
 }
@@ -449,9 +452,9 @@ impl<'a> Draw<'a> {
                 let c = ap(&into, f.e);
                 let wider = mul(&tr(c[0], c[1]), &mul(&[1.03, 0.0, 0.0, 1.03, 0.0, 0.0], &tr(-c[0], -c[1])));
                 let q = |u: f64, v: f64| ap(&into, on(on(f.e, f.t, u), f.n, v));
-                let cut = Clip::of(poly(&[q(-60.0, -0.2), q(60.0, -0.2), q(60.0, 60.0), q(-60.0, 60.0)]));
+                let cut = called("cut-", Clip::of(poly(&[q(-60.0, -0.2), q(60.0, -0.2), q(60.0, 60.0), q(-60.0, 60.0)])));
                 let all: Vec<_> = shapes(&v.base[b], &wider).chain(round).collect();
-                Arc::new(Clip { shapes: all, and: Some(cut) })
+                Arc::new(Clip { shapes: all, and: Some(cut), ..Clip::default() })
             };
             self.names.insert(Name::Cap(b), clip);
         }
@@ -540,9 +543,9 @@ impl<'a> Draw<'a> {
         let a = [self.hangs(0), self.hangs(1)];
         let mut all = vec![(Arc::new(off), place, true)];
         for side in 0..2 { if a[side] == 1.0 { all.extend(arm(side)) } }
-        let mut clips = vec![(clip_of(all), 1.0)];
+        let mut clips = vec![(called("outline-", clip_of(all)), 1.0)];
         for side in 0..2 {
-            if a[side] > 0.0 && a[side] < 1.0 { clips.push((Arc::new(Clip { shapes: arm(side), and: Some(clip_of(vec![(strips.clone(), place, false)])) }), a[side])) }
+            if a[side] > 0.0 && a[side] < 1.0 { clips.push((Arc::new(Clip { shapes: arm(side), and: Some(clip_of(vec![(strips.clone(), place, false)])), ..Clip::default() }), a[side])) }
         }
         each_path(&nodes, &mut |p| if !p.tag.outline { vec![Node::Path(p.clone())] } else {
             clips.iter().map(|(c, opacity)| group(Group { clip: Some(ClipRef::Here(c.clone())), opacity: *opacity, kids: vec![Node::Path(p.clone())], ..Group::default() })).collect()
@@ -607,7 +610,7 @@ impl<'a> Draw<'a> {
         for s in 0..2 {
             let b = upper(s);
             if self.k.skin.bone[b].is_empty() { continue }
-            skin.extend(self.at(b, vec![clipped(Clip::of(Arc::new(self.k.arms[s].band(self.k.arms[s].half, -60.0, 60.0))), self.k.skin.bone[b].clone())]));
+            skin.extend(self.at(b, vec![clipped(called("skin-upper", Clip::of(Arc::new(self.k.arms[s].band(self.k.arms[s].half, -60.0, 60.0)))), self.k.skin.bone[b].clone())]));
         }
         let mut torso = self.k.skin.bone[TORSO].clone();
         if crop { torso.push(drawn(path("M90.05 177H109.8L109.95 179.5L107 185.6H93L89.9 179.5Z").unwrap_or_default(), Paint::fill(SKIN))) }
@@ -629,7 +632,7 @@ impl<'a> Draw<'a> {
             over.extend([rect("#000", 0.0, y0, cx - half, 300.0, ID), rect("#000", cx + half, y0, 200.0, 300.0, ID)]);
         }
         mask.extend(self.at(TORSO, over));
-        vec![group(Group { mask: Some(Arc::new(Mask::Drawn(mask))), kids: skin, ..Group::default() })]
+        vec![group(Group { mask: Some(Arc::new(Mask::Drawn(mask))), mark: Some("data-skin=\"body\"".into()), kids: skin, ..Group::default() })]
     }
 
     // ------------------------------------------------------------ the arms' lines
@@ -680,7 +683,7 @@ impl<'a> Draw<'a> {
             if rise > 0.0 { p = on(p, u, rise) }
         }
         let Some((h, paint)) = &seam.line else {
-            let clip = Clip::of(poly(&[on(p, d, -1.0), on(p, d, 1.0), on(on(p, d, 1.0), n, 1.0), on(on(p, d, -1.0), n, 1.0)]));
+            let clip = called(["seam-upperL-", "seam-upperR-"][s], Clip::of(poly(&[on(p, d, -1.0), on(p, d, 1.0), on(on(p, d, 1.0), n, 1.0), on(on(p, d, -1.0), n, 1.0)])));
             return each_path(&own, &mut |p| if p.tag.seam { vec![clipped(clip.clone(), vec![Node::Path(p.clone())])] } else { vec![Node::Path(p.clone())] });
         };
         if let Some(mv) = &self.mv { p = ap(&inv(&w[b]), mv.go(ap(&mul(&inv(&w[TORSO]), &w[b]), p))) }
@@ -690,9 +693,9 @@ impl<'a> Draw<'a> {
         let from = |k: f64| on2(k, (h * if side > 0.0 { 1.0 } else if side < 0.0 { -1.0 } else { 0.0 } - k * h * cross(a, v)) / side);
         let i = if dot(u, v) > 0.0 { 1.0 } else { -1.0 };
         let z = |k: f64, l: f64| ap(&w[b], on2(k, l));
-        let edge = Clip::of(poly(&[z(i, -200.0), z(i, 200.0), z(-i * 800.0, 200.0), z(-i * 800.0, -200.0)]));
+        let edge = called(["edge-L-", "edge-R-"][s], Clip::of(poly(&[z(i, -200.0), z(i, 200.0), z(-i * 800.0, 200.0), z(-i * 800.0, -200.0)])));
         let d = vec![Seg::M(from(-1.0)), Seg::L(on2(-1.0, l)), Seg::C(on2(-1.0, l + h * 4.0 / 3.0), on2(1.0, l + h * 4.0 / 3.0), on2(1.0, l)), Seg::L(from(1.0)), Seg::Z];
-        let line = clipped(clip_of(shapes(&own, &ID).collect()), vec![drawn(d, paint.clone())]);
+        let line = clipped(called(["seam-upperL-", "seam-upperR-"][s], clip_of(shapes(&own, &ID).collect())), vec![drawn(d, paint.clone())]);
         self.names.insert(Name::Edge(s), edge);
         own.into_iter().chain([line]).collect()
     }
@@ -706,7 +709,7 @@ impl<'a> Draw<'a> {
         if self.st.front.as_ref().is_some_and(|f| f.1 > 0.001 && f.0.contains(&fore(s))) { return vec![] }
         let mut under: Vec<_> = shapes(self.sleeve(b), &self.w[b]).collect();
         if self.done.contains(&("sleeve", if is_fore(b) { upper(s) } else { fore(s) })) { under.extend(fillet(&self.k.rig, &self.w, v.elbow[s].as_ref()).fill.into_iter().map(|d| (d, ID, false))) }
-        let ring = clipped(clip_of(under), vec![Node::Ring { of: self.whole_torso(), width: BEHIND_LINE, alpha: v.behind }]);
+        let ring = clipped(called("behind-", clip_of(under)), vec![Node::Ring { of: self.whole_torso(), width: BEHIND_LINE, alpha: v.behind }]);
         self.behind = true;
         if !is_upper(b) { return vec![if over != 0.0 { faded(over, vec![ring]) } else { ring }] }
         let (s0, e) = (ap(&self.w[b], self.k.rig.pivots[b]), ap(&self.w[fore(s)], self.k.rig.pivots[fore(s)]));
@@ -801,7 +804,7 @@ impl<'a> Draw<'a> {
     }
     fn cap_clip(&self, span: [f64; 3], lift: f64) -> Arc<Clip> {
         let rx = (span[1] - span[0]) / 2.0;
-        Clip::of(Arc::new(ellipse((span[0] + span[1]) / 2.0, span[2], rx, lift.min(rx * KNEE_CAP))))
+        called("cap-calf-", Clip::of(Arc::new(ellipse((span[0] + span[1]) / 2.0, span[2], rx, lift.min(rx * KNEE_CAP)))))
     }
 
     /// legLayer. `skin`: the bare leg's; `hem`: only under it; `cut`: a sock's part of the bare leg
@@ -833,7 +836,7 @@ impl<'a> Draw<'a> {
             let less = if lift > KNEE_LIFT { 0.0 } else { SKIN_LESS - (SKIN_KNEE - (hem - l.knee_y[s].unwrap_or(0.0))).max(0.0) * if l.bare { self.moved(skin).corner[s] } else { 0.0 } };
             let mut kids = l.bone[b].nodes();
             if let Some((p, r)) = knee_end { kids.push(Node::Path(Path { m: l.rest[b], ..Path::new(Arc::new(ellipse(p[0], p[1], r, r)), Paint::fill(SKIN)) })) }
-            half.extend(self.at(b, vec![clipped(below(l.rest[b], hem + less), kids)]));
+            half.extend(self.at(b, vec![clipped(called(["hem-L-", "hem-R-"][s], below(l.rest[b], hem + less)), kids)]));
         } else if !l.raw[b].is_empty() {
             let (cap, pat) = (!half.is_empty(), &l.pat[thigh(s)]);
             half.extend(self.thigh(skin, l, b, false));
@@ -871,7 +874,7 @@ impl<'a> Draw<'a> {
         let ([x0, x1, _], knee, m) = (l.knee_span[s].unwrap_or_default(), l.knee_y[s].unwrap_or(0.0), self.moved(skin));
         let (x0, x1, y0, y1) = (x0 - HEM_CLIP_PAD, x1 + HEM_CLIP_PAD, hem.max(self.k.rig.pivots[HEAD][1]), knee + HEM_CLIP_DOWN);
         let c = cut_path(&Path::new(poly(&[[x0, y0], [x1, y0], [x1, y1], [x0, y1]]), Paint::default()), ALL, FINE, false);
-        Clip::of(moved_d(&c, &|q| m.go(q, Some(s), Some(q[1] > knee))))
+        called(["hem-L-", "hem-R-"][s], Clip::of(moved_d(&c, &|q| m.go(q, Some(s), Some(q[1] > knee)))))
     }
 
     /// v2Thigh
@@ -987,7 +990,7 @@ impl<'a> Draw<'a> {
         for (b, x, d) in [(4, 40.0, 1.0), (6, 160.0, -1.0)] {
             if self.hand_behind(b) { clip.push((poly(&[[x - d * 20.0, 135.0], [x + d * 26.0, 135.0], [x + d * 26.0, 163.0], [x - d * 20.0, 163.0]]), self.w[b], false)) }
         }
-        vec![group(Group { opacity: 0.999, clip: Some(ClipRef::Here(clip_of(clip))), kids: self.at(PELVIS, self.skirt(Some(&sides))), ..Group::default() })]
+        vec![group(Group { opacity: 0.999, clip: Some(ClipRef::Here(called("tuck-", clip_of(clip)))), kids: self.at(PELVIS, self.skirt(Some(&sides))), ..Group::default() })]
     }
 
     // ------------------------------------------------------------ the feet
@@ -1027,7 +1030,7 @@ impl<'a> Draw<'a> {
         let r = match toe { Some((dir, tip)) if dir > 0.0 => end(x1, tip.max(x1 + 1.0)), _ => end(x1.min(s1), s1) };
         let l = match toe { Some((dir, tip)) if dir < 0.0 => end(x0, tip.min(x0 - 1.0)), _ => end(x0.max(s0), s0) };
         let d = vec![Seg::M(l[0]), Seg::L(r[0]), Seg::C(r[1], r[2], r[3]), Seg::L([1000.0, r[3][1]]), Seg::L([1000.0, 1000.0]), Seg::L([-1000.0, 1000.0]), Seg::L([-1000.0, l[3][1]]), Seg::L(l[3]), Seg::C(l[2], l[1], l[0]), Seg::Z];
-        self.at(calf(s), vec![clipped(Clip::of(Arc::new(d)), vec![at(&tr(go, 0.0), kids)])])
+        self.at(calf(s), vec![clipped(called(["boot-L-", "boot-R-"][s], Clip::of(Arc::new(d))), vec![at(&tr(go, 0.0), kids)])])
     }
     /// a sock that bends with the leg
     fn sock_bends(&self, s: usize) -> bool {
@@ -1036,28 +1039,30 @@ impl<'a> Draw<'a> {
     fn sock_at(&self, s: usize) -> Nodes {
         let (Some(bend), Some(l)) = (self.o.socks.as_ref().and_then(|k| k.bend.as_ref()), self.legs()) else { return vec![] };
         let Some(ring) = SockRing::of(&self.k.rig, &self.w, &l.skin, self.skin(), s) else { return vec![] };
-        bend[s].cut(ALL, FINE, false).iter().map(|c| moved(c, &|q| ring.lay(q))).collect()
+        self.o.told(["data-sock=\"L\"", "data-sock=\"R\""][s], self.o.owned("sock", bend[s].cut(ALL, FINE, false).iter().map(|c| moved(c, &|q| ring.lay(q))).collect()))
     }
     /// sockLeg: a sock under a shoe
     fn sock_leg(&self, s: usize, hem: f64, sock: &Shoe) -> Nodes {
         let Some(l) = self.legs() else { return vec![] };
         let low = self.shoe.filter(|k| k.toe[s].is_some()).map_or(SOCK_IN, |k| k.join);
-        let cut = |m: M, kids: Nodes| vec![clipped(clip_of(vec![(poly(&[[-1000.0, -1000.0], [1000.0, -1000.0], [1000.0, low], [-1000.0, low]]), m, false)]), kids)];
+        let cut = |m: M, kids: Nodes| vec![clipped(called("sock-", clip_of(vec![(poly(&[[-1000.0, -1000.0], [1000.0, -1000.0], [1000.0, low], [-1000.0, low]]), m, false)])), kids)];
         if self.sock_bends(s) { return self.under_hem(cut(mul(&self.w[calf(s)], &l.skin.rest[calf(s)]), self.sock_at(s))) }
         let own = cut(ID, sock.sides[s].clone());
         if self.boot_over(s, sock) { self.under_hem(self.at(calf(s), own)) } else { self.boot_under(s, hem + HEM_LOW, sock, own) }
     }
     /// skinLeg: the bare leg under the trousers' hem, a long sock on it
-    fn skin_leg(&mut self, b: usize, bare: f64) -> Nodes {
+    fn skin_leg(&mut self, b: usize, bare: f64) -> Nodes { let leg = self.bare_leg(b, bare); self.o.owned("legs", leg) }
+    fn bare_leg(&mut self, b: usize, bare: f64) -> Nodes {
         let (s, o) = (side_of(b), self.o);
         let (Some(l), Some((k, up))) = (self.legs(), o.socks.as_ref().filter(|_| bare < LONG_HEM).and_then(|k| Some((k, k.up.as_ref()?)))) else { return self.leg_layer(true, b, Some(bare), None) };
-        let paint = |c: &Arc<str>| Paint { fill: Some(c.clone()), stroke: Some(c.clone()), width: Some(SOCK_OVER), ..Paint::default() };
+        let paint = |c: &Arc<str>| Paint { fill: Some(c.clone()), name: k.named(c), stroke: Some(c.clone()), width: Some(SOCK_OVER), ..Paint::default() };
         if self.lift(&l.skin, s) > KNEE_LIFT {
             let mut out = self.leg_layer(true, b, Some(bare), None);
             for (y, c) in up {
                 if is_thigh(b) && *y > l.skin.knee_y[s].unwrap_or(1e9) { continue }
                 let leg = self.leg_layer(true, b, Some(bare.max(*y)), Some(*y > bare));
-                out.extend(each_path(&leg, &mut |p| vec![Node::Path(if p.paint.skin() { Path { paint: Paint { fill_opacity: p.paint.fill_opacity, opacity: p.paint.opacity, ..paint(c) }, ..p.clone() } } else { p.clone() })]));
+                let sock = each_path(&leg, &mut |p| vec![Node::Path(if p.paint.skin() { Path { paint: Paint { fill_opacity: p.paint.fill_opacity, opacity: p.paint.opacity, ..paint(c) }, ..p.clone() } } else { p.clone() })]);
+                out.extend(o.owned("sock", sock));
             }
             return out;
         }
@@ -1070,7 +1075,7 @@ impl<'a> Draw<'a> {
         }
         if let Some(ring) = SockRing::of(&self.k.rig, &self.w, &l.skin, self.skin(), s) {
             for (i, (y, c)) in up.iter().enumerate() {
-                if up.get(i + 1).is_none_or(|n| n.0 > from) { out.push(Node::Path(Path::new(ring.ring(y.max(from), k.boot.unwrap_or(0.0) + 1.0, 0.0), paint(c)))) }
+                if up.get(i + 1).is_none_or(|n| n.0 > from) { out.extend(o.owned("sock", vec![Node::Path(Path::new(ring.ring(y.max(from), k.boot.unwrap_or(0.0) + 1.0, 0.0), paint(c)))])) }
             }
         }
         out
@@ -1097,8 +1102,25 @@ impl<'a> Draw<'a> {
         without(&[gap], self.part_of(id))
     }
 
-    /// A part, with the marks of what is carried on its bone.
+    /// a part of the sample's own as drawn; for the page, by its name
+    fn own_id(&self, id: usize) -> Nodes {
+        let el = &self.k.rig.elements[id];
+        self.o.told(&format!("id=\"{}\"", el.id), el.nodes.clone())
+    }
+    /// dressed (page.html): a part with what is carried on it, marked for the page where it is drawn after the other arm
+    /// (late) or over its own forearm (upper)
     fn dressed(&mut self, id: usize, order: &[usize]) -> Nodes {
+        let out = self.clothed(id, order);
+        if self.o.page != Some(true) { return out }
+        let bone = |i: &usize| self.k.rig.elements[*i].bone;
+        let Some(b) = bone(&id) else { return out };
+        if order.iter().rev().find_map(|i| bone(i).filter(|b| is_fore(*b))) == Some(b) { return self.o.owned("late", out) }
+        let at = |f: &dyn Fn(&usize) -> bool| order.iter().position(f);
+        let upper_last = is_upper(b) && at(&|i| bone(i) == Some(fore(side_of(b)))).is_some_and(|f| at(&|i| *i == id).is_some_and(|i| f < i));
+        if upper_last { self.o.owned("upper", out) } else { out }
+    }
+    /// A part, with the marks of what is carried on its bone.
+    fn clothed(&mut self, id: usize, order: &[usize]) -> Nodes {
         let bone_of = |i: &&usize| self.k.rig.elements[**i].bone;
         let on = match bone_of(&&id) { Some(TORSO) => ON_TORSO, Some(b) if is_fore(b) => IN_HAND[side_of(b)], _ => return self.part(id) };
         // (its copy in front all in: what the hand holds is there alone, a see-through ring showed twice as deep)
@@ -1116,7 +1138,7 @@ impl<'a> Draw<'a> {
     }
     fn part_of(&mut self, id: usize) -> Nodes {
         let el = &self.k.rig.elements[id];
-        let Some(b) = el.bone else { return el.nodes.clone() };
+        let Some(b) = el.bone else { return self.own_id(id) };
         let s = side_of(b);
         if is_fore(b) && self.hem().is_some() && !self.in_front && self.done.contains(&("torso", 0)) && self.done.contains(&("skinUpper", s)) && self.done.insert(("over", s)) {
             let mut out = self.upper_over(s);
@@ -1136,15 +1158,15 @@ impl<'a> Draw<'a> {
             let k = &self.k.arms[s];
             let mut d = k.band(k.half - SKIN_IN, -60.0, to);
             d.extend(k.band(60.0, to - 0.01, 120.0));
-            out.extend(self.at(b, vec![clipped(Clip::of(Arc::new(d)), el.nodes.clone())]));
+            out.extend(self.at(b, vec![clipped(called("arm-fore", Clip::of(Arc::new(d))), self.own_id(id))]));
             return out;
         }
         if el.role == Role::Shoe {
             if let Some(hem) = self.legs().and_then(|l| l.bottom.hem[s]).filter(|h| *h != 0.0) {
-                return self.at(b, vec![at(&tr(self.shoe_out(s, self.k.sample_span[s], hem + HEM_LOW), 0.0), el.nodes.clone())]);
+                return self.at(b, vec![at(&tr(self.shoe_out(s, self.k.sample_span[s], hem + HEM_LOW), 0.0), self.own_id(id))]);
             }
         }
-        out.extend(self.at(b, el.nodes.clone()));
+        out.extend(self.at(b, self.own_id(id)));
         if let Some(shoe) = shoe.filter(|k| self.legs().is_none() && k.over && id == self.k.rig.sample_calf[s]) { out.extend(self.shoe_over(s, TROUSERS_HEM, shoe)) }
         out
     }
@@ -1162,7 +1184,7 @@ impl<'a> Draw<'a> {
         };
         let mut line = vec![];
         all_paths(&worn(s), &ID, &mut |p, m| line.push(Node::Path(Path { m: *m, paint: black(2.0 * BEHIND_LINE, 0.15), ..p.clone() })));
-        vec![clipped(clip_of(shapes(&worn(o), &self.w[fore(o)]).collect()), self.at(b, line))]
+        vec![clipped(called("hand-", clip_of(shapes(&worn(o), &self.w[fore(o)]).collect())), self.at(b, line))]
     }
 
     fn pants(&mut self, id: usize, b: usize, legs: &'a Legs) -> Nodes {
@@ -1215,7 +1237,7 @@ impl<'a> Draw<'a> {
         let (s, w) = (side_of(b), self.w);
         let Some(v) = self.placed() else { return vec![] };
         let mut out = vec![];
-        if is_upper(b) && self.done.insert(("skinUpper", s)) { out = self.skin_upper(s, self.top.as_ref().and_then(|t| t.1.skin_from[s])) }
+        if is_upper(b) && self.done.insert(("skinUpper", s)) { out = self.o.told(["data-skin=\"upperL\"", "data-skin=\"upperR\""][s], self.skin_upper(s, self.top.as_ref().and_then(|t| t.1.skin_from[s]))) }
         if b == TORSO {
             if v.bone[TORSO].is_empty() || !self.done.insert(("torso", 0)) { return out }
             let whole = group(Group { what: Some(BONES[b].into()), kids: self.whole_torso().to_vec(), ..Group::default() });
@@ -1226,10 +1248,10 @@ impl<'a> Draw<'a> {
         let el = v.elbow[s].as_ref();
         let mut kids = vec![];
         if is_fore(b) && (self.in_front || self.done.contains(&("torso", 0))) && !v.line[b].is_empty() {
-            let over = |os: &[usize]| clipped(clip_of(os.iter().flat_map(|o| shapes(if *o == TORSO { &v.bone[TORSO] } else { self.sleeve(*o) }, &w[*o]).collect::<Vec<_>>()).collect()), self.at(b, v.line[b].clone()));
-            kids.push(over(&order_of(&[1, 3, 5, 4, 6], |o| *o != b && *o != upper(s))));
+            let over = |name: &'static str, os: &[usize]| clipped(called(name, clip_of(os.iter().flat_map(|o| shapes(if *o == TORSO { &v.bone[TORSO] } else { self.sleeve(*o) }, &w[*o]).collect::<Vec<_>>()).collect())), self.at(b, v.line[b].clone()));
+            kids.push(over(["over-foreL-", "over-foreR-"][s], &order_of(&[1, 3, 5, 4, 6], |o| *o != b && *o != upper(s))));
             let up = el.map_or(1.0, |el| ramp(fold_of(&w, el, b).bend, OWN_LINE_BEND));
-            if up != 0.0 { kids.push(faded(up, vec![over(&[upper(s)])])) }
+            if up != 0.0 { kids.push(faded(up, vec![over(["over-foreL-own-", "over-foreR-own-"][s], &[upper(s)])])) }
         }
         let round = fillet(&self.k.rig, &w, el);
         let fill: Nodes = round.fill.iter().map(|d| Node::Path(Path::new(d.clone(), v.paint[s].clone()))).collect();
@@ -1245,7 +1267,7 @@ impl<'a> Draw<'a> {
             let (u, off) = ([-m[1], m[0]], (1.0 - k) * FOLD_PAST);
             let q = |x: f64, y: f64| on(on(f.e, u, x), m, y + off);
             half = if k != 0.0 { self.at(b, self.top.as_ref().map_or(vec![], |t| t.1.cap[b].clone())) } else { vec![] };
-            half.push(clipped(Clip::of(poly(&[q(-60.0, 0.0), q(60.0, 0.0), q(60.0, -90.0), q(-60.0, -90.0)])), fill.iter().cloned().chain(self.at(b, met)).collect()));
+            half.push(clipped(called(if is_upper(b) { "fold-upper-" } else { "fold-fore-" }, Clip::of(poly(&[q(-60.0, 0.0), q(60.0, 0.0), q(60.0, -90.0), q(-60.0, -90.0)]))), fill.iter().cloned().chain(self.at(b, met)).collect()));
         }
         if !round.trim.is_empty() {
             let mut d = path("M-1000 -1000H2000V2000H-1000Z").unwrap_or_default();
@@ -1299,10 +1321,11 @@ impl<'a> Draw<'a> {
         self.done.remove(&("skinUpper", s));
         let ring = [[cx + d * 200.0, p[1]], p, q, [q[0], 400.0], [cx + d * 200.0, 400.0]].map(|x| ap(&w[TORSO], x));
         let kids = order_of(&self.st.order, |i| self.k.rig.elements[*i].bone == Some(upper(s))).into_iter().flat_map(|i| self.part_of(i)).collect();
-        let mut out = vec![clipped(Clip::of(poly(&ring)), kids)];
+        let name = ["upper-L-", "upper-R-"][s];
+        let mut out = vec![clipped(called(name, Clip::of(poly(&ring))), kids)];
         if let Some(from) = from {
             let line = drawn([from, q].iter().enumerate().map(|(i, x)| { let x = ap(&w[TORSO], *x); if i == 0 { Seg::M(x) } else { Seg::L(x) } }).collect(), black(BEHIND_LINE, v.behind));
-            out.push(clipped(clip_of(shapes(self.sleeve(upper(s)), &w[upper(s)]).collect()), vec![line]));
+            out.push(clipped(called(name, clip_of(shapes(self.sleeve(upper(s)), &w[upper(s)]).collect())), vec![line]));
         }
         out
     }

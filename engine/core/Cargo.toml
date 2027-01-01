@@ -18,7 +18,13 @@ wgpu = { version = "30", default-features = false, features = ["std", "parking_l
 lyon_tessellation = { version = "1", optional = true }
 pollster = { version = "0.4", optional = true }
 
+[[bin]]
+name = "v2_check"
+required-features = ["check"]
+
 [features]
+# the studio's checks of the clothes (v2/check.rs, tools/pose_rig_lab/engine_check.py): never in an app
+check = []
 gpu = ["dep:wgpu", "dep:lyon_tessellation", "dep:pollster"]
 
 [dev-dependencies]

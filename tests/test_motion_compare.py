@@ -53,6 +53,18 @@ def test_only_the_outfit_whose_data_changed_is_drawn(tmp_path):
     assert got["top/top001"]["changed"] and {i: r.get("same") for i, r in got.items() if i != "top/top001"} == {i: True for i in ITEMS[1:]}
 
 
+def test_a_one_piece_outfit_and_a_special_one_are_worn_to_be_compared(tmp_path):
+    """(the other places emptied after it took it off again: 2026-12-30 to 2027-01-01 each was compared as nothing worn)"""
+    text, swaps = motion_compare.PAGE.read_text(), []
+    for start in ('{"id": "top/setup044"', "const SPITEMS_V2 = "):
+        piece = text[text.index(start):]
+        colour = re.search(r"#[0-9A-Fa-f]{6}", piece)[0]
+        old = piece[:piece.index(colour) + 7]
+        swaps.append((old, old[:-7] + "#00FF00"))
+    got, _ = changed(tmp_path, *swaps, items=["setup/setup044", "spitem/spitem001", "setup/setup057"])
+    assert {i: bool(r.get("changed")) for i, r in got.items()} == {"setup/setup044": True, "spitem/spitem001": True, "setup/setup057": False}
+
+
 def test_a_page_the_same_but_for_its_code_shows_no_change_and_an_outfit_not_there_is_told(tmp_path):
     got, _ = changed(tmp_path, ("let bodyOnly = false;", "let bodyOnly = false;  // same"), items=[*ITEMS, "top/top999"])
     assert [r.get("changed") for r in got.values()] == [[], [], [], None] and "없는 옷" in got["top/top999"]["error"]

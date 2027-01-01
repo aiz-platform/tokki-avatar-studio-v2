@@ -25,7 +25,7 @@ async function main() {
       canvas.width = 200 * k; canvas.height = (280 - from) * k;
       const ctx = canvas.getContext('2d', { willReadFrequently: true }), had = new Set(known);
       const kind = (el) => {
-        if (/^upper/.test(el.dataset.skin || '')) return 'arm';
+        if (el.closest('[data-skin^="upper"]')) return 'arm';
         const v2 = el.closest('[data-v2]')?.dataset.v2;
         if (v2) return v2 === 'torso' ? 'torso' : /^(upper|fore)/.test(v2) ? 'arm' : 'bottom';
         if (el.closest('[clip-path*="v2-tuck-"]')) return 'bottom';  // (a skirt again over a top tucked into it)
@@ -58,7 +58,7 @@ async function main() {
           if (clear) { el.setAttribute('fill', 'none'); el.setAttribute('stroke', 'none'); continue; }
           el.setAttribute('fill', PAINT[kind(el)]); el.setAttribute('stroke', 'none'); el.setAttribute('shape-rendering', 'crispEdges'); el.removeAttribute('style');
         }
-        for (const g of svg.querySelectorAll('[filter*="v2-edge-"]')) g.removeAttribute('filter');
+        for (const g of svg.querySelectorAll('[filter*="v2-edge-"]')) g.remove();  // (the line round the torso on the arms behind it)
         const img = new Image();
         img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg));
         await img.decode();

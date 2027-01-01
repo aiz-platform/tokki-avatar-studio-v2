@@ -20,6 +20,8 @@ usage: .venv/bin/python tools/engine_package.py [--platforms ios android] [--mod
                            as it is when the package is made)
 
 steps (the 패키지 tab's bar moves a step at a time, item by item within the bundle)
+  check    the engine draws and acts as the studio does now: its references made anew (engine/scripts/fixtures.sh), its own
+           tests (cargo test --release) and every outfit in every motion of the 출시 tab (release_check.py engine)
   bundle   pipeline/engine_bundle.py --all -> build/engine_bundle
   ios      engine/scripts/build-ios.sh (in place: engine/apple/AvatarEngine)
   llama    engine/scripts/build-llama-apple.sh (--model; nothing to do when the framework is there already)
@@ -52,7 +54,7 @@ MODELS = (OUTPUT / "gemma4-e2b-Q6_K-p4-v82k.gguf", OUTPUT / "lora" / "acting-gem
 GUIDE = ROOT / "docs" / "engine-app-guide.md"  # how an app uses the engine and what changed: goes with the package
 
 PLATFORMS = {"ios": "iOS", "android": "Android"}  # in the order they are built and shown
-LABELS = {"bundle": "데이터 묶음 만들기", "ios": "iOS 엔진 빌드", "llama": "iOS 모델 실행기 빌드",
+LABELS = {"check": "스튜디오와 비교", "bundle": "데이터 묶음 만들기", "ios": "iOS 엔진 빌드", "llama": "iOS 모델 실행기 빌드",
           "android": "Android 엔진 빌드", "collect": "모으기"}
 # what the studio lists of a platform's folder (a folder: all that is in it)
 LISTED = {"ios": ["AvatarEngine", "ActingModel", "models/*.gguf", "bundle"],
@@ -72,7 +74,7 @@ def steps(platforms, model=False, model_file=False):
         raise ValueError("the acting model is iOS's: --model needs ios")
     if model_file and not model:
         raise ValueError("the model's file goes with the model: it needs --model")
-    keys = ["bundle"] + [key for key, on in (("ios", "ios" in platforms), ("llama", model),
+    keys = ["check", "bundle"] + [key for key, on in (("ios", "ios" in platforms), ("llama", model),
                                               ("android", "android" in platforms)) if on] + ["collect"]
     return [(key, LABELS[key]) for key in keys]
 
@@ -156,6 +158,12 @@ def run(platforms, model=False, model_file=None, progress=None):
     work = OUT / ".making"  # (inside the package's folder: taking a platform in is a rename)
     shutil.rmtree(work, ignore_errors=True)
 
+    def check(say):  # (the references first: cargo test alone passes against a page changed since they were made)
+        command(["env", "-u", "AVATAR_CATALOG_PINNED", f"AVATAR_CATALOG_DIR={ROOT / 'tests' / 'fixtures' / 'catalog'}",
+                 ENGINE / "scripts" / "fixtures.sh"], say)  # (the tests' catalog, not the one the studio has open)
+        command(["cargo", "test", "--release"], say, cwd=ENGINE)
+        command([sys.executable, ROOT / "tools" / "release_check" / "release_check.py", "engine"], say)
+
     def bundle(say):
         def item(line):
             at = BUNDLE_ITEM.match(line)
@@ -186,7 +194,7 @@ def run(platforms, model=False, model_file=None, progress=None):
             shutil.rmtree(OUT / platform, ignore_errors=True)
             (work / platform).rename(OUT / platform)
 
-    build = {"bundle": bundle,
+    build = {"check": check, "bundle": bundle,
              "ios": lambda say: command([ENGINE / "scripts" / "build-ios.sh"], say),
              "llama": lambda say: command([ENGINE / "scripts" / "build-llama-apple.sh"], say),
              "android": lambda say: command([ENGINE / "scripts" / "build-android.sh", "--libs", work / "android"], say),

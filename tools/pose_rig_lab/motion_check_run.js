@@ -1,18 +1,19 @@
 // 모션 점검 (motion_check.js, in the page) in Chrome, for motion_check.py.
 //
-// usage: node motion_check_run.js <page .html> <outfits, JSON> <shapes: "shapes" (모양이 튐 too, mcShapes) or ""> [{outfit: key}, JSON] [<a motion .json>]
+// usage: node motion_check_run.js <page .html> <outfits, JSON> <shapes: "shapes" (모양이 튐 too, mcShapes) or ""> [{outfit: key}, JSON] [<a motion .json>] [<motions, JSON>]
 //   an outfit whose key is the one given is as it was when that was made: {item, key}, not checked again. A key is all that is
 //   read here: the browser, this file, the page but for the outfits' own data, and that data of what is worn
 //   outfits: ("top/top001", "bottom/…", "setup/…", "shoes/…", "socks/…";
 //   "shoes/…+bottom/…": worn with that; "shoes/none")
 //   a motion (motion_v2's record): that one alone, one being made (pipeline/motion_outfits.py) -> {item, fit: fitWorn's, found: no png}
+//   motions: these alone (no key is told of then)
 //   -> a line an outfit: {item, key, found: [{motion, label, kind, level, frame, value, message, at?, png?}]}
 const puppeteer = require('puppeteer-core'), fs = require('fs'), crypto = require('crypto');
 
 const OWN = /^const (PARTS_V2|SHOES_V2|SOCKS_V2|SPITEMS_V2|NECKS_V2|BELLIES_V2|PART_OVERRIDES|HIP_WIDTHS|TOP_FITS|ITEM_RULES) = .*$/gm;
 
 async function main() {
-  const [file, items, shapes, known, one] = process.argv.slice(2);
+  const [file, items, shapes, known, one, some] = process.argv.slice(2);
   const browser = await puppeteer.launch({ ...require('../chrome_path'), protocolTimeout: 0 });  // (모양이 튐 can take over puppeteer's 3 minutes)
   try {
     const page = await browser.newPage();
@@ -43,13 +44,13 @@ async function main() {
       }
       const key = code.concat(own).reduce((h, x) => h.update(x), crypto.createHash('sha1')).digest('hex');
       if (had[item] === key) { process.stdout.write(JSON.stringify({ item, key }) + '\n'); continue; }
-      const found = await page.evaluate(async (item, shapes) => {
+      const found = await page.evaluate(async (item, shapes, some) => {
         const slot = item.split('/')[0];
-        const out = (await motionCheck(undefined, undefined, true, slot !== 'top', shapes))  /* (a top has no ankle) */.filter((f) => f.level !== 'ok');
+        const out = (await motionCheck(some || undefined, undefined, true, slot !== 'top', shapes))  /* (a top has no ankle) */.filter((f) => f.level !== 'ok');
         for (const f of out) f.png = await motionShot(f.motion, f.frame);
         return out;
-      }, item, !!shapes);
-      process.stdout.write(JSON.stringify({ item, key, found }) + '\n');
+      }, item, !!shapes, some ? JSON.parse(some) : null);
+      process.stdout.write(JSON.stringify({ item, ...(some ? {} : { key }), found }) + '\n');
     }
   } finally {
     await browser.close();

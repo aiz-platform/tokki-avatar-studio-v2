@@ -1,5 +1,6 @@
 //! How a point of the clothes goes as the skeleton is posed: pelvisMove, hipFill, stripeMove, v2Torso, hemFit, skirtShape
-//! and sockRing in tools/pose_rig_lab/page.html, by the same names and numbers (their reasons are written there).
+//! and sockRing, by the names and numbers they had in the studio's page. Why each is as it is: docs/parts-v2.md, and what was
+//! written by them there (git show 63c3eb20:tools/pose_rig_lab/page.html).
 use super::item::*;
 use super::rig::*;
 use super::svg::*;
@@ -20,7 +21,7 @@ pub const PELVIS_BAND: f64 = 16.0;
 const THIGH_BAND: f64 = 12.0;
 const PELVIS_MID: f64 = 10.0;
 const KNEE_BAND: f64 = 14.0;
-const LIFT_TURN: f64 = 0.2;
+pub const LIFT_TURN: f64 = 0.2;
 const KNEE_HIGH: f64 = 12.0;
 pub const THIGH_IN: P = [12.0, 18.0];
 const SHORTS_KEEP: f64 = 0.35;
@@ -407,6 +408,12 @@ impl TorsoMove {
         let lift = f.lift * ((y - f.from) / (self.hem - SIT_KEEP - f.from)).min(1.0) + u * (f.rise[0] * (1.0 - v) + f.rise[1] * v);
         let out = f.pull[s] * u * (x - self.cx) / (self.ends[s][0] - self.cx);
         [p[0] + f.e[0] * out + f.e[1] * lift, p[1] + f.e[1] * out - f.e[0] * lift]
+    }
+    /// for the page's checks: from where, to where it bends; is it fitted: the sides out, up, the whole hem up
+    pub fn told(&self) -> Vec<f64> {
+        let mut out = vec![self.y0, self.held];
+        if let Some(f) = &self.fit { out.extend([f.pull[0], f.pull[1], f.rise[0], f.rise[1], f.lift]) }
+        out
     }
     pub fn fitted(&self) -> bool { self.fit.is_some() }
 }

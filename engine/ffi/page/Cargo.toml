@@ -1,0 +1,12 @@
+[package]
+name = "avatar-page"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "avatar_page"
+crate-type = ["cdylib"]
+
+[dependencies]
+avatar-engine = { path = "../../core" }
+wasm-bindgen = "0.2"
