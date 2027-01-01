@@ -119,6 +119,20 @@ def test_a_pattern_the_outfit_lost_is_found_and_a_moved_one_is_not():
     assert oc.pattern_lost(orig, wide) == []
 
 
+def test_a_strip_the_asset_has_not_is_found_and_its_own_lines_are_not():
+    """없던 띠: cloth left over in a thin strip beside the piece it is cut from (setup054's vest) is found once a colour; a line the
+    asset has, moved as a sleeve hangs or grown a little longer, a piece made wider, and the body's skin are not."""
+    strip = '<path d="M{x} 90H{x2}V{y2}H{x}Z" fill="{fill}"/>'
+    left = strip.format(x=70, x2=71.3, y2=104, fill="#444444") + strip.format(x=128, x2=129.3, y2=102, fill="#444444")
+    vest = '<path d="M76 80H124V160H76Z" fill="#444444"/>'
+    found = oc.strips_added(BODY + vest, BODY + vest + left)
+    assert [(f["kind"], f["colour"], f["count"]) for f in found] == [("없던 띠", "#464646", 2)], found
+    assert abs(found[0]["at"][0] - 70.65) < 0.3 and abs(found[0]["at"][1] - 97) < 0.5 and abs(found[0]["length"] - 14) < 0.5
+    assert oc.strips_added(BODY + vest + left, BODY + vest + left.replace("M70 90H71.3", "M66 92H67.3").replace("V104", "V107")) == []
+    assert oc.strips_added(BODY + vest, BODY + vest.replace("M76", "M70").replace("H76", "H70")) == []
+    assert oc.strips_added(BODY, BODY + strip.format(x=70, x2=71.3, y2=104, fill="#F39F8D")) == []
+
+
 def test_a_bottoms_seam_left_out_is_no_loss():
     """The seam down a bottom's middle, left out of v2 by design, is not 무늬 빠짐; the same line off the middle is."""
     seam = '<path d="M99.4 120H100.6V200H99.4Z" fill="#203060"/>'

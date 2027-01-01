@@ -106,7 +106,7 @@ def test_how_big_a_finding_is_is_read_from_what_every_kind_says():
         (one,) = check_all.mark([{"id": "a|b|c", "group": "outline", "target": "top/top001", "pose": "대기", "kind": check_all.OUTLINE_KINDS[kind], "message": said}], "r", {}, [])
         return one["size"], one["level"]
     assert {k: level(k)[0] for k, v in check_all.OUTLINE_KINDS.items() if v in check_all.MEASURE} == {
-        "꺾임": 1.667, "안쪽 꺾임": 1.667, "틈": 5, "조각": 5, "턱": 2.5, "각진 곡선": 2, "피부 비침": 0.4, "맨다리 틈": 1.333}
+        "꺾임": 1.667, "안쪽 꺾임": 1.667, "틈": 5, "조각": 5, "턱": 2.5, "각진 곡선": 2, "피부 비침": 0.4, "없던 띠": 0.4, "맨다리 틈": 1.333}
     assert level("꺾임", off=0.29)[1] == "small" and level("꺾임", off=0.3)[1] == "look" and level("틈", area=0.09)[1] == "small"
     assert level("피부 비침")[1] == "look"  # (thin, but never put away)
 
@@ -469,7 +469,7 @@ def test_what_changed_since_a_group_last_looked_is_looked_at_and_what_is_new_and
 
 
 def test_every_finding_of_the_engines_is_told_in_words_with_its_size():
-    told = {k: check_all.outline_message(check_all.engine_finding({"kind": k, "size": 1.234, "off": 0.456 if "꺾임" in k else None})) for k in check_all.OUTLINE_KINDS if k != "무늬 빠짐"}
+    told = {k: check_all.outline_message(check_all.engine_finding({"kind": k, "size": 1.234, "off": 0.456 if "꺾임" in k else None})) for k in check_all.OUTLINE_KINDS if k not in ("무늬 빠짐", "없던 띠")}
     assert told["꺾임"] == "선이 1.2° 꺾임 (매끄러운 선에서 0.456 벗어남)" and told["틈"].endswith("(넓이 1.23)") and "None" not in "".join(told.values())
     assert check_all.outline_message(check_all.engine_finding({"kind": "끊김", "size": 4, "off": 0})) == "몸에서 떨어져 보이는 부분 (넓이 4)"
 

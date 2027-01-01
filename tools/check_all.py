@@ -59,10 +59,10 @@ FIXED = Path(os.environ.get("AVATAR_CHECK_FIXED") or ROOT / "catalog" / "check_f
 CHECKLIST = Path(os.environ.get("AVATAR_CHECKLIST") or ROOT / "docs" / "check-checklist.md")  # made from the two
 GROUPS = {"move": "모션 v2", "outline": "외곽선", "combo": "조합", "same": "확인된 그림", "diff": "모션 전후 비교"}  # (run in this order)
 USUAL = [g for g in GROUPS if g != "diff"]  # (diff: what a change did, no fault: asked for)
-OUTLINE_KINDS = {"꺾임": "kink", "턱": "step", "틈": "gap", "조각": "speck", "각진 곡선": "facet", "끊김": "apart", "맨살 선": "seam", "안쪽 꺾임": "inner", "무늬 빠짐": "lost", "피부 비침": "skin", "맨다리 틈": "legslit"}  # (outline_check's)
+OUTLINE_KINDS = {"꺾임": "kink", "턱": "step", "틈": "gap", "조각": "speck", "각진 곡선": "facet", "끊김": "apart", "맨살 선": "seam", "안쪽 꺾임": "inner", "무늬 빠짐": "lost", "없던 띠": "added", "피부 비침": "skin", "맨다리 틈": "legslit"}  # (outline_check's)
 ALL_KINDS = {"pop": "깜빡임", "jump": "급변", "rest": "시작·끝 자세",
              "waist_gap": "허리 틈", "shoe_gap": "신발 틈", "top_out": "상의 조각", "bottom_out": "하의 조각", "shoe_out": "신발 조각", "skin_out": "살 조각", "belly_out": "배 위 하의", "arm_out": "팔 비침", "side_step": "옆선 턱",
-             "speed": "관절이 튐", "swap": "앞뒤가 튐", "hand": "숨은 손이 보임", "foot": "발이 들뜸", "ankle": "발목 길이가 바뀜", "shape": "모양이 튐", "clasp": "두 손이 겹침", "hat": "손이 모자 뒤로 감",  # (motion_check.js's; its "rest" as above)
+             "speed": "관절이 튐", "swap": "앞뒤가 튐", "hand": "숨은 손이 보임", "foot": "발이 들뜸", "ankle": "발목 길이가 바뀜", "shape": "모양이 튐", "clasp": "두 손이 겹침", "hat": "손이 모자 뒤로 감", "fxmany": "효과를 앱에서 못 그림", "fxhid": "효과가 안 보임",  # (motion_check.js's; its "rest" as above)
              "hat_wide": "모자가 기준보다 넓음", "hat_low": "모자가 팔꿈치를 가림",  # (hat_check.py's)
              "changed": "기준과 다름", "nobase": "기준 없음", "redrawn": "전과 다름", **{k: v for v, k in OUTLINE_KINDS.items()}}  # (as the 점검 tab names them)
 OUTLINE_SAME = 2.0  # lab units (the asset's 200 x 280): an outfit's finding this near another pose's is the same one
@@ -125,7 +125,7 @@ def _same(a, b):
 # a finding's measure in its words (outline_message, combo_check's), and what of it is 1: what shows at a glance, to put the
 # big ones first. Below 1 the kinds of SMALL are 「작은 것」
 MEASURE = {"kink": (r"([\d.]+) 벗어", 0.3), "inner": (r"([\d.]+) 벗어", 0.3), "gap": (r"넓이 ([\d.]+)", 0.1), "speck": (r"넓이 ([\d.]+)", 0.1),
-           "step": (r"둘이 ([\d.]+)", 0.8), "facet": (r"점 (\d+)개", 5), "skin": (r"길이 ([\d.]+)", 5), "legslit": (r"길이 ([\d.]+)", 1.5)}
+           "step": (r"둘이 ([\d.]+)", 0.8), "facet": (r"점 (\d+)개", 5), "skin": (r"길이 ([\d.]+)", 5), "added": (r"길이 ([\d.]+)", 5), "legslit": (r"길이 ([\d.]+)", 1.5)}
 SMALL = ("kink", "inner", "gap", "speck")
 
 
@@ -433,7 +433,8 @@ def outline_message(f):
             "피부 비침": lambda: f"옷 밑 몸 피부가 옷 가장자리로 가늘게 보임 (길이 {f.get('length')})",
             "안쪽 꺾임": lambda: f"옷 안쪽 선이 {f.get('deg')}° 꺾임 (베이직에는 없는 꺾임, {f.get('off')} 벗어남)",
             "무늬 빠짐": lambda: (f"원본의 {f.get('colour')} 무늬가 기본 대기에서 줄어듦 "
-                                  f"(원본 {f['share'][0]:.1%} → v2 {f['share'][1]:.1%})")}[f["kind"]]()
+                                  f"(원본 {f['share'][0]:.1%} → v2 {f['share'][1]:.1%})"),
+            "없던 띠": lambda: f"원본에 없는 가는 {f.get('colour')} 띠가 기본 대기에서 보임 (길이 {f.get('length')}{f", {f['count']}곳" if f.get('count', 1) > 1 else ''})"}[f["kind"]]()
 
 
 def _kept(group, item, pose, told):
@@ -558,10 +559,10 @@ def run_engine(run, quick, workers, progress):
             issues.append({**issue, "mode": "move", "motion": f["motion"], "label": what["names"][f["motion"]], "frame": f["frame"], "times": f["times"]})
     run.summary["small"] = small
     with ProcessPoolExecutor(workers) as pool:
-        lost = {o["id"]: pool.submit(_lost_job, o["id"], o["own"]) for o in todo if o["id"] in wanted and not o["id"].startswith("setup/")}
+        lost = {o["id"]: pool.submit(_lost_job, o["id"], o["own"]) for o in todo if o["id"] in wanted}
         for item, job in lost.items():
             try:
-                issues += [{"group": "outline", "target": item, "kind": "lost", "mode": "pose", "pose": oc.REST_POSE, "at": f["at"], "message": outline_message(f)} for f in job.result()]
+                issues += [{"group": "outline", "target": item, "kind": OUTLINE_KINDS[f["kind"]], "mode": "pose", "pose": oc.REST_POSE, "at": f["at"], "message": outline_message(f)} for f in job.result()]
             except Exception as e:  # noqa: BLE001
                 run.summary["failed"].append({"group": "outline", "target": item, "error": str(e)[:300]})
         # a picture for each problem once: the one fold shows

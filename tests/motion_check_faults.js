@@ -33,6 +33,16 @@ const PAGE = path.join(__dirname, '..', 'catalog', 'rig_test', 'index.html');
       for (const k of ['auto_curious', 'auto_awkward', 'auto_celebrate', 'auto_sorry', 'auto_scared', 'squat']) got[k] = mcMoves(k).filter((f) => ['clasp', 'hat'].includes(f.kind)).map((f) => [f.kind, f.level]);
       return got;
     });
+    // effects: one that flashes and one by the hand are seen; one off the stage, one too small, and one behind the body in any clothes are not; at three places the app holds no more than two
+    out.effects = await page.evaluate(async () => {
+      const got = {}, on = [[0, 0], [10, 1], [50, 1], [60, 0]], made = (effects) => madeMotion({ label: 'x', frames: 60, face: '', over: '', tracks: {}, effects });
+      const one = (name, x, y, r, more = {}, show = on) => ({ name, kind: 'draw', layer: 'front', on: 'stage', shapes: [{ d: `M${x - r} ${y - r}H${x + r}V${y + r}H${x - r}Z`, color: '#FF8800', width: 0 }], pivot: [x, y], tracks: { show }, ...more });
+      const motions = { seen: [one('flash', 30, 60, 8, {}, [[0, 0], [28, 0], [30, 1], [32, 0], [60, 0]]), one('hand', 129, 197, 8, { on: 'handR' })], off: [one('off', 320, 60, 8, { label: '별' }), one('off_2', 340, 60, 8, { label: '별' })], half: [one('on', 30, 60, 8, { label: '별' }), one('off', 340, 60, 8, { label: '별' })], small: [one('small', 30, 60, 0.8)],
+        behind: [one('behind', 100, 165, 4, { layer: 'body' })], spread: ['back', 'body', 'front'].map((layer, i) => one('at_' + i, 20, 60 + 30 * i, 8, { layer })) };
+      for (const [k, effects] of Object.entries(motions)) { MOTIONS['fx_' + k] = made(effects); got[k] = (await motionCheck(['fx_' + k])).filter((f) => f.kind.startsWith('fx')).map((f) => [f.kind, f.level, f.message.split(' 효과')[0].slice(0, 12)]); }
+      got.walk = (await motionCheck(['walk_left', 'walk_right'])).filter((f) => f.kind.startsWith('fx'));
+      return got;
+    });
     // instants where an outfit's drawing changed at once (-> how wide, in units: under 1.5 nothing shows)
     out.jumps = await page.evaluate(async () => {
       const wide = [], two = (n) => ({ top: 'top/top' + n, bottom: 'bottom/bottom' + n, shoes: '', socks: '' });

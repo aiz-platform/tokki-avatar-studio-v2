@@ -15,11 +15,12 @@ const MC = {
   TOGETHER: 12,         // frames in a row of it, shaking or still: the squats' hands meet for 9, mended ones stayed 34 and more
   HELD: 8,              // frames in a row a hand is where a hat hides it: less is one passing by
   SEEN: 40,             // 0-1020: a pixel's change seen (a hand coming in over a cloth near its colour)
+  FX: 10,               // lab²: an effect never seen this much of at once is as good as not there: those of the motions accepted show 35 and more
   SCALE: 2,
 };
 // looked at by the user and kept as they are: [motion, kind] -> why
 const MC_KEPT = { disco: { fast: "박자에 맞춰 탁 찌르는 동작이라 그대로 두기로 함" }, auto_sway: { foot: "발랄한 느낌이 좋아 그대로 두기로 함" }, auto_celebrate: { fast: "만세로 팔을 번쩍 드는 동작이라 그대로 두기로 함" }, auto_awkward: { hat: "손이 머리 뒤로 가는 동작" } };
-const MC_KINDS = { speed: "관절이 튐", rest: "시작·끝 자세", swap: "앞뒤가 튐", hand: "숨은 손이 보임", foot: "발이 들뜸", ankle: "발목 길이가 바뀜", shape: "모양이 튐", clasp: "두 손이 겹침", hat: "손이 모자 뒤로 감" };
+const MC_KINDS = { speed: "관절이 튐", rest: "시작·끝 자세", swap: "앞뒤가 튐", hand: "숨은 손이 보임", foot: "발이 들뜸", ankle: "발목 길이가 바뀜", shape: "모양이 튐", clasp: "두 손이 겹침", hat: "손이 모자 뒤로 감", fxmany: "효과를 앱에서 못 그림", fxhid: "효과가 안 보임" };
 const MC_JOINT = { upperL: "왼쪽 위팔이", upperR: "오른쪽 위팔이", foreL: "왼쪽 팔꿈치가", foreR: "오른쪽 팔꿈치가", thighL: "왼쪽 허벅지가", thighR: "오른쪽 허벅지가", calfL: "왼쪽 무릎이", calfR: "오른쪽 무릎이", torso: "몸통이", pelvis: "골반이", head: "머리가" };
 const mcCanvas = document.createElement("canvas");
 mcCanvas.width = 200 * MC.SCALE; mcCanvas.height = 280 * MC.SCALE;
@@ -104,7 +105,7 @@ function mcHands(key, states, Ws) {
   }
   return out;
 }
-// what does not hang on the outfit worn (once a motion): speed, rest, foot, clasp, hat
+// what does not hang on the outfit worn (once a motion): speed, rest, foot, clasp, hat, fxmany
 function mcMoves(key) {
   const m = MOTIONS[key], end = Math.floor(motionEnd(m)), out = [], add = (kind, level, f, value, message, at) => out.push({ kind, level, frame: f, value: +value.toFixed(1), message, ...(at && { at: at.map((v) => +v.toFixed(1)) }) });
   const states = Array.from({ length: end + 1 }, (_, f) => ruled(motionAt(m, f))), Ws = states.map((st) => worlds(st, $("useOffsets").checked));
@@ -123,6 +124,8 @@ function mcMoves(key) {
     if (by > MC.REST) add("rest", "fix", f, by, `${what} 프레임이 대기 자세와 ${by.toFixed(1)}만큼 다릅니다: 다른 모션과 이어질 때 튑니다`);
   }
   for (const found of mcHands(key, states, Ws)) add(...found);
+  // (said at 「출시에 넣기」 too, when the motion is long made)
+  if (fxAhead(m)) try { fxLayers(m); } catch (e) { add("fxmany", "fix", end >> 1, 0, e.message); }
   // both feet on the floor from end to end: a foot tilting is a slip (one that steps, jumps or is the designer's pose is not)
   const feet = Ws.map((W) => ["L", "R"].map((sd) => [-8, 8].map((dx) => apply(W["calf" + sd], [RIG.pivots["calf" + sd][0] + dx, FLOOR_Y]))));
   const lifted = feet.some((two) => two.some((p) => Math.max(p[0][1], p[1][1]) < FLOOR_Y - MC.LIFT));
@@ -173,6 +176,34 @@ async function mcLayers(key) {
   }
   if (seen) out.push(seen);
   return out;
+}
+// the effects hardly seen in the outfit worn, off the stage or behind the body: the figure drawn with all of them against without the
+// one, in frames ever nearer each other until it is seen once. The body is drawn once a frame, the effects put in it (drawEffectPics)
+async function mcEffects(key) {
+  const m = MOTIONS[key], end = Math.floor(motionEnd(m)), list = motionAt(m, 0).effects?.list || [], without = list.map((e) => list.filter((o) => o !== e));
+  const left = new Map(list.map((e, i) => [i, [0, end >> 1]])), tried = new Set();  // (an effect not seen yet -> the most of it, its frame)
+  for (let gap = end / 2; gap >= 1 && left.size; gap /= 2) for (let t = gap; t < end && left.size; t += gap) {
+    const f = Math.round(t);
+    if (tried.has(f)) continue;
+    tried.add(f);
+    const st = motionAt(m, f), s = ruled(st), W = worlds(s, $("useOffsets").checked), parts = rigSvg({ ...st, effects: { mark: true } }).split(FX_MARK);
+    const drawn = (of) => parts.map((part, i) => part + (i < parts.length - 1 ? effectsSvg({ ...s, effects: { ...st.effects, list: of } }, W, Object.keys(PLACES)[i]) : "")).join("");
+    const all = drawn(list);
+    let px = null;
+    for (const i of [...left.keys()]) {
+      const less = drawn(without[i]);
+      if (less === all) continue;
+      const a = px ||= await mcPixels(all), b = await mcPixels(less);
+      let n = 0;
+      for (let k = 0; k < a.length; k += 4) if (Math.abs(a[k] - b[k]) + Math.abs(a[k + 1] - b[k + 1]) + Math.abs(a[k + 2] - b[k + 2]) + Math.abs(a[k + 3] - b[k + 3]) > MC.SEEN) n++;
+      n /= MC.SCALE ** 2;
+      if (n >= MC.FX) left.delete(i); else if (n > left.get(i)[0]) left.set(i, [n, f]);
+    }
+  }
+  if (!left.size) return [];
+  const [n, f] = [...left.values()].sort((a, b) => b[0] - a[0])[0], nameOf = (e) => e.label || e.name;  // (the parts of one thing have one name)
+  const names = [...new Set([...left.keys()].map((i) => nameOf(list[i])))].map((name) => { const all = list.filter((e) => nameOf(e) === name).length, hid = [...left.keys()].filter((i) => nameOf(list[i]) === name).length; return `「${name}」${hid < all ? ` ${all}개 중 ${hid}개` : ""}`; });
+  return [{ kind: "fxhid", level: "look", frame: f, value: +(MC.FX - n).toFixed(1), message: `${names.join(" · ")} 효과가 거의 보이지 않습니다: 너무 작거나 흐린지, 화면 밖이나 몸 · 옷 뒤에 있는지 보세요` }];
 }
 // where each shoe begins on its own leg, held still by it: the shoe over the leg in some frames and under it in others, the
 // ankle grew and shrank. Once for all the motions: the legs' poses they share are drawn once ({motion: finding})
@@ -286,7 +317,7 @@ async function motionCheck(keys = mcKeys(), onStep = () => {}, moves = true, fee
     onStep(i, keys.length);
     await new Promise((r) => setTimeout(r, 0));
     const layers = await mcLayers(key), changed = shapes[key] && !layers.some((l) => l.kind === "swap" && Math.abs(l.frame - shapes[key].frame) <= 1) ? [shapes[key]] : [];
-    for (const f of [...(moves ? mcMoves(key) : []), ...layers, ...(ankles[key] ? [ankles[key]] : []), ...changed]) out.push({ motion: key, label: MOTIONS[key].label, ...f });
+    for (const f of [...(moves ? mcMoves(key) : []), ...layers, ...(ankles[key] ? [ankles[key]] : []), ...changed, ...await mcEffects(key)]) out.push({ motion: key, label: MOTIONS[key].label, ...f });
   }
   const rank = { fix: 0, look: 1, ok: 2 };
   return out.sort((a, b) => rank[a.level] - rank[b.level]);
@@ -316,7 +347,7 @@ async function motionShot(key, frame) {
 // the card over the motions (모션 menu): the outfit worn, every motion; a finding opens its motion at its frame, goes to
 // the developer as a memo, or is said fine as it is (pipeline/memos.py kept: only for what it says here, in this outfit)
 const mcWorn = () => { const whole = $("outfitSetup").value; return (whole ? [`${/^spitem/.test(whole) ? "spitem" : "setup"}/${whole}`] : ["outfitV2", "outfitV2Bottom", "outfitShoes", "outfitSocks"].map((id) => $(id).value)).filter((v) => /^[a-z]+\/[a-z]+\d{3}$/.test(v)); };
-const mcSame = (f, k, worn) => k.motion === f.motion && k.frame === f.frame && k.kind === f.kind && k.says === f.message && (["speed", "rest", "clasp", "hat"].includes(k.kind) || k.worn.join() === [...worn].sort().join());
+const mcSame = (f, k, worn) => k.motion === f.motion && k.frame === f.frame && k.kind === f.kind && k.says === f.message && (["speed", "rest", "clasp", "hat", "fxmany"].includes(k.kind) || k.worn.join() === [...worn].sort().join());
 let mcShown = null;  // the last check's {found, worn, kept, says}
 function motionCheckShow() {
   const { found, worn, kept, says } = mcShown, box = $("motionCheckList"), fine = (f) => f.level !== "ok" && kept.some((k) => mcSame(f, k, worn));
