@@ -23,7 +23,7 @@ def test_a_motion_broken_on_purpose_is_found_and_a_calm_one_is_not():
                                                "made": {"high": [["foreL", "foreR"], [], True, True], "straight": [["foreR"], [], True, True], "behind": [None, [["hat", "ok"]], True, True],
                                                         "kept": [None, [["hat", "look"]], False, True], "over": [None, [], True, True], "based": [["foreR"], [], True, True]},
                                                "ankle": [], "ankleBefore": ["march", "dance_combo"],
-                                               "shapes": {"knee": [["shape", "ok"]], "wide": [["shape", "fix"]], "mended": [], "broken": [["shape", "fix", 6, 6]]}}
+                                               "shapes": {"knee": [["shape", "ok"]], "wide": [["shape", "fix"]], "over": [["shape", "ok", True]], "mended": [], "broken": [["shape", "fix", 6, 6]]}}
 
 
 def _hats():

@@ -82,6 +82,9 @@ const PAGE = path.join(__dirname, '..', 'catalog', 'rig_test', 'index.html');
       got.knee = says(await mcShapes(['stomp'])).map(([k, l]) => [k, l]);
       const least = MC.KEPT; MC.KEPT = 3;  // (the same knee, wider than what is let be)
       try { got.wide = says(await mcShapes(['stomp'])).map(([k, l]) => [k, l]); } finally { MC.KEPT = least; }
+      wear(setupWorn('setup044')); document.getElementById('outfitSetup').value = 'setup044';
+      got.over = says(await mcShapes(['stomp'])).map(([k, l, , v]) => [k, l, v > least]);
+      document.getElementById('outfitSetup').value = '';
       wear(setupWorn('setup045'));
       got.mended = says(await mcShapes(['wave']));
       const y = (f) => motionAt(MOTIONS.hop, f).angles.upperL, [small, big] = [y(5.3), y(5.6)], up = y(6) > y(5) ? 1 : -1;

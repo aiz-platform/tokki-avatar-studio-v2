@@ -338,8 +338,10 @@ fn apart(a: &Picture, b: &Picture) -> (f64, P) {
 /// their bands at the knee are left as they are, below KNEE_BANDS
 const BANDED: [&str; 2] = ["socks/setup052", "socks/socks004"];
 const KNEE_BANDS: f64 = 190.0;
+/// motion_check.js MC_KNEES
+const KNEES: [&str; 2] = ["setup044", "setup057"];
 
-struct Look<'a> { kit: &'a Kit, worn: Wearing, head: &'a Nodes, banded: bool }
+struct Look<'a> { kit: &'a Kit, worn: Wearing, head: &'a Nodes, banded: bool, knees: bool }
 impl Look<'_> {
     fn leaves(&self, s: &State) -> Vec<Leaf> {
         let (d, w) = draw::draw(self.kit, &self.worn.outfit, s);
@@ -359,7 +361,7 @@ impl Look<'_> {
     }
     /// mcShapeKept
     fn kept(&self, a: &State, b: &State, at: P, width: f64) -> Option<&'static str> {
-        if width >= KEPT { None } else if self.lifts(a, b) { Some("긴바지로 다리를 드는 순간") } else if self.banded && at[1] > KNEE_BANDS { Some("줄무늬 양말의 무릎") } else { None }
+        if (width < KEPT || self.knees) && self.lifts(a, b) { Some("긴바지로 다리를 드는 순간") } else if width < KEPT && self.banded && at[1] > KNEE_BANDS { Some("줄무늬 양말의 무릎") } else { None }
     }
     /// A leg going up in long trousers between two moments.
     fn lifts(&self, a: &State, b: &State) -> bool {
@@ -421,7 +423,7 @@ pub fn run(asked: &[u8], threads: usize, motions: &[String]) -> Result<Told, Eng
     let looks: Vec<OnceLock<Result<Look, EngineError>>> = asked.outfits.iter().map(|_| OnceLock::new()).collect();
     let look = |i: usize| looks[i].get_or_init(|| {
         let files: Vec<Vec<u8>> = asked.outfits[i].items.iter().map(|v| v.to_string().into_bytes()).collect();
-        Ok(Look { kit: &kit, worn: Wearing::shown(&kit, &files.iter().map(|f| &f[..]).collect::<Vec<_>>(), Some(true))?, head: &head, banded: asked.outfits[i].items.iter().any(|v| v["id"].as_str().is_some_and(|id| BANDED.contains(&id))) })
+        Ok(Look { kit: &kit, worn: Wearing::shown(&kit, &files.iter().map(|f| &f[..]).collect::<Vec<_>>(), Some(true))?, head: &head, banded: asked.outfits[i].items.iter().any(|v| v["id"].as_str().is_some_and(|id| BANDED.contains(&id))), knees: KNEES.iter().any(|k| asked.outfits[i].id.ends_with(k)) })
     });
     // (an outfit's poses, or one motion in it: a job. Which frames' outlines are looked at is the same each time)
     let jobs = asked.outfits.len() * (names.len() + 1);
@@ -502,17 +504,17 @@ mod test {
         assert_eq!(found(holed, &none).iter().map(|f| f.0).collect::<Vec<_>>(), ["틈", "조각"]);
     }
 
-    /// The legs are drawn another way as one goes up, at one instant: left as it is in setup048, over the hem in setup044 too wide to be.
+    /// The legs are drawn another way as one goes up, at one instant: left as it is where narrow (setup048) or looked at (setup044), told where wide (setup006).
     #[test]
     fn a_change_at_one_instant_is_a_jump_and_a_fast_one_is_not() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures/out/worn/v2");
         let file = |f: &str| -> serde_json::Value { serde_json::from_slice(&std::fs::read(dir.join(f)).expect("no fixtures: run engine/scripts/fixtures.sh")).unwrap() };
-        let outfits: Vec<_> = ["setup044", "setup048"].iter().map(|id| serde_json::json!({ "id": id, "items": [file(&format!("items/{id}.json"))] })).collect();
+        let outfits: Vec<_> = ["setup006", "setup044", "setup048"].iter().map(|id| serde_json::json!({ "id": id, "items": [file(&format!("items/{id}.json"))] })).collect();
         let asked = serde_json::json!({ "kit": file("kit.json"), "head": "<g></g>", "outfits": outfits }).to_string();
         let told = run(asked.as_bytes(), 4, &["stomp".into(), "wave".into()]).unwrap();
         let jumps: Vec<_> = told.found.iter().filter(|l| l.found.kind == "튐").collect();
         assert!(told.outlines > 20 && told.frames > 60, "{} {}", told.outlines, told.frames);
         assert!(jumps.iter().all(|l| l.motion.as_deref() == Some("stomp")), "{jumps:?}");
-        assert_eq!(jumps.iter().map(|l| (&l.id[..], l.found.kept.is_some())).collect::<Vec<_>>(), [("setup044", false), ("setup048", true)]);
+        assert_eq!(jumps.iter().map(|l| (&l.id[..], l.found.kept.is_some())).collect::<Vec<_>>(), [("setup006", false), ("setup044", true), ("setup048", true)]);
     }
 }

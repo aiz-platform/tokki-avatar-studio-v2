@@ -5914,7 +5914,7 @@ const MC = {
   TILT: 4.7, LIFT: 3,   // degrees a planted foot tilts; lab a foot is off the floor by when it is lifted
   ANKLE: [1, 6],        // lab: a shoe begins this much higher or lower on its leg than in most frames (mended 2); more is the other foot passing
   SHAPE: 2.5, ALIKE: 4,  // lab: an outfit's drawing changing at once (mended 2.5-11.5; under it nothing is seen); degrees between poses taken for one
-  KEPT: 6,              // lab: ... and let be (mcShapeKept) only narrower than this: from here a leg comes out over a jacket's hem at once (setup006 · 044 · 057)
+  KEPT: 6,              // lab: ... and let be (mcShapeKept) only narrower than this, but for MC_KNEES
   CLASP: 5.3,           // lab: two hands held in front nearer than this look one lump: mended ones 1.7-5.1, accepted ones 5.5 (박수)
   TOGETHER: 12,         // frames in a row of it, shaking or still: the squats' hands meet for 9, mended ones stayed 34 and more
   HELD: 8,              // frames in a row a hand is where a hat hides it: less is one passing by
@@ -6124,14 +6124,15 @@ async function mcAnkles(keys) {
   return out;
 }
 // what a knee lifted in long trousers and a striped sock's bands at the knee do, looked at and kept (2026-12-27): why, or null
-function mcShapeKept(a, b, at) {
+const MC_KNEES = ["setup044", "setup057"];  // their knee comes out over the jacket's hem, as it should (2027-01-01): however wide
+function mcShapeKept(a, b, at, side) {
   const skin = bottomV2()?.skin, W = [a, b].map(mcDraws);
   for (const sd of ["L", "R"]) {
     if (!skin?.sideOut || skin.sideOut[sd].at(-1)[0] <= skin.sideKnee[sd]) continue;
     const [up, turned] = [(w) => liftOfAt(w, skin, sd) > KNEE_LIFT, (w) => hipTurn(w, sd) >= LIFT_TURN].map((is) => is(W[0]) !== is(W[1]));
-    if (up && !turned) return "긴바지를 입고 다리를 빠르게 드는 순간이라 그대로 두기로 함";
+    if (up && !turned && (side < MC.KEPT || MC_KNEES.includes($("outfitSetup").value))) return "긴바지를 입고 다리를 빠르게 드는 순간이라 그대로 두기로 함";
   }
-  return /^socks\/(setup052|socks004)$/.test($("outfitSocks").value) && at[1] > 190 ? "줄무늬 양말의 무릎은 그대로 두기로 함" : null;
+  return side < MC.KEPT && /^socks\/(setup052|socks004)$/.test($("outfitSocks").value) && at[1] > 190 ? "줄무늬 양말의 무릎은 그대로 두기로 함" : null;
 }
 // an outfit's drawing built another way from one instant to the next (a rule of the page's coming on), though the parts'
 // order is the same: {motion: finding}. Found by what the drawing is made of (its tags and colours), not by its picture:
@@ -6171,7 +6172,7 @@ async function mcShapes(keys, onStep = () => {}) {
         tried.add(pair);
         const { side, at: where } = mcSquare(await whole(at(a)), await whole(at(b)));
         if (side < MC.SHAPE) continue;
-        const kept = side < MC.KEPT ? mcShapeKept(at(a), at(b), where) : null, was = out[key];
+        const kept = mcShapeKept(at(a), at(b), where, side), was = out[key];
         if (was && (kept ? was.level !== "ok" || was.value >= side : was.level !== "ok" && was.value >= side)) continue;
         out[key] = { kind: "shape", level: kept ? "ok" : side >= MC.POP ? "fix" : "look", frame: f, value: +side.toFixed(1), at: where.map((v) => +v.toFixed(1)),
           message: `옷의 모양이 한 프레임에 폭 ${side.toFixed(1)}만큼 바뀝니다${kept ? `: ${kept}` : ""}` };
