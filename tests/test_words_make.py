@@ -2,6 +2,7 @@
 (MOTION_AI=fake answers words_make.EXAMPLE)."""
 import io
 import json
+import re
 import subprocess
 import sys
 import zipfile
@@ -185,7 +186,7 @@ def test_what_is_asked_is_checked(drafts):
     assert "back_hair" in keys and ok["request"] == "긴 생머리"
     for bad in ([], {"request": " ", "name": "a"}, {"request": "a", "name": ""}, {"request": "a" * 5000, "name": "a"}, {"request": "a", "name": "a", "images": [png] * 4},
                 {"request": "a", "name": "a", "images": [{**png, "mediaType": "image/svg+xml"}]}, {"request": "a", "key": "top901", "v": 1},
-                {"request": "a", "name": "a", "slot": "shoes"}, {"request": "a", "key": "hair901", "v": 1}, {"request": "a", "key": "hair901/../x", "v": 1}):
+                {"request": "a", "name": "a", "slot": "spitem"}, {"request": "a", "key": "hair901", "v": 1}, {"request": "a", "key": "hair901/../x", "v": 1}):
         with pytest.raises(ValueError):
             studio_server.clean_words_request(bad)
 
@@ -215,7 +216,7 @@ def test_the_page_draws_changes_and_gives_a_hair(store, drafts, tmp_path):  # no
 
 # ---- clothes (words_clothes.py)
 def test_the_clothes_examples_are_kept_as_they_are_and_have_no_faults():
-    for keys, example in ((["top"], hm.EXAMPLE_TOP), (["bottom"], hm.EXAMPLE_BOTTOM), (list(od.SETUP), hm.EXAMPLE_SETUP)):
+    for keys, example in ((["top"], hm.EXAMPLE_TOP), (["bottom"], hm.EXAMPLE_BOTTOM), (list(od.SETUP), hm.EXAMPLE_SETUP), (["shoes"], hm.EXAMPLE_SHOES), (["socks"], hm.EXAMPLE_SOCKS)):
         recipe, fixes = hm.clean_recipe(example, keys)
         assert recipe == json.loads(json.dumps(example)) and fixes == [], keys
         assert hm.faults(recipe, hm.kind_of(keys)) == [], keys
@@ -223,6 +224,38 @@ def test_the_clothes_examples_are_kept_as_they_are_and_have_no_faults():
         assert list(drawn) == keys
         for svg in drawn.values():
             assert od.clean_svg(svg)
+
+
+def test_a_shoe_or_sock_is_drawn_once_for_both_feet():
+    """What Claude draws of the left one is on both, apart, where the app's feet are (od._fits refuses them else); what it draws past the middle is not."""
+    for key, example in (("shoes", hm.EXAMPLE_SHOES), ("socks", hm.EXAMPLE_SOCKS)):
+        r = json.loads(json.dumps(example))
+        r["details"].append({**r["details"][0], "steps": [hm._step("add", "ellipse", [110, 234, 3, 3, 0])]})
+        svg = hm.drawings(hm.clean_recipe(r, [key])[0], [key])[key]
+        assert svg == hm.drawings(hm.clean_recipe(example, [key])[0], [key])[key]
+        od._fits(key, svg)
+    asked = studio_server.clean_words_request({"request": "a", "name": "a", "slot": "socks"})
+    assert (asked["slot"], asked["base"]) == ("socks", None)
+
+
+def test_a_knee_sock_with_a_motif_is_made_shorter():
+    """Over the calf a sock is drawn by its colours' heights alone (foot_drafts.py): bands stay, any other pattern was refused and all three drawings lost."""
+    r = json.loads(json.dumps(hm.EXAMPLE_SOCKS))
+    r["mass"], r["details"] = [hm._step("add", "sock", [204])], [hm._laid([hm._step("add", "path", d="M76 207L100 207L100 210L76 210Z")], "#4E9A62")]
+    got, fixes = hm.clean_recipe(r, ["socks"])
+    assert got["mass"][0]["at"] == [204] and not fixes
+    r["details"].append(hm._laid([hm._step("add", "ellipse", [90, 216, 3, 3, 0])], "#C8323C"))
+    got, fixes = hm.clean_recipe(r, ["socks"])
+    assert got["mass"][0]["at"] == [212] and "종아리" in fixes[0]
+
+
+def test_the_bare_foot_runs_past_the_shoes_rim():
+    """Ending at it, the shoe's colour showed there as a hairline across the ankle."""
+    r = json.loads(json.dumps(hm.EXAMPLE_SHOES))
+    r["details"] = [hm._laid([hm._step("add", "path", d="M84 222L95 222L95 230L84 230Z")], hm.FOOT_SKIN)]
+    r = hm.clean_recipe(r, ["shoes"])[0]
+    foot = hm._pathops(re.search(r'd="([^"]+)" fill="#F39F8D"', hm.drawings(r, ["shoes"])["shoes"])[1])
+    assert foot.bounds[1] < hm._made(r["mass"], "shoes").bounds[1] - .2
 
 
 def test_a_trunk_wider_than_the_armpits_is_brought_in_under_sleeves_alone():

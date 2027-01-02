@@ -2104,7 +2104,7 @@ def clean_words_request(body):
         slot = body.get("slot", "hair")
         if slot not in outfit_drafts.BY_WORDS:
             raise ValueError("말로 만들기를 할 수 없는 종류입니다")
-        return {**asked, "name": outfit_drafts.clean_name(body.get("name")), "slot": slot, "base": None if slot in (*outfit_drafts.OUTFITS, "setup") else words_base(slot, body.get("whole") is True)}
+        return {**asked, "name": outfit_drafts.clean_name(body.get("name")), "slot": slot, "base": None if slot in (*outfit_drafts.OUTFITS, *outfit_drafts.FEET, "setup") else words_base(slot, body.get("whole") is True)}
     if str(body["key"])[:-3] not in outfit_drafts.BY_WORDS:
         raise ValueError("말로 고치기를 할 수 없는 종류입니다")
     if isinstance(body.get("v"), bool) or not isinstance(body.get("v"), int):
@@ -2149,7 +2149,7 @@ def run_words_make(job, progress):
             was, layers = outfit_drafts.recipe(inputs["key"], inputs["v"])
             was = {k: x for k, x in was.items() if k not in ("fixes", "request", "from")} if was else words_make.recipe_of(layers)
         slot = inputs.get("slot") or inputs["key"][:-3]
-        keys = list(layers or (outfit_drafts.SETUP if slot == "setup" else [slot] if slot in outfit_drafts.OUTFITS else outfit_drafts.base_layers(slot, inputs["base"])))
+        keys = list(layers or (outfit_drafts.SETUP if slot == "setup" else [slot] if slot in (*outfit_drafts.OUTFITS, *outfit_drafts.FEET) else outfit_drafts.base_layers(slot, inputs["base"])))
         base = outfit_drafts.read(inputs["key"], inputs["v"])["base"] if "key" in inputs else inputs.get("base")
         note = "" if "front_bddeco" not in keys else "It is held in both arms." if base in auto_rig.held_whole() else "It is held in the one hand at the left of the picture."
         if was and "bottom" in keys and words_make.is_skirt(was):

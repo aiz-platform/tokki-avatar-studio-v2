@@ -1,4 +1,4 @@
-"""The clothes' own shapes for 말로 만들기 (words_make.py): a trunk, two sleeves, trousers, a skirt and a shoe, each told by a
+"""The clothes' own shapes for 말로 만들기 (words_make.py): a trunk, two sleeves, trousers, a skirt, a shoe and a sock, each told by a
 few numbers and always cut to the body, so that what Claude draws on them bends at the elbows and the knees as the
 catalog's clothes do. Path data in and out; no other module's code.
 
@@ -11,7 +11,8 @@ SIZES = {"torso": [(8.6, 12.5), (4, 14), (156, 188), (5, 13), (143, 160)],  # (l
          "sleeve": [(.2, 1), (0, 5), (0, 6), (-.5, 6)],
          "trousers": [(171, 182), (186, 228), (9, 11.5), (9.8, 14), (10.5, 15.5), (11, 16)],
          "skirt": [(171, 182), (186, 228), (9, 11.5), (10, 17), (10.5, 19), (11, 21)],
-         "shoe": [(205, 227), (5.5, 8), (0, 2)]}
+         "shoe": [(205, 227), (5.5, 8), (0, 2)],
+         "sock": [(176, 224)]}
 SIZES |= {"sleeve_side": [*SIZES["sleeve"], (1.2, 5), (.4, .8)], "leg_side": [*SIZES["trousers"][:2], *SIZES["skirt"][2:], (0, 8), (.5, 6)]}
 OUTER, WRIST, ARMPIT, INNER = (117.435, 151.12), (124.02, 194.11), (109, 160.77), (114.34, 195.59)  # the picture's right sleeve
 ARMPIT_AT = .19                                    # how far down the sleeve the armpit is
@@ -120,7 +121,14 @@ def shoe(top, shaft, big):
             f"L{_p(l + 1.5, 237.7)}C{_p(l + .6, 237.65)} {_p(l + .1, 237.2)} {_p(l, 236.3)}C{_p(l - .1, 235)} {_p(l, 233.9)} {_p(l + .3, 232.6)}C{_p(l + 1, 230.2)} {_p(a - .9, 229.2)} {_p(a, 226.2)}Z")
 
 
-SHAPE = {"torso": torso, "sleeve": sleeve, "trousers": legs, "skirt": legs, "shoe": shoe, "sleeve_side": sleeve_side, "leg_side": leg_side}
+def sock(top):
+    """The sock at the picture's left, from the front: the outline all of socks_v2/ have."""
+    y = 226.5 - top
+    return (f"M{_p(82.5 + y * .104, top)}L82.5 226.5C82.1 229.2 79.7 230.6 79.7 234C79.7 236.6 81.1 237.8 83.5 237.8L93.6 237.8"
+            f"C96 237.8 97.2 236.6 97.2 234C97.2 230.8 96.1 229.2 95.8 226.5L{_p(95.8 + y * .072, top)}Z")
+
+
+SHAPE = {"torso": torso, "sleeve": sleeve, "trousers": legs, "skirt": legs, "shoe": shoe, "sock": sock, "sleeve_side": sleeve_side, "leg_side": leg_side}
 BOTH = ("sleeve", "sleeve_side", "leg_side")  # drawn on the two sides
 
 # ---------------------------------------------------------------- said to Claude (words_make.py puts its own parts round these)
@@ -146,6 +154,24 @@ knee 11.6 straight, 13 to 15 wide, hem 12.7 straight, 14.5 to 16 wide or flared.
 """, "shoe": """- shoe at [top, shaft, big]: the ONE shoe at the left of the picture, x 78 to 98; the program mirrors everything you draw here to the other foot, so draw only this one and stay under x 99.5. \
 top 226.2 a low shoe, 222 an ankle boot, 210 to 218 a boot; shaft: half the boot's width, 6.3; big 0 to 2: a chunky sole.
 Boots worn over trousers: the trousers hide a tall shoe. Make the shoe low (226.2) and paint the shaft on the trousers as a detail in the boot's colour, from y 210 down past the hem, its upper edge a clear shape (a point, a band). A tall shoe is for bare legs and under a skirt.
+""", "sock": """- sock at [top]: the ONE sock at the left of the picture, foot and leg, x 79.7 to 97.2, its edges a little outside the leg's. top: 222 an ankle sock, 216 a crew sock, 212 the longest that may have any pattern, 202 to 206 a knee sock, 178 one over the knee (only when asked).
+"""}
+FEET_CANVAS = """THE CANVAS: 200 x 280, y down. The avatar stands facing us. You draw only the {what}, seen straight from the FRONT, toes towards us: no side view, no toe pointing sideways.
+- You draw the ONE at the left of the picture; the program mirrors it to the other foot. Never use mirror, and stay left of x 99.4.
+- The leg comes down to the ankle, x 82.9 to 95.5 at y 226; the foot's middle is x 88.4 to 89; the sole stands on y 237.8. The front of the foot, y 230 to 237, is its toe; the instep, y 226 to 231, is where laces, a bow or a buckle go.
+- It is small, 20 wide and 12 high, and seen smaller still: one idea of shape and colour, large. A motif is 5 to 9 across, in the middle of the toe or the leg.
+
+IT MOVES. The feet step, kick and hang, each {what} whole on its foot; trousers come down over what is above y 226, and short ones leave it bare. So what tells the thing is on the foot itself, under y 226, unless it is a boot or a sock.
+"""
+FEET_SITS = {"shoes": """- The sole is a band of the shoe's own outline, 2 to 3.5 high at the bottom, its upper edge bowed down in the middle; not a plate wider than the shoe. A toe cap is a half round 13 wide standing on the sole. Fine lines (a seam, laces) are 0.5 to 1 thick, two to four of them.
+- What stands out of the outline (ears, a bow, fur, a chunky sole) is in the mass too, at most 3 out to the left, 1.2 to the right, and not above y 220 but for a boot.
+- An open shoe (a sandal, a slipper, a mary jane) shows the bare foot: lay the skin on the mass first, color #F39F8D, clip true, where it is open, then the straps over it in the shoe's colour. A mary jane: the opening is a round tongue of skin, x 83 to 95.5, from the top down to y 232.4, with one strap of the shoe's colour 2 high across its middle (y 228 to 230), skin seen above and below it, and its buckle, 5 or more across, on the strap.
+- A head on the foot (a duck, a rabbit: a slipper) is one big round dome on the shoe, from y 221 down into the shoe's sides with no dent, at least as wide as the ankle (x 82 to 96) from y 224.5 on, or the leg's corners show beside it under a long hem. Its face is large: eyes 3 across, the beak or nose 10 or more.
+- Chunky sneakers: big 1.5 to 2, a sole 3.5 to 4 high in two tones, panels of two or three colours, fat laces. Boots: a shaft up to y 210 to 218, 6.6 wide, its rim a band.
+""", "socks": """- A rib is a band 2.5 to 3 high at the top in another colour or tone; the toe's cap, from y 232.5 down with its edge bowed up, another.
+- A sock whose top is over y 212 is plain, or has bands straight across from edge to edge, each 2 or more high, and nothing else above y 226: no motif, no rib lines, no shade, no roll or frill standing out there (the program draws that part anew from its colours alone). Its foot may have a cap or a motif.
+- What stands out (a frill, a scrunched roll at the top, a small ear) is in the mass too, at most 1.5 out.
+- A pattern is 4 to 7 big motifs, or one large one on the leg and the same one on the toe; one cut by the edge is fine.
 """}
 LAID = """In details, `on` says which part of a top a detail is kept to: "trunk", "sleeves", or "all" (a stripe across both; always "all" for a bottom and shoes). clip true keeps it inside the cloth, so draw it a little too big: \
 sleeves of another colour (a varsity jacket, a raglan) are the sleeve step again with on "sleeves"; a hem band is a rectangle over the hem with on "trunk"; cuffs are a shape over the wrists, y 190 to 198, with on "sleeves". \

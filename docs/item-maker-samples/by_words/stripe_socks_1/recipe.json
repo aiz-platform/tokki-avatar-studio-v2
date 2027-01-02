@@ -1,0 +1,65 @@
+{
+ "about": "흰 바탕에 체리 레드와 베이비 블루 줄을 두른 스포티한 무릎 양말입니다",
+ "color": "#F7F5EE",
+ "mass": [
+  {
+   "do": "add",
+   "kind": "sock",
+   "at": [
+    203.0
+   ],
+   "d": "",
+   "mirror": false
+  }
+ ],
+ "details": [
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M76 205L100 205L100 209.5L76 209.5Z",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M76 217L100 217L100 221.5L76 221.5Z",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M76 233Q88.4 230.5 101 233L101 240L76 240Z",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#C8323C",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M76 211.5L100 211.5L100 215L76 215Z",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#8FB8E0",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  }
+ ],
+ "cannot": [],
+ "request": "무릎까지 오는 줄무늬 양말. 요즘 유행하는 색 조합으로"
+}

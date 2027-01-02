@@ -52,18 +52,21 @@ STYLE = {"hair": ("hair016", "hair020", "hair026", "hair011", "hair037", "hair00
          "front_bddeco": ("item009", "item011", "item021", "Item031", "Item032", "Item035"),
          "facedeco": ("facedeco001", "facedeco002", "facedeco003", "facedeco008", "facedeco014", "facedeco017"),
          "beard": ("beard005", "beard008", "beard009", "beard012", "beard013", "beard016")}
+STYLE |= {"shoes": ("shoes001", "shoes004", "shoes005", "shoes010", "shoes014", "shoes022"), "socks": ("socks005", "socks009", "socks010", "socks012", "socks016", "socks020")}  # (from the front: FRONT)
 STYLE |= {"top": ("top013", "top016", "top018", "top020", "top002", "top034"), "bottom": ("bottom003", "bottom008", "bottom012", "bottom015", "bottom023", "bottom028"),
           "setup": ("setup001", "setup017", "setup020", "setup029", "setup031", "setup037")}
-CLOTHES = {"top": ("torso", "sleeve", "sleeve_side"), "bottom": ("trousers", "skirt", "leg_side"), "shoes": ("shoe",)}  # the shapes each is made of (words_clothes.py)
+CLOTHES = {"top": ("torso", "sleeve", "sleeve_side"), "bottom": ("trousers", "skirt", "leg_side"), "shoes": ("shoe",), "socks": ("sock",)}  # the shapes each is made of (words_clothes.py)
+FRONT = outfit_drafts.ROOT / "tools" / "pose_rig_lab"  # shoes_v2/ and socks_v2/: the catalog's, from the front as the app draws them
 PARTS = outfit_drafts.SETUP  # a whole outfit's layers, each a recipe of its own
 SLOT = {"hat": "headwear", "hood": "headwear", "back_bditem": "bditem", "front_bddeco": "bddeco"}  # (else the kind's own name)
 ON_BODY = ("back_bditem", "front_bddeco", "setup", "top", "bottom")
 NOSE = (86.5, 111.56, 5.5)  # drawn again over a beard that lies on it, as the catalog's beards do (they are over the whole face)
 SKIN = "#F17F66"
+FOOT_SKIN = "#F39F8D"  # a bare foot in an open shoe: the app paints it the avatar's
 HANDS = ((80, 200), (120, 200))
 NAME = {"hair": "hair", "hat": "hat", "hood": "hood", "headitem": "head ornament", "faceitem": "face item",
         "back_bditem": "back item", "front_bddeco": "thing in the hand", "facedeco": "face decoration", "beard": "beard",
-        "setup": "whole outfit", "top": "top", "bottom": "bottom", "shoes": "pair of shoes"}  # what each is called to Claude
+        "setup": "whole outfit", "top": "top", "bottom": "bottom", "shoes": "pair of shoes", "socks": "pair of socks"}  # what each is called to Claude
 
 
 def _obj(props):
@@ -337,6 +340,20 @@ def _cloth_prompt(what, kinds, more, example):
             ANSWER.format(what=what) + "\nAn example of a right recipe (not of the style to repeat): " + json.dumps(example, ensure_ascii=False))
 
 
+EXAMPLE_SHOES = {"about": "흰 앞코와 굵은 끈이 달린 빨간 캔버스화입니다", "color": "#D8433B", "mass": [_step("add", "shoe", [226.2, 6.3, .8])], "details": [
+    _laid([_step("add", "path", d="M82.2 236L82.2 234.2C82.2 231.4 85 230.3 88.6 230.3C92.2 230.3 95 231.4 95 234.2L95 236Z")], "#FFFFFF"),
+    _laid([_step("add", "path", d="M76 234.9Q88.4 236.3 101 234.9L101 240L76 240Z")], "#F3EFE6"),
+    _laid([_step("add", "bar", [86.4, 227.6, 91.6, 227.6, .5]), _step("add", "bar", [86, 229.2, 92, 229.2, .5])], "#FFFFFF")], "cannot": []}
+EXAMPLE_SOCKS = {"about": "발목과 앞코에 초록을 두른 크림색 양말입니다", "color": "#FBF3DF", "mass": [_step("add", "sock", [216])], "details": [
+    _laid([_step("add", "path", d="M76 214L100 214L100 219L76 219Z")], "#4E9A62"), _laid([_step("add", "path", d="M76 233Q88.4 231 101 233L101 240L76 240Z")], "#4E9A62")], "cannot": []}
+
+
+def _foot_prompt(what, kind, example):
+    return ((ROLE + C.FEET_CANVAS).format(what=what) + "\nTHE BODY SHAPE, always the first of the mass\n" + C.SHAPES_SAID[kind].split("\nBoots worn")[0].strip() + "\n\n" + STEPS + "\n" +
+            HAT_RULES.format(what=what, sits=C.FEET_SITS[what.split()[-1]]) + ANSWER.format(what=what) + "\nAn example of a right recipe (not of the style to repeat): " + json.dumps(example, ensure_ascii=False))
+
+
+SHOES, SOCKS = _foot_prompt("pair of shoes", "shoe", EXAMPLE_SHOES), _foot_prompt("pair of socks", "sock", EXAMPLE_SOCKS)
 TOP = _cloth_prompt("top", ("torso", "sleeve"), C.TOP_MORE, EXAMPLE_TOP)
 BOTTOM = _cloth_prompt("bottom", ("trousers", "skirt"), "- All the answers are of one sort: all trousers or shorts, or all skirts, as the request says.\n", EXAMPLE_BOTTOM)
 SETUP = _cloth_prompt("whole outfit", ("torso", "sleeve", "trousers", "skirt", "shoe"), C.TOP_MORE + """- You answer three: top, bottom and shoes, each with its own color, mass and details, drawn shoes first, then the bottom, then the top over it. What is one piece (overalls, a jumpsuit, a dress, an animal suit) is a top and a bottom of the same colour that meet under the top's hem, \
@@ -346,7 +363,7 @@ y0 177.5, the top's hem at 184 and 10.2 to 10.5 wide, the bottom's waist 9.9 and
 """, EXAMPLE_SETUP)
 for _x in EXAMPLE_TOP["details"] + EXAMPLE_SETUP["top"]["details"]:
     _x.setdefault("on", "all")
-ASKED = {"top": (TOP, EXAMPLE_TOP), "bottom": (BOTTOM, EXAMPLE_BOTTOM), "setup": (SETUP, EXAMPLE_SETUP), "facedeco": (FACEDECO, EXAMPLE_FACEDECO), "beard": (BEARD, EXAMPLE_BEARD), "back_bditem": (BACK, EXAMPLE_BACK), "front_bddeco": (HELD, EXAMPLE_HELD), "hair": (HAIR, EXAMPLE), "hat": (HAT, EXAMPLE_HAT), "hood": (HOOD, EXAMPLE_HOOD), "headitem": (HEADITEM, EXAMPLE_HEADITEM), "faceitem": (FACEITEM, EXAMPLE_FACEITEM)}
+ASKED = {"shoes": (SHOES, EXAMPLE_SHOES), "socks": (SOCKS, EXAMPLE_SOCKS), "top": (TOP, EXAMPLE_TOP), "bottom": (BOTTOM, EXAMPLE_BOTTOM), "setup": (SETUP, EXAMPLE_SETUP), "facedeco": (FACEDECO, EXAMPLE_FACEDECO), "beard": (BEARD, EXAMPLE_BEARD), "back_bditem": (BACK, EXAMPLE_BACK), "front_bddeco": (HELD, EXAMPLE_HELD), "hair": (HAIR, EXAMPLE), "hat": (HAT, EXAMPLE_HAT), "hood": (HOOD, EXAMPLE_HOOD), "headitem": (HEADITEM, EXAMPLE_HEADITEM), "faceitem": (FACEITEM, EXAMPLE_FACEITEM)}
 
 
 # ---------------------------------------------------------------- the shapes
@@ -447,14 +464,14 @@ def _svg(key, rows):
 
 
 def _feet(shape):
-    """What is drawn of the shoe at the left, on both feet."""
+    """What is drawn of the shoe or sock at the left, on both feet."""
     one = _op(shape, _pathops("M0 0L99.6 0L99.6 280L0 280Z"), "INTERSECTION")
     return _op(one, one.transform(-1, 0, 0, 1, 2 * words_clothes.MIDDLE, 0), "UNION")
 
 
 def _made(steps, key):
     got = build(steps, words_clothes.MIDDLE if key in CLOTHES else MIDDLE)
-    return _feet(got) if key == "shoes" else got
+    return _feet(got) if key in outfit_drafts.FEET else got
 
 
 def _part(recipe, on):
@@ -470,6 +487,8 @@ def _part(recipe, on):
 
 def _detail(x, mass, clip, key=""):
     shape = _made(x["steps"], key)
+    if key == "shoes" and x["color"] == FOOT_SKIN:  # (up past the rim onto the leg, or the shoe shows there as a hairline)
+        mass = _op(mass, mass.transform(1, 0, 0, 1, 0, -.5), "UNION")
     shape = _op(shape, mass, "INTERSECTION") if clip else shape
     alpha = x.get("alpha", 1)
     paint = f'fill="{x["color"]}"' + (f' fill-opacity="{alpha:g}"' if alpha < 1 else "") if x["color"] else f'fill="{"black" if x["tone"] > 0 else "white"}" fill-opacity="{abs(x["tone"]):g}"'
@@ -626,6 +645,16 @@ def clean_recipe(r, keys):
             out["cannot"].append({"what": cut(c["what"]), "instead": cut(c.get("instead"))})
     if not any(s["do"] == "add" for s in out["hair" if kind == "hair" else "mass"]):
         raise ValueError("머리 모양이 없습니다" if kind == "hair" else "읽을 수 있는 모양이 없습니다")
+    if kind == "socks":  # (one up to the knee bends by its colours' heights alone: foot_drafts.py)
+        try:
+            outfit_drafts._fits(kind, _hat(out, kind)[kind])
+        except ValueError:
+            tall = [s for s in out["mass"] if s["kind"] == "sock" and s["at"][0] < 212]
+            if not tall:
+                raise
+            for s in tall:
+                s["at"][0] = 212
+            fixes.append("무릎까지 오는 양말에는 가로줄 무늬만 넣을 수 있어 길이를 종아리까지로 줄였습니다")
     return out, fixes
 
 
@@ -706,14 +735,17 @@ def _plain():
     skin = "".join(_inside(x.svg.read_text(encoding="utf-8")) for x in cat.item_layers("base", "-") if x.layer_key == "body")
     worn = {s: "".join(_inside(x.svg.read_text(encoding="utf-8")) for x in cat.item_layers(s, i)) for s, i in (("top", "top001"), ("bottom", "bottom001")) if cat.item(s, i)}
     shoe = _data(_feet(_pathops(words_clothes.shoe(226.2, 6.3, 0))))  # (from the front, as the app draws them; the body's own feet are wider)
-    return {**worn, "body": f'{skin}<rect x="70" y="224" width="60" height="16" fill="#EEF1FA"/>', "shoes": f'<path d="{shoe}" fill="#5A5A5A"/>'}
+    legs = _data(_feet(_pathops("M84.9 200L97.3 200L95.4 227L82.9 227Z")))  # (the app's own: apart, where a sock or a shoe goes on)
+    return {**worn, "legs": f'{skin}<rect x="70" y="203" width="60" height="37" fill="#EEF1FA"/><path d="{legs}" fill="#F39F8D"/>', "body": f'{skin}<rect x="70" y="224" width="60" height="16" fill="#EEF1FA"/>', "shoes": f'<path d="{shoe}" fill="#5A5A5A"/>'}
 
 
 def _dressed(layers):
-    plain = _plain()
+    plain, foot = _plain(), kind_of(layers) in outfit_drafts.FEET
     on = {k: _inside(v) for k, v in layers.items()}
+    if "socks" in on:  # (worn with no shoes)
+        on["shoes"] = on["socks"]
     clothes = on["setup"] if "setup" in on else "".join(on.get(k, plain.get(k, "")) for k in ("shoes", "bottom", "top"))
-    return plain["body"] + clothes + FACE + _under("front_hair")
+    return plain["legs" if foot else "body"] + clothes + FACE + _under("front_hair")
 
 
 def on_head(layers, hat=False):
@@ -733,13 +765,15 @@ def on_head(layers, hat=False):
 
 def _near(kind):
     """What of the canvas a picture shows, (x, y, w, h)."""
+    if kind in outfit_drafts.FEET:
+        return 62, 186, 76, 58
     return (42, 118, 116, 124) if kind in (*CLOTHES, "setup") else (10, 0, 180, 250 if kind in ON_BODY else 210)
 
 
 def _grid(near):
     """The canvas's own numbers over a picture, so a place in it can be named."""
     x0, y0, w, h = near
-    by, size = (10, 4.5) if w > 150 else (5, 2.6)
+    by, size = (10, 4.5) if w > 150 else (5, 2.6 if w > 100 else 1.6)
     line = lambda v: f'stroke="#3050c0" stroke-opacity="{.35 if v % (by * 5) == 0 else .13}" stroke-width="{size / 11:.2f}"'  # noqa: E731
     return "".join(f'<path d="M{x} {y0}V{y0 + h}" {line(x)}/><text x="{x + .6}" y="{y0 + size}" font-size="{size}" fill="#3050c0">{x}</text>' for x in range(-(-(x0 + by) // by) * by, x0 + w, by)) + \
         "".join(f'<path d="M{x0} {y}H{x0 + w}" {line(y)}/><text x="{x0 + 1}" y="{y - .6}" font-size="{size}" fill="#3050c0">{y}</text>' for y in range(-(-(y0 + by) // by) * by, y0 + h, by))
@@ -759,6 +793,10 @@ def style_picture(kind="hair"):
     from catalog_model import Catalog
     cat, rows, slot = Catalog(), [], SLOT.get(kind, kind)
     for item in STYLE[kind]:
+        if kind in outfit_drafts.FEET:
+            front = FRONT / f"{kind}_v2" / f"{item}.svg"
+            rows += [on_head({kind: front.read_text(encoding="utf-8")})] if front.exists() else []
+            continue
         layers = {x.layer_key: x.svg.read_text(encoding="utf-8") for x in cat.item_layers(slot, item)} if cat.item(slot, item) else {}
         if kind in CLOTHES and layers:
             layers = {kind: "".join(layers.values())}
@@ -863,7 +901,7 @@ def first_messages(request, keys, refs, was=None, was_layers=None, note=""):
     kind = kind_of(keys)
     style = style_picture(kind)
     out = [*([_block(style), _say(f"Above: {NAME[kind]}s of the catalog on this head, for its way of drawing and the size of things. Do not copy one.")] if style else []),
-           _block(picture([_plain()["body"] + FACE + _under("front_hair") if kind in (*CLOTHES, "setup") else "".join(_avatar(True)) if kind in ON_BODY else HEAD], 720, grid=True, near=_near(kind))), _say("Above: the avatar without it, with the canvas's numbers.")]
+           _block(picture([_plain()["legs" if kind in outfit_drafts.FEET else "body"] + FACE + _under("front_hair") if kind in (*CLOTHES, "setup") else "".join(_avatar(True)) if kind in ON_BODY else HEAD], 720, grid=True, near=_near(kind))), _say("Above: the avatar without it, with the canvas's numbers.")]
     for image in refs:
         out += [ai_client.image_block(image), _say("Above: the designer's reference picture.")]
     words = f"{note}\nThe designer's request: {request[:ai_client.REQUEST_MAX]}"
@@ -876,7 +914,8 @@ def first_messages(request, keys, refs, was=None, was_layers=None, note=""):
 
 
 CLOTH_LOOK = "is the silhouette right for it (length, volume, neck) and today's; does it read at a glance small; do the details lie on one part each, clear of the elbows, the armpits and the knees, or cross as plain bands; is the outline smooth, with no notch, stub or hole; are the two sides alike where they should be; are the colours clear and few, and go together; is it a made thing, with a few thin seams, not busy?"
-LOOK = {**dict.fromkeys(("top", "bottom", "setup"), CLOTH_LOOK), "hair": "is the outline smooth, with no notch, stub, gap of bare scalp or stray point; do the hairline and the sideburns run together on both sides; is the right ear free; "
+FOOT_LOOK = "is it seen straight from the front, standing flat on its sole; is what it is known at a glance small, by one large idea on the foot itself; is the outline smooth and the two sides balanced, with no notch, stub or hole; does a shoe have its sole as a band and its opening round the ankle; are the details few, large and whole; are the colours clear and few, and go together?"
+LOOK = {"shoes": FOOT_LOOK, "socks": FOOT_LOOK, **dict.fromkeys(("top", "bottom", "setup"), CLOTH_LOOK), "hair": "is the outline smooth, with no notch, stub, gap of bare scalp or stray point; do the hairline and the sideburns run together on both sides; is the right ear free; "
                 "are the eyes free; is it full enough, one mass, not busy, no thin lines; does a thing put in it read as that thing and sit in the hair?",
         "hat": "is the outline smooth, with no notch, stub or stray point; does it sit on the head with its edge going round the forehead, neither floating nor pressed over the eyes; is all the hair "
                "over its edge covered; do the stripes, bands and badges lie on it and follow its shape; are the colours clear and few; is it big and simple, not busy?",

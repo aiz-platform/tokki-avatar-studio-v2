@@ -17,7 +17,7 @@
   const DRAFT_FEET = ["shoes", "socks"];  // drawn from the front: taken as they are, no pieces to mend
   const DRAFT_NEAR = { top: "52 122 96 96", bottom: "58 166 84 84", setup: "44 130 112 112", shoes: "72 194 56 56", socks: "72 194 56 56",
                        bditem: "20 60 160 180", bddeco: "20 60 160 180" };  // where each is on the canvas (else round the head)
-  const LAYER_NAMES = { top: "상의", bottom: "하의", shoes: "신발", front_hair: "앞머리", core_hair: "모자 썼을 때 앞머리", back_hair: "뒷머리", front_bddeco: "앞", back_bddeco: "뒤", front_bditem: "앞", back_bditem: "뒤" };
+  const LAYER_NAMES = { top: "상의", bottom: "하의", shoes: "신발", socks: "양말", front_hair: "앞머리", core_hair: "모자 썼을 때 앞머리", back_hair: "뒷머리", front_bddeco: "앞", back_bddeco: "뒤", front_bditem: "앞", back_bditem: "뒤" };
   const POSE_SLOTS = { top: "상의", bottom: "하의", shoes: "신발", socks: "양말", setup: "셋업", spitem: "스페셜" };  // the catalog's outfits looked at in every pose as a 시안 is
   let drafts = [];
   let itemMemos = {};         // {"top/top001": how many memos}, the catalog's outfits
@@ -45,7 +45,7 @@
       if (on) newFrom(slot, on); else toast("베이스로 쓸 아이템을 목록에서 먼저 골라 주세요");
     }) : cell("upload", `<div class="none">+</div><div class="name">SVG 올리기</div>`,
                  `${DRAFT_FEET.includes(slot) ? "정면으로, 두 발을 떨어뜨려" : "「기본 대기」 자세로"} 그린 ${DRAFT_SLOTS[slot]} SVG(200 × 280)를 올리면 모든 포즈에서 보여 줍니다`, () => pickDraft({ slot }));
-    // (all but shoes and socks are drawn by words too: 말로 만들기; a whole outfit by words alone)
+    // (all are drawn by words too: 말로 만들기; a whole outfit by words alone)
     const words = BY_WORDS[slot] ? [cell("upload", `<div class="none">✎</div><div class="name">말로 만들기</div>`, `원하는 ${BY_WORDS[slot].name} 모양을 글로 쓰고 참고 그림을 붙이면 Claude가 시안 3개를 그립니다`, () => openHairMaker(slot))] : [];
     return [...words, ...(slot === "setup" ? [] : [first]), ...drafts.filter((d) => d.slot === slot).map((d) => {
         const done = d.adopted ? "반영함" : d.match.length && CAN_ADOPT ? "반영할 수 있음" : d.confirmed ? "반영 대기" : "";
@@ -250,6 +250,8 @@
     top: { name: "상의", fix: "예: 소매를 더 풍성하게, 색은 하늘색으로", like: "예: 소매가 풍성한 오버핏 후드티. 가슴에 큰 별 하나" },
     bottom: { name: "하의", fix: "예: 통을 더 넓게, 주머니는 빼 줘", like: "예: 통 넓은 카고 바지. 옆에 큰 주머니" },
     setup: { name: "셋업", fix: "예: 신발을 더 크게, 배 쪽은 밝은 색으로", like: "예: 딸기 점프수트. 빨간 몸에 씨가 콕콕, 초록 신발까지 한 벌" },
+    shoes: { name: "신발", fix: "예: 밑창을 더 두껍게, 끈은 노란색으로", like: "예: 밑창이 두꺼운 어글리 운동화. 흰색에 하늘색 포인트" },
+    socks: { name: "양말", fix: "예: 더 길게, 무늬는 크게", like: "예: 달걀프라이 무늬가 크게 들어간 노란 양말" },
     hair: { name: "헤어", whole: "어깨까지 내려오는 긴 머리", fix: "예: 왼쪽 귀 위를 더 풍성하게, 헤어롤은 조금 작게", like: "예: 뽀글뽀글 아줌마 파마. 앞머리에 분홍 헤어롤을 하나 말고 있게" },
     headwear: { name: "모자", whole: "머리 전체를 감싸고 얼굴만 보이는 탈", fix: "예: 챙을 더 넓게, 띠는 빨간색으로", like: "예: 살짝 꺾인 마법사 모자. 보라색에 노란 별 하나" },
     headitem: { name: "머리 장식", fix: "예: 조금 더 크게, 색은 파란색으로", like: "예: 오른쪽 머리에 꽂는 해바라기 핀" },
