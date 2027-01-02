@@ -1953,13 +1953,14 @@ def item_kind_label(kind):
 def item_layers(catalog, slot, item):
     """[{"layer", "elements": [{"id", "box": [x0, y0, x1, y1], "across", "group", "members"?}]}] of an item: the ids of
     its drawing's id chains in canvas px (a group's too: "group", with the ids of the elements under it, "members";
-    a rule may pick a group), "across" when one spans both sides of the middle (a side picks one)."""
+    a rule may pick a group), "sides" those its shapes
+    are on ("L", "R", "LR"), "across" when on both (a side picks one: a single shape over the middle has none to pick)."""
     from svgpathtools import parse_path as _parse
     from catalog_scene import FRAME, SCALE
     from svg_flatten import flatten
     layers = []
     for layer in catalog.item_layers(slot, item):
-        boxes, groups = {}, {}  # (a group: the ids of the elements under it)
+        boxes, groups, sides = {}, {}, {}  # (a group: the ids of the elements under it)
         for p in flatten(layer.svg.read_text(), SCALE, frame=FRAME)[0]:
             chain = p.get("ids") or []  # (the first is the item's own root: a group of all of it)
             if not chain or not p.get("d"):
@@ -1970,11 +1971,13 @@ def item_layers(catalog, slot, item):
                 continue
             for g in chain[:-1] if len(chain) > 1 else []:
                 groups.setdefault(g, set()).add(chain[-1])
+            on = accessories.sides_of(p)
             for i in chain:
+                sides.setdefault(i, set()).update(on)
                 b = boxes.get(i)
                 boxes[i] = [min(x0, b[0]), min(y0, b[1]), max(x1, b[2]), max(y1, b[3])] if b else [x0, y0, x1, y1]
         layers.append({"layer": layer.layer_key, "elements": [
-            {"id": i, "box": [round(v, 1) for v in b], "across": bool(b[0] < accessories.MID_X < b[2]),
+            {"id": i, "box": [round(v, 1) for v in b], "sides": "".join(sorted(sides[i])), "across": len(sides[i]) == 2,
              "group": i in groups, **({"members": sorted(groups[i])} if i in groups else {})}
             for i, b in boxes.items()]})
     return layers
