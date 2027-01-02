@@ -49,7 +49,7 @@
     const words = BY_WORDS[slot] ? [cell("upload", `<div class="none">✎</div><div class="name">말로 만들기</div>`, `원하는 ${BY_WORDS[slot].name} 모양을 글로 쓰고 참고 그림을 붙이면 Claude가 시안 3개를 그립니다`, () => openHairMaker(slot))] : [];
     return [...words, ...(slot === "setup" ? [] : [first]), ...drafts.filter((d) => d.slot === slot).map((d) => {
         const done = d.adopted ? "반영함" : d.match.length && CAN_ADOPT ? "반영할 수 있음" : d.confirmed ? "반영 대기" : "";
-        const state = done || { making: "점검 중", failed: "실패", stopped: "점검 전" }[d.state];
+        const state = done || { making: "점검 중", failed: "실패", stopped: "점검 안 함" }[d.state];
         // (the drawing cut to where a top or a bottom is, as the catalog's thumbnails are)
         const drawn = slot === "setup" ? d.layers.toReversed() : [...d.layers.filter((l) => l.key.startsWith("back_")), ...d.layers.filter((l) => !/^(back_|core_hair$)/.test(l.key))];  // (back to front; core_hair: under a hat alone)
         const near = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${DRAFT_NEAR[slot] || "45 30 110 125"}">${drawn.map((l) => l.svg.replace(/^[^]*?(?=<svg)/, "")).join("")}</svg>`;
@@ -157,8 +157,8 @@
       $("btn-draft-adopt").hidden = !item; $("btn-draft-adopt").textContent = `${item}에 반영`;
       $("btn-draft-unlock").hidden = !!d.adopted;
     }
-    const says = { making: WORN_ON(d.slot) ? "베이스와 움직임을 비교하는 중입니다." : d.converted ? "모든 포즈에서 이상한 곳을 찾는 중입니다. 1분쯤 걸립니다." : "움직이는 조각으로 바꾸는 중입니다.",
-                   failed: d.error, stopped: "점검이 중간에 멈췄습니다." }[d.state];
+    const says = { making: WORN_ON(d.slot) ? "아바타에 입혀 보고 이상한 곳을 찾는 중입니다. 몇 초 걸립니다." : d.converted ? "모든 포즈에서 이상한 곳을 찾는 중입니다. 1분쯤 걸립니다." : "움직이는 조각으로 바꾸는 중입니다.",
+                   failed: d.error, stopped: "이 버전은 아직 점검하지 않았습니다. 「다시 점검」을 누르면 문제를 찾습니다." }[d.state];
     $("draft-state").hidden = !says;
     $("draft-state").querySelector(".need-text").textContent = says || "";
     $("btn-draft-again").hidden = d.state === "making";

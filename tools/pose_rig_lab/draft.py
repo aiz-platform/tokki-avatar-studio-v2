@@ -4,7 +4,8 @@
 
 (the folder is the draft's version: its base and the item's other layers are read there). Writes items.json (the outfit
 converted as parts_v2.py's main converts one of the catalog, as its base is; none for what is worn on the head, the back or in
-a hand, which only moves) and, with a base, effect.json (pipeline/item_effect.py), then found.json: what the
+a hand, which only moves) and, with a base, effect.json (pipeline/item_effect.py), then found.json (of what is worn so: what
+pipeline/worn_check.py and hat_check.py find, and checked.json, by which check): what the
 outline check and the combination check find in the page's poses and 모션 점검 in its motions (pose: "<motion's label>@<frame>"),
 [{"kind", "pose", "at": [x, y], "bottom", ...}]. Prints
 "converted" between the two. The page with the draft put in is page_with's.
@@ -147,6 +148,20 @@ def moves(key, page):
             for _, found in motion_check.check([f"{key}+{other}" if other else key], page, shapes=True) for f in found if f["kind"] in MOVE_KINDS]
 
 
+def worn(slot, base, files):
+    """What is worn on the head, the back or in a hand, seen on the avatar: still (worn_check.py), and by a raised hand (hat_check.py)."""
+    import hat_check
+    import outfit_drafts
+    import worn_check
+    from catalog_model import Catalog
+    here = outfit_drafts.stand_in(Catalog(), slot, base, files)
+    with ThreadPoolExecutor(2) as pool:
+        still = pool.submit(worn_check.look, here, slot, base)
+        raised = pool.submit(hat_check.check, [f"{slot}/{base}"], 1, here) if slot in hat_check.SLOTS else None
+        return [{**f, "pose": "대기"} for f in still.result()] + [
+            {"kind": hat_check.KINDS[f["kind"]], "pose": "축하 · 만세@40", "at": [100, 70], "value": f["value"]} for f in (raised.result() if raised else [])]
+
+
 def main(key, svg, out):
     out = Path(out).resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -170,7 +185,10 @@ def main(key, svg, out):
         if base:
             (out / "effect.json").write_text(json.dumps(effect(key, base, outfit_drafts.layer_files(out.parent, int(out.name[1:])), items, Path(tmp) / "effect"), ensure_ascii=False))
         if slot in outfit_drafts.WORN_ON:
-            (out / "found.json").write_text("[]")
+            import worn_check
+            found = worn(slot, base, outfit_drafts.layer_files(out.parent, int(out.name[1:])))
+            (out / "checked.json").write_text(json.dumps({"worn": worn_check.VERSION}))
+            (out / "found.json").write_text(json.dumps(found, ensure_ascii=False))
             return
         page = Path(tmp) / "index.html"
         page.write_text(page_with({"id": key, "name": key, "base": base, "items": items, "parts": parts}))

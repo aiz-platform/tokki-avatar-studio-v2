@@ -17,6 +17,7 @@ import copy
 import hashlib
 import io
 import json
+import math
 import os
 import re
 import shutil
@@ -82,7 +83,14 @@ SAYS = {"꺾임": "가장자리가 꺾여 보입니다", "안쪽 꺾임": "옷 �
         "팔 비침": "뒤에 있는 팔이 하의 사이로 보입니다", "옆선 턱": "옆선이 계단처럼 꺾입니다(그렇게 그린 것이면 괜찮습니다)",
         "앞뒤가 튐": "움직이다가 몸의 앞뒤가 바뀌면서 조각이 갑자기 나타납니다", "숨은 손이 보임": "뒤로 숨긴 손이 옷 옆이나 아래로 보입니다",
         "발목 길이가 바뀜": "움직이다가 신발 위 발목이 길어지거나 짧아집니다",
-        "모양이 튐": "움직이다가 옷의 모양이 한 프레임에 바뀝니다"}
+        "모양이 튐": "움직이다가 옷의 모양이 한 프레임에 바뀝니다",
+        # (worn on the head, the back or in a hand: worn_check.py, hat_check.py)
+        "입은 틈": "머리나 얼굴과의 사이로 배경이 작게 보입니다", "눈을 가림": "눈을 가립니다", "입을 가림": "입을 가립니다",
+        "모자 밖 머리": "머리카락이 모자 위로 나옵니다", "떨어진 조각": "아주 작은 조각이 따로 떨어져 있습니다",
+        "거의 안 보임": "몸에 가려 거의 보이지 않습니다", "손에서 떨어짐": "어느 손에도 닿지 않습니다", "캔버스 밖": "그림이 화면 밖으로 잘립니다",
+        "모자가 기준보다 넓음": "손을 들 때 손이 가려질 수 있습니다", "모자가 팔꿈치를 가림": "손을 들 때 팔꿈치를 가립니다"}
+# found, and decided to be no fault (docs/release-check.md): kind, pose, where, within, no larger than, why
+KNOWN = (("틈", "팔짱", (109.6, 162.5), 3, 4, "팔과 몸통 사이의 빈 곳입니다. 기본 셔츠(top001)에도 있어 고치지 않아도 됩니다"),)
 _lock = threading.Lock()
 _going = set()  # (key, v) queued or being made by this server
 
@@ -256,11 +264,12 @@ def base_layers(slot, item):
 
 def stand_in(catalog, slot, base, files):
     """The catalog with that item drawn by these files ({layer key: path}) and nothing else of it changed (대역). The
-    catalog given is as it was."""
+    catalog given is as it was. A layer the base has not is given to it: another version of the catalog may name its layers
+    otherwise (beard001: beard in 0.52.5, beard_rear in 0.54.9), and the drawing was left out."""
     here, spec = copy.copy(catalog), catalog.slots[slot]
-    drawn = lambda l: {**l, "assets": {"svg": str(files[l["layerKey"]].resolve())}}  # noqa: E731
+    drawn = lambda k, was: {"layerKey": k, **was.get(k, {}), "assets": {"svg": str(files[k].resolve())}}  # noqa: E731
     here.slots = {**catalog.slots, slot: {**spec, "items": [
-        i if i["id"] != base else {**i, "layers": [drawn(l) for l in i["layers"] if l["layerKey"] in files]} for i in spec["items"]]}}
+        i if i["id"] != base else {**i, "layers": [drawn(k, {l["layerKey"]: l for l in i["layers"]}) for k in files]} for i in spec["items"]]}}
     return here
 
 
@@ -490,7 +499,7 @@ def again(body):
         if (at / "error.txt").is_file():  # (made anew; else its pieces stay, so those changed still fit them)
             (at / "items.json").unlink(missing_ok=True)
             (at / "error.txt").unlink()
-        for name in ("found.json", "effect.json"):
+        for name in ("found.json", "checked.json", "effect.json"):
             (at / name).unlink(missing_ok=True)
         _going.add((path.name, v))
     return path.name, v
@@ -512,7 +521,7 @@ def make(key, v, progress, popen=subprocess.Popen):
                      cwd=str(ROOT), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace")
         for line in proc.stdout:
             if line.strip() == "converted":
-                progress(1, 2, "베이스와 움직임을 비교하는 중" if slot in WORN_ON else "모든 포즈에서 점검하는 중")
+                progress(1, 2, "입혀 보고 점검하는 중" if slot in WORN_ON else "모든 포즈에서 점검하는 중")
         err = proc.stderr.read()
         if proc.wait():
             print(f"[시안] {key} v{v}: exit {proc.returncode}\n{err[-4000:]}", file=sys.stderr, flush=True)  # (for the developer)
@@ -545,10 +554,13 @@ def places(found):
                 continue
         spot = out.setdefault((f["pose"], other or ""), {"pose": f["pose"], "with": other or "", "at": [], "says": []})
         spot["at"].append(f["at"])
-        says = SAYS.get(f["kind"], f["kind"])
+        why = next((w for kind, pose, (x, y), near, most, w in KNOWN if (kind, pose) == (f["kind"], f["pose"]) and f["area"] <= most
+                    and math.dist((x, y), f["at"]) <= near), "")
+        spot["known"] = why if spot.get("known", why) else ""  # (no longer, with another fault there)
+        says = SAYS.get(f["kind"], f["kind"]) + (f" ({f['when']})" if f.get("when") else "")
         if says not in spot["says"]:
             spot["says"].append(says)
-    return list(out.values())
+    return [{k: x for k, x in spot.items() if k != "known" or x} for spot in out.values()]
 
 
 def _kept(at, name, none):
@@ -564,8 +576,10 @@ def _notes(at, spots):
     """The version's notes; one said fine is so only for what the checks said there then (a piece changed since may have
     brought something else)."""
     says = {(p["pose"], p["with"]): set(p["says"]) for p in spots}
-    return [{**n, "ok": n["ok"] and says.get((n["pose"], n["with"]), set()) <= set(n["says"])}
-            for n in _kept(at, "notes.json", [])]
+    known = {(p["pose"], p["with"]): {"ok": True, "says": p["says"], "known": p["known"]} for p in spots if p.get("known")}
+    notes = [{**n, "ok": n["ok"] and says.get((n["pose"], n["with"]), set()) <= set(n["says"]), **known.pop((n["pose"], n["with"]), {})}
+             for n in _kept(at, "notes.json", [])]
+    return notes + [{"pose": pose, "with": other, **why} for (pose, other), why in known.items()]
 
 
 def _piece_of(key, item):
@@ -695,11 +709,16 @@ def _spots(at):
 
 
 def _state(key, at, v):
-    """making (this server is at it), failed (why), ready, or stopped (the server was turned off meanwhile)."""
+    """making (this server is at it), failed (why), ready, or stopped (not checked: the server was turned off meanwhile, or the
+    check of its kind looks for more since)."""
     if (key, v) in _going:
         return "making", ""
     if (at / "error.txt").is_file():
         return "failed", (at / "error.txt").read_text()
+    if key[:-3] in WORN_ON:
+        import worn_check
+        if _kept(at, "checked.json", {}).get("worn") != worn_check.VERSION:
+            return "stopped", ""
     return ("ready", "") if (at / "found.json").is_file() else ("stopped", "")
 
 
