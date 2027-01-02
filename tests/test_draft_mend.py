@@ -27,7 +27,7 @@ def drafts(tmp_path, monkeypatch):
 
 
 def put(drafts, key, found, checked=worn_check.VERSION):
-    shutil.copytree(od.GIVEN / key, drafts / key)
+    shutil.copytree(od.GIVEN / key, drafts / key, ignore=shutil.ignore_patterns("v[2-9]"))  # (its first version alone: the next is the one mended)
     at = drafts / key / "v1"
     (at / "found.json").write_text(json.dumps(found))
     (at / "checked.json").write_text(json.dumps({"worn": checked}))

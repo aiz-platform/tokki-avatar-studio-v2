@@ -491,9 +491,16 @@ def test_a_draft_is_looked_at_in_every_pose(store, tmp_path, drafts):  # noqa: F
     assert "<script>" in out["refused"] and out["kept"] == 1, out
 
 
+def test_every_item_given_is_checked_in_the_version_shown(monkeypatch):
+    """Three hairs 확정 in a later version had their first alone checked (2027-01-02)."""
+    monkeypatch.setenv("AVATAR_OUTFIT_DRAFTS_DIR", str(od.GIVEN))
+    given = od.saved()
+    assert len(given) >= 41 and [d["key"] for d in given if d["state"] != "ready"] == []
+
+
 def test_what_was_found_is_mended_on_the_page(store, drafts):  # noqa: F811
     """「볼 곳 N개 AI로 고치기」: the fake AI's drawing looked at again for real, what came of it said (tests/viewer_draft_mend.js)."""
-    shutil.copytree(od.GIVEN / "headwear905", drafts / "headwear905")
+    shutil.copytree(od.GIVEN / "headwear905", drafts / "headwear905", ignore=shutil.ignore_patterns("v[2-9]"))  # (its first version alone: the next is the one mended)
     for server in run_server(store, {"AVATAR_OUTFIT_DRAFTS_DIR": str(drafts), "MOTION_AI": "fake"}):
         done = subprocess.run(["node", str(ROOT / "tests" / "viewer_draft_mend.js"), server], capture_output=True, text=True, cwd=ROOT, timeout=120)
         assert done.returncode == 0, done.stderr[-3000:]
