@@ -77,6 +77,12 @@ if [ -n "$changed" ]; then
   [ "$DIRTY" = 1 ] || die "커밋하지 않은 변경이 있습니다. 커밋하거나 --dirty로 빌드하세요"
 fi
 
+# (said, not a stop: what would go into the app as it is. docs/missed.md)
+if [ -x .venv/bin/python ] && [ -f tools/left_to_do.py ]; then
+  step "빌드 전에 남은 것"
+  .venv/bin/python tools/left_to_do.py || echo "남은 것을 확인하지 못했습니다"
+fi
+
 if [ "$CLEAR" = 1 ]; then
   step "이전 빌드 지우기"
   old=()

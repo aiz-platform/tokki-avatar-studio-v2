@@ -56,6 +56,8 @@
     4. 고치지 않은 것은 `docs/release-check.md`의 「남은 것」에 크기와 이유를 적고 사용자에게 알린다.
     5. 점검이 틀린 경우(문제가 아닌데 걸림)도 원인을 적는다. 통과시키려고 기준이나 허용 오차를 넓히지 않는다.
     6. 새 결함을 고치기 전에 두 문서에서 같은 증상과 「해 봤다가 뺀 방법」을 먼저 찾아본다.
+  - **놓친 것 관리**(`docs/missed.md`, 모든 맥에서 이어서 쓴다): 작업이 끝났다고 말하기 전과 맥 앱 · 엔진 패키지를 만들기 전에 그 문서의 「끝내기 전에 볼 것」을 따른다.
+    빠뜨린 것을 사용자가 짚거나 스스로 찾으면 그 작업 안에서 「놓친 것」 표에 한 줄을 더하고 함께 커밋한다(커밋은 요청받았을 때). 개인 메모리에만 적지 않는다. 같은 것을 두 번 놓치면 글이 아니라 시험이나 스크립트로 막는다.
   - 맥 앱(`app/`): 빌드 `./app/build.sh`(커밋하지 않은 변경이 있으면 멈춤, `--dirty`로 허용), 확인 `./app/verify.sh`, 셸 시험 `cd app && npm test`. 앱의 Python 패키지 버전은 `app/python-constraints.txt`로 고정한다(`requirements.txt`를 바꾸면 함께 고친다, `app/README.md`). 설치·사용·빌드 설명은 `docs/studio-app.md`.
   - git worktree(`catalogs/`가 없음)에서는 도구(`tools/face_sheet.py`, `output_hashes.py` 등)에
     `AVATAR_CATALOG_DIR=tests/fixtures/catalog`를 준다. 안 주면 「카탈로그를 먼저 불러오세요」로 멈춘다.
