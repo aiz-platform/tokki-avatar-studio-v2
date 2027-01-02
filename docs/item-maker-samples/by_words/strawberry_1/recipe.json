@@ -1,0 +1,375 @@
+{
+ "about": "긴팔에 일자 바지를 무릎 장화에 넣어 입은, 잎 깃이 달린 기본형 딸기 점프수트입니다",
+ "top": {
+  "color": "#E8363F",
+  "mass": [
+   {
+    "do": "add",
+    "kind": "torso",
+    "at": [
+     9.1,
+     10.4,
+     184.0,
+     12.2,
+     146.9
+    ],
+    "d": "",
+    "mirror": false
+   },
+   {
+    "do": "add",
+    "kind": "sleeve",
+    "at": [
+     1,
+     1.0,
+     1.5,
+     0.5
+    ],
+    "d": "",
+    "mirror": false
+   }
+  ],
+  "details": [
+   {
+    "steps": [
+     {
+      "do": "add",
+      "kind": "ellipse",
+      "at": [
+       94.5,
+       168.0,
+       2.4,
+       4.2,
+       -12.0
+      ],
+      "d": "",
+      "mirror": false
+     }
+    ],
+    "where": "front",
+    "color": "",
+    "tone": -0.18,
+    "alpha": 1,
+    "on": "trunk",
+    "clip": true
+   },
+   {
+    "steps": [
+     {
+      "do": "add",
+      "kind": "ellipse",
+      "at": [
+       93.8,
+       163.0,
+       1.2,
+       1.7,
+       -10.0
+      ],
+      "d": "",
+      "mirror": false
+     },
+     {
+      "do": "add",
+      "kind": "ellipse",
+      "at": [
+       105.5,
+       164.0,
+       1.2,
+       1.7,
+       10.0
+      ],
+      "d": "",
+      "mirror": false
+     },
+     {
+      "do": "add",
+      "kind": "ellipse",
+      "at": [
+       99.5,
+       169.5,
+       1.2,
+       1.7,
+       0.0
+      ],
+      "d": "",
+      "mirror": false
+     },
+     {
+      "do": "add",
+      "kind": "ellipse",
+      "at": [
+       93.5,
+       174.0,
+       1.2,
+       1.7,
+       -8.0
+      ],
+      "d": "",
+      "mirror": false
+     },
+     {
+      "do": "add",
+      "kind": "ellipse",
+      "at": [
+       106.0,
+       173.0,
+       1.2,
+       1.7,
+       8.0
+      ],
+      "d": "",
+      "mirror": false
+     }
+    ],
+    "where": "front",
+    "color": "#FFD83A",
+    "tone": 0.0,
+    "alpha": 1,
+    "on": "trunk",
+    "clip": true
+   },
+   {
+    "steps": [
+     {
+      "do": "add",
+      "kind": "ellipse",
+      "at": [
+       117.6,
+       159.0,
+       1.2,
+       1.7,
+       8.0
+      ],
+      "d": "",
+      "mirror": true
+     },
+     {
+      "do": "add",
+      "kind": "ellipse",
+      "at": [
+       119.0,
+       186.0,
+       1.2,
+       1.7,
+       8.0
+      ],
+      "d": "",
+      "mirror": true
+     }
+    ],
+    "where": "front",
+    "color": "#FFD83A",
+    "tone": 0.0,
+    "alpha": 1,
+    "on": "sleeves",
+    "clip": true
+   },
+   {
+    "steps": [
+     {
+      "do": "add",
+      "kind": "ellipse",
+      "at": [
+       99.95,
+       146.5,
+       7.0,
+       3.2,
+       0.0
+      ],
+      "d": "",
+      "mirror": false
+     },
+     {
+      "do": "add",
+      "kind": "strand",
+      "at": [
+       98.0,
+       146.0,
+       87.8,
+       151.0,
+       4.5,
+       1.0
+      ],
+      "d": "",
+      "mirror": true
+     },
+     {
+      "do": "add",
+      "kind": "strand",
+      "at": [
+       98.5,
+       147.0,
+       92.5,
+       157.0,
+       4.5,
+       0.5
+      ],
+      "d": "",
+      "mirror": true
+     },
+     {
+      "do": "add",
+      "kind": "strand",
+      "at": [
+       99.95,
+       147.0,
+       99.95,
+       158.0,
+       4.5,
+       0.0
+      ],
+      "d": "",
+      "mirror": false
+     }
+    ],
+    "where": "front",
+    "color": "#4DB04A",
+    "tone": 0.0,
+    "alpha": 1,
+    "on": "trunk",
+    "clip": false
+   }
+  ]
+ },
+ "bottom": {
+  "color": "#E8363F",
+  "mass": [
+   {
+    "do": "add",
+    "kind": "trousers",
+    "at": [
+     177.5,
+     214.0,
+     9.9,
+     10.6,
+     12.0,
+     12.8
+    ],
+    "d": "",
+    "mirror": false
+   }
+  ],
+  "details": [
+   {
+    "steps": [
+     {
+      "do": "add",
+      "kind": "ellipse",
+      "at": [
+       93.0,
+       192.0,
+       1.2,
+       1.7,
+       -8.0
+      ],
+      "d": "",
+      "mirror": true
+     },
+     {
+      "do": "add",
+      "kind": "ellipse",
+      "at": [
+       96.5,
+       199.0,
+       1.2,
+       1.7,
+       5.0
+      ],
+      "d": "",
+      "mirror": false
+     },
+     {
+      "do": "add",
+      "kind": "ellipse",
+      "at": [
+       91.5,
+       197.0,
+       1.2,
+       1.7,
+       0.0
+      ],
+      "d": "",
+      "mirror": false
+     },
+     {
+      "do": "add",
+      "kind": "ellipse",
+      "at": [
+       104.0,
+       198.5,
+       1.2,
+       1.7,
+       -5.0
+      ],
+      "d": "",
+      "mirror": false
+     }
+    ],
+    "where": "front",
+    "color": "#FFD83A",
+    "tone": 0.0,
+    "alpha": 1,
+    "clip": true
+   }
+  ]
+ },
+ "shoes": {
+  "color": "#4DB04A",
+  "mass": [
+   {
+    "do": "add",
+    "kind": "shoe",
+    "at": [
+     212.0,
+     6.3,
+     1.0
+    ],
+    "d": "",
+    "mirror": false
+   }
+  ],
+  "details": [
+   {
+    "steps": [
+     {
+      "do": "add",
+      "kind": "path",
+      "at": [],
+      "d": "M70 234.5L99.5 234.5L99.5 241L70 241Z",
+      "mirror": false
+     }
+    ],
+    "where": "front",
+    "color": "",
+    "tone": 0.25,
+    "alpha": 1,
+    "clip": true
+   },
+   {
+    "steps": [
+     {
+      "do": "add",
+      "kind": "strand",
+      "at": [
+       84.5,
+       215.0,
+       84.5,
+       229.0,
+       2.0,
+       0.0
+      ],
+      "d": "",
+      "mirror": false
+     }
+    ],
+    "where": "front",
+    "color": "",
+    "tone": -0.2,
+    "alpha": 1,
+    "clip": true
+   }
+  ]
+ },
+ "cannot": [],
+ "request": "딸기 점프수트. 빨간 몸에 노란 씨가 콕콕, 목둘레는 초록 잎 모양 깃, 초록 장화까지 한 벌. 귀엽고 웃기게"
+}

@@ -1,0 +1,45 @@
+{
+ "about": "왼쪽 뺨에 작게 붙인 분홍 반창고입니다",
+ "color": "#FF8FB1",
+ "mass": [
+  {
+   "do": "add",
+   "kind": "bar",
+   "at": [
+    67.0,
+    127.0,
+    75.5,
+    122.0,
+    3.4
+   ],
+   "d": "",
+   "mirror": false
+  }
+ ],
+ "details": [
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "bar",
+     "at": [
+      70.0,
+      125.2,
+      72.5,
+      123.8,
+      3.8
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#FFF0F4",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  }
+ ],
+ "cannot": [],
+ "request": "뺨에 붙인 반창고"
+}

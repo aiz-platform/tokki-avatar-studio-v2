@@ -92,6 +92,18 @@ const T = 300000;
   await shot("6");
   await g.click("#btn-draft-back");
   held.listed = await g.waitForFunction(() => [...document.querySelectorAll("#grid .cell")].some((c) => c.textContent.includes("새 당근")), { timeout: 15000 }).then(() => true, () => false);
+  // a whole outfit, by words alone: its top, bottom and shoes a drawing each
+  await tab("tabs", "셋업");
+  await g.waitForFunction(() => document.querySelector('#grid .cell[title^="setup"]'), { timeout: 30000 });
+  const cells = await g.$$eval("#grid .cell.upload", (x) => x.map((c) => c.querySelector(".name").textContent));
+  await g.evaluate(`(${maker})().click()`);
+  await g.type("#hair-request", "빨간 트레이닝복");
+  await g.click("#btn-hair-go");
+  await g.waitForFunction(() => document.querySelectorAll("#hair-looks button").length === 3 && /셋업 시안/.test(document.getElementById("draft-about").textContent), { timeout: T });
+  await g.waitForFunction(() => !document.getElementById("draft-frame").hidden, { timeout: T });
+  const whole3 = { cells, layers: await g.$$eval("#draft-layers b", (x) => x.map((c) => c.textContent)), again: await g.$$eval("#draft-layers button", (x) => x.length),
+                   pair: await g.$$eval("#draft-view button", (x) => x.map((c) => c.textContent)), hat: await g.$eval("#draft-hat", (x) => x.checkVisibility()) };
+  await shot("7");
   await b.close();
-  console.log(JSON.stringify({ first, second, beside, colored, zip, hat, face, held, errors }));
+  console.log(JSON.stringify({ whole3, first, second, beside, colored, zip, hat, face, held, errors }));
 })().catch((e) => { console.error(e); process.exit(1); });

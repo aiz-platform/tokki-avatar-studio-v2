@@ -32,12 +32,13 @@ import regions
 from app_paths import data_path
 
 ROOT = Path(__file__).resolve().parent.parent
-SLOTS = {"top": "상의", "bottom": "하의", "shoes": "신발", "socks": "양말", "hair": "헤어", "headwear": "헤드웨어", "headitem": "헤드템",
+SLOTS = {"top": "상의", "bottom": "하의", "shoes": "신발", "socks": "양말", "setup": "셋업", "hair": "헤어", "headwear": "헤드웨어", "headitem": "헤드템",
          "faceitem": "페이스템", "facedeco": "페이스데코", "beard": "수염", "bditem": "백아이템", "bddeco": "아이템"}
 OUTFITS = ("top", "bottom")  # cut into pieces and bent
+SETUP = ("top", "bottom", "shoes")  # a whole outfit's layers, each cut and worn as one of its own
 FEET = ("shoes", "socks")  # drawn from the front, taken as they are (tools/pose_rig_lab/foot_drafts.py): no pieces to mend
-BY_WORDS = ("hair", "headwear", "headitem", "faceitem", "bditem", "bddeco")  # 말로 만들기 (words_make.py)
-WORN_ON = tuple(s for s in SLOTS if s not in OUTFITS + FEET)  # on the head, the back, in a hand: drawn by parts_v2_avatar.py; only from a base
+BY_WORDS = (*OUTFITS, "setup", "hair", "headwear", "headitem", "faceitem", "facedeco", "beard", "bditem", "bddeco")  # 말로 만들기 (words_make.py)
+WORN_ON = tuple(s for s in SLOTS if s not in (*OUTFITS, *FEET, "setup"))  # on the head, the back, in a hand: drawn by parts_v2_avatar.py; only from a base
 FIRST, LAST = 901, 999  # the catalog's own numbers are far under these
 KEY = re.compile(rf"({'|'.join(SLOTS)})9\d\d")
 WORN_DRAFT = re.compile(rf"((?:{'|'.join(SLOTS)})9\d\d)@([1-9]\d{{0,2}})")  # a version as an avatar's selection names it
@@ -229,13 +230,15 @@ def _drawn(at):
 def layer_files(path, v):
     """{layer key: its drawing} of a draft's version, in its base's order; one with no base is its slot's one layer."""
     info, at = _info(path), path / f"v{v}"
-    keys = info.get("layers") or [info["slot"]]
+    keys = info.get("layers") or (SETUP if info["slot"] == "setup" else [info["slot"]])
     return {k: at / (f"drawing.{k}.svg" if n else "drawing.svg") for n, k in enumerate(keys)}
 
 
 def base_layers(slot, item):
     """{layer key: SVG text} of a catalog's item a draft may be begun from; ValueError saying why it may not."""
     from catalog_model import Catalog
+    if slot == "setup":
+        raise ValueError("셋업은 베이스를 고를 수 없습니다. 「말로 만들기」로 만들어 주세요")
     if slot not in SLOTS or slot in FEET:
         raise ValueError("이 부위는 베이스를 고를 수 없습니다. SVG를 올려 주세요")
     layers = Catalog().item_layers(slot, item) if isinstance(item, str) and BASE.fullmatch(item) else []
@@ -343,11 +346,11 @@ def add(body):
             path = _dir(body["key"])
             _open(path)
             svg, had = clean_svg(body.get("svg")), _versions(path)
-            _fits(_info(path)["slot"], svg)
             drawn = {k: f.read_text(encoding="utf-8") for k, f in layer_files(path, had[-1]).items()}
             layer = body.get("layer", next(iter(drawn)))
             if layer not in drawn:
                 raise ValueError("그 레이어가 없습니다")
+            _fits(_of(_info(path)["slot"], layer), svg)
             drawn[layer] = svg
         else:
             slot, base = body.get("slot"), body.get("base")
@@ -358,6 +361,8 @@ def add(body):
                 drawn = base_layers(slot, base)
             elif slot in WORN_ON:
                 raise ValueError("베이스로 쓸 아이템을 먼저 골라 주세요")
+            elif slot == "setup":
+                raise ValueError("셋업은 「말로 만들기」로 만듭니다")
             else:
                 drawn = {slot: clean_svg(body.get("svg"))}
             for svg in drawn.values():
@@ -369,7 +374,12 @@ def add(body):
     return path.name, v
 
 
-def _new(slot, name, base, layers):
+def _of(slot, layer):
+    """The slot a layer of a draft is worn and checked as: a whole outfit's each its own."""
+    return layer if slot == "setup" else slot
+
+
+def _new(slot, name, base, layers, skirt=None):
     """A new draft's folder, with no version yet."""
     taken = {p.name[:len(slot) + 3] for at in (folder(), folder() / ".trash") if at.is_dir() for p in at.iterdir()}
     free = next((n for n in range(FIRST, LAST + 1) if f"{slot}{n}" not in taken), None)
@@ -377,7 +387,7 @@ def _new(slot, name, base, layers):
         raise ValueError("시안이 너무 많습니다. 쓰지 않는 시안을 지워 주세요")
     path = folder() / f"{slot}{free}"
     path.mkdir(parents=True)
-    info = {"slot": slot, "name": name, **({"base": base, "layers": list(layers)} if base else {})}
+    info = {"slot": slot, "name": name, **({"base": base, "layers": list(layers)} if base else {}), **({"skirt": skirt} if skirt else {})}
     (path / "draft.json").write_text(json.dumps(info, ensure_ascii=False))
     return path
 
@@ -394,15 +404,15 @@ def _put(path, drawn, recipe=None):
     return v
 
 
-def add_drawn(hairs, key=None, name=None, base=None, slot="hair"):
+def add_drawn(hairs, key=None, name=None, base=None, slot="hair", skirt=None):
     """What Claude drew (words_make.make's "hairs") as the next versions of a draft, or as a new one's first -> (key,
-    [version, ...]), to be made by make. Beside each, recipe.json: what it was drawn from, and what was asked for."""
+    [version, ...]), to be made by make. skirt: the catalog's skirt a whole outfit's bottom is cut as. Beside each, recipe.json: what it was drawn from, and what was asked for."""
     for h in hairs:
-        for svg in h["layers"].values():
-            clean_svg(svg)
+        for k, svg in h["layers"].items():
+            _fits(_of(slot if key is None else key[:-3], k), clean_svg(svg))
     with _lock:
         if key is None:
-            path = _new(slot, clean_name(name), base, hairs[0]["layers"])
+            path = _new(slot, clean_name(name), base, hairs[0]["layers"], skirt)
         else:
             path = _dir(key)
             _open(path)
@@ -520,11 +530,17 @@ def _notes(at, spots):
             for n in _kept(at, "notes.json", [])]
 
 
+def _piece_of(key, item):
+    """Whether an item of the page (top/top901, top/setup901, bottom/setup901#half) is that draft's, its pieces to be mended."""
+    slot = key[:-3]
+    return slot in (*OUTFITS, "setup") and re.fullmatch(rf"{'(top|bottom)' if slot == 'setup' else slot}/{key}(#half|#orig)?", item) is not None
+
+
 def set_parts(key, v, item, pieces):
     """POST /api/outfit-drafts/parts {"key", "v", "item", "pieces"}: the pieces of a version the designer changed ({index:
     override}, checked by studio_server.clean_part_override; {}: as converted), to be checked again -> all of them."""
     path = _dir(key)
-    if not isinstance(item, str) or key[:-3] not in OUTFITS or not re.fullmatch(rf"{key[:-3]}/{key}(#half|#orig)?", item):
+    if not isinstance(item, str) or not _piece_of(key, item):
         raise ValueError("이 시안의 조각이 아닙니다")
     with _lock:
         _open(path)
@@ -678,7 +694,8 @@ def read(key, v=None):
             "notes": notes, "memos": len(_memos(path)),
             "said": {k: said[k] for k in ("request", "about", "fixes", "cannot", "from") if k in said},  # (drawn by words: what was asked, what Claude says of it)
             "looks": [{"v": n, "about": _kept(path / f"v{n}", "recipe.json", {}).get("about", ""), "svg": (path / f"v{n}" / "drawing.svg").read_text(encoding="utf-8"),
-                       "back": next((f.read_text(encoding="utf-8") for f in (path / f"v{n}").glob("drawing.back_*.svg")), "")} for n in versions] if info["slot"] in BY_WORDS else [],
+                       "back": next((f.read_text(encoding="utf-8") for f in (path / f"v{n}").glob("drawing.back_*.svg")), ""),
+                       "under": [f.read_text(encoding="utf-8") for f in reversed(list(layer_files(path, n).values())[1:])] if info["slot"] == "setup" else []} for n in versions] if info["slot"] in BY_WORDS else [],
             "created": time.strftime("%Y-%m-%d %H:%M", time.localtime((at / "drawing.svg").stat().st_mtime))}
 
 
@@ -744,6 +761,8 @@ def adoptable(key):
     """What 반영 puts in for a draft 확정 whose drawing the catalog now has: (the item, "top/top038"; its pieces and the
     designer's changes to them, under its name). ValueError when it is not so."""
     path = _dir(key)
+    if key[:-3] == "setup":
+        raise ValueError("셋업은 여기서 반영하지 못합니다. 개발자에게 SVG를 전해 주세요")
     if key[:-3] in WORN_ON:
         raise ValueError("헤어와 액세서리는 카탈로그에 들어온 뒤 아이템 화면의 「모션 추가」로 움직임을 정합니다")
     v = _info(path).get("confirmed")
@@ -838,18 +857,21 @@ def clean_files(key, files, clean_pieces):
         draft.update(base=base, layers=layers)
     elif slot in WORN_ON:
         raise ValueError("베이스가 없습니다")
-    names = ["drawing.svg", *(f"drawing.{k}.svg" for k in draft.get("layers", [])[1:])]
+    if slot == "setup" and isinstance(info.get("skirt"), str) and re.fullmatch(r"bottom\d{3}", info["skirt"]):
+        draft["skirt"] = info["skirt"]
+    layers = draft.get("layers") or (SETUP if slot == "setup" else [slot])
+    names = ["drawing.svg", *(f"drawing.{k}.svg" for k in layers[1:])]
     out = {"draft.json": draft}
     for v in versions:
-        for name in names:
+        for name, layer in zip(names, layers, strict=True):
             if f"v{v}/{name}" not in files:
                 raise ValueError(f"버전 {v}의 그림이 모자랍니다")
             svg = clean_svg(files[f"v{v}/{name}"])
-            _fits(slot, svg)
+            _fits(_of(slot, layer), svg)
             out[f"v{v}/{name}"] = svg
         parts, notes = files.get(f"v{v}/parts.json"), files.get(f"v{v}/notes.json")
         if parts is not None:
-            if not isinstance(parts, dict) or slot not in OUTFITS or not all(re.fullmatch(rf"{slot}/{key}(#half|#orig)?", k) for k in parts):
+            if not isinstance(parts, dict) or not all(_piece_of(key, k) for k in parts):
                 raise ValueError("고친 조각을 읽을 수 없습니다")
             out[f"v{v}/parts.json"] = {k: clean_pieces(p) for k, p in parts.items()}
         if notes is not None:

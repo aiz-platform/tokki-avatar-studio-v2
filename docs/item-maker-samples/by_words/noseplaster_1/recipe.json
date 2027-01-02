@@ -1,0 +1,100 @@
+{
+ "about": "콧등에 가로로 붙인 살구색 기본 반창고입니다",
+ "color": "#E3AC76",
+ "mass": [
+  {
+   "do": "add",
+   "kind": "bar",
+   "at": [
+    75.0,
+    112.5,
+    98.0,
+    111.5,
+    3.6
+   ],
+   "d": "",
+   "mirror": false
+  }
+ ],
+ "details": [
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M83 108.6L91.5 108.3L91.7 115.6L83.2 115.9Z",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#F7DDBF",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      78.6,
+      111.4,
+      0.9,
+      0.9,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      78.6,
+      114.0,
+      0.9,
+      0.9,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      94.8,
+      110.6,
+      0.9,
+      0.9,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      94.8,
+      113.2,
+      0.9,
+      0.9,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "",
+   "tone": 0.2,
+   "alpha": 1,
+   "clip": true
+  }
+ ],
+ "cannot": [],
+ "request": "콧등에 가로로 붙인 반창고"
+}

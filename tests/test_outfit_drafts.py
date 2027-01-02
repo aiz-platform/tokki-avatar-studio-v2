@@ -463,7 +463,7 @@ def test_a_draft_is_looked_at_in_every_pose(store, tmp_path, drafts):  # noqa: F
         assert done.returncode == 0, done.stderr[-3000:]
     out = json.loads(done.stdout)
     assert out["errors"] == [], out
-    assert out["cells"] == [["+SVG 올리기"], ["<b>셔츠</b>시안볼 곳 1"]], out["cells"]
+    assert out["cells"] == [["✎말로 만들기"], ["+SVG 올리기"], ["<b>셔츠</b>시안볼 곳 1"]], out["cells"]
     assert out["title"] == "<b>셔츠</b>" and out["tab"] == "edit" and out["versions"] is True, out
     assert out["heads"] == ["볼 곳 1동그라미 친 곳을 확인해 주세요", "괜찮음 10"] and out["circles"] == 1 and out["drawn"] == 11, out
     assert "상의와 하의 사이로 배경이 보입니다" in out["look"] and "하의 bottom001" in out["look"], out["look"]
@@ -595,7 +595,7 @@ def test_a_draft_with_a_base_its_layers_and_what_is_refused(drafts):
     assert got["core_hair"] == new and got["front_hair"] == files["front_hair"].read_text()
     for body, why in (({"key": key, "svg": new, "layer": "../x"}, "레이어"), ({"slot": "hair", "name": "a", "svg": new}, "베이스"),
                       ({"slot": "hair", "name": "a", "base": "hair999"}, "카탈로그에 없"), ({"slot": "hair", "name": "a", "base": "../hair"}, "카탈로그에 없"),
-                      ({"slot": "shoes", "name": "a", "base": "shoes001"}, "베이스를 고를 수 없"), ({"slot": "setup", "name": "a", "base": "setup001"}, "만들 수 없"),
+                      ({"slot": "shoes", "name": "a", "base": "shoes001"}, "베이스를 고를 수 없"), ({"slot": "setup", "name": "a", "base": "setup001"}, "말로 만들기"),
                       ({"slot": "headwear", "name": "a", "base": "headwear001"}, "베이스로 쓸 수 없")):
         with pytest.raises(ValueError, match=why):
             od.add(body)

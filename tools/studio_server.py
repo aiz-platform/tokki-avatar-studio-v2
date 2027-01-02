@@ -2104,7 +2104,7 @@ def clean_words_request(body):
         slot = body.get("slot", "hair")
         if slot not in outfit_drafts.BY_WORDS:
             raise ValueError("말로 만들기를 할 수 없는 종류입니다")
-        return {**asked, "name": outfit_drafts.clean_name(body.get("name")), "slot": slot, "base": words_base(slot, body.get("whole") is True)}
+        return {**asked, "name": outfit_drafts.clean_name(body.get("name")), "slot": slot, "base": None if slot in (*outfit_drafts.OUTFITS, "setup") else words_base(slot, body.get("whole") is True)}
     if str(body["key"])[:-3] not in outfit_drafts.BY_WORDS:
         raise ValueError("말로 고치기를 할 수 없는 종류입니다")
     if isinstance(body.get("v"), bool) or not isinstance(body.get("v"), int):
@@ -2127,7 +2127,7 @@ def words_base(slot, whole):
         items = [i for i in items if (i["id"] in auto_rig.held_whole() if whole else i["id"] in HELD_IN_ONE)]
     for i in items:
         layers = catalog.item_layers(slot, i["id"])
-        if i["id"] not in own and sorted(x.layer_key for x in layers) == sorted(keys) and not item_effect._ids(layers) & set(catalog.bindings) - set(keys):
+        if i["id"] not in own and sorted(x.layer_key for x in layers) == sorted(keys) and not item_effect._ids(layers) & set(catalog.bindings) - set(keys) - ({"front_hair"} if slot == "beard" else set()):
             try:
                 outfit_drafts.base_layers(slot, i["id"])
                 return i["id"]
@@ -2148,14 +2148,22 @@ def run_words_make(job, progress):
         if "key" in inputs:
             was, layers = outfit_drafts.recipe(inputs["key"], inputs["v"])
             was = {k: x for k, x in was.items() if k not in ("fixes", "request", "from")} if was else words_make.recipe_of(layers)
-        keys = list(layers or outfit_drafts.base_layers(inputs["slot"], inputs["base"]))
-        base = inputs.get("base") or outfit_drafts.read(inputs["key"], inputs["v"])["base"]
+        slot = inputs.get("slot") or inputs["key"][:-3]
+        keys = list(layers or (outfit_drafts.SETUP if slot == "setup" else [slot] if slot in outfit_drafts.OUTFITS else outfit_drafts.base_layers(slot, inputs["base"])))
+        base = outfit_drafts.read(inputs["key"], inputs["v"])["base"] if "key" in inputs else inputs.get("base")
         note = "" if "front_bddeco" not in keys else "It is held in both arms." if base in auto_rig.held_whole() else "It is held in the one hand at the left of the picture."
+        if was and "bottom" in keys and words_make.is_skirt(was):
+            note = "It is a skirt and stays one."
         got = words_make.make(inputs["request"], keys, inputs["images"], was, layers, progress, note)
         job["usage"] = got["usage"]
         for h in got["hairs"]:
             h["recipe"] = {**h["recipe"], "fixes": h["fixes"], "request": inputs["request"], **({"from": inputs["v"]} if "key" in inputs else {})}
-        key, versions = outfit_drafts.add_drawn(got["hairs"], inputs.get("key"), inputs.get("name"), inputs.get("base"), inputs.get("slot"))
+        skirt = None
+        if "key" not in inputs and "bottom" in keys:  # (a skirt is cut as one of the catalog's: its outline alone does not tell it from shorts)
+            sort = words_make.is_skirt(got["hairs"][0]["recipe"])
+            got["hairs"] = [h for h in got["hairs"] if words_make.is_skirt(h["recipe"]) == sort]
+            skirt = outfit_drafts.like_skirt(got["hairs"][0]["layers"]["bottom"]) if sort else None
+        key, versions = outfit_drafts.add_drawn(got["hairs"], inputs.get("key"), inputs.get("name"), skirt if slot == "bottom" else inputs.get("base"), slot, skirt if slot == "setup" else None)
     except ai_client.Stopped:
         raise
     except ai_client.MotionAIError as e:

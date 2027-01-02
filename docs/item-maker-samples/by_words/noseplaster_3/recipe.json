@@ -1,0 +1,39 @@
+{
+ "about": "양끝이 넓은 하얀 코 밴드형 반창고입니다",
+ "color": "#F5F3EC",
+ "mass": [
+  {
+   "do": "add",
+   "kind": "path",
+   "at": [],
+   "d": "M72 107Q86 110.5 100 106Q102 111.5 100 117Q86 113.5 72 117Q70 112 72 107Z",
+   "mirror": false
+  }
+ ],
+ "details": [
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "bar",
+     "at": [
+      73.0,
+      112.0,
+      99.0,
+      111.5,
+      1.1
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#6EC1E4",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  }
+ ],
+ "cannot": [],
+ "request": "콧등에 가로로 붙인 반창고"
+}

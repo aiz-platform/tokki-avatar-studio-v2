@@ -1,0 +1,167 @@
+{
+ "about": "연청 워싱의 짧게 잘린 둥근 벌룬 카고 바지에 고무 밑단과 허벅지 웃는 얼굴 패치입니다",
+ "color": "#8FB3D9",
+ "mass": [
+  {
+   "do": "add",
+   "kind": "trousers",
+   "at": [
+    177.5,
+    219.0,
+    9.9,
+    13.5,
+    15.0,
+    12.7
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "path",
+   "at": [],
+   "d": "M107.2 190.5L115.3 190.5L116.6 202L107.6 202Z",
+   "mirror": true
+  }
+ ],
+ "details": [
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M84 215.3L116 215.3L116 221L84 221Z",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#5F86B8",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M107 190.5L115.3 190.5L115.7 194.3L107.2 194.3Z",
+     "mirror": true
+    }
+   ],
+   "where": "front",
+   "color": "",
+   "tone": 0.14,
+   "alpha": 1,
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "bar",
+     "at": [
+      92.0,
+      180.6,
+      108.0,
+      180.6,
+      0.25
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "bar",
+     "at": [
+      85.0,
+      217.3,
+      115.0,
+      217.3,
+      0.25
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "",
+   "tone": 0.15,
+   "alpha": 1,
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      103.9,
+      197.0,
+      2.8,
+      2.8,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#FFD23F",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      103.0,
+      196.2,
+      0.5,
+      0.7,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      104.8,
+      196.2,
+      0.5,
+      0.7,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M102.3 197.6Q103.9 199.5 105.5 197.6Q103.9 198.6 102.3 197.6Z",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#2B2B2B",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  }
+ ],
+ "cannot": [
+  {
+   "what": "무릎 위의 작은 패치",
+   "instead": "움직일 때 무릎에서 잘리므로 허벅지에 달았습니다"
+  }
+ ],
+ "request": "통이 아주 넓은 벌룬 카고 데님 바지. 밑단은 조여 있고 옆에 큰 주머니, 무릎에 웃는 얼굴 패치 하나"
+}

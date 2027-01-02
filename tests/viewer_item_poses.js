@@ -44,7 +44,7 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     for (const [name, id] of [['상의', 'top001'], ['신발', 'shoes001'], ['양말', 'socks001'], ['셋업', 'setup011'], ['스페셜', 'spitem001']]) {
       await tab(/셋업|스페셜/.test(name) ? 'tabs' : 'subtabs', name);
       await page.waitForFunction((id) => [...document.querySelectorAll('#grid .cell .name')].some((n) => n.textContent === id), {}, id);
-      const got = out[id] = { before: await cell(id), upload: !!(await page.$('#grid .cell.upload')) };
+      const got = out[id] = { before: await cell(id), upload: await page.$$eval("#grid .cell.upload .name", (x) => x.some((c) => c.textContent === "SVG 올리기")) };
       await cell(id, 'pick');
       await page.waitForFunction(() => document.querySelector('#item-bar:not([hidden]) button'));
       await shot(`${id}-list`);

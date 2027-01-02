@@ -1,0 +1,65 @@
+{
+ "about": "하트 무늬가 있는 분홍 반창고를 살짝 기울여 붙였습니다",
+ "color": "#FF8FB1",
+ "mass": [
+  {
+   "do": "add",
+   "kind": "bar",
+   "at": [
+    73.5,
+    113.5,
+    99.0,
+    110.0,
+    4.0
+   ],
+   "d": "",
+   "mirror": false
+  }
+ ],
+ "details": [
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      85.4,
+      110.6,
+      1.7,
+      1.7,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      88.4,
+      110.2,
+      1.7,
+      1.7,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M83.8 111.2L90 110.6L87.2 114.6Z",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#FFFFFF",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  }
+ ],
+ "cannot": [],
+ "request": "콧등에 가로로 붙인 반창고"
+}

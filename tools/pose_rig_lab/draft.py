@@ -80,6 +80,12 @@ def convert(key, svg, base=None):
     return [{**i, "id": i["id"].replace(f"{slot}/{item}", key, 1)} for i in out]
 
 
+def convert_setup(key, files, skirt=None):
+    """A whole outfit's top, bottom and shoes ({layer: its drawing}), each made as one of its own. skirt: the catalog's the bottom is cut as."""
+    item = key.split("/")[1]
+    return [i for slot, f in files.items() for i in convert(f"{slot}/{item}", f, skirt if slot == "bottom" else None)]
+
+
 def effect(key, base, files, items, work):
     """effect.json: what moves otherwise than in the base (pipeline/item_effect.py), and a hat or hair's by a raised hand."""
     import catalog_rig
@@ -114,6 +120,8 @@ def outline_pose(pose, figs, rest, bottom):
 def outline(key, page):
     if key.startswith(("shoes/", "socks/")):  # (not bent: nothing of theirs to break)
         return []
+    if key.startswith("setup/"):
+        return [f for slot in ("top", "bottom") for f in outline(key.replace("setup/", f"{slot}/"), page)]
     import outline_check as oc
     poses, bottom = oc.poses_of(page, key), key.startswith("bottom/")
     with ProcessPoolExecutor(5) as pool:  # (a pose takes 10 to 20 s)
@@ -123,6 +131,8 @@ def outline(key, page):
 
 def combos(key, page):
     import combo_check as cc
+    if key.startswith("setup/"):
+        return [{**f, "kind": cc.KINDS[f["kind"]], "bottom": "", "with": ""} for f in cc.check_item(key, [key.replace("setup/", "bottom/")], page)]
     if key.startswith("top/"):
         return [{**f, "kind": cc.KINDS[f["kind"]]} for f in cc.check_item(key, TOP_WITH, page)]
     if key.startswith(("shoes/", "socks/")):
@@ -132,9 +142,9 @@ def combos(key, page):
 
 def moves(key, page):
     import motion_check
-    other = "top/top001" if key.startswith("bottom/") else "bottom/bottom001"
+    other = "" if key.startswith("setup/") else "top/top001" if key.startswith("bottom/") else "bottom/bottom001"
     return [{"kind": MOVE_KINDS[f["kind"]], "pose": f"{f['label']}@{f['frame']}", "at": f["at"], "with": other}
-            for _, found in motion_check.check([f"{key}+{other}"], page, shapes=True) for f in found if f["kind"] in MOVE_KINDS]
+            for _, found in motion_check.check([f"{key}+{other}" if other else key], page, shapes=True) for f in found if f["kind"] in MOVE_KINDS]
 
 
 def main(key, svg, out):
@@ -144,14 +154,15 @@ def main(key, svg, out):
     import catalog_rig
     import outfit_drafts
     draft = out.parent / "draft.json"  # (none: a drawing looked at by hand)
-    base = json.loads(draft.read_text()).get("base") if draft.exists() else None
+    info = json.loads(draft.read_text()) if draft.exists() else {}
+    base = info.get("base")
     slot = key.split("/")[0]
     with tempfile.TemporaryDirectory() as tmp:
         catalog_rig.WORK = Path(tmp) / "work"  # (never the folder other jobs write)
         if (out / "items.json").exists():  # (checked again, its pieces as the designer changed them: parts.json)
             items = json.loads((out / "items.json").read_text())
         else:
-            items = [] if slot in outfit_drafts.WORN_ON else convert(key, Path(svg).resolve(), base)
+            items = [] if slot in outfit_drafts.WORN_ON else convert_setup(key, outfit_drafts.layer_files(out.parent, int(out.name[1:])), info.get("skirt")) if slot == "setup" else convert(key, Path(svg).resolve(), base)
             (out / "items.new").write_text(json.dumps(items, ensure_ascii=False))
             (out / "items.new").replace(out / "items.json")
         parts = json.loads((out / "parts.json").read_text()) if (out / "parts.json").exists() else {}
