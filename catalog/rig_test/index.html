@@ -4958,7 +4958,9 @@ async function saveMade(name) {
   const w = made;
   try {
     const kept = await api("/api/motion-v2/save", { motion: madeNow(), label: $("madeName").value, request: w.versions[w.at]?.request || w.request, ...(name ? { name } : {}) });
-    dropMade(); putMade(await api("/api/motion-v2")); closeMaker(); play(kept.name);
+    if (made?.id === w.id) dropMade(); else dropWork(w.id);  // (another work opened meanwhile stays, open)
+    putMade(await api("/api/motion-v2"));
+    if (!made) { closeMaker(); play(kept.name); }
     makeSay(`「${kept.label}」을(를) 「내가 만든 모션」에 저장했습니다.`); drawTrash();
   } catch (e) { makeSay(`저장하지 못했습니다: ${e.message}`, true); }
 }

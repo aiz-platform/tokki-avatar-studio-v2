@@ -333,8 +333,8 @@ saves.
 
 The picture shows the item alone, each drawn element boxed with its number, the screen's middle a dashed line. \
 "L" and "R" are the left and right of the picture (the screen), not the avatar's own. A part is made of element \
-numbers. One element may span both sides (two wings drawn as one shape): give it with side "L" or "R" to move one \
-side of it; side "" moves all of it. Two parts never move the same element on the same side.
+numbers. One element may hold shapes of both sides (two wings drawn as one element: marked "across"): give it with \
+side "L" or "R" to move one side of it; side "" moves all of it, the only way for an element not marked. Two parts never move the same element on the same side.
 
 The plan:
 - "read": how you read the request, one or two Korean sentences.
@@ -409,7 +409,7 @@ def build_messages(request, item, layers, rules, picture, card=None, card_reques
             "moves": i["summary"]} for i in plan_of_rules(rules, layers)["items"]]
     fixed = [k for k in rules if k in accessories.GENERATED or k in accessories.TRACK_KINDS]
     text = [f"Item: {item}.",
-            "Elements (number: box x0, y0, x1, y1 in px of the avatar's canvas; across: spans the middle): " +
+            "Elements (number: box x0, y0, x1, y1 in px of the avatar's canvas; across: shapes on both sides of the middle): " +
             "; ".join(f'{e["n"]}: {", ".join(f"{v:g}" for v in e["box"])}{" across" if e["across"] else ""}'
                       for e in elements),
             "Its moving parts now: " + (json.dumps(now, ensure_ascii=False) if now else "none")]

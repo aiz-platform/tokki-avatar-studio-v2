@@ -408,6 +408,16 @@ def test_a_run_of_types_is_no_measure_of_a_full_one(runs):
     assert [i["new"] for i in got["issues"]] == [False]
 
 
+def test_a_quick_run_is_no_measure_of_a_full_one(runs, monkeypatch):
+    """A quick check looks at the poses alone: what the motions had before it is not new in the next full check."""
+    monkeypatch.setattr(check_all, "_engine", lambda: True)
+    make_run("20260101-000000", [in_motion("top/top001", "wave", 3, 0.4)], groups=("outline",))
+    quick = check_all.Run(["outline"], quick=True)
+    quick.summary["groups"] = {"outline": {"checked": 1}}
+    quick.finish()
+    assert [i["new"] for i in make_run("29990101-000000", [in_motion("top/top001", "wave", 3, 0.4)], groups=("outline",))["issues"]] == [False]
+
+
 def in_motion(item, motion, frame, off, at=(1, 1)):
     return {"group": "outline", "target": item, "kind": "kink", "mode": "move", "motion": motion, "label": motion, "frame": frame, "at": list(at), "message": f"선이 9° 꺾임 (매끄러운 선에서 {off} 벗어남)"}
 
@@ -466,6 +476,38 @@ def test_what_changed_since_a_group_last_looked_is_looked_at_and_what_is_new_and
     run.summary["issues"] = []
     check_all.looked(run, keys)
     assert check_all.changed_since(keys, check_all.last_looked()["outline"]) == ([], ["wave"])
+
+
+def test_a_jump_is_looked_for_again_till_it_is_mended(runs, monkeypatch):
+    """모양이 튐 is found by the outlines' check and told in the motions' group: a new one left as it is, or one a run of the outlines alone
+    did not tell, is looked for again by both."""
+    import engine_check
+    keys = {"outfits": {"top/top001": "a"}, "motions": {"wave": "c", "nod": "d"}}
+    monkeypatch.setattr(check_all, "_engine", lambda: True)
+    monkeypatch.setattr(engine_check, "asked", lambda items=(): {"outfits": [{"id": "top/top001"}], "names": {"wave": "w", "nod": "n"}})
+    monkeypatch.setattr(engine_check, "keys", lambda what: keys)
+    monkeypatch.setattr(check_all, "run_move", lambda run, *a: 1)
+    asked = []
+
+    def outline_check(run, *a):
+        asked.append((list(run.items or []), sorted(run.only.get("top/top001", []))))
+        if "move" in run.groups:
+            run.add({"group": "move", "target": "top/top001", "kind": "shape", "mode": "move", "motion": "wave", "frame": 3, "level": "fix", "at": [1, 1], "message": "폭 6"})
+        return 1
+    monkeypatch.setattr(check_all, "run_outline", outline_check)
+    make_run("20260101-000000", [], groups=("move", "outline"))
+    n = iter(range(10))
+    monkeypatch.setattr(check_all.time, "strftime", lambda *a: f"20270101-00000{next(n)}")
+
+    def check(*args):
+        monkeypatch.setattr(sys, "argv", ["check_all.py", *args])
+        assert check_all.main() == 0
+        return asked[-1]
+    check("--groups", "outline")  # (every jump there is left untold)
+    assert check("--changed", "--groups", "outline") == ([], [])
+    assert check("--changed", "--groups", "move", "outline") == (["top/top001"], ["nod", "wave"])
+    assert check("--changed", "--groups", "move", "outline") == ([], ["wave"])
+    assert check("--changed", "--groups", "move", "outline") == ([], ["wave"])  # (still there)
 
 
 def test_every_finding_of_the_engines_is_told_in_words_with_its_size():

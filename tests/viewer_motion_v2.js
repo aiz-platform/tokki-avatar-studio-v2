@@ -40,12 +40,25 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
       document.querySelector('#worksList .work[data-id="broughtin1"]').click(); const got = [rows, made.id, liveOf(made).length, playing]; dropMade(); closeMaker(); await sending;
       return [...got, (await api('/api/motion-v2/works')).length]; });
     await openWork();
+    const text = await page.evaluate(() => [...workTexts.values()][0]);
     out.reloaded = await page.evaluate(() => ({ about: document.querySelector('#makeThread .ver-card.on .says')?.textContent, playing, list: $('worksList').hidden }));
     await page.evaluate(() => { $('madeName').value = '<b>인사</b>'; $('btnMadeSave').click(); });
     await said('저장했습니다');
     out.saved = await page.evaluate(() => { const b = document.querySelector('#motionBtns button[data-m]');
       return { first: b.querySelector('b').textContent, bold: b.querySelectorAll('b b').length, group: document.querySelector('.motion-group').textContent,
                playing, kept: works.length + Object.keys(localStorage).filter((k) => k.startsWith('pose-rig-lab.motion-work.')).length }; });
+    // another work opened while one is being saved: that one stays, open; the one saved is gone
+    out.meanwhile = await page.evaluate(async (text) => {
+      const ids = ['saving0001', 'another001'], real = api;
+      for (const id of ids) await real('/api/motion-v2/works', { do: 'keep', work: { ...JSON.parse(text), id, touched: 1 } });
+      await refreshMade();
+      api = async (path, body) => (path.endsWith('/save') ? (await new Promise((ok) => setTimeout(ok, 100)), { name: 'm2_none', label: '' }) : real(path, body));  // (nothing kept: the rest as it was)
+      openMaker(readWork(ids[0]));
+      const saving = saveMade(null);
+      openMaker(readWork(ids[1])); await saving; await sending; api = real;
+      const got = [made?.id, makerOpen(), works.map((w) => w.id), (await api('/api/motion-v2/works')).map((w) => w.id)];
+      if (made) dropMade(); closeMaker(); await sending; return got;
+    }, text);
     // 운동·춤 wearing a studio face: as long as the motion, at rest at both ends, the face's own motion still listed
     // the most an elbow turns in a frame, a motion each; and how far a swaying figure's feet tilt and leave the floor
     out.elbows = await page.evaluate(() => Object.entries(MOTIONS).filter(([, m]) => m.tracks && m.group !== 'made').map(([k, m]) => [k, Math.max(...Array.from({ length: m.frames }, (_, f) => {

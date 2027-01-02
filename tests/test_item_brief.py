@@ -49,6 +49,19 @@ def test_a_brief_part_becomes_the_items_own_move(catalog):
     assert list(got) == ["u_backitem004_1"] and "또" in more[0]
 
 
+def test_a_side_a_drawing_has_nothing_on_moves_the_whole_said(catalog):
+    """A shape over the middle (backitem001) is of one side whole: the other side moved nothing, unsaid. One cut there
+    (headwear007's rods) has both."""
+    for item, element, side, kept in (("backitem001", 1, "R", ""), ("backitem001", 1, "L", "L"), ("backitem004", 1, "R", "R")):
+        rules = accessories.load().get(item, {})
+        elements = item_brief.elements_of(layers_of(catalog, item))
+        assert elements[element - 1]["across"] is (item == "backitem004"), elements[element - 1]
+        part = {"name": "한쪽", "elements": [element], "side": side, "move": "tilt", "keep": "", "strength": "normal", "repeat": "loop", "from": 0, "to": 20,
+                "count": 1, "pivot": "bottom", "reverse": False}
+        brief, fixes = item_brief.clean_brief({"note": "", "parts": [part], "impossible": []}, elements, rules)
+        assert brief["parts"][0]["side"] == kept and len(fixes) == (side != kept) and all("전체를 움직임" in f for f in fixes), (item, side, fixes)
+
+
 def test_a_brief_is_fitted_and_what_cannot_be_is_refused(catalog):
     layers = layers_of(catalog, "headwear029")
     rules = accessories.load()["headwear029"]

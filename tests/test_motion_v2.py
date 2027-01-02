@@ -150,6 +150,7 @@ def test_the_page_makes_plays_and_saves_one(server):  # noqa: F811
     assert got["reloaded"]["about"] and got["reloaded"]["playing"] == "draft" and got["reloaded"]["list"], got  # (not lost with the page: it was paid for)
     assert got["saved"]["first"] == "<b>인사</b>" and got["saved"]["group"] == "내가 만든 모션" and got["saved"]["kept"] == 0, got  # (saved: gone from 작업 내역)
     assert got["saved"]["bold"] == 0 and got["saved"]["playing"].startswith("m2_"), got  # (the name shown as text)
+    assert got["meanwhile"] == ["another001", True, ["another001"], ["another001"]], got["meanwhile"]
     assert got["feet"] == [246, 258] and got["rest"] is True, got
     assert got["side"] == {"none": [], "same": True, "still": [], "mirrored": [], "own": True}, got["side"]
     assert got["worn"] == [[k, True, True, 0, True] for k in ("squat", "jump_squat", "lunge", "disco", "dance_combo", "hi_step", "knee_dance")], got

@@ -85,8 +85,10 @@ struct BodyMotion {
 struct Bent { runs: [Vec<Bit>; 3], at: [Mat; 8], held: [f32; 3] }
 /// A shape, or where what an avatar carries comes: its place, whether over that bone's shapes, and how much of it shows.
 enum Bit { Piece(Piece), Item(Place, bool, f32) }
-/// Clothes the engine bends itself, and the frame bent last with its motion and number: a screen shows each more than once.
-struct Rigged { on: Wearing, last: Mutex<Option<(String, usize, Arc<Bent>)>>, /** of a motion, where its bones are at the frames asked for (what an FX layer lets go of) */ freed: Mutex<(String, HashMap<usize, [Mat; 5]>)> }
+/// Frames of bent clothes kept: a screen shows each more than once, and avatars in the same clothes each have their own.
+const KEPT: usize = 4;
+/// Clothes the engine bends itself, and the frames bent last (the newest at the end) with their motion and number.
+struct Rigged { on: Wearing, last: Mutex<Vec<(String, usize, Arc<Bent>)>>, /** of a motion, where its bones are at the frames asked for (what an FX layer lets go of) */ freed: Mutex<(String, HashMap<usize, [Mat; 5]>)> }
 
 /// An outfit's body over its motions. Every motion begins and ends at the same rest.
 pub struct WornBody { fps: f64, to_canvas: Mat, motions: BTreeMap<String, BodyMotion>, outlines: Vec<Piece>, shapes: Vec<(usize, Mat)>, rigged: Option<Rigged> }
@@ -169,7 +171,7 @@ impl WornBody {
     pub fn wearing(kit: &Arc<Kit>, items: &[&[u8]]) -> Result<WornBody, EngineError> {
         let motions = kit.motions().map(|(n, last, face, look)| (n.clone(), BodyMotion { face: face.clone(), look: look.to_vec(), last, frames: Vec::new() })).collect();
         Ok(WornBody { fps: kit.fps, to_canvas: inv(&kit.xform().map(|v| v as f32)), motions, outlines: Vec::new(), shapes: Vec::new(),
-                      rigged: Some(Rigged { on: Wearing::of(kit, items)?, last: Mutex::new(None), freed: Mutex::default() }) })
+                      rigged: Some(Rigged { on: Wearing::of(kit, items)?, last: Mutex::default(), freed: Mutex::default() }) })
     }
 
     pub fn motion_names(&self) -> Vec<String> { self.motions.keys().cloned().collect() }
@@ -441,7 +443,7 @@ impl Rigged {
 
     fn bent(&self, motion: &str, frame: usize) -> Arc<Bent> {
         let mut last = self.last.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some((_, _, b)) = last.as_ref().filter(|(m, f, _)| m == motion && *f == frame) {
+        if let Some((_, _, b)) = last.iter().find(|(m, f, _)| m == motion && *f == frame) {
             return b.clone();
         }
         let f = self.on.frame(motion, frame as f64);
@@ -450,7 +452,8 @@ impl Rigged {
             None => Some(piece(l)).filter(|p| !p.subs.is_empty()).map(Bit::Piece),
         };
         let b = Arc::new(Bent { runs: f.runs.map(|r| r.iter().filter_map(bit).collect()), at: f.at.map(|m| m.map(|v| v as f32)), held: f.held.map(|v| v as f32) });
-        *last = Some((motion.into(), frame, b.clone()));
+        if last.len() == KEPT { last.remove(0); }
+        last.push((motion.into(), frame, b.clone()));
         b
     }
 }
@@ -648,6 +651,20 @@ mod tests {
         let far = |s: Option<(&str, f64)>| s.map_or((String::new(), 0.0), |(m, f)| (m.to_string(), f.min(60.0 - f)));
         let shown: Vec<_> = (0..((to - from) * 30.0) as usize).map(|k| far(b.at(spans, from + k as f64 / 30.0 + 1e-6))).collect();
         shown.windows(2).map(|w| if w[0].0 == w[1].0 { (w[0].1 - w[1].1).abs() } else { w[0].1 + w[1].1 }).fold(0.0, f64::max)
+    }
+
+    /// Two avatars in the same clothes, each in a motion of its own: neither's frame is bent again as the other's is drawn.
+    #[test]
+    fn a_frame_bent_is_kept_while_others_in_the_same_clothes_are_drawn() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures/out/worn/v2");
+        let read = |f: &str| std::fs::read(dir.join(f)).expect("no fixtures: run engine/scripts/fixtures.sh");
+        let kit = Arc::new(Kit::from_json(&read("kit.json")).unwrap());
+        let worn = WornBody::wearing(&kit, &[&read("items/setup017.json")]).unwrap();
+        let r = worn.rigged.as_ref().unwrap();
+        let (one, other) = (r.bent("squat", 17), r.bent("lunge", 20));
+        assert!(Arc::ptr_eq(&one, &r.bent("squat", 17)) && Arc::ptr_eq(&other, &r.bent("lunge", 20)));
+        for f in 0..2 * KEPT { r.bent("squat", f); }
+        assert_eq!(r.last.lock().unwrap().len(), KEPT);
     }
 
     #[test]

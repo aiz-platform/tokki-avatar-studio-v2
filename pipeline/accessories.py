@@ -402,6 +402,11 @@ def _cut(path, x):
     return [{**path, "d": SvgPath(*segs).d() + "Z"} for segs in (between, around)]  # Z: along the cut
 
 
+def sides_of(path):
+    """The sides ("L", "R") of the middle a path's subpaths are on, as `split` gives them to a rule of one side."""
+    return {"L" if _center_x(s) < MID_X else "R" for s in subpaths(path)}
+
+
 def _center_x(path):
     pts = np.concatenate([bezier_points(b)[:, 0] for b in parse_d(path["d"])])
     return (pts[:, 0].min() + pts[:, 0].max()) / 2

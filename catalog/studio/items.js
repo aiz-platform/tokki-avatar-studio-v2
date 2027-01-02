@@ -689,7 +689,7 @@
     box.hidden = mode !== "itemedit" || !part;
     if (box.hidden) return;
     const picked = new Set(part.elements);
-    const shown = (e) => (picked.has(e.n) && e.across && part.side ?
+    const shown = (e) => (picked.has(e.n) && e.box[0] < itemsInfo.mid && itemsInfo.mid < e.box[2] && part.side ?
       (part.side === "L" ? [e.box[0], e.box[1], itemsInfo.mid, e.box[3]] : [itemsInfo.mid, e.box[1], e.box[2], e.box[3]]) : e.box);
     const [x0, y0, x1, y1] = itemsBox;
     box.innerHTML = `<svg viewBox="${x0} ${y0} ${x1 - x0} ${y1 - y0}" preserveAspectRatio="xMidYMid meet">` +
