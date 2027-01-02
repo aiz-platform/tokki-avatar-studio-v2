@@ -331,12 +331,14 @@ def changed_since(keys, was):
 
 def looked(run, keys):
     """What the run's groups have now looked at, kept for the next --changed: but for what is new and open still (it is told again
-    until it is mended, hidden or in a full run), and a group that failed."""
-    every = last_looked()
-    for g in run.summary["groups"]:
-        if g == "diff" or any(f["group"] == g for f in run.summary["failed"]):
+    until it is mended, hidden or in a full run), and a group that failed. "shape": 모양이 튐, which the outlines' check finds and the
+    motions' group tells (run_engine): looked at only where both are checked."""
+    every, groups = last_looked(), [g for g in run.summary["groups"] if g != "diff"]
+    for g in [*groups, *(["shape"] if run.engine and {"move", "outline"} <= {*groups} else [])]:
+        if any(f["group"] == ("outline" if g == "shape" else g) for f in run.summary["failed"]):
             continue
-        again = [m for i in run.summary["issues"] if i["group"] == g and i.get("new") and not i.get("ignored") and i["level"] in ("fix", "look") for m in members(i)]
+        mine = lambda i: i["group"] == "move" and i["kind"] == "shape" if g == "shape" else i["group"] == g  # noqa: B023, E731
+        again = [m for i in run.summary["issues"] if mine(i) and i.get("new") and not i.get("ignored") and i["level"] in ("fix", "look") for m in members(i)]
         motions = {m["motion"] for m in again if m.get("motion")}
         outfits = {t for m in again if not m.get("motion") for t in m.get("items") or [m["target"]]}
         every[g] = {"outfits": {i: k for i, k in keys["outfits"].items() if i not in outfits}, "motions": {n: k for n, k in keys["motions"].items() if n not in motions}}
@@ -376,8 +378,8 @@ class Run:
             if path.parent.name == self.id:
                 continue
             old = json.loads(path.read_text())
-            if not old.get("finished") or old.get("items") or "changed" in old or (old.get("types") and not self.summary.get("types")):
-                continue  # (a run still going, or stopped; or of a few outfits only: --items, --types, --changed)
+            if not old.get("finished") or old.get("items") or "changed" in old or any(old.get(k) and not self.summary.get(k) for k in ("types", "quick")):
+                continue  # (a run still going, or stopped; or of a few outfits or poses only: --items, --types, --quick, --changed)
             for g in old.get("groups", {}):
                 if g == "diff":
                     continue  # (new beside a commit, not beside the last run)
@@ -484,8 +486,9 @@ def _outline_job(item, part=0, of=1):
             x, y = f["at"]
             r = OUTLINE_SHOT
             here = f'<circle cx="{x}" cy="{y}" r="2.4" fill="none" stroke="#ff00c8" stroke-width="0.4"/>'
-            png = cv2.imencode(".png", oc.render_color(svg + here, (x - r, y - r, 2 * r, 2 * r), 12))[1]
-            found.append({"pose": pose, "finding": f,
+            down = f["kind"] == "없던 띠" and oc.DOWN_POSE in poses
+            png = cv2.imencode(".png", oc.render_color((poses[oc.DOWN_POSE]["drawn"] if down else svg) + here, (x - r, y - r, 2 * r, 2 * r), 12))[1]
+            found.append({"pose": oc.DOWN_POSE if down else pose, "finding": f,
                           "image": base64.b64encode(png.tobytes()).decode()})
         keep(found)
         every += [{**f, "n": n} for f in found]
@@ -562,7 +565,7 @@ def run_engine(run, quick, workers, progress):
         lost = {o["id"]: pool.submit(_lost_job, o["id"], o["own"]) for o in todo if o["id"] in wanted}
         for item, job in lost.items():
             try:
-                issues += [{"group": "outline", "target": item, "kind": OUTLINE_KINDS[f["kind"]], "mode": "pose", "pose": oc.REST_POSE, "at": f["at"], "message": outline_message(f)} for f in job.result()]
+                issues += [{"group": "outline", "target": item, "kind": OUTLINE_KINDS[f["kind"]], "mode": "pose", "pose": oc.DOWN_POSE if f["kind"] == "없던 띠" else oc.REST_POSE, "at": f["at"], "message": outline_message(f)} for f in job.result()]
             except Exception as e:  # noqa: BLE001
                 run.summary["failed"].append({"group": "outline", "target": item, "error": str(e)[:300]})
         # a picture for each problem once: the one fold shows
@@ -903,6 +906,9 @@ def main():
         started = time.time()
         if args.changed and group != "diff":
             outfits, motions = changed_since(keys, was.get(group, {}))
+            if group == "outline" and run.engine and "move" in order:  # (모양이 튐 with it: what that last looked at too)
+                more = changed_since(keys, was.get("shape", {}))
+                outfits, motions = [i for i in keys["outfits"] if i in {*outfits, *more[0]}], [m for m in keys["motions"] if m in {*motions, *more[1]}]
             run.items = [i for i in outfits if group == "combo" or not i.startswith("shoes/")]
             run.only = {o["id"]: motions for o in run.asked["outfits"] if motions} if group in ("move", "outline") else {}
             told = run.summary["changed"]

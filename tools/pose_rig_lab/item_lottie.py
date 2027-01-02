@@ -442,9 +442,9 @@ def avatars_of(selections, motion):
     return out
 
 
-def items_of(page=PAGE):
-    """{slot: its items}: the page's (v2_items.json beside it), the one-piece outfits' halves left out."""
-    ids = json.loads((page.parent / "v2_items.json").read_text())
+def items_of():
+    """{slot: its items}: the page's (v2_items.json: beside the repository's page, not the app's own copy of it), the one-piece outfits' halves left out."""
+    ids = json.loads((ROOT / "catalog" / "rig_test" / "v2_items.json").read_text())
     raw = Catalog().raw
     return {**{slot: sorted(i for i in ids if re.fullmatch(rf"{slot}/{slot}\d+", i)) for slot in (*SLOTS, *WHOLE, SOCKS)},
             "worn": [f"base/{FACE}", *(f"{slot}/{i['id']}" for slot in (*WORN[1:], *ONBODY) for i in raw["slots"][slot]["items"])]}

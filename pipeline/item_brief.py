@@ -26,13 +26,13 @@ PICTURE_SIDE = 900  # px: the longest side of the picture the AI is shown
 # ---------------------------------------------------------------- the item's elements
 def elements_of(layers):
     """The item's elements numbered from 1 (the drawn ones: no group), from studio_server.item_motion_info's layers:
-    [{"n", "id", "layer", "box", "across"}]."""
+    [{"n", "id", "layer", "box", "across", "sides"}]."""
     out = []
     for layer in layers:
         for e in layer["elements"]:
             if not e.get("group"):
                 out.append({"n": len(out) + 1, "id": e["id"], "layer": layer["layer"], "box": e["box"],
-                            "across": e["across"]})
+                            "across": e["across"], "sides": e["sides"]})
     return out
 
 
@@ -201,7 +201,11 @@ def clean_brief(brief, elements, rules):
         if move == KEEP and not keep:
             fixes.append(f"{where}그대로 둘 움직임이 없어 「까딱」으로 바꿈")
             move = "tilt"
-        clean = {"name": name, "elements": known, "side": part["side"], "move": move, "keep": keep,
+        side = part["side"]
+        if side and not rules.get(keep, {}).get("cut") and not any(side in numbers[n]["sides"] for n in known):
+            fixes.append(f"{where}{SIDE_TEXT[side]}만 따로 움직일 수 없는 그림이라 전체를 움직임")
+            side = ""
+        clean = {"name": name, "elements": known, "side": side, "move": move, "keep": keep,
                  "strength": part["strength"], "repeat": part["repeat"], "pivot": part["pivot"],
                  "reverse": part["reverse"]}
         if move == KEEP:

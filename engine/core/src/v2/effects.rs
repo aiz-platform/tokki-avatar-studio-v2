@@ -419,9 +419,7 @@ impl Effects {
     /// for each of the PLACES something is at. More than a layer holds: { outline: the effect } or { many: [place, at once, in all] }.
     pub fn layers(&self, frames: f64) -> String {
         let n = round(frames);
-        // (a key every other frame; every frame for a stream: a bit that came out between two keys was seen a frame late)
-        let step = if self.0.iter().any(|e| matches!(e.kind, Kind::Stream(_))) { 1.0 } else { 2.0 };
-        let times: Vec<f64> = (0..=(n / step).ceil() as usize).map(|k| k as f64 * step).collect();
+        let times: Vec<f64> = (0..=n as usize).map(|k| k as f64).collect();
         let mut out = vec![];
         for (name, place) in PLACES {
             let (mut paints, mut told) = (Vec::<serde_json::Value>::new(), vec![]);
@@ -434,7 +432,7 @@ impl Effects {
             if most > FX_MOST || told.len() > FX_ALL { return serde_json::json!({ "many": [name, most, told.len()] }).to_string() }
             if !told.is_empty() {
                 let shapes: Vec<_> = told.into_iter().map(|t| t.1).collect();
-                out.push(serde_json::json!({ "place": name, "layer": { "format": "avatar-fx", "version": 1, "fps": 30, "frames": n, "step": step, "paints": paints, "shapes": shapes } }));
+                out.push(serde_json::json!({ "place": name, "layer": { "format": "avatar-fx", "version": 1, "fps": 30, "frames": n, "step": 1, "paints": paints, "shapes": shapes } }));
             }
         }
         serde_json::Value::from(out).to_string()
@@ -593,5 +591,16 @@ mod test {
         assert!(got.starts_with(r##"<g transform="H"><g data-v2="effect-line" data-ahead="" opacity="1" transform="translate(10 20) rotate(0) scale(1 2) translate(-10 -20)"><path d="M0 0L15 0"##), "{got}");
         assert_eq!([(0.03125, 4), (-0.125, 2), (1.005, 2), (-0.00001, 4)].map(|(v, d)| fixed(v, d)), [0.0313, -0.13, 1.0, 0.0]);
         assert!(got.ends_with(r##"L15 0" fill="none" stroke="#4488CC" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M0 0Q5 5 9 0Z" fill="#FFFFFF"/></g></g>"##), "{got}");
+    }
+
+    /// (between two keys the app goes straight: told every other frame, a burst was 3 px off in the frame between)
+    #[test]
+    fn what_the_app_is_told_is_where_it_is_in_every_frame() {
+        let fx = Effects::from_json(r##"[{"name":"star","kind":"draw","layer":"body","on":"stage","shapes":[{"d":"M0 0L30 0L30 30Z","color":"#4488CC","width":0}],"pivot":[0,0],"tracks":{"x":[[0,0],[7,70],[8,0],[60,0]]}}]"##).unwrap();
+        let layers: serde_json::Value = serde_json::from_str(&fx.layers(60.0)).unwrap();
+        let (step, keys) = (&layers[0]["layer"]["step"], layers[0]["layer"]["shapes"][0]["k"].as_array().unwrap());
+        // (a key holds what it is more than the last one, in tenths)
+        let x = |f: usize| keys[..=f].iter().map(|k| k[0].as_f64().unwrap()).sum::<f64>() / 10.0;
+        assert!(step == 1 && keys.len() == 61 && x(7) == 70.0 && x(8) == 0.0, "{step} {} {} {}", keys.len(), x(7), x(8));
     }
 }

@@ -435,6 +435,31 @@ def test_settings_come_from_the_version_in_use(loading):
     assert (loading / "current").read_text() == "0.52.5\n"  # loading never switches
 
 
+def test_what_was_set_between_a_load_and_the_first_switch_goes_along(loading):
+    """The designer goes on setting items in the version in use after the next one is loaded; once that one is used, it is its own."""
+    a = loading / catalog_store.load_master(master_of_fixture(), fetch_fn=fake_fetch)
+    catalog_store.set_current(a.name)
+    b = loading / catalog_store.load_master(master_of_fixture(), fetch_fn=fake_fetch)
+    late = {"hair017": {"front": {"follow": "off", "wind": None}}}
+    (a / "hair_motion.json").write_text(json.dumps(late))
+    (a / "accessory_parts.json").write_text('{"item001": {}}')
+    catalog_store.set_current(b.name)
+    read = lambda folder, name: json.loads((folder / name).read_text())  # noqa: E731
+    assert read(b, "hair_motion.json") == late and read(b, "accessory_parts.json") == {"item001": {}}
+    (b / "hair_motion.json").write_text("{}")
+    catalog_store.set_current(a.name)
+    catalog_store.set_current(b.name)
+    assert read(b, "hair_motion.json") == {} and read(a, "hair_motion.json") == late
+
+
+def test_an_item_looked_at_between_a_load_and_the_first_switch_is_not_pending(loading):
+    a, b, (x, y), fetch = _redrawn_in_b(loading, count=2)
+    c = _load_c(loading, fetch)
+    catalog_store.mark_reviewed(x)  # (B in use still)
+    catalog_store.set_current(c.name)
+    assert _diff_of(c)["pending"] == [y]
+
+
 def test_a_missing_settings_file_starts_empty(loading, monkeypatch, tmp_path):
     seed = tmp_path / "seed"
     seed.mkdir()

@@ -225,3 +225,12 @@ def test_the_checks_read_a_page_with_the_apps_own_outfit_values(tmp_path, monkey
     read = lambda var: json.JSONDecoder().raw_decode(text, text.index(f"const {var} = ") + len(f"const {var} = "))[0]  # noqa: E731
     assert read("TOP_FITS")["top/top001"] == {"length": "tuck"} and read("HIP_WIDTHS")["bottom/bottom001"] == "orig"
     assert read("PART_OVERRIDES") == studio_server.part_overrides()
+
+
+def test_the_lottie_export_finds_the_items_from_the_apps_own_page(tmp_path, monkeypatch):
+    """출시 → 「Lottie 파일」 in the app opens a copy of the page in the data folder, with no list of the items beside it."""
+    monkeypatch.setenv("AVATAR_DATA_DIR", str(tmp_path))
+    done = subprocess.run([sys.executable, "-c", "import item_lottie; print(len(item_lottie.items_of()['top']))"], cwd=ROOT, capture_output=True, text=True,
+                          env={**os.environ, "AVATAR_RIG_PAGE": str(studio_server.own_rig_page()), "AVATAR_CATALOG_DIR": str(ROOT / "tests" / "fixtures" / "catalog"),
+                               "PYTHONPATH": str(ROOT / "tools" / "pose_rig_lab")})
+    assert done.returncode == 0 and int(done.stdout) > 0, done.stderr

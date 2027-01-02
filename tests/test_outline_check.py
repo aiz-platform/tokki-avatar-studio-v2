@@ -198,6 +198,34 @@ def test_the_torso_edge_filter_drawn_here_is_the_filter_resvg_draws():
 
 
 @pytest.mark.skipif(not CHROME.exists() or not shutil.which("node"), reason="needs Chrome and node")
+def test_a_skirt_drawn_over_its_top_is_there_when_the_asset_is_read_against_it():
+    """setup017's skirt lies over the cloth of its top under the belt: left out of the outfit's picture, that cloth was told as 없던 띠
+    though nobody sees it (2027-01-01). And what is told is shown with the arms down, as it was read."""
+    sys.path.insert(0, str(Path(oc.__file__).resolve().parents[1]))
+    import check_all
+    import engine_check
+    for own in (oc.poses_of(oc.DEFAULT_PAGE, "setup/setup017")[oc.REST_POSE]["restOwn"], engine_check.asked(["setup/setup017"])["outfits"][0]["own"]):
+        assert "v2-tuck-" in own and oc.strips_added(oc.original_mask("setup/setup017"), own) == []
+    first = list(oc.poses_of(oc.DEFAULT_PAGE, "top/top020")).index(oc.REST_POSE)
+    told = [f for f in check_all._outline_job("top/top020", first, 100) if f["finding"]["kind"] == "없던 띠"]
+    assert [f["pose"] for f in told] == [oc.DOWN_POSE]
+
+
+def test_a_torso_edge_filter_used_for_both_arms_is_drawn_at_both():
+    """The engine's drawing has one filter for the lines by both arms: with the first alone drawn, 확인된 그림 told 41 outfits unchanged on
+    the screen as changed (2027-01-01)."""
+    import cv2
+    filt = ('<defs><filter id="v2-edge-1-dx" x="0" y="0" width="40" height="40"><feMorphology operator="dilate" radius="0.5"/>'
+            '<feFlood flood-opacity="0.15"/></filter><clipPath id="l"><path d="M0 0H20V40H0Z"/></clipPath><clipPath id="r"><path d="M20 0H40V40H20Z"/></clipPath>'
+            '<g id="v2-body-dx"><path d="M12 8H28V32H12Z" fill="#9A9FA4"/></g></defs>')
+    use = '<use href="#v2-body-dx" filter="url(#v2-edge-1-dx)"></use>'
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 40 40">{filt}<rect width="40" height="40" fill="#fff"/>'
+           f'<g clip-path="url(#l)">{use}</g><g clip-path="url(#r)">{use}</g></svg>')
+    row = cv2.imdecode(np.frombuffer(oc.svg_png(svg), np.uint8), cv2.IMREAD_GRAYSCALE)[160]
+    assert (row[:160] < 250).any() and (row[160:] < 250).any()
+
+
+@pytest.mark.skipif(not CHROME.exists() or not shutil.which("node"), reason="needs Chrome and node")
 @pytest.mark.parametrize("item,down", [("top/top015", 2), ("top/top010", 0), ("top/top005", 0)])
 def test_the_drawings_armpit_line_shows_with_the_arms_down_only(item, down):
     """page.html creased: over both sleeves hanging, none with the arms out; on a sleeve of the body's colour under it the torso's

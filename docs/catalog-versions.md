@@ -17,7 +17,7 @@
 catalogs/                      (git 제외, .gitignore의 `catalogs/`)
   current                      지금 버전의 폴더 이름 한 줄
   0.52.5/                      버전 폴더 하나 = 불러온 마스터 json 하나
-    meta.json                  {"version", "name", "loadedAt", "sourceSha", "from", "items", "slots", "problems", "diff"}
+    meta.json                  {"version", "name", "loadedAt", "sourceSha", "from", "items", "slots", "problems", "unused", "diff"}
                                ("diff": 불러올 때 지금 버전이 있고 그 버전의 그림을 읽을 수 있었을 때만:
                                {"from", "added", "removed", "changed", "carried", "sameBase", "pending"}, 9절)
     master.json                불러온 json 원본
@@ -127,6 +127,8 @@ catalogs/                      (git 제외, .gitignore의 `catalogs/`)
    - **예외: 「카탈로그 없음」 화면의 첫 불러오기**는 묻지 않고 바로 전환한다. 비교할 이전 버전이 없고, 취소해도 바꿀 「카탈로그 ▾」가 그 화면에 없기 때문이다.
 
 불러오기는 지금 버전을 바꾸지 않는다. 전환이 따로 한 단계이고, 스튜디오의 흐름이 이어서 부를 뿐이다.
+불러온 뒤 바로 전환하지 않고 지금 버전에서 아이템 움직임을 더 저장해도 된다. 그 버전을 처음 쓸 때(`meta.json`의 `unused`) `from` 버전의 설정을 다시 복사하고,
+그동안 확인한 아이템은 `pending`에서 뺀다(`catalog_store._settle`). 한 번 쓴 버전의 설정은 그 버전의 것이라 다시 복사하지 않는다.
 
 ### 전환 · 지우기 (스튜디오)
 

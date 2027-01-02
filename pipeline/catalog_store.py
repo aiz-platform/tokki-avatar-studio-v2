@@ -288,12 +288,47 @@ def versions():
 
 def set_current(name):
     """Switch: CATALOGS/current names the folder in use. Written beside it and renamed over it, so a reader sees the old
-    name or the new one, never half."""
+    name or the new one, never half. A version used for the first time takes first what was set in the version it was
+    loaded after since then (_settle)."""
     folder = catalogs_dir()
     folder.mkdir(parents=True, exist_ok=True)
+    if is_version(folder / name):
+        _settle(folder / name)
     temp = folder / ".current.tmp"
     temp.write_text(f"{name}\n", encoding="utf-8")
     os.replace(temp, folder / "current")
+
+
+def _settle(folder):
+    """The settings of a version never used yet ("unused" in its meta.json) copied again from the one it was loaded after,
+    and the items looked at there no longer "pending": a designer may have gone on setting items in that one after the
+    load. Once used, its settings are its own."""
+    meta = json.loads((folder / "meta.json").read_text(encoding="utf-8"))
+    if not meta.pop("unused", False):
+        return
+    used = catalogs_dir() / str(meta.get("from"))
+    if meta.get("from") and is_version(used):
+        slots = json.loads((folder / "catalog.json").read_text(encoding="utf-8"))["slots"]
+        _copy_settings(lambda name: used / name, folder, slots)
+        if isinstance(diff := meta.get("diff"), dict):
+            diff["pending"] = [key for key in diff.get("pending") or [] if key not in _reviewed_list(used)]
+    temp = folder / ".meta.tmp"
+    temp.write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
+    os.replace(temp, folder / "meta.json")
+
+
+def _copy_settings(source_of, folder, slots):
+    """The designers' settings put in a version folder from source_of(name), on the layers its catalog names (follow_layers)."""
+    for name in SETTINGS:
+        source = source_of(name)
+        if source.is_file():
+            _put(source, folder / name)
+        else:
+            (folder / name).write_text("{}", encoding="utf-8")
+    moving = folder / "accessory_parts.json"
+    settings = json.loads(moving.read_text(encoding="utf-8"))
+    if (followed := follow_layers(settings, slots)) != settings:  # (else the file as it was written)
+        moving.write_text(json.dumps(followed, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
 def check_version(name):
@@ -598,16 +633,7 @@ def load_master(master, progress=None, fetch_fn=None, say=None):
             (incoming / "catalog.json").write_text(json.dumps(catalog, ensure_ascii=False, indent=1), encoding="utf-8")
         bundle = build_catalog_viewer.build(incoming, SEED / "fixes.json", None)
         check_whole(incoming, bundle)
-        for name in SETTINGS:
-            source = settings_path(name)
-            if source.is_file():
-                shutil.copyfile(source, incoming / name)
-            else:
-                (incoming / name).write_text("{}", encoding="utf-8")
-        moving = incoming / "accessory_parts.json"
-        settings = json.loads(moving.read_text(encoding="utf-8"))
-        if (followed := follow_layers(settings, catalog["slots"])) != settings:  # (else the file as it was written)
-            moving.write_text(json.dumps(followed, ensure_ascii=False, indent=1), encoding="utf-8")
+        _copy_settings(settings_path, incoming, catalog["slots"])
         in_use = active()
         used = in_use if in_use is not None and is_version(in_use) else None
         if say:
@@ -621,6 +647,7 @@ def load_master(master, progress=None, fetch_fn=None, say=None):
             "items": _items_of(catalog["slots"]),
             "slots": len(master["slots"]),
             "problems": problems,
+            "unused": True,  # (till it is switched to: _settle)
         }
         try:
             old = catalog_art.cached_art(used) if used is not None else None

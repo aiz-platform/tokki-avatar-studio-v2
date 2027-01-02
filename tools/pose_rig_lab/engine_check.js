@@ -20,7 +20,7 @@ function worn(ids) {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.innerHTML = rigSvg(clone(down));
     for (const el of svg.querySelectorAll('path,circle,ellipse,rect,polygon,polyline,line,use,text,image')) {
-      if (el.closest('clipPath,mask,defs') || el.closest('[data-v2]')) continue;
+      if (el.closest('clipPath,mask,defs') || el.closest('[data-v2],[clip-path^="url(#v2-tuck-"]')) continue;  // (v2-tuck: a skirt drawn over its top)
       el.setAttribute('fill', 'none'); el.setAttribute('stroke', 'none'); el.removeAttribute('style');
     }
     return svg.innerHTML;
