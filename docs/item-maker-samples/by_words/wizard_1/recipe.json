@@ -1,0 +1,78 @@
+{
+ "about": "넓은 챙에 끝이 오른쪽으로 꺾인 보라색 마법사 모자와 노란 별입니다",
+ "color": "#5B4A9E",
+ "mass": [
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    96.0,
+    83.0,
+    72.0,
+    9.0,
+    -3.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "path",
+   "at": [],
+   "d": "M50 84C52 62 66 44 86 30C100 18 120 10 146 16C136 20 126 28 120 40C136 50 146 64 150 86Z",
+   "mirror": false
+  }
+ ],
+ "details": [
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M48 72C80 67 116 67 150 73L150 82C116 76 80 76 48 80Z",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#3A2F6E",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M96 44L98.9 51.5L106.8 52L100.7 57.1L102.6 64.8L96 60.5L89.4 64.8L91.3 57.1L85.2 52L93.1 51.5Z",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#FFD23F",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M20 85C60 82 130 82 180 86L180 100L20 100Z",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "",
+   "tone": 0.15,
+   "alpha": 1,
+   "clip": true
+  }
+ ],
+ "cannot": [],
+ "request": "마법사 모자. 살짝 꺾인 뾰족한 모자에 별 하나"
+}

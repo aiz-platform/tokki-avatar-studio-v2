@@ -1,0 +1,134 @@
+{
+ "about": "둥근 검은 귀와 눈 무늬, 분홍 볼이 있는 네모난 판다 얼굴 배낭입니다",
+ "color": "#F2EFE6",
+ "mass": [
+  {
+   "do": "add",
+   "kind": "path",
+   "at": [],
+   "d": "M63 148C64 138 82 134 100 134C118 134 136 138 137 148L142 199C142 209 128 214 100 214C72 214 58 209 58 199Z",
+   "mirror": false
+  }
+ ],
+ "details": [
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      65.0,
+      138.0,
+      12.0,
+      11.0,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      135.0,
+      137.0,
+      12.0,
+      11.0,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "back",
+   "color": "#2A2A2E",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": false
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      71.0,
+      162.0,
+      9.0,
+      13.0,
+      -28.0
+     ],
+     "d": "",
+     "mirror": true
+    }
+   ],
+   "where": "front",
+   "color": "#2A2A2E",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      69.0,
+      158.0,
+      3.0,
+      3.0,
+      0.0
+     ],
+     "d": "",
+     "mirror": true
+    }
+   ],
+   "where": "front",
+   "color": "#FFFFFF",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      66.0,
+      182.0,
+      5.0,
+      3.5,
+      0.0
+     ],
+     "d": "",
+     "mirror": true
+    }
+   ],
+   "where": "front",
+   "color": "#F4A6B0",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M50 200C80 208 120 208 150 200L150 220L50 220Z",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "",
+   "tone": 0.1,
+   "alpha": 1,
+   "clip": true
+  }
+ ],
+ "cannot": [],
+ "request": "판다 얼굴 배낭"
+}

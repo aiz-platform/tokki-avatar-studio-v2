@@ -1,0 +1,68 @@
+{
+ "about": "오른쪽 뺨에 비스듬히 붙인 살구색 반창고 하나입니다",
+ "color": "#F2C48D",
+ "mass": [
+  {
+   "do": "add",
+   "kind": "bar",
+   "at": [
+    111.5,
+    131.0,
+    127.0,
+    119.0,
+    4.4
+   ],
+   "d": "",
+   "mirror": false
+  }
+ ],
+ "details": [
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "bar",
+     "at": [
+      117.0,
+      126.8,
+      121.5,
+      123.2,
+      5.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#DE9F62",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "strand",
+     "at": [
+      113.5,
+      127.8,
+      118.0,
+      124.2,
+      1.6,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "",
+   "tone": -0.3,
+   "alpha": 1,
+   "clip": true
+  }
+ ],
+ "cannot": [],
+ "request": "뺨에 붙인 반창고"
+}

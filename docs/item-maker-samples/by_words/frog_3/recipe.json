@@ -1,0 +1,222 @@
+{
+ "about": "검은 점이 박힌 파란 독화살 개구리 탈입니다. 까맣고 반짝이는 눈이 위에 있습니다",
+ "color": "#2E7FD1",
+ "mass": [
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    98.0,
+    100.0,
+    66.0,
+    56.0,
+    -4.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "cut",
+   "kind": "ellipse",
+   "at": [
+    96.0,
+    106.0,
+    37.0,
+    33.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  }
+ ],
+ "details": [
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      64.0,
+      48.0,
+      17.0,
+      15.0,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      128.0,
+      44.0,
+      17.0,
+      15.0,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "back",
+   "color": "#2E7FD1",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": false
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      64.0,
+      45.0,
+      10.0,
+      10.0,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      128.0,
+      41.0,
+      10.0,
+      10.0,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      44.0,
+      92.0,
+      7.0,
+      9.0,
+      10.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      152.0,
+      86.0,
+      8.0,
+      7.0,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      52.0,
+      136.0,
+      6.0,
+      5.0,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      146.0,
+      130.0,
+      7.0,
+      6.0,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      97.0,
+      61.0,
+      6.0,
+      4.0,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#14181F",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": false
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      61.0,
+      42.0,
+      3.0,
+      3.0,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      125.0,
+      38.0,
+      3.0,
+      3.0,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#FFFFFF",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": false
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M28 120C50 160 140 164 170 118L172 164L26 164Z",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "",
+   "tone": 0.15,
+   "alpha": 1,
+   "clip": true
+  }
+ ],
+ "cannot": [],
+ "request": "개구리 탈"
+}

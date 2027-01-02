@@ -1,0 +1,392 @@
+{
+ "about": "크고 뽀글한 곱슬머리 꼭대기가 둥지처럼 움푹해 병아리가 폭 파묻혀 고개를 내밀고 있습니다",
+ "hair": [
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    97.0,
+    80.0,
+    56.0,
+    48.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    52.0,
+    70.0,
+    14.0,
+    14.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    61.0,
+    48.0,
+    15.0,
+    15.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    80.0,
+    37.0,
+    16.0,
+    15.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    118.0,
+    36.0,
+    16.0,
+    15.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    138.0,
+    52.0,
+    15.0,
+    15.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    148.0,
+    76.0,
+    13.0,
+    13.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    46.0,
+    91.0,
+    12.0,
+    12.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    146.0,
+    94.0,
+    10.0,
+    10.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "cut",
+   "kind": "path",
+   "at": [],
+   "d": "M57 150L57 100C57 88 66 82 80 81L112 81C124 82 130 88 130 98L130 150Z",
+   "mirror": false
+  },
+  {
+   "do": "cut",
+   "kind": "path",
+   "at": [],
+   "d": "M25 106L57 106L57 200L25 200Z",
+   "mirror": false
+  },
+  {
+   "do": "cut",
+   "kind": "path",
+   "at": [],
+   "d": "M130 106L178 106L178 200L130 200Z",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    52.0,
+    103.0,
+    5.0,
+    4.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    134.5,
+    104.0,
+    4.5,
+    4.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "cut",
+   "kind": "ellipse",
+   "at": [
+    140.0,
+    110.0,
+    11.0,
+    11.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    69.0,
+    82.0,
+    10.0,
+    9.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    88.0,
+    80.0,
+    11.0,
+    10.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    107.0,
+    80.0,
+    11.0,
+    9.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    123.0,
+    84.0,
+    9.0,
+    9.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  }
+ ],
+ "back": [],
+ "details": [
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      99.0,
+      34.0,
+      18.0,
+      6.0,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "",
+   "tone": 0.3,
+   "clip": false
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      99.0,
+      28.0,
+      11.0,
+      9.0,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      96.0,
+      17.0,
+      8.0,
+      8.0,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#F7D23E",
+   "tone": 0.0,
+   "clip": false
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      104.0,
+      26.0,
+      6.0,
+      4.0,
+      -20.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#E0B52A",
+   "tone": 0.0,
+   "clip": false
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "lock",
+     "at": [
+      90.0,
+      18.0,
+      83.0,
+      20.0,
+      5.0,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#F08A24",
+   "tone": 0.0,
+   "clip": false
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      94.0,
+      16.0,
+      1.8,
+      1.8,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#2B2B2B",
+   "tone": 0.0,
+   "clip": false
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      88.0,
+      37.0,
+      13.0,
+      6.0,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      110.0,
+      37.0,
+      13.0,
+      6.0,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "",
+   "tone": -0.12,
+   "clip": false
+  }
+ ],
+ "cannot": [],
+ "request": "웃긴 머리. 머리에 새 둥지가 있고 병아리가 앉아 있게"
+}

@@ -106,11 +106,12 @@ def blown(rig, owned, motion, settings, wind):
     return dataclasses.replace(motion, bones=bones)
 
 
-def item_layers(catalog, slot, item, shown, motion, head_box, rigs, colors, wind=None):
-    """The item's layers [{slot, bone, band, turn, template, values}], a run of its parts of one bone and band each."""
-    key = (slot, item)
+def item_layers(catalog, slot, item, shown, motion, head_box, rigs, colors, wind=None, work=None):
+    """The item's layers [{slot, bone, band, turn, template, values}], a run of its parts of one bone and band each.
+    work: a folder of its own for its scene (a 시안's drawing under its base's name: the base's own is read again later)."""
+    key = (slot, item, work) if work else (slot, item)
     if key not in rigs:
-        rigs[key] = catalog_rig.item_rig(catalog, slot, item, head_box, WORK)
+        rigs[key] = catalog_rig.item_rig(catalog, slot, item, head_box, work or WORK)
     scene, rig, canvas, owned = rigs[key]
     # (the copies of what an arm holds in front of the body are the page's to make, and an item cut by the arms' and
     # legs' regions is drawn by them)
@@ -222,8 +223,9 @@ def spots(catalog, selection, head_box, rigs):
     return [[round(float(v) + o, 2) for v, o in zip(at, off)] for at in (eyes[0][0], eyes[-1][0])] + [[float(v) for v in rig.bones["mouth"].pivot]]
 
 
-def avatar(catalog, selection, motion, head_box, rigs, wind=None):
-    """{"frames", "skin": the body's colour, "spots", "layers": back to front}. rigs: kept between calls, as live_compose's."""
+def avatar(catalog, selection, motion, head_box, rigs, wind=None, drafts=None):
+    """{"frames", "skin": the body's colour, "spots", "layers": back to front}. rigs: kept between calls, as live_compose's.
+    drafts: {slot: a name for the drawing} of the items a 시안 stands in for (outfit_drafts.worn)."""
     shown = {}
     for layer in catalog.layers(selection):
         shown.setdefault((layer.slot, layer.item), set()).add(layer.layer_key)
@@ -231,6 +233,7 @@ def avatar(catalog, selection, motion, head_box, rigs, wind=None):
     layers = []
     for slot, item in catalog.selected_items(selection):
         if (slot == "base" or slot in SLOTS) and (slot, item) in shown:
-            layers += item_layers(catalog, slot, item, shown[slot, item], motion, head_box, rigs, colors, wind)
+            layers += item_layers(catalog, slot, item, shown[slot, item], motion, head_box, rigs, colors, wind,
+                                  WORK / "drafts" / drafts[slot] if slot in (drafts or {}) else None)
     layers.sort(key=lambda l: l["band"])
     return {"frames": motion.frames, "skin": colors.get("body"), "spots": spots(catalog, selection, head_box, rigs), "layers": layers}

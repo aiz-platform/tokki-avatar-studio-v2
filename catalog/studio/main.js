@@ -111,8 +111,10 @@
   const V2_FRAMES = { rigtest: "rigtest-frame", motionv2: "motionv2-frame", package: "motionv2-frame" };
   function rigTestSend() {
     const frame = $(V2_FRAMES[mode]);
-    if (!frame.contentWindow || !frame.getAttribute("src")) return;
-    const sel = effectiveSelection(selection), worn = (k) => (sel[k] && sel[k] !== slots[k]?.defaultItemId ? sel[k] : null);
+    if (frame.contentWindow && frame.getAttribute("src")) tellAvatar(frame, effectiveSelection(selection));
+  }
+  function tellAvatar(frame, sel) {
+    const worn = (k) => (sel[k] && sel[k] !== slots[k]?.defaultItemId ? sel[k] : null);
     frame.contentWindow.postMessage({ type: "rig-test:avatar", top: worn("top"), bottom: worn("bottom"), shoes: worn("shoes"), socks: worn("socks"), setup: worn("setup"), selection: sel, background: resolveAvatar(sel).background || "#ffffff", moves: itemMovesSaved }, location.origin);
   }
   window.addEventListener("message", (e) => {

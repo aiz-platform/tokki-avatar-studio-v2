@@ -1,0 +1,266 @@
+{
+ "about": "정수리를 높이 부풀린 곱슬 파마에 앞머리 방울을 왼쪽으로만 몰아 이마가 드러나게 했습니다",
+ "hair": [
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    98.0,
+    74.0,
+    48.0,
+    40.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    62.0,
+    54.0,
+    13.0,
+    13.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    76.0,
+    40.0,
+    15.0,
+    15.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    96.0,
+    32.0,
+    16.0,
+    16.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    117.0,
+    37.0,
+    15.0,
+    15.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    132.0,
+    52.0,
+    13.0,
+    13.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    52.0,
+    71.0,
+    11.0,
+    11.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    49.0,
+    87.0,
+    10.0,
+    10.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    52.0,
+    100.0,
+    8.0,
+    8.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    143.0,
+    68.0,
+    12.0,
+    12.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    148.0,
+    84.0,
+    10.0,
+    10.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    146.0,
+    96.0,
+    8.0,
+    8.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "bar",
+   "at": [
+    134.0,
+    86.0,
+    134.0,
+    103.0,
+    5.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "cut",
+   "kind": "path",
+   "at": [],
+   "d": "M57 150L57 98C57 84 66 76 80 76L108 76C122 76 131 84 131 98L131 150Z",
+   "mirror": false
+  },
+  {
+   "do": "cut",
+   "kind": "path",
+   "at": [],
+   "d": "M130 106Q135 111 140 104L178 105L178 200L130 200Z",
+   "mirror": false
+  },
+  {
+   "do": "cut",
+   "kind": "ellipse",
+   "at": [
+    140.0,
+    110.0,
+    11.0,
+    11.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    64.0,
+    84.0,
+    9.0,
+    9.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    77.0,
+    79.0,
+    10.0,
+    10.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    92.0,
+    76.0,
+    8.0,
+    7.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  }
+ ],
+ "back": [],
+ "details": [
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      98.0,
+      34.0,
+      18.0,
+      8.0,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "",
+   "tone": -0.14,
+   "clip": true
+  }
+ ],
+ "cannot": [],
+ "request": "뽀글뽀글 아줌마 파마. 참고 그림에서 오른쪽 제일 위 머리 모양으로"
+}

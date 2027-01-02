@@ -1,0 +1,72 @@
+{
+ "about": "두피에 바짝 붙는 각진 헤어라인의 빡빡머리입니다",
+ "hair": [
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    98.4,
+    98.0,
+    47.5,
+    45.5,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "cut",
+   "kind": "path",
+   "at": [],
+   "d": "M57 150L57 100L58 84L66 80L72 73L112 73L118 79L126 81L130 90L130 150Z",
+   "mirror": false
+  },
+  {
+   "do": "cut",
+   "kind": "path",
+   "at": [],
+   "d": "M30 104L170 104L170 170L30 170Z",
+   "mirror": false
+  },
+  {
+   "do": "cut",
+   "kind": "ellipse",
+   "at": [
+    140.0,
+    110.0,
+    11.0,
+    11.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  }
+ ],
+ "back": [],
+ "details": [
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "strand",
+     "at": [
+      66.0,
+      64.0,
+      110.0,
+      55.0,
+      9.0,
+      -4.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "",
+   "tone": -0.15,
+   "clip": true
+  }
+ ],
+ "cannot": [],
+ "request": "군인 머리. 짧고 각지게"
+}

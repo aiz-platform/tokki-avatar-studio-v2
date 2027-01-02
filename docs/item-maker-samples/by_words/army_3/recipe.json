@@ -1,0 +1,85 @@
+{
+ "about": "옆은 밀고 위만 짧게 세운 하이앤타이트입니다",
+ "hair": [
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    98.4,
+    98.0,
+    47.5,
+    45.5,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "path",
+   "at": [],
+   "d": "M60 72L61 51L68 44L75 50L82 41L90 48L98 40L106 47L114 41L122 48L130 44L136 52L138 72Z",
+   "mirror": false
+  },
+  {
+   "do": "cut",
+   "kind": "path",
+   "at": [],
+   "d": "M57 150L57 102L58 86L63 77L120 77L127 82L130 92L130 150Z",
+   "mirror": false
+  },
+  {
+   "do": "cut",
+   "kind": "path",
+   "at": [],
+   "d": "M30 105L170 105L170 170L30 170Z",
+   "mirror": false
+  },
+  {
+   "do": "cut",
+   "kind": "ellipse",
+   "at": [
+    140.0,
+    110.0,
+    11.0,
+    11.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  }
+ ],
+ "back": [],
+ "details": [
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      98.4,
+      98.0,
+      52.0,
+      50.0,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "cut",
+     "kind": "path",
+     "at": [],
+     "d": "M60 72L61 51L68 44L75 50L82 41L90 48L98 40L106 47L114 41L122 48L130 44L136 52L138 72Z",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "",
+   "tone": -0.22,
+   "clip": true
+  }
+ ],
+ "cannot": [],
+ "request": "군인 머리. 짧고 각지게"
+}

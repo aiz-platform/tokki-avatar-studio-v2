@@ -1,0 +1,279 @@
+{
+ "about": "단정한 옆가르마 머리 위에 갈색 새 둥지가 얹혀 있고 병아리가 그 안에 앉아 있습니다",
+ "hair": [
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    97.0,
+    86.0,
+    50.0,
+    40.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "cut",
+   "kind": "path",
+   "at": [],
+   "d": "M57 150L57 100C57 86 66 79 80 78L112 78C124 79 130 86 130 98L130 150Z",
+   "mirror": false
+  },
+  {
+   "do": "cut",
+   "kind": "path",
+   "at": [],
+   "d": "M25 106L57 106L57 200L25 200Z",
+   "mirror": false
+  },
+  {
+   "do": "cut",
+   "kind": "path",
+   "at": [],
+   "d": "M130 106L178 106L178 200L130 200Z",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    53.0,
+    104.0,
+    4.0,
+    4.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    134.5,
+    104.0,
+    4.5,
+    4.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "cut",
+   "kind": "ellipse",
+   "at": [
+    140.0,
+    110.0,
+    11.0,
+    11.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "path",
+   "at": [],
+   "d": "M124 72C108 74 84 80 64 94C80 90 98 88 116 90C126 91 132 86 133 80C132 75 128 72 124 72Z",
+   "mirror": false
+  }
+ ],
+ "back": [],
+ "details": [
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      110.0,
+      44.0,
+      24.0,
+      6.0,
+      -6.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#4A2E14",
+   "tone": 0.0,
+   "clip": false
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      110.0,
+      38.0,
+      11.0,
+      9.0,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      106.0,
+      27.0,
+      8.0,
+      8.0,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#F7D23E",
+   "tone": 0.0,
+   "clip": false
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      115.0,
+      36.0,
+      6.0,
+      4.0,
+      -20.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#E0B52A",
+   "tone": 0.0,
+   "clip": false
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "lock",
+     "at": [
+      100.0,
+      28.0,
+      93.0,
+      30.0,
+      5.0,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#F08A24",
+   "tone": 0.0,
+   "clip": false
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      104.0,
+      26.0,
+      1.8,
+      1.8,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#2B2B2B",
+   "tone": 0.0,
+   "clip": false
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      110.0,
+      50.0,
+      28.0,
+      9.0,
+      -6.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "strand",
+     "at": [
+      78.0,
+      54.0,
+      100.0,
+      50.0,
+      6.0,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "strand",
+     "at": [
+      122.0,
+      46.0,
+      144.0,
+      40.0,
+      6.0,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#8A5A2B",
+   "tone": 0.0,
+   "clip": false
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      112.0,
+      54.0,
+      20.0,
+      4.0,
+      -6.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#6B4420",
+   "tone": 0.0,
+   "clip": false
+  }
+ ],
+ "cannot": [],
+ "request": "웃긴 머리. 머리에 새 둥지가 있고 병아리가 앉아 있게"
+}

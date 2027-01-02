@@ -1,0 +1,115 @@
+{
+ "about": "뾰족한 귀와 흰 뺨털이 달린 주황 여우 반가면입니다",
+ "color": "#E8772E",
+ "mass": [
+  {
+   "do": "add",
+   "kind": "path",
+   "at": [],
+   "d": "M54 100Q56 90 63 88L60 66L80 86Q90 83 100 86L121 66L117 88Q126 92 126 102Q126 114 112 116Q100 116 94 108Q89 102 84 108Q77 116 66 116Q54 114 54 100Z",
+   "mirror": false
+  },
+  {
+   "do": "cut",
+   "kind": "ellipse",
+   "at": [
+    78.0,
+    102.0,
+    9.5,
+    7.5,
+    12.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "cut",
+   "kind": "ellipse",
+   "at": [
+    102.0,
+    102.0,
+    9.5,
+    7.5,
+    -12.0
+   ],
+   "d": "",
+   "mirror": false
+  }
+ ],
+ "details": [
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "lock",
+     "at": [
+      70.0,
+      87.0,
+      62.0,
+      70.0,
+      8.0,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "lock",
+     "at": [
+      110.0,
+      87.0,
+      119.0,
+      70.0,
+      8.0,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#3A2A24",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      60.0,
+      112.0,
+      10.0,
+      7.0,
+      -20.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      121.0,
+      112.0,
+      9.0,
+      7.0,
+      20.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#FFF4E6",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  }
+ ],
+ "cannot": [],
+ "request": "여우 반가면. 눈은 보이게"
+}

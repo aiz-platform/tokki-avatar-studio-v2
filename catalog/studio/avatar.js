@@ -386,14 +386,14 @@
     says.textContent = says.title = todo.replace("\n", " · ");
     $("item-bar").hidden = false;
     $("item-bar").querySelector("b").textContent = itemLabel(id);
-    $("item-bar").querySelector("span").replaceChildren(open);
+    $("item-bar").querySelector("span").replaceChildren(...[open].flat().filter(Boolean));
   }
   function renderGrid(leaf) {
     $("item-bar").hidden = true;
     $("shoes-view").hidden = leaf.slotKey !== "shoes" || !Object.keys(shoesFront).length;
     document.querySelectorAll("#shoes-view button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === shoesView)));
     if (V2_SLOTS.includes(leaf.slotKey)) readAdjusted();
-    if (POSE_SLOTS[leaf.slotKey]) readDrafts();
+    if (POSE_SLOTS[leaf.slotKey] || DRAFT_SLOTS[leaf.slotKey]) readDrafts();
     const slot = slots[leaf.slotKey];
     $("groups").replaceChildren(...(slot.itemGroups.length ? [
       button("전체", groupFilter === null, () => { groupFilter = null; renderGrid(leaf); }),
@@ -447,14 +447,14 @@
       if (moves && (current === item.id || locked)) {  // (one locked cannot be worn now but moves all the same: shown as it is pointed at)
         const open = button(!manifest ? "모션" : said ? "모션 수정" : "모션 추가", null, (e) => { e.stopPropagation(); openItemEditor(item.id); });  // (no manifest yet: not known. A locked cell's own: it cannot be picked)
         open.title = said ? `${said}: 고치거나 지웁니다` : "이 아이템이 스스로 움직이게 만듭니다";
-        if (current === item.id) itemBar(item.id, open, todo);
+        if (current === item.id) itemBar(item.id, [open, newFromButton(slot.key, item.id)], todo);
         else { open.classList.add("cell-open"); c.querySelector(".pic").append(open); }
       }
       if (opens && current === item.id) {  // (the one picked: in every pose, its memos and its pieces: drafts.js)
         const open = button("포즈별로 보기", null, () => openDraft(item.id, null, "poses"));
         open.title = "모든 포즈로 보고 메모를 남깁니다";
-        itemBar(item.id, open);
-      }
+        itemBar(item.id, [open, newFromButton(slot.key, item.id)]);
+      } else if (!moves && current === item.id && newFromButton(slot.key, item.id)) itemBar(item.id, newFromButton(slot.key, item.id));
       return c;
     };
     const gridOf = (cells) => {
@@ -487,8 +487,18 @@
     }
 
     const items = listed.filter((i) => !groupFilter || i.group === groupFilter);
-    $("grid").replaceChildren(gridOf([...draftCells(slot.key), ...noneCell, ...items.map(itemCell)]));
-    if (!items.length) $("grid").innerHTML = `<p class="empty">아이템이 없습니다.</p>`;
+    const made = draftCells(slot.key), list = items.length ? gridOf([...noneCell, ...items.map(itemCell)]) : Object.assign(document.createElement("p"), { className: "empty", textContent: "아이템이 없습니다." });
+    if (!made.length) { $("grid").replaceChildren(list); return; }
+    // (what is made here apart from the catalog's: drafts.js)
+    const part = (title, note, cells) => {
+      const s = document.createElement("section");
+      s.className = "group-section";
+      s.innerHTML = `<h3>${title}<span>${note}</span></h3>`;
+      s.append(cells);
+      return s;
+    };
+    const n = made.filter((c) => !c.classList.contains("upload")).length;
+    $("grid").replaceChildren(part("만든 아이템", n ? `${n}개` : "", gridOf(made)), part("카탈로그", `${items.length}개`, list));
   }
 
   // ---------------------------------------------------------------- 세트: the sets saved, or random ones to pick from

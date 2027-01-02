@@ -1479,7 +1479,14 @@ def convert(cat, head_box, slot, item):
                             swept = op(swept, edge.transform(1, 0, 0, 1, *(d * t)), U)
                         except pathops.PathOpsError:
                             continue
-                    upper = op(upper, op(swept, reach_in, I), U)
+                    try:
+                        upper = op(upper, op(swept, reach_in, I), U)
+                    except pathops.PathOpsError:  # (skiaops cannot cut the whole sweep: a step at a time)
+                        for t in np.arange(-reach, reach + SWEEP_EDGE / 2, SWEEP_EDGE / 2):
+                            try:
+                                upper = op(upper, op(edge.transform(1, 0, 0, 1, *(d * t)), reach_in, I), U)
+                            except pathops.PathOpsError:
+                                continue
         return {"upper": upper, "fore": fore, "upperCap": upper_cap, "foreCap": fore_cap}
 
     def side_of(shape):
@@ -1786,7 +1793,7 @@ def convert(cat, head_box, slot, item):
         lb = None if splitting._empty(low) else low.bounds
         alone = lb and lb[2] - lb[0] <= CORNER_IN
         # (top016's too, down the ribbed hem's side: the studio's cut stood past the line there, 2026-12-24. Its lines stay)
-        if body is not None and lb and (alone or down_to_hem(low, body["d"], y1, lb[3], xs[1], inward)):
+        if body is not None and lb and lb[3] - LINE_HALF > y1 + CORNER_STEP and (alone or down_to_hem(low, body["d"], y1, lb[3], xs[1], inward)):
             at = lambda y: row_xs(low, y)  # noqa: E731
             rows = np.arange(y1 + CORNER_STEP, lb[3] - LINE_HALF, CORNER_STEP)
             # (as far past the line's outer edge as the side comes down to it: no step there)

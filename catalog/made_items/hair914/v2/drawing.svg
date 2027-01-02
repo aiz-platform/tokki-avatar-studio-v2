@@ -1,0 +1,20 @@
+<svg width="200" height="280" viewBox="0 0 200 280" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="front_hair_group">
+<path d="M120.2 71C121.59 71.03 122.55 71.33 123.5 72C125 73 127 75.5 130 78C132.65 80.27 135.88 81.97 139.73 82.66C141.89 87.82 143.09 93.47 143.1 99.4C142.19 99.15 141.15 99 139.9 99L139.3 99L139.3 107C139.3 109.5 137.6 111 135.3 111L133.4 111C131 111 129.4 109.4 129.4 107L129.4 92C129.4 84.44 126.9 76.87 120.2 71ZM53.7 99.5C53.7 92.3 55.45 85.51 58.54 79.51Q59.31 78.95 60.04 78.32C58.08 82.57 57.09 87.17 56.8 92L56.5 103C56.38 104.74 55.16 105.47 54.07 105.19C53.83 103.33 53.7 101.43 53.7 99.5Z" fill="black" fill-opacity="0.34"/>
+<path id="front_hair" d="M54.5 82C54 68 58 55.5 66 50.5C70 48 74 47.4 78 47C92 46 108 46 121 47.2C127 47.8 131 49.2 134 52C140.5 58 144 69 143.6 83C138 83 133.5 81 130 78C127 75.5 125 73 123.5 72C122.5 71.3 121.5 71 120 71L69 71C67 71 66 71.6 65 73C62 77 58.5 80 54.5 82Z" fill="#353535"/>
+<path d="M72 67L70.6 61.5" stroke="black" stroke-opacity="0.3" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M84 67L83.2 61.5" stroke="black" stroke-opacity="0.3" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M96 67L95.8 61.5" stroke="black" stroke-opacity="0.3" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M108 67L108.4 61.5" stroke="black" stroke-opacity="0.3" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M120 67L121 61.5" stroke="black" stroke-opacity="0.3" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M66 59.5L64.3 54" stroke="black" stroke-opacity="0.3" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M78 59.5L76.9 54" stroke="black" stroke-opacity="0.3" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M90 59.5L89.5 54" stroke="black" stroke-opacity="0.3" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M102 59.5L102.1 54" stroke="black" stroke-opacity="0.3" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M114 59.5L114.7 54" stroke="black" stroke-opacity="0.3" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M126 59.5L127.3 54" stroke="black" stroke-opacity="0.3" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M135 59.5L136.75 54" stroke="black" stroke-opacity="0.3" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M132 75L133.6 69.5" stroke="black" stroke-opacity="0.3" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M138.5 75L140.43 69.5" stroke="black" stroke-opacity="0.3" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</svg>

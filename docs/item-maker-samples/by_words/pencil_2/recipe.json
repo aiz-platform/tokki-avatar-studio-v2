@@ -1,0 +1,65 @@
+{
+ "about": "오른쪽 위 머리 옆으로 심이 솟은 빨간 색연필입니다",
+ "color": "#E0483E",
+ "mass": [
+  {
+   "do": "add",
+   "kind": "path",
+   "at": [],
+   "d": "M45.1 205.7L130.3 139.4L158 128L140.1 152L54.9 218.3Q45.3 215.7 45.1 205.7Z",
+   "mirror": false
+  }
+ ],
+ "details": [
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M48.8 210.4L46.3 207.3L131.5 141L134 144.1Z",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "",
+   "tone": -0.18,
+   "alpha": 1,
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M127.8 136.2L142.6 155.2L170 130L160 115Z",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#F3D1A0",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M140.4 126.4L155.2 145.4L170 130L160 115Z",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#B8231C",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  }
+ ],
+ "cannot": [],
+ "request": "등에 비스듬히 멘 커다란 연필"
+}

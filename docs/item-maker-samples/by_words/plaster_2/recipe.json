@@ -1,0 +1,52 @@
+{
+ "about": "오른쪽 뺨에 X자로 겹쳐 붙인 하늘색 반창고입니다",
+ "color": "#8CCFEE",
+ "mass": [
+  {
+   "do": "add",
+   "kind": "bar",
+   "at": [
+    113.0,
+    119.5,
+    125.0,
+    131.5,
+    3.2
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "bar",
+   "at": [
+    113.0,
+    131.5,
+    125.0,
+    119.5,
+    3.2
+   ],
+   "d": "",
+   "mirror": false
+  }
+ ],
+ "details": [
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M119 121.5L123 125.5L119 129.5L115 125.5Z",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#FFFFFF",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  }
+ ],
+ "cannot": [],
+ "request": "뺨에 붙인 반창고"
+}

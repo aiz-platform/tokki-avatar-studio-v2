@@ -1,0 +1,227 @@
+{
+ "about": "와플콘 위에 딸기 한 알을 얹은 분홍 딸기 한 스쿱 아이스크림입니다",
+ "color": "#E2A65A",
+ "mass": [
+  {
+   "do": "add",
+   "kind": "path",
+   "at": [],
+   "d": "M50 186L69 170L87 210Q86 213 83 211Z",
+   "mirror": false
+  },
+  {
+   "do": "cut",
+   "kind": "ellipse",
+   "at": [
+    80.5,
+    200.5,
+    4.6,
+    4.8,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  }
+ ],
+ "details": [
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "bar",
+     "at": [
+      57.0,
+      181.0,
+      84.0,
+      209.0,
+      0.9
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "bar",
+     "at": [
+      62.0,
+      189.0,
+      75.0,
+      177.0,
+      0.9
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "bar",
+     "at": [
+      69.0,
+      196.0,
+      79.0,
+      187.0,
+      0.9
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "cut",
+     "kind": "ellipse",
+     "at": [
+      80.5,
+      200.5,
+      4.6,
+      4.8,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "",
+   "tone": 0.2,
+   "alpha": 1,
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      58.0,
+      175.0,
+      15.0,
+      13.0,
+      -38.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      52.0,
+      184.0,
+      5.0,
+      4.5,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      63.0,
+      180.0,
+      4.0,
+      5.5,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      70.0,
+      172.0,
+      3.5,
+      4.0,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#F49AB8",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": false
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      53.0,
+      169.0,
+      4.0,
+      3.0,
+      -38.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#FBC6D8",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": false
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M48 158C50 153 58 152 61 156C62 161 57 166 53 167C49 165 47 162 48 158Z",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#E0393E",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": false
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "strand",
+     "at": [
+      52.0,
+      155.0,
+      60.0,
+      150.0,
+      4.0,
+      1.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "strand",
+     "at": [
+      53.0,
+      156.0,
+      52.0,
+      148.0,
+      3.5,
+      -1.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#4FA04A",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": false
+  }
+ ],
+ "cannot": [],
+ "request": "딸기 아이스크림콘"
+}

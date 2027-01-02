@@ -1,0 +1,132 @@
+{
+ "about": "매끈한 슈거콘 위에 분홍 딸기 소프트아이스크림을 돌돌 올렸습니다",
+ "color": "#B9773A",
+ "mass": [
+  {
+   "do": "add",
+   "kind": "path",
+   "at": [],
+   "d": "M53 186L71 173L86 209Q85 212 83 210Z",
+   "mirror": false
+  },
+  {
+   "do": "cut",
+   "kind": "ellipse",
+   "at": [
+    80.5,
+    200.5,
+    4.6,
+    4.8,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  }
+ ],
+ "details": [
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "bar",
+     "at": [
+      53.0,
+      186.0,
+      71.0,
+      173.0,
+      3.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "",
+   "tone": 0.2,
+   "alpha": 1,
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      50.0,
+      162.0,
+      8.0,
+      5.0,
+      -37.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "lock",
+     "at": [
+      49.0,
+      161.0,
+      43.0,
+      150.0,
+      8.0,
+      1.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#F7A8C4",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": false
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      55.0,
+      169.0,
+      11.0,
+      6.0,
+      -37.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#EE8FB2",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": false
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      61.0,
+      177.0,
+      14.0,
+      7.0,
+      -37.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#F7A8C4",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": false
+  }
+ ],
+ "cannot": [],
+ "request": "딸기 아이스크림콘"
+}

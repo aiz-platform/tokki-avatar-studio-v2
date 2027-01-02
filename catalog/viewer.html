@@ -531,6 +531,27 @@
   .lab-frame[hidden] { display: none; }
   .draft-views { display: flex; gap: 8px 18px; flex-wrap: wrap; margin: 10px 0; }
   .draft-views > [hidden] { display: none; }
+  .draft-layers { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 10px 0; font-size: 13px; }
+  .draft-layers[hidden], .draft-effect[hidden] { display: none; }
+  .draft-layers span { display: inline-flex; gap: 6px; align-items: center; }
+  .hair-looks { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+  .hair-looks[hidden], .hair-ask[hidden], .hair-colors[hidden] { display: none; }
+  .hair-looks button { width: 112px; padding: 6px; text-align: center; font-size: 12px; }
+  .hair-looks button[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .hair-looks img { display: block; width: 98px; height: 98px; margin: 0 auto 4px; }
+  .hair-ask { margin: 10px 0; padding: 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 13px; }
+  .hair-ask textarea { display: block; width: 100%; box-sizing: border-box; margin: 6px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: inherit; font: inherit; font-size: 14px; }
+  #hair-name-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+  #hair-name-row[hidden], #hair-long-row[hidden] { display: none; }
+  .hair-acts, .hair-refs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .hair-refs img { height: 64px; border-radius: 8px; display: block; }
+  .hair-refs button { padding: 2px; }
+  .hair-colors { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .hair-colors button { width: 22px; height: 22px; padding: 0; border-radius: 50%; }
+  .hair-colors button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--accent); }
+  .draft-effect { margin: 10px 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 13px; }
+  .draft-effect ul { margin: 4px 0 0; padding-left: 18px; color: var(--muted); }
+  .draft-effect ul:empty { display: none; }
   .cell.upload .none { border: 1.5px dashed var(--line); font-size: 20px; }
   .cell.upload:hover .none { color: var(--accent); border-color: var(--accent); }
   /* the picture, over it that it moves on its own (a play mark) and the picked one's button: the cells stay one height */
@@ -844,7 +865,7 @@
       </section>
     </div>
 
-    <!-- 시안 (drafts.js): a top or a bottom uploaded as SVG, in every pose of the 리깅 테스트 page with it in -->
+    <!-- 시안 (drafts.js): an item uploaded as SVG or begun from one of the catalog's, in every pose of the 리깅 테스트 page with it in -->
     <div class="panel" id="panel-draft" hidden>
       <div class="create-top">
         <button type="button" id="btn-draft-back">← 목록</button>
@@ -860,7 +881,27 @@
       <div class="warn need-note" id="draft-done" role="status" hidden><span class="need-text"></span>
         <span class="need-acts"><a class="button" id="btn-draft-svg">SVG 내려받기</a> <button type="button" class="primary" id="btn-draft-adopt"></button>
           <button type="button" id="btn-draft-unlock">확정 풀기</button></span></div>
-      <div class="draft-views"><nav class="seg" id="draft-view" aria-label="보기"></nav><nav class="chips" id="draft-versions" aria-label="버전"></nav></div>
+      <!-- 말로 만들기 (BY_WORDS in drafts.js): a new one, and under the versions a change of the one shown -->
+      <div class="hair-looks" id="hair-looks" aria-label="버전별 그림" hidden></div>
+      <form class="hair-ask" id="hair-ask" hidden>
+        <label id="hair-name-row">이름 <input type="text" id="hair-name" maxlength="40" autocomplete="off"></label>
+        <label for="hair-request" id="hair-request-label"></label>
+        <textarea id="hair-request" rows="3" maxlength="4000"></textarea>
+        <div class="hair-refs" id="hair-refs"></div>
+        <div class="hair-acts">
+          <button type="button" id="btn-hair-ref">참고 그림 붙이기</button>
+          <label id="hair-long-row"><input type="checkbox" id="hair-long"> <span id="hair-whole"></span></label>
+          <span class="spacer"></span>
+          <span class="note" id="hair-status" role="status"></span>
+          <button type="button" id="btn-hair-stop" hidden>중지</button>
+          <button type="submit" class="primary" id="btn-hair-go"></button>
+        </div>
+        <input type="file" id="hair-file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
+      </form>
+      <div class="draft-effect" id="draft-said" hidden></div>
+      <div class="draft-layers" id="draft-layers" hidden></div>
+      <div class="draft-effect" id="draft-effect" role="status" hidden><b></b><ul></ul></div>
+      <div class="draft-views"><nav class="seg" id="draft-view" aria-label="보기"></nav><nav class="chips" id="draft-versions" aria-label="버전"></nav><nav class="chips" id="draft-hat" aria-label="모자" hidden></nav><nav class="hair-colors" id="draft-colors" aria-label="머리색" hidden></nav></div>
       <iframe class="lab-frame" id="draft-frame" title="시안"></iframe>
       <input type="file" id="draft-file" accept=".svg,image/svg+xml" hidden>
     </div>

@@ -1,0 +1,924 @@
+{
+ "about": "흰 저고리 소매에 남색 긴 쾌자, 왼쪽에 고름처럼 묶은 파란 허리띠, 흰 통바지와 검은 고무신입니다",
+ "top": {
+  "color": "#24386E",
+  "mass": [
+   {
+    "do": "add",
+    "kind": "torso",
+    "at": [
+     9.1,
+     11.2,
+     184.0,
+     12.2,
+     143
+    ],
+    "d": "",
+    "mirror": false
+   },
+   {
+    "do": "add",
+    "kind": "sleeve",
+    "at": [
+     1,
+     2.8,
+     3.6,
+     2.4
+    ],
+    "d": "",
+    "mirror": false
+   },
+   {
+    "do": "cut",
+    "kind": "path",
+    "at": [],
+    "d": "M97.2 140L102.7 140L99.95 147.6Z",
+    "mirror": false
+   }
+  ],
+  "details": [
+   {
+    "steps": [
+     {
+      "do": "add",
+      "kind": "sleeve",
+      "at": [
+       1,
+       2.8,
+       3.6,
+       2.4
+      ],
+      "d": "",
+      "mirror": false
+     },
+     {
+      "do": "cut",
+      "kind": "path",
+      "at": [],
+      "d": "M100 130L134 130L134 154L120 157L109.6 161.8L100 161.8Z",
+      "mirror": true
+     }
+    ],
+    "where": "front",
+    "color": "#F3F1F4",
+    "tone": 0.0,
+    "alpha": 1,
+    "on": "sleeves",
+    "clip": true
+   },
+   {
+    "steps": [
+     {
+      "do": "add",
+      "kind": "path",
+      "at": [],
+      "d": "M95.5 141L104.4 141L100.57 153.4Z",
+      "mirror": false
+     }
+    ],
+    "where": "front",
+    "color": "#F3F1F4",
+    "tone": 0.0,
+    "alpha": 1,
+    "on": "trunk",
+    "clip": true
+   },
+   {
+    "steps": [
+     {
+      "do": "add",
+      "kind": "path",
+      "at": [],
+      "d": "M95.5 141L97.2 141L101.1 151.8L100.57 153.4Z",
+      "mirror": false
+     }
+    ],
+    "where": "front",
+    "color": "#D5D1DE",
+    "tone": 0.0,
+    "alpha": 1,
+    "on": "trunk",
+    "clip": true
+   },
+   {
+    "steps": [
+     {
+      "do": "add",
+      "kind": "path",
+      "at": [],
+      "d": "M102.7 141L104.4 141L100.2 154.6L98.7 153.2Z",
+      "mirror": false
+     }
+    ],
+    "where": "front",
+    "color": "#D5D1DE",
+    "tone": 0.0,
+    "alpha": 1,
+    "on": "trunk",
+    "clip": true
+   },
+   {
+    "steps": [
+     {
+      "do": "add",
+      "kind": "path",
+      "at": [],
+      "d": "M91.5 141L95.5 141L100.57 153.4L98.9 158.8Z",
+      "mirror": false
+     }
+    ],
+    "where": "front",
+    "color": "#182750",
+    "tone": 0.0,
+    "alpha": 1,
+    "on": "trunk",
+    "clip": true
+   },
+   {
+    "steps": [
+     {
+      "do": "add",
+      "kind": "path",
+      "at": [],
+      "d": "M104.4 141L108.6 141L97.6 177L93.4 177Z",
+      "mirror": false
+     }
+    ],
+    "where": "front",
+    "color": "#182750",
+    "tone": 0.0,
+    "alpha": 1,
+    "on": "trunk",
+    "clip": true
+   },
+   {
+    "steps": [
+     {
+      "do": "add",
+      "kind": "path",
+      "at": [],
+      "d": "M84 176.6L116 176.6L116 181L84 181Z",
+      "mirror": false
+     },
+     {
+      "do": "add",
+      "kind": "path",
+      "at": [],
+      "d": "M96 180L99 180L97.6 197L93.8 196Z",
+      "mirror": false
+     },
+     {
+      "do": "add",
+      "kind": "path",
+      "at": [],
+      "d": "M98 180L100.6 180L103 192.5L99.6 193.6Z",
+      "mirror": false
+     }
+    ],
+    "where": "front",
+    "color": "#4A74B8",
+    "tone": 0.0,
+    "alpha": 1,
+    "on": "trunk",
+    "clip": true
+   },
+   {
+    "steps": [
+     {
+      "do": "add",
+      "kind": "path",
+      "at": [],
+      "d": "M97.6 178.6C95 174.6 90.9 174.8 90.9 177.4C90.9 180 94 181.4 97.6 179.6Z",
+      "mirror": false
+     },
+     {
+      "do": "add",
+      "kind": "path",
+      "at": [],
+      "d": "M97.6 178.6C100.2 174.6 104.3 174.8 104.3 177.4C104.3 180 101.2 181.4 97.6 179.6Z",
+      "mirror": false
+     }
+    ],
+    "where": "front",
+    "color": "#5B87CC",
+    "tone": 0.0,
+    "alpha": 1,
+    "on": "trunk",
+    "clip": true
+   },
+   {
+    "steps": [
+     {
+      "do": "add",
+      "kind": "ellipse",
+      "at": [
+       97.6,
+       178.9,
+       1.7,
+       1.8,
+       0.0
+      ],
+      "d": "",
+      "mirror": false
+     }
+    ],
+    "where": "front",
+    "color": "#35599A",
+    "tone": 0.0,
+    "alpha": 1,
+    "on": "trunk",
+    "clip": true
+   }
+  ]
+ },
+ "bottom": {
+  "color": "#24386E",
+  "mass": [
+   {
+    "do": "add",
+    "kind": "skirt",
+    "at": [
+     172.5,
+     214.0,
+     9.9,
+     12.9,
+     16.0,
+     16.6
+    ],
+    "d": "",
+    "mirror": false
+   }
+  ],
+  "details": [
+   {
+    "steps": [
+     {
+      "do": "add",
+      "kind": "path",
+      "at": [],
+      "d": "M102 181L102.5 181L103 216L101.8 216Z",
+      "mirror": false
+     },
+     {
+      "do": "add",
+      "kind": "path",
+      "at": [],
+      "d": "M92.5 182C91.4 194 90 204 89.2 216L90.4 216C90.9 204 92 194 92.5 182Z",
+      "mirror": false
+     },
+     {
+      "do": "add",
+      "kind": "path",
+      "at": [],
+      "d": "M107 182C108.2 194 109.9 204 110.9 216L109.7 216C109 204 107.5 194 107 182Z",
+      "mirror": false
+     },
+     {
+      "do": "add",
+      "kind": "path",
+      "at": [],
+      "d": "M97.6 190C97 198 96.6 206 96.3 216L97.5 216C97.6 206 97.7 198 97.6 190Z",
+      "mirror": false
+     }
+    ],
+    "where": "front",
+    "color": "",
+    "tone": 0.25,
+    "alpha": 1,
+    "clip": true
+   },
+   {
+    "steps": [
+     {
+      "do": "add",
+      "kind": "path",
+      "at": [],
+      "d": "M68 211.8L132 211.8L132 218L68 218Z",
+      "mirror": false
+     }
+    ],
+    "where": "front",
+    "color": "#3A579B",
+    "tone": 0.0,
+    "alpha": 1,
+    "clip": true
+   },
+   {
+    "steps": [
+     {
+      "do": "add",
+      "kind": "strand",
+      "at": [
+       89.6,
+       209.5,
+       93.6,
+       201.5,
+       1,
+       2.0
+      ],
+      "d": "",
+      "mirror": false
+     },
+     {
+      "do": "add",
+      "kind": "strand",
+      "at": [
+       110.3,
+       209.5,
+       106.3,
+       201.5,
+       1,
+       -2.0
+      ],
+      "d": "",
+      "mirror": false
+     }
+    ],
+    "where": "front",
+    "color": "#7FA3DE",
+    "tone": 0.0,
+    "alpha": 1,
+    "clip": true
+   },
+   {
+    "steps": [
+     {
+      "do": "add",
+      "kind": "ellipse",
+      "at": [
+       90.6,
+       205.45,
+       1.05,
+       1.3,
+       0.0
+      ],
+      "d": "",
+      "mirror": false
+     },
+     {
+      "do": "add",
+      "kind": "ellipse",
+      "at": [
+       92.07,
+       206.52,
+       1.05,
+       1.3,
+       72.0
+      ],
+      "d": "",
+      "mirror": false
+     },
+     {
+      "do": "add",
+      "kind": "ellipse",
+      "at": [
+       91.51,
+       208.25,
+       1.05,
+       1.3,
+       144.0
+      ],
+      "d": "",
+      "mirror": false
+     },
+     {
+      "do": "add",
+      "kind": "ellipse",
+      "at": [
+       89.69,
+       208.25,
+       1.05,
+       1.3,
+       216.0
+      ],
+      "d": "",
+      "mirror": false
+     },
+     {
+      "do": "add",
+      "kind": "ellipse",
+      "at": [
+       89.13,
+       206.52,
+       1.05,
+       1.3,
+       288.0
+      ],
+      "d": "",
+      "mirror": false
+     },
+     {
+      "do": "add",
+      "kind": "ellipse",
+      "at": [
+       109.3,
+       205.45,
+       1.05,
+       1.3,
+       0.0
+      ],
+      "d": "",
+      "mirror": false
+     },
+     {
+      "do": "add",
+      "kind": "ellipse",
+      "at": [
+       110.77,
+       206.52,
+       1.05,
+       1.3,
+       72.0
+      ],
+      "d": "",
+      "mirror": false
+     },
+     {
+      "do": "add",
+      "kind": "ellipse",
+      "at": [
+       110.21,
+       208.25,
+       1.05,
+       1.3,
+       144.0
+      ],
+      "d": "",
+      "mirror": false
+     },
+     {
+      "do": "add",
+      "kind": "ellipse",
+      "at": [
+       108.39,
+       208.25,
+       1.05,
+       1.3,
+       216.0
+      ],
+      "d": "",
+      "mirror": false
+     },
+     {
+      "do": "add",
+      "kind": "ellipse",
+      "at": [
+       107.83,
+       206.52,
+       1.05,
+       1.3,
+       288.0
+      ],
+      "d": "",
+      "mirror": false
+     },
+     {
+      "do": "add",
+      "kind": "ellipse",
+      "at": [
+       93.9,
+       199.88,
+       0.76,
+       0.94,
+       0.0
+      ],
+      "d": "",
+      "mirror": false
+     },
+     {
+      "do": "add",
+      "kind": "ellipse",
+      "at": [
+       94.96,
+       200.66,
+       0.76,
+       0.94,
+       72.0
+      ],
+      "d": "",
+      "mirror": false
+     },
+     {
+      "do": "add",
+      "kind": "ellipse",
+      "at": [
+       94.56,
+       201.9,
+       0.76,
+       0.94,
+       144.0
+      ],
+      "d": "",
+      "mirror": false
+     },
+     {
+      "do": "add",
+      "kind": "ellipse",
+      "at": [
+       93.24,
+       201.9,
+       0.76,
+       0.94,
+       216.0
+      ],
+      "d": "",
+      "mirror": false
+     },
+     {
+      "do": "add",
+      "kind": "ellipse",
+      "at": [
+       92.84,
+       200.66,
+       0.76,
+       0.94,
+       288.0
+      ],
+      "d": "",
+      "mirror": false
+     },
+     {
+      "do": "add",
+      "kind": "ellipse",
+      "at": [
+       106.0,
+       199.88,
+       0.76,
+       0.94,
+       0.0
+      ],
+      "d": "",
+      "mirror": false
+     },
+     {
+      "do": "add",
+      "kind": "ellipse",
+      "at": [
+       107.06,
+       200.66,
+       0.76,
+       0.94,
+       72.0
+      ],
+      "d": "",
+      "mirror": false
+     },
+     {
+      "do": "add",
+      "kind": "ellipse",
+      "at": [
+       106.66,
+       201.9,
+       0.76,
+       0.94,
+       144.0
+      ],
+      "d": "",
+      "mirror": false
+     },
+     {
+      "do": "add",
+      "kind": "ellipse",
+      "at": [
+       105.34,
+       201.9,
+       0.76,
+       0.94,
+       216.0
+      ],
+      "d": "",
+      "mirror": false
+     },
+     {
+      "do": "add",
+      "kind": "ellipse",
+      "at": [
+       104.94,
+       200.66,
+       0.76,
+       0.94,
+       288.0
+      ],
+      "d": "",
+      "mirror": false
+     }
+    ],
+    "where": "front",
+    "color": "#7FA3DE",
+    "tone": 0.0,
+    "alpha": 1,
+    "clip": true
+   },
+   {
+    "steps": [
+     {
+      "do": "add",
+      "kind": "ellipse",
+      "at": [
+       90.6,
+       207.0,
+       0.65,
+       0.65,
+       0.0
+      ],
+      "d": "",
+      "mirror": false
+     },
+     {
+      "do": "add",
+      "kind": "ellipse",
+      "at": [
+       109.3,
+       207.0,
+       0.65,
+       0.65,
+       0.0
+      ],
+      "d": "",
+      "mirror": false
+     },
+     {
+      "do": "add",
+      "kind": "ellipse",
+      "at": [
+       93.9,
+       201.0,
+       0.5,
+       0.5,
+       0.0
+      ],
+      "d": "",
+      "mirror": false
+     },
+     {
+      "do": "add",
+      "kind": "ellipse",
+      "at": [
+       106.0,
+       201.0,
+       0.5,
+       0.5,
+       0.0
+      ],
+      "d": "",
+      "mirror": false
+     }
+    ],
+    "where": "front",
+    "color": "#F2E3B0",
+    "tone": 0.0,
+    "alpha": 1,
+    "clip": true
+   },
+   {
+    "steps": [
+     {
+      "do": "add",
+      "kind": "path",
+      "at": [],
+      "d": "M84 176.6L116 176.6L116 181L84 181Z",
+      "mirror": false
+     },
+     {
+      "do": "add",
+      "kind": "path",
+      "at": [],
+      "d": "M96 180L99 180L97.6 199L93.8 198Z",
+      "mirror": false
+     },
+     {
+      "do": "add",
+      "kind": "path",
+      "at": [],
+      "d": "M98 180L100.6 180L103.4 193.5L100 194.6Z",
+      "mirror": false
+     }
+    ],
+    "where": "front",
+    "color": "#4A74B8",
+    "tone": 0.0,
+    "alpha": 1,
+    "clip": true
+   },
+   {
+    "steps": [
+     {
+      "do": "add",
+      "kind": "path",
+      "at": [],
+      "d": "M97.6 178.6C95 174.6 90.9 174.8 90.9 177.4C90.9 180 94 181.4 97.6 179.6Z",
+      "mirror": false
+     },
+     {
+      "do": "add",
+      "kind": "path",
+      "at": [],
+      "d": "M97.6 178.6C100.2 174.6 104.3 174.8 104.3 177.4C104.3 180 101.2 181.4 97.6 179.6Z",
+      "mirror": false
+     }
+    ],
+    "where": "front",
+    "color": "#5B87CC",
+    "tone": 0.0,
+    "alpha": 1,
+    "clip": true
+   },
+   {
+    "steps": [
+     {
+      "do": "add",
+      "kind": "ellipse",
+      "at": [
+       97.6,
+       178.9,
+       1.7,
+       1.8,
+       0.0
+      ],
+      "d": "",
+      "mirror": false
+     }
+    ],
+    "where": "front",
+    "color": "#35599A",
+    "tone": 0.0,
+    "alpha": 1,
+    "clip": true
+   },
+   {
+    "steps": [
+     {
+      "do": "add",
+      "kind": "bar",
+      "at": [
+       107.4,
+       180.5,
+       107.4,
+       184.5,
+       0.35
+      ],
+      "d": "",
+      "mirror": false
+     },
+     {
+      "do": "add",
+      "kind": "ellipse",
+      "at": [
+       107.4,
+       184.82,
+       0.8,
+       0.99,
+       0.0
+      ],
+      "d": "",
+      "mirror": false
+     },
+     {
+      "do": "add",
+      "kind": "ellipse",
+      "at": [
+       108.52,
+       185.64,
+       0.8,
+       0.99,
+       72.0
+      ],
+      "d": "",
+      "mirror": false
+     },
+     {
+      "do": "add",
+      "kind": "ellipse",
+      "at": [
+       108.09,
+       186.95,
+       0.8,
+       0.99,
+       144.0
+      ],
+      "d": "",
+      "mirror": false
+     },
+     {
+      "do": "add",
+      "kind": "ellipse",
+      "at": [
+       106.71,
+       186.95,
+       0.8,
+       0.99,
+       216.0
+      ],
+      "d": "",
+      "mirror": false
+     },
+     {
+      "do": "add",
+      "kind": "ellipse",
+      "at": [
+       106.28,
+       185.64,
+       0.8,
+       0.99,
+       288.0
+      ],
+      "d": "",
+      "mirror": false
+     },
+     {
+      "do": "add",
+      "kind": "path",
+      "at": [],
+      "d": "M106.3 188.3L108.5 188.3L109.3 196L105.5 196Z",
+      "mirror": false
+     }
+    ],
+    "where": "front",
+    "color": "#E9DFC4",
+    "tone": 0.0,
+    "alpha": 1,
+    "clip": true
+   }
+  ]
+ },
+ "shoes": {
+  "color": "#F3F1F4",
+  "mass": [
+   {
+    "do": "add",
+    "kind": "shoe",
+    "at": [
+     208.0,
+     6.8,
+     0.5
+    ],
+    "d": "",
+    "mirror": false
+   },
+   {
+    "do": "add",
+    "kind": "path",
+    "at": [],
+    "d": "M88 208L98.4 208L97.2 226.6L88 226.6Z",
+    "mirror": false
+   }
+  ],
+  "details": [
+   {
+    "steps": [
+     {
+      "do": "add",
+      "kind": "path",
+      "at": [],
+      "d": "M70 221.6L99.5 221.6L99.5 222.6L70 222.6Z",
+      "mirror": false
+     }
+    ],
+    "where": "front",
+    "color": "",
+    "tone": 0.16,
+    "alpha": 1,
+    "clip": true
+   },
+   {
+    "steps": [
+     {
+      "do": "add",
+      "kind": "path",
+      "at": [],
+      "d": "M74 228.6C80 227.4 84 231 88.6 231C92.8 231 95 227.6 99.5 228.6L99.5 240L74 240Z",
+      "mirror": false
+     }
+    ],
+    "where": "front",
+    "color": "#222222",
+    "tone": 0.0,
+    "alpha": 1,
+    "clip": true
+   },
+   {
+    "steps": [
+     {
+      "do": "add",
+      "kind": "path",
+      "at": [],
+      "d": "M70 236.2L99.5 236.2L99.5 240L70 240Z",
+      "mirror": false
+     }
+    ],
+    "where": "front",
+    "color": "#FFFFFF",
+    "tone": 0.0,
+    "alpha": 1,
+    "clip": true
+   }
+  ]
+ },
+ "cannot": [
+  {
+   "what": "갓과 부채",
+   "instead": "요청대로 빼고 옷만 그렸습니다"
+  }
+ ],
+ "request": "한국 전통 남자 한복, 쾌자가 어깨를 덮는 것"
+}

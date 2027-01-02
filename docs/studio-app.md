@@ -132,7 +132,7 @@ xattr -dr com.apple.quarantine "/Applications/Avatar Studio v2.app"
 - `user_motions/v2/`: 내가 만든 모션(휴지통에 있는 것은 빠진다)
 - `user_motions/works/`: 만들던 아바타 모션. 시안, 연출안, 요청 글, 첨부한 그림. 첨부 그림은 최근 작업부터 모두 합쳐 약 12 MB(base64)까지만 담고, 넘으면 그 작업은 그림 없이 이름만 간다
 - `sets/`: 저장한 세트
-- `drafts/`: 올린 SVG 시안. 버전마다 그림, 고친 조각, 메모와 「괜찮음」 표시
+- `drafts/`: 시안(올린 SVG, 카탈로그의 아이템에서 시작한 것과 그 베이스의 번호). 버전마다 그림(레이어마다 하나), 고친 조각, 메모와 「괜찮음」 표시
 - `memos/`: 옷과 모션에 남긴 메모(`memos.json`)와 읽는 글(`메모.md`: 개발자가 Claude에게 그대로 준다). 「모션 점검」에서 「이대로 괜찮음」을 누른 것은 `kept.json`
 - `history/`: 아이템 탭 작업 내역의 버전
 

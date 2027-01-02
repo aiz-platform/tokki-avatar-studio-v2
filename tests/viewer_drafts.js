@@ -10,9 +10,10 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     await page.goto(server, { waitUntil: 'networkidle2' });
     for (const [row, text] of [['tabs', '의상'], ['subtabs', '상의']])
       await page.evaluate((row, text) => [...document.querySelectorAll(`#${row} button`)].find((b) => b.textContent === text).click(), row, text);
-    await page.waitForFunction(() => document.querySelectorAll('#grid button.cell').length === 2);
+    await page.waitForFunction(() => document.querySelectorAll('#grid button.cell').length === 3);
     out.cells = await page.$$eval('#grid button.cell', (cs) => cs.map((c) => [c.textContent]));
-    await page.evaluate(() => document.querySelectorAll('#grid button.cell')[1].click());
+    out.parts = await page.$$eval('#grid .group-section', (ss) => ss.map((s) => [s.querySelector('h3').textContent, s.querySelectorAll('button.cell').length, s.querySelectorAll('div.cell').length > 1]));
+    await page.evaluate(() => document.querySelectorAll('#grid button.cell')[2].click());
     let frame = await (await page.$('#draft-frame')).contentFrame();
     await frame.waitForFunction(() => document.querySelectorAll('#draftView figure').length === 11, { timeout: 30000 });
     Object.assign(out, await page.evaluate(() => ({ title: document.getElementById('draft-title').textContent,
@@ -93,9 +94,9 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     confirm.ok = await frame.evaluate(() => ['draftOk', 'draftFix', 'draftAi'].every((id) => document.getElementById(id).hidden));
     await frame.click('#gridZoomClose');
     await page.click('#btn-draft-back');
-    await page.waitForFunction(() => document.querySelectorAll('#grid button.cell')[1]?.textContent.includes('반영 대기'));
-    confirm.cell = await page.evaluate(() => document.querySelectorAll('#grid button.cell')[1].textContent);
-    await page.evaluate(() => document.querySelectorAll('#grid button.cell')[1].click());
+    await page.waitForFunction(() => document.querySelectorAll('#grid button.cell')[2]?.textContent.includes('반영 대기'));
+    confirm.cell = await page.evaluate(() => document.querySelectorAll('#grid button.cell')[2].textContent);
+    await page.evaluate(() => document.querySelectorAll('#grid button.cell')[2].click());
     await page.waitForFunction(() => !document.getElementById('draft-done').hidden && !document.getElementById('btn-draft-unlock').hidden && document.getElementById('draft-title').textContent);
     await page.click('#btn-draft-unlock');
     await page.waitForFunction(() => document.getElementById('draft-done').hidden && !document.getElementById('btn-draft-upload').hidden);

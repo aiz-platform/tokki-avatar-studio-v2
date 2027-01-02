@@ -1,0 +1,97 @@
+{
+ "about": "왼쪽 위로 심이 향하고 오른쪽 아래에 큰 지우개가 달린 굵은 초록 연필입니다",
+ "color": "#4DB36B",
+ "mass": [
+  {
+   "do": "add",
+   "kind": "path",
+   "at": [],
+   "d": "M36 128L67 136.1L166.3 205Q167.4 219.1 153.7 223L54.4 154.1Z",
+   "mirror": false
+  }
+ ],
+ "details": [
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M58.4 148.4L157.7 217.3L152 226L52.7 156.6Z",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "",
+   "tone": 0.15,
+   "alpha": 1,
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M52.7 156.6L68.7 133.6L35 110L20 120Z",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#F0C894",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M37.3 147.1L54.5 122.5L35 110L20 120Z",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#2E2E2E",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M122.8 206.4L140 181.8L149.8 188.6L132.6 213.2Z",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#BFC3C9",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M132.6 213.2L149.8 188.6L180 205L165 235Z",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#F3A0B5",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  }
+ ],
+ "cannot": [],
+ "request": "등에 비스듬히 멘 커다란 연필"
+}

@@ -1,0 +1,248 @@
+{
+ "about": "크림 몸판과 버건디 벌룬 소매, 안에 검은 티가 보이는 오픈 바시티 후드 집업입니다",
+ "color": "#EFE6D2",
+ "mass": [
+  {
+   "do": "add",
+   "kind": "torso",
+   "at": [
+    9.1,
+    11.8,
+    190.0,
+    12.2,
+    146.9
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "sleeve",
+   "at": [
+    1,
+    3.0,
+    4.5,
+    0.6
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "path",
+   "at": [],
+   "d": "M86.4 143.2C86.4 140.7 88.4 138.7 90.9 138.7L109 138.7C111.5 138.7 113.5 140.7 113.5 143.2C113.5 145 112 147 109 148L91 148C88 147 86.4 145 86.4 143.2Z",
+   "mirror": false
+  },
+  {
+   "do": "cut",
+   "kind": "ellipse",
+   "at": [
+    99.95,
+    142.0,
+    4.7,
+    4.9,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  }
+ ],
+ "details": [
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "sleeve",
+     "at": [
+      1,
+      3.0,
+      4.5,
+      0.6
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#7A1F2B",
+   "tone": 0.0,
+   "alpha": 1,
+   "on": "sleeves",
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "sleeve_side",
+     "at": [
+      1,
+      3.0,
+      4.5,
+      0.6,
+      1.8,
+      0.7
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#EFE6D2",
+   "tone": 0.0,
+   "alpha": 1,
+   "on": "sleeves",
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M104 191.5L134 189L134 201L104 201Z",
+     "mirror": true
+    }
+   ],
+   "where": "front",
+   "color": "#EFE6D2",
+   "tone": 0.0,
+   "alpha": 1,
+   "on": "sleeves",
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M84 183L116 183L116 192L84 192Z",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#7A1F2B",
+   "tone": 0.0,
+   "alpha": 1,
+   "on": "trunk",
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      99.95,
+      143.5,
+      7.5,
+      5.5,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "",
+   "tone": 0.15,
+   "alpha": 1,
+   "on": "trunk",
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M94.6 147L105.3 147L106.2 192L93.7 192Z",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#2B2B2E",
+   "tone": 0.0,
+   "alpha": 1,
+   "on": "trunk",
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "bar",
+     "at": [
+      94.3,
+      148.0,
+      93.5,
+      191.0,
+      0.5
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "bar",
+     "at": [
+      105.6,
+      148.0,
+      106.4,
+      191.0,
+      0.5
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "",
+   "tone": 0.15,
+   "alpha": 1,
+   "on": "trunk",
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "bar",
+     "at": [
+      92.8,
+      148.0,
+      92.2,
+      156.0,
+      0.75
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "bar",
+     "at": [
+      107.1,
+      148.0,
+      107.7,
+      155.0,
+      0.75
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#7A1F2B",
+   "tone": 0.0,
+   "alpha": 1,
+   "on": "trunk",
+   "clip": true
+  }
+ ],
+ "cannot": [],
+ "request": "요즘 유행하는 오버핏 바시티 느낌의 후드 집업. 소매는 몸판과 다른 색이고 넉넉하게 부풀어 있어. 가슴에 큼직한 체리 그림 하나",
+ "note": "「체리는 제거해」(사용자): 체리 도형 3개를 레시피에서 뺌"
+}

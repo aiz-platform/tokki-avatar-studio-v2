@@ -1,0 +1,97 @@
+{
+ "about": "왼쪽 위에 분홍 지우개, 오른쪽 아래에 뾰족한 심이 있는 노란 연필입니다",
+ "color": "#F7C531",
+ "mass": [
+  {
+   "do": "add",
+   "kind": "path",
+   "at": [],
+   "d": "M45 122.6L137 186.6L155 210L127 201.4L35 137.4Q33 125 45 122.6Z",
+   "mirror": false
+  }
+ ],
+ "details": [
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M38.3 132.5L130.3 196.5L125.1 203.9L33.1 139.9Z",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "",
+   "tone": 0.12,
+   "alpha": 1,
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M126.9 201.4L137.1 186.6L165 200L160 220Z",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#F2C58E",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M144.9 206.8L148.5 201.6L165 200L160 220Z",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#3A3A3A",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M38.7 114.4L56.8 127L43 146.8L24.9 134.2Z",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#F08AA0",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M56.8 127L62.5 130.9L48.7 150.7L43 146.8Z",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#C9CCD2",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  }
+ ],
+ "cannot": [],
+ "request": "등에 비스듬히 멘 커다란 연필"
+}

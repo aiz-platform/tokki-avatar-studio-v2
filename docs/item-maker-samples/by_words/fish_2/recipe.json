@@ -1,0 +1,214 @@
+{
+ "about": "두 팔로 안은 가시 지느러미가 큰 둥근 빨간 도미입니다",
+ "color": "#EE6A55",
+ "mass": [
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    98.0,
+    182.0,
+    30.0,
+    20.0,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "ellipse",
+   "at": [
+    74.0,
+    185.0,
+    9.0,
+    10.0,
+    -10.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "path",
+   "at": [],
+   "d": "M122 177L138 164C135 176 135 188 138 200L122 189Z",
+   "mirror": false
+  },
+  {
+   "do": "cut",
+   "kind": "ellipse",
+   "at": [
+    80.5,
+    200.5,
+    4.6,
+    4.8,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "cut",
+   "kind": "ellipse",
+   "at": [
+    119.5,
+    200.5,
+    4.6,
+    4.8,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  }
+ ],
+ "details": [
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M80 169L83 155L89 164L95 152L101 162L107 153L112 164L119 158L121 174Z",
+     "mirror": false
+    }
+   ],
+   "where": "back",
+   "color": "#C84436",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": false
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      98.0,
+      199.0,
+      32.0,
+      9.0,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "cut",
+     "kind": "ellipse",
+     "at": [
+      80.5,
+      200.5,
+      4.6,
+      4.8,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "cut",
+     "kind": "ellipse",
+     "at": [
+      119.5,
+      200.5,
+      4.6,
+      4.8,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#F7B3A0",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "strand",
+     "at": [
+      86.0,
+      196.0,
+      86.0,
+      170.0,
+      3.0,
+      3.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "strand",
+     "at": [
+      96.0,
+      186.0,
+      110.0,
+      192.0,
+      6.0,
+      -1.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "",
+   "tone": 0.18,
+   "alpha": 1,
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      76.0,
+      178.0,
+      4.8,
+      4.8,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#FFFFFF",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      75.0,
+      178.0,
+      2.4,
+      2.4,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#2A1A1A",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  }
+ ],
+ "cannot": [],
+ "request": "두 팔로 안은 커다란 물고기"
+}

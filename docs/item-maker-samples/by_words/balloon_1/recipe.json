@@ -1,0 +1,158 @@
+{
+ "about": "밑단을 조인 긴 벌룬 카고 데님에 옆 큰 주머니와 정강이 위 웃는 얼굴 패치가 있습니다",
+ "color": "#4A72AD",
+ "mass": [
+  {
+   "do": "add",
+   "kind": "trousers",
+   "at": [
+    177.5,
+    226.4,
+    9.9,
+    13.0,
+    15.0,
+    12.7
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "add",
+   "kind": "path",
+   "at": [],
+   "d": "M107 190.5L115 190.5L116.2 201.5L107.5 201.5Z",
+   "mirror": true
+  }
+ ],
+ "details": [
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M106.8 190.5L115 190.5L115.4 194L107 194Z",
+     "mirror": true
+    },
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M84 222.3L116 222.3L116 228L84 228Z",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "",
+   "tone": 0.16,
+   "alpha": 1,
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "bar",
+     "at": [
+      92.0,
+      180.6,
+      108.0,
+      180.6,
+      0.25
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "bar",
+     "at": [
+      102.5,
+      181.0,
+      102.5,
+      187.0,
+      0.25
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "",
+   "tone": 0.15,
+   "alpha": 1,
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      93.0,
+      216.0,
+      3.0,
+      3.0,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#F7C93E",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      92.0,
+      215.1,
+      0.55,
+      0.75,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      94.0,
+      215.1,
+      0.55,
+      0.75,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M91.2 216.7Q93 218.7 94.8 216.7Q93 217.7 91.2 216.7Z",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#3A2A1A",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  }
+ ],
+ "cannot": [
+  {
+   "what": "무릎 위의 작은 패치",
+   "instead": "움직일 때 무릎에서 잘리므로 무릎 바로 아래 정강이에 달았습니다"
+  }
+ ],
+ "request": "통이 아주 넓은 벌룬 카고 데님 바지. 밑단은 조여 있고 옆에 큰 주머니, 무릎에 웃는 얼굴 패치 하나"
+}

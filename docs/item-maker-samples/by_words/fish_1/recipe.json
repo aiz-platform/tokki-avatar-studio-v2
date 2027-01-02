@@ -1,0 +1,202 @@
+{
+ "about": "두 팔로 안은 갈래꼬리의 푸른 고등어 같은 큰 물고기입니다",
+ "color": "#5B8DB8",
+ "mass": [
+  {
+   "do": "add",
+   "kind": "path",
+   "at": [],
+   "d": "M63 184C70 171 90 166 108 169C117 171 122 175 126 179L138 166C140 174 139 181 135 185C139 189 140 196 137 203L126 192C121 197 112 201 100 202C82 204 68 197 63 184Z",
+   "mirror": false
+  },
+  {
+   "do": "cut",
+   "kind": "ellipse",
+   "at": [
+    80.5,
+    200.5,
+    4.6,
+    4.8,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  },
+  {
+   "do": "cut",
+   "kind": "ellipse",
+   "at": [
+    119.5,
+    200.5,
+    4.6,
+    4.8,
+    0.0
+   ],
+   "d": "",
+   "mirror": false
+  }
+ ],
+ "details": [
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "path",
+     "at": [],
+     "d": "M88 170C94 162 100 158 104 157C106 162 110 166 114 171Z",
+     "mirror": false
+    }
+   ],
+   "where": "back",
+   "color": "#3F6F99",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": false
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      96.0,
+      198.0,
+      34.0,
+      8.0,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "cut",
+     "kind": "ellipse",
+     "at": [
+      80.5,
+      200.5,
+      4.6,
+      4.8,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "cut",
+     "kind": "ellipse",
+     "at": [
+      119.5,
+      200.5,
+      4.6,
+      4.8,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "",
+   "tone": -0.25,
+   "alpha": 1,
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "strand",
+     "at": [
+      92.0,
+      170.0,
+      100.0,
+      182.0,
+      4.0,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "strand",
+     "at": [
+      102.0,
+      170.0,
+      110.0,
+      182.0,
+      4.0,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    },
+    {
+     "do": "add",
+     "kind": "strand",
+     "at": [
+      84.0,
+      195.0,
+      84.0,
+      174.0,
+      3.0,
+      3.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "",
+   "tone": 0.2,
+   "alpha": 1,
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      73.0,
+      181.0,
+      4.5,
+      4.5,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#FFFFFF",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  },
+  {
+   "steps": [
+    {
+     "do": "add",
+     "kind": "ellipse",
+     "at": [
+      72.0,
+      181.0,
+      2.3,
+      2.3,
+      0.0
+     ],
+     "d": "",
+     "mirror": false
+    }
+   ],
+   "where": "front",
+   "color": "#1E2530",
+   "tone": 0.0,
+   "alpha": 1,
+   "clip": true
+  }
+ ],
+ "cannot": [],
+ "request": "두 팔로 안은 커다란 물고기"
+}

@@ -94,14 +94,17 @@ API (JSON)
                               (export_rig_test; some seconds, up to 512 MB of body; the app has it too)
   POST /api/rig-test/export-gif {"motion", "pictures": [each frame, a PNG in base64]} -> as /api/motion-create/export-gif: v2_<motion>.gif
   POST /api/rig-test/export-data {"motion", "data"} -> as /api/export/lottie: the motion as data (v2_<motion>_data.json)
-  POST /api/rig-test/avatar   {"selection", "motion": a name, or {"face", "frames", "tracks"} steered} -> {"frames", "skin", "layers"}: the face, hair, hats, glasses and
+  POST /api/rig-test/avatar   {"selection" ("hair901@2": that version of a 시안), "motion": a name, or {"face", "frames", "tracks"} steered} -> {"frames", "skin", "layers"}: the face, hair, hats, glasses and
                               what is on the back and in the hands of 편집's avatar, by that motion, for the page to lay
                               on its bones (parts_v2_avatar; under a second)
-  GET  /api/outfit-drafts     [시안: the tops, bottoms, shoes and socks uploaded as SVG (pipeline/outfit_drafts.py saved)]
+  GET  /api/outfit-drafts     [시안: the items uploaded as SVG or begun from one of the catalog's (pipeline/outfit_drafts.py saved)]
   GET  /api/outfit-drafts/<key>?v=<version>  one version (the newest with no v): its state, its drawing, the places to look at
                               (a catalog's outfit made parts v2, "top001": its memos; /note, /memos and the page take it too)
   GET  /api/outfit-drafts/items  {"top/top001": how many memos}, the catalog's outfits with one
-  POST /api/outfit-drafts     {"slot", "name", "svg"} | {"key", "svg"} (the next version) -> 202 a job with "key", "v": made
+  GET  /api/outfit-drafts/svgs?key=<key>&v=<version>  a zip of its drawings, a file a layer
+  POST /api/outfit-drafts/draw   {"request", "name", "slot", "whole", "images"?} | {"request", "key", "v", "images"?}: a hair or a hat drawn or changed by words (words_make.py), a job
+  POST /api/outfit-drafts     {"slot", "name", "svg", "skirt"?} | {"slot", "name", "base": a copy of that item of the catalog} |
+                              {"key", "svg", "layer"?} (the next version) -> 202 a job with "key", "v": made
                               parts v2 and checked; /again {"key", "v"}: the same for a version cut off; /trash {"key"} -> the list
                               /note {"key", "v", "pose", "with", "ok"?, "memo"?} -> {"notes"}: a picture fine as it is, a memo on it;
                               /parts {"key", "v", "item", "pieces"} -> 202: its pieces changed (as PUT /api/rig-test/parts), checked again;
@@ -313,10 +316,12 @@ import accessories  # noqa: E402
 import app_paths  # noqa: E402
 import catalog_art  # noqa: E402
 import catalog_rig  # noqa: E402
+import auto_rig  # noqa: E402
 import catalog_store  # noqa: E402
 import hair_motion  # noqa: E402
 import hair_plan  # noqa: E402
 import item_brief  # noqa: E402
+import item_effect  # noqa: E402
 import item_plan  # noqa: E402
 import check_all  # noqa: E402
 import engine_package  # noqa: E402
@@ -348,6 +353,7 @@ ITEM_DRAFTS_DIR = Path(os.environ.get("AVATAR_ITEM_DRAFTS_DIR") or app_paths.dat
 ITEM_DRAFTS_KEPT = 50
 DRAFT_ID = re.compile(r"[0-9a-f]{12}")
 CREATE_REQUEST_MAX = 2000      # a request's characters
+WORDS_IMAGES_MAX = 3  # the reference pictures of one 말로 그리기
 CREATE_BODY_MAX = 24 << 20     # a request with its reference images (3 of 5 MB, base64)
 LOGGED_REQUEST = 80            # a request's characters a job's label (and so its log and timing line) shows
 
@@ -554,13 +560,13 @@ RIG_TEST_KEPT_MAX = 600  # an avatar in a motion each, some 150 KB: ten avatars 
 RIG_TEST_CODE = hashlib.sha256(b"".join(p.read_bytes() for p in sorted((ROOT / "pipeline").glob("*.py")))).hexdigest()
 
 
-def rig_test_kept(folder, selection, motion):
+def rig_test_kept(folder, selection, motion, drafts=None):
     """The file an avatar's drawing in a motion is kept in: named by all it is made of (the code, the catalog, the items'
     and the hair's moves, the fixes), so one made before any of it changed is not found."""
     made_of = [folder / "catalog.json", folder / "art.json", accessories.ACCESSORY_PARTS, hair_motion.HAIR_MOTION,
                *(ROOT / "catalog" / f"{n}.json" for n in ("fixes", "joint_rules", "special_limbs")), ROOT / "rig_overrides.json"]
     parts = [RIG_TEST_CODE, str(folder), *(hashlib.sha256(p.read_bytes()).hexdigest() if p.exists() else "" for p in made_of),
-             json.dumps(selection, sort_keys=True), motion]
+             json.dumps(selection, sort_keys=True), motion, json.dumps(drafts or {}, sort_keys=True)]
     return RIG_TEST_KEPT / f"{hashlib.sha256(json.dumps(parts).encode()).hexdigest()[:32]}.json"
 
 
@@ -588,9 +594,9 @@ def rig_test_avatar(body):
     if not isinstance(name, str):
         raise ValueError("motion: 모르는 모션입니다")
     import parts_v2_avatar
-    catalog = Catalog()
+    catalog, selection, drafts = outfit_drafts.worn(Catalog(), selection)  # (a 시안's "hair901@2": its base, drawn by it)
     with rig_test_lock:
-        kept = rig_test_kept(catalog.dir, selection, name)
+        kept = rig_test_kept(catalog.dir, selection, name, drafts)
         try:
             got = json.loads(kept.read_text(encoding="utf-8"))
             os.utime(kept)
@@ -604,8 +610,8 @@ def rig_test_avatar(body):
         if rig_test_state["head_box"] is None:
             rig_test_state["head_box"] = catalog_rig.reference_head_box(catalog)
         got = parts_v2_avatar.avatar(catalog, selection, motion, rig_test_state["head_box"], rig_test_state["rigs"],
-                                     parts_v2_avatar.made_wind(made, motion.frames) if made else None)
-        if rig_test_kept(catalog.dir, selection, name) == kept:  # (settings saved meanwhile: not known which it was made with)
+                                     parts_v2_avatar.made_wind(made, motion.frames) if made else None, drafts)
+        if rig_test_kept(catalog.dir, selection, name, drafts) == kept:  # (settings saved meanwhile: not known which it was made with)
             keep_rig_test(kept, got)
         return got
 
@@ -760,7 +766,7 @@ def write_gif(motion, drawn, fr, folder=None):
 
 
 # ---------------------------------------------------------------- 작업 내보내기: the designer's work in one zip
-WORK_FORMAT = 5  # what a work zip holds: raised when an older studio or app could no longer read it right (none said: from before there was one; 2: a motion's own face and effects; 3: effects that bend and stream; 4: effects behind the body, over the face and of gradients; 5: effects of light, and on a hand, an eye or the mouth)
+WORK_FORMAT = 6  # what a work zip holds: raised when an older studio or app could no longer read it right (none said: from before there was one; 2: a motion's own face and effects; 3: effects that bend and stream; 4: effects behind the body, over the face and of gradients; 5: effects of light, and on a hand, an eye or the mouth; 6: a 시안's base, its layers, and 시안 of hair and accessories)
 WORK_ZIP = re.compile(r"(?:work|memo)-\d{4}-\d{2}-\d{2}_\d{2,3}\.zip")  # work-2026-11-24_01.zip: a day's work exports numbered; memo-...: the memos alone
 
 
@@ -1579,10 +1585,10 @@ MOTION_POSTS = ("/api/motion-ai/settings", "/api/motion-create/export-gif",
                 "/api/import/work", "/api/models/acting",
                 "/api/rig-test/parts/check", "/api/rig-test/build", "/api/rig-test/export", "/api/rig-test/export-gif", "/api/rig-test/export-data", "/api/rig-test/avatar",
                 "/api/motion-v2/create", "/api/motion-v2/plan", "/api/motion-v2/save", "/api/motion-v2/trash", "/api/motion-v2/works", "/api/motion-v2/link",
-                "/api/motion-v2/cancel", "/api/motion-v2/outfits", "/api/motion-v2/tips", "/api/motion-v2/fix", "/api/outfit-drafts", "/api/outfit-drafts/again", "/api/outfit-drafts/note", "/api/outfit-drafts/parts",
+                "/api/motion-v2/cancel", "/api/motion-v2/outfits", "/api/motion-v2/tips", "/api/motion-v2/fix", "/api/outfit-drafts", "/api/outfit-drafts/again", "/api/outfit-drafts/draw", "/api/outfit-drafts/note", "/api/outfit-drafts/parts",
                 "/api/outfit-drafts/trash", "/api/outfit-drafts/confirm", "/api/outfit-drafts/adopt", "/api/memos", "/api/memos/keep",
                 "/api/item-drafts/delete")
-CREATE_ACTIONS = ("itemplan", "partcheck", "motionv2", "motionv2plan", "motionv2tips", "motionv2fix")  # the jobs that ask the AI: a queue of their own, one at a time
+CREATE_ACTIONS = ("itemplan", "partcheck", "motionv2", "motionv2plan", "motionv2tips", "motionv2fix", "wordsmake")  # the jobs that ask the AI: a queue of their own, one at a time
 CATALOG_POSTS = ("/api/catalogs/load", "/api/catalogs/refetch", "/api/catalogs/switch", "/api/catalogs/delete")
 # the Mac app (see the head's last section): the features it leaves out, answered 404 (app_blocked) and not drawn by the page
 APP_MODE = os.environ.get("AVATAR_APP") == "1"
@@ -2079,6 +2085,100 @@ def clean_part_check(body):
     return {"facts": part_check.clean_facts(body.get("facts")), "images": part_check.clean_images(body.get("images"))}
 
 
+def clean_words_request(body):
+    """POST /api/outfit-drafts/draw: a hair or a hat drawn by words (words_make.py), a job of the AI's queue.
+    {"request", "name", "slot": one of BY_WORDS, "whole": a hair with its back below the head or a hood, "images"?: [{"mediaType", "data"}]}: a new 시안 of LOOKS versions;
+    {"request", "key", "v", "images"?}: that version changed, the 시안's next. ValueError (Korean) otherwise."""
+    if not isinstance(body, dict):
+        raise ValueError("요청은 JSON 객체여야 합니다")
+    request, images = body.get("request"), body.get("images") or []
+    if not isinstance(request, str) or not request.strip():
+        raise ValueError("무엇을 만들지 써 주세요")
+    if len(request) > CREATE_REQUEST_MAX:
+        raise ValueError(f"요청은 {CREATE_REQUEST_MAX}자까지 쓸 수 있습니다")
+    if not isinstance(images, list) or len(images) > WORDS_IMAGES_MAX:
+        raise ValueError(f"참고 그림은 {WORDS_IMAGES_MAX}장까지 붙일 수 있습니다")
+    try:
+        images = [{"mediaType": i["mediaType"], "data": i["data"]} for i in images if ai_client.image_block(i)]
+    except ai_client.MotionAIError as e:
+        raise ValueError(str(e).replace("레퍼런스 이미지", "참고 그림")) from None
+    asked = {"request": request.strip(), "images": images}
+    if body.get("key") is None:
+        slot = body.get("slot", "hair")
+        if slot not in outfit_drafts.BY_WORDS:
+            raise ValueError("말로 만들기를 할 수 없는 종류입니다")
+        return {**asked, "name": outfit_drafts.clean_name(body.get("name")), "slot": slot, "base": None if slot in (*outfit_drafts.OUTFITS, *outfit_drafts.FEET, "setup") else words_base(slot, body.get("whole") is True)}
+    if str(body["key"])[:-3] not in outfit_drafts.BY_WORDS:
+        raise ValueError("말로 고치기를 할 수 없는 종류입니다")
+    if isinstance(body.get("v"), bool) or not isinstance(body.get("v"), int):
+        raise ValueError("고칠 버전이 없습니다")
+    outfit_drafts.recipe(body["key"], body["v"])  # (there, and not 확정)
+    return {**asked, "key": body["key"], "v": body["v"]}
+
+
+HELD_IN_ONE = ("item011", "Item035")  # the catalog's things in the left hand alone with no movement of their own
+
+
+def words_base(slot, whole):
+    """The catalog's item a new one is moved as: the first of the same layers with no movement set for it alone and
+    no part besides of a colour the app changes (the nose in a pair of glasses: a new one would be said to have lost it). whole: a hair with its back, a hat that is a hood, a thing held in both arms (one moved whole: auto_rig.held_whole)."""
+    catalog = Catalog()
+    keys = ["front_hair", "core_hair", *(["back_hair"] if whole else [])] if slot == "hair" else ["hood" if whole else "hat"] if slot == "headwear" else [{"bditem": "back_bditem", "bddeco": "front_bddeco"}.get(slot, slot)]
+    own = {*hair_motion.load(), *accessories.load()}
+    items = catalog.slots[slot]["items"]
+    if slot == "bddeco":  # (how one is held: what is in one hand is not to be begun from gloves or a box)
+        items = [i for i in items if (i["id"] in auto_rig.held_whole() if whole else i["id"] in HELD_IN_ONE)]
+    for i in items:
+        layers = catalog.item_layers(slot, i["id"])
+        if i["id"] not in own and sorted(x.layer_key for x in layers) == sorted(keys) and not item_effect._ids(layers) & set(catalog.bindings) - set(keys) - ({"front_hair"} if slot == "beard" else set()):
+            try:
+                outfit_drafts.base_layers(slot, i["id"])
+                return i["id"]
+            except ValueError:
+                continue
+    raise ValueError("이 카탈로그에는 베이스로 쓸 아이템이 없습니다")
+
+
+def run_words_make(job, progress):
+    """A hair or a hat drawn or changed by Claude (words_make.make), kept as a 시안's versions, each then made and checked as one
+    uploaded is -> {"key", "versions", "usage", "mode"}. JobFailed (Korean) when there is no drawing (the usage on the job all the same)."""
+    import words_make
+    inputs = create_inputs.pop(job["id"], None)
+    if inputs is None:
+        raise JobFailed("요청 내용을 찾지 못했습니다. 다시 해 주세요")
+    try:
+        was = layers = None
+        if "key" in inputs:
+            was, layers = outfit_drafts.recipe(inputs["key"], inputs["v"])
+            was = {k: x for k, x in was.items() if k not in ("fixes", "request", "from")} if was else words_make.recipe_of(layers)
+        slot = inputs.get("slot") or inputs["key"][:-3]
+        keys = list(layers or (outfit_drafts.SETUP if slot == "setup" else [slot] if slot in (*outfit_drafts.OUTFITS, *outfit_drafts.FEET) else outfit_drafts.base_layers(slot, inputs["base"])))
+        base = outfit_drafts.read(inputs["key"], inputs["v"])["base"] if "key" in inputs else inputs.get("base")
+        note = "" if "front_bddeco" not in keys else "It is held in both arms." if base in auto_rig.held_whole() else "It is held in the one hand at the left of the picture."
+        if was and "bottom" in keys and words_make.is_skirt(was):
+            note = "It is a skirt and stays one."
+        got = words_make.make(inputs["request"], keys, inputs["images"], was, layers, progress, note)
+        job["usage"] = got["usage"]
+        for h in got["hairs"]:
+            h["recipe"] = {**h["recipe"], "fixes": h["fixes"], "request": inputs["request"], **({"from": inputs["v"]} if "key" in inputs else {})}
+        skirt = None
+        if "key" not in inputs and "bottom" in keys:  # (a skirt is cut as one of the catalog's: its outline alone does not tell it from shorts)
+            sort = words_make.is_skirt(got["hairs"][0]["recipe"])
+            got["hairs"] = [h for h in got["hairs"] if words_make.is_skirt(h["recipe"]) == sort]
+            skirt = outfit_drafts.like_skirt(got["hairs"][0]["layers"]["bottom"]) if sort else None
+        key, versions = outfit_drafts.add_drawn(got["hairs"], inputs.get("key"), inputs.get("name"), skirt if slot == "bottom" else inputs.get("base"), slot, skirt if slot == "setup" else None)
+    except ai_client.Stopped:
+        raise
+    except ai_client.MotionAIError as e:
+        job["usage"] = getattr(e, "usage", None)
+        raise JobFailed(f"그리지 못했습니다: {e}") from None
+    except ValueError as e:
+        raise JobFailed(str(e)) from None
+    for v in versions:
+        new_job([], None, False, f"시안: {outfit_drafts.read(key, v)['name']} v{v}", "outfitdraft", inputs={"key": key, "v": v})
+    return {"key": key, "versions": versions, "usage": got["usage"], "mode": got["mode"]}
+
+
 def run_part_check(job, progress):
     """A piece checked by Claude (part_check.ask), the answer made the report card (part_check.clean_report) ->
     {"report", "dropped": fixes left out, "usage", "mode"}. JobFailed (Korean) when it could not ask or the answer is
@@ -2182,7 +2282,7 @@ def trash_motion_v2(body):
     return motion_v2.trash(body)
 
 
-STOPPABLE = ("motionv2", "motionv2plan", "motionoutfits", "motionv2tips", "motionv2fix")  # the maker's jobs it can stop (중지)
+STOPPABLE = ("motionv2", "motionv2plan", "motionoutfits", "motionv2tips", "motionv2fix", "wordsmake")  # the maker's jobs it can stop (중지)
 job_stops = {}                            # job id -> threading.Event: set, it stops (ai_client.stopper, motion_outfits.check)
 
 
@@ -3299,6 +3399,23 @@ def piece_hash(d):
     return f"{h:08x}"
 
 
+def inherit_base(base, item):
+    """The 의상 조정 of a 시안's base (top/top009) saved for the item it became, and a skirt put into item_types.json as one (a type
+    of its own: its outline is not its base's), which build.py --convert reads."""
+    for kind in ("top_fits", "hip_widths", "item_rules"):
+        _, of, read, _, save = OUTFIT_KINDS[kind]
+        value = read().get(base) if of.fullmatch(item) else None
+        if value and item not in read():
+            save(item, value)
+    slot, name = item.split("/")
+    text = outfit_drafts.ITEM_TYPES.read_text()
+    types = json.loads(text).get(slot, [])
+    if any(t.get("skirt") and base.split("/")[1] in t["items"] for t in types) and not any(name in t["items"] for t in types):
+        line = json.dumps({"name": f"치마 · {name}", "skirt": True, "items": [name]}, ensure_ascii=False)
+        head, rest = text.split(f' "{slot}": [\n', 1)
+        outfit_drafts.ITEM_TYPES.write_text(f'{head} "{slot}": [\n  {line},\n{rest}')
+
+
 def adopt_draft(body):
     """POST /api/outfit-drafts/adopt {"key"}: a 시안 확정 whose drawing the catalog now has put in as that item: an item with
     no parts v2 yet gets the draft's pieces (the ones checked; no other outfit is converted again) and is kept in V2_ADDED;
@@ -3331,6 +3448,8 @@ def adopt_draft(body):
         added = json.loads(V2_ADDED.read_text()) if V2_ADDED.exists() else []
         if new and item not in added:
             write_json(V2_ADDED, sorted([*added, item]))
+        if new and outfit_drafts.base_of(key):  # (what its base has by its number, under the new one's: it is drawn as the 시안 was)
+            inherit_base(f"{item.split('/')[0]}/{outfit_drafts.base_of(key)}", item)
         if new:
             tmp = V2_MADE.with_suffix(".tmp")
             tmp.write_text("[\n" + ", \n".join(json.dumps(i, ensure_ascii=False) for i in made + items) + "\n]\n")  # (as parts_v2.py writes it)
@@ -3463,7 +3582,7 @@ def worker(source=None):
             job_stops.pop(job_id, None)
             continue
         action = {"itemplan": "아이템 연출안", "partcheck": "조각 검사", "motionv2": "v2 모션 만들기", "motionv2plan": "v2 모션 연출안", "catalog": "카탈로그 불러오기",
-                  **dict(RELEASE_KINDS.values()), "outfitdraft": "시안 점검", "motionoutfits": "의상 대응", "motionv2tips": "점검 추천", "motionv2fix": "추천으로 고치기"}.get(job["action"], "생성")
+                  **dict(RELEASE_KINDS.values()), "outfitdraft": "시안 점검", "wordsmake": "말로 그리기", "motionoutfits": "의상 대응", "motionv2tips": "점검 추천", "motionv2fix": "추천으로 고치기"}.get(job["action"], "생성")
         print(f"[job {job_id}] {action} 시작: {job['label']} ({len(job['items'])}개 아이템)", flush=True)
 
         def progress(done, total, message):
@@ -3487,6 +3606,12 @@ def worker(source=None):
                     job["result"] = run_motion_v2(job, progress)
                 job.update(state="done", finished=time.time(), message="시안 완료")
                 print(f"[job {job_id}] v2 모션 만들기 완료 ({time.time() - job['started']:.1f}s)", flush=True)
+                continue
+            if job["action"] == "wordsmake":
+                with ai_client.stopper(job_stops.setdefault(job_id, threading.Event())):
+                    job["result"] = run_words_make(job, progress)
+                job.update(state="done", finished=time.time(), message="그리기 완료")
+                print(f"[job {job_id}] 말로 그리기 완료 ({time.time() - job['started']:.1f}s)", flush=True)
                 continue
             if job["action"] == "motionv2plan":
                 with ai_client.stopper(job_stops.setdefault(job_id, threading.Event())):
@@ -4105,6 +4230,19 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json(memos.kept())
         if path == "/api/outfit-drafts/items":
             return self.send_json(outfit_drafts.item_memos())
+        if path == "/api/outfit-drafts/svgs":
+            asked = parse_qs(self.path.partition("?")[2])
+            try:
+                name, data = outfit_drafts.svg_zip(asked.get("key", [""])[0], int(asked.get("v", ["0"])[0]))
+            except ValueError as e:
+                return self.send_json({"error": str(e)}, HTTPStatus.BAD_REQUEST)
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "application/zip")
+            self.send_header("Content-Disposition", f'attachment; filename="{name}"')
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return None
         if path == "/api/outfit-drafts/memos":
             try:
                 name, data = outfit_drafts.memo_file(parse_qs(self.path.partition("?")[2]).get("key", [""])[0])
@@ -4122,7 +4260,7 @@ class Handler(SimpleHTTPRequestHandler):
                 got = outfit_drafts.read(path.rsplit("/", 1)[1], int(asked["v"][0]) if "v" in asked else None)
             except ValueError as e:
                 return self.send_json({"error": str(e)}, HTTPStatus.NOT_FOUND)
-            return self.send_json({k: v for k, v in got.items() if k not in ("items", "parts")} | {"converted": bool(got["items"] or got.get("catalog")), "fixed": sum(map(len, got["parts"].values()))})
+            return self.send_json({k: v for k, v in got.items() if k not in ("items", "parts")} | {"converted": bool(got["items"] or got.get("catalog") or got["slot"] in outfit_drafts.WORN_ON), "fixed": sum(map(len, got["parts"].values()))})
         if path == "/api/item-lottie":
             try:
                 return self.send_json(item_lottie_motions())
@@ -4176,7 +4314,7 @@ class Handler(SimpleHTTPRequestHandler):
         if self.headers.get_content_type() != "application/json":
             return self.send_json({"error": "내용은 JSON(Content-Type: application/json)이어야 합니다"},
                                   HTTPStatus.UNSUPPORTED_MEDIA_TYPE)
-        limit = {"/api/motion-v2/create": CREATE_BODY_MAX, "/api/motion-v2/plan": CREATE_BODY_MAX, "/api/motion-v2/works": CREATE_BODY_MAX,  # (what is attached)
+        limit = {"/api/motion-v2/create": CREATE_BODY_MAX, "/api/motion-v2/plan": CREATE_BODY_MAX, "/api/motion-v2/works": CREATE_BODY_MAX, "/api/outfit-drafts/draw": CREATE_BODY_MAX,  # (what is attached)
                  "/api/rig-test/export": RIG_TEST_EXPORT_MAX, "/api/rig-test/export-data": RIG_TEST_EXPORT_MAX,
                  "/api/rig-test/export-gif": MAX_EXPORT,         # (a motion's PNGs: 100 KB each at most)
                  "/api/motion-create/export-gif": MAX_EXPORT,    # (the Lottie the Lottie export takes)
@@ -4221,18 +4359,21 @@ class Handler(SimpleHTTPRequestHandler):
                 asked = motion_outfits.clean_request(body)
                 return self.send_json(summary(new_job([], None, False, f"의상 대응: {asked['motion']['label']}", "motionoutfits", inputs=asked)), HTTPStatus.ACCEPTED)
             if self.path in ("/api/item-motion/plan", "/api/rig-test/parts/check",
-                             "/api/motion-v2/create", "/api/motion-v2/plan", "/api/motion-v2/tips", "/api/motion-v2/fix"):
+                             "/api/motion-v2/create", "/api/motion-v2/plan", "/api/motion-v2/tips", "/api/motion-v2/fix", "/api/outfit-drafts/draw"):
                 with create_lock:  # (the check and the queuing as one: two at once never both go)
                     going = create_going()
                     if going:
                         busy = {"motionv2plan": "이미 연출안을 받고 있습니다", "itemplan": "이미 아이템 연출안을 받고 있습니다", "motionv2tips": "이미 점검 추천을 받고 있습니다",
-                                "partcheck": "이미 조각을 검사하고 있습니다"}.get(
+                                "partcheck": "이미 조각을 검사하고 있습니다", "wordsmake": "이미 시안을 그리고 있습니다"}.get(
                             going["action"], "이미 모션을 만들고 있습니다")
                         return self.send_json({"error": f"{busy}. 끝난 뒤에 다시 해 주세요."}, HTTPStatus.CONFLICT)
                     if self.path == "/api/rig-test/parts/check":
                         inputs = clean_part_check(body)
                         job = new_job([], None, False, f"조각 검사: {inputs['facts'].get('item', '')}", "partcheck",
                                       inputs=inputs)
+                    elif self.path == "/api/outfit-drafts/draw":
+                        inputs = clean_words_request(body)
+                        job = new_job([], None, False, create_label(inputs["request"], "말로 그리기"), "wordsmake", inputs=inputs)
                     elif self.path in ("/api/motion-v2/tips", "/api/motion-v2/fix"):
                         tips = self.path.endswith("tips")
                         inputs = (motion_v2.clean_tips_request if tips else motion_v2.clean_fix_request)(body)
@@ -4547,6 +4688,9 @@ def main():
     if moved or pinned:
         return restart()  # (every module read its paths as it was imported: run again to read the pinned folder's)
     server = bind(args.port)
+    given = outfit_drafts.take_given()
+    if given:
+        print(f"함께 받은 만든 아이템 {given}개를 시안에 넣었습니다", flush=True)
     # (a stop by signal is an exit: the acting model this studio loaded stops with it, model_loader's atexit)
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     threading.Thread(target=worker, daemon=True).start()

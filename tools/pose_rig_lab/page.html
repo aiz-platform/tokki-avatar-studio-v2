@@ -464,6 +464,11 @@
   #draftView .draft-wear:not([hidden]) { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
   #draftView .draft-cells { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
   #draftView figure { padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+  #draftView .pair-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 10px 0; font-size: 13px; color: var(--muted); }
+  #draftView .pair-bar .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  #draftView .pair-bar .chips button { padding: 4px 10px; white-space: nowrap; }
+  #draftView .pair-bar input { flex: 1; min-width: 120px; max-width: 320px; }
+  #draftView .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: 760px; }
   #draftView figure.look { border-color: var(--event); }
   #draftView figure button { display: block; width: 100%; padding: 0; margin: 0; border: 0; background: none; cursor: zoom-in; }
   #draftView figcaption { padding: 6px 2px 0; font-size: 13px; color: var(--fg); }
@@ -909,7 +914,7 @@ function drawSkirtRules() {
 if (location.protocol !== "file:") {
   savedReads.push(fetch("/api/rig-test/item-rules").then((r) => r.ok ? r.json() : Promise.reject()).then((got) => {
     itemRulesCanSave = !!got.canSave;
-    itemRulesSaved = cleanItemRules(got.saved); itemRules = structuredClone(itemRulesSaved);
+    itemRulesSaved = withDraft(cleanItemRules(got.saved), "rules"); itemRules = structuredClone(itemRulesSaved);
     drawSkirtRules(); if (typeof playing !== "undefined" && !playing) draw();
   }).catch(() => {}));
 }
@@ -1536,6 +1541,10 @@ const INNER_V2 = /*INNER_V2*/null;
 const wearsInner = parent !== window && location.protocol !== "file:" && !DRAFT && new URLSearchParams(location.search).get("view") !== "grid";
 if (wearsInner) PARTS_V2.push(...INNER_V2);
 const isInner = (id) => /_inner$/.test(id);
+// (a 시안 begun from an item of the catalog: that one's 의상 조정 are its own too. draft.py page_with)
+const withDraft = (values, k) => { if (DRAFT?.fits?.[k]) values[DRAFT.id] = DRAFT.fits[k]; return values; };
+withDraft(itemRules, "rules"); withDraft(itemRulesSaved, "rules");
+const DRAFT_WORN_ON = !!DRAFT && !/^(top|bottom|shoes|socks|setup|spitem)$/.test(DRAFT.slot || "top");  // (a hair, a hat, what is held: on the studio's avatar, drawn by the server)
 if (DRAFT) PARTS_V2.unshift(...DRAFT.items.filter((it) => /^(top|bottom)\//.test(it.id)));
 const SAMPLE_SHIRT = ["Union", "Intersect", "Union_2", "Intersect_2", "Intersect_3", "Ellipse 1398", "Subtract"];
 const inv = (m) => { const det = m[0] * m[3] - m[1] * m[2];
@@ -2074,7 +2083,7 @@ function replacePieces(id) {
 // converted so (parts_v2_legs.SPREADS, the ids' #mode, the skin legs as well); match: the hips as now, narrowed where
 // the worn top's hem meets them (hipFit)
 const HIP_WIDTHS = /*HIP_WIDTHS*/null;
-let hipModes = { ...(HIP_WIDTHS || {}) }, hipSaving = false;
+let hipModes = withDraft({ ...(HIP_WIDTHS || {}) }, "hip"), hipSaving = false;
 // none picked: half (the user's, 2026-12-22). Pieces the designer replaced are each width's own (part_overrides.json: the id with its #mode)
 // (a dress as drawn: widened under the waist its side turned out there)
 const hipDefaultOf = (id) => isDress(id) ? "orig" : "half", hipOf = (id) => hipModes[id] || hipDefaultOf(id);
@@ -2093,7 +2102,7 @@ const hipSfx = (id) => { const m = hipOf(id); return m === "half" || m === "orig
 const TOP_FITS = /*TOP_FITS*/null;
 const TUCK_OVER = 1.0;  // lab: the tucked hem this far below the waist's top
 const FIT_RIGID = 2.0;  // lab: a torso piece no wider and no taller than this (a button) keeps its shape in the fit, moved only
-let topFits = { ...(TOP_FITS || {}) }, topFitSaving = false;
+let topFits = withDraft({ ...(TOP_FITS || {}) }, "fit"), topFitSaving = false;
 const fitOf = (id) => ({ length: "", width: "", skirt: "", ...((id && topFits[id]) || {}) });
 const WAIST_IN = 1;  // px: a skirt's waist read this far under its top (its round corners)
 const TOP_LENGTH = 183.43;  // lab: the tops' median hem (top001's)
@@ -2276,8 +2285,9 @@ function wear({ top, bottom, shoes, socks }) {
   $("outfitV2").value = top; $("outfitV2Bottom").value = bottom; $("outfitShoes").value = shoes; $("outfitSocks").value = socks; $("hipMode").value = hipOf(bottom);
 }
 // (the outfit of DRAFT, a catalog's one-piece whole, with the bottom or top it is looked at with)
-const DRAFT_WHOLE = /^(shoes|socks|spitem)$/.test(DRAFT?.slot);  // (drawn whole, on a foot or over the body: no pieces to mend)
-const draftWorn = (other = "") => /^(setup|spitem)$/.test(DRAFT.slot) ? setupWorn(DRAFT.key)
+const DRAFT_WHOLE = DRAFT_WORN_ON || /^(shoes|socks|spitem)$/.test(DRAFT?.slot);  // (drawn whole, on a foot, over the body, on the head: no pieces to mend)
+const draftWorn = (other = "") => DRAFT_WORN_ON ? { top: $("outfitV2").value, bottom: $("outfitV2Bottom").value, shoes: $("outfitShoes").value, socks: $("outfitSocks").value }  // (the avatar's own clothes)
+  : /^(setup|spitem)$/.test(DRAFT.slot) ? setupWorn(DRAFT.key)
   : { top: "", bottom: "", shoes: DRAFT.slot === "socks" ? "none" : "", socks: "", ...(/^(top|bottom)\//.test(other) ? { [other.split("/")[0]]: other } : {}), [DRAFT.slot]: DRAFT.id };
 if ($("outfitV2")) {
   // (a one-piece outfit's own top, bottom, shoes and socks are in their pickers, hidden: 셋업 puts them on)
@@ -2311,7 +2321,7 @@ if ($("outfitV2")) {
   $("hipDefault").onclick = () => { const id = $("outfitV2Bottom").value; saveHip(id, ""); $("hipMode").value = hipOf(id); wornText(); if (!playing) draw(); };
   savedReads.push(fetch("/api/rig-test/hips").then((r) => r.ok ? r.json() : Promise.reject())
     .then((got) => {
-      hipModes = got.saved || {}; hipSaving = !!got.canSave;
+      hipModes = withDraft(got.saved || {}, "hip"); hipSaving = !!got.canSave;
       if (!hipSaving) $("hipSaved").textContent = "보기만(스튜디오에서 열면 저장)";
       $("hipMode").value = hipOf($("outfitV2Bottom").value);
       wornText();
@@ -2340,7 +2350,7 @@ if ($("outfitV2")) {
   markAdjusted();
   savedReads.push(fetch("/api/rig-test/top-fits").then((r) => r.ok ? r.json() : Promise.reject())
     .then((got) => {
-      topFits = got.saved || {}; topFitSaving = !!got.canSave;
+      topFits = withDraft(got.saved || {}, "fit"); topFitSaving = !!got.canSave;
       $("fitSaved").textContent = topFitSaving ? "" : "보기만(스튜디오에서 열면 저장)";
       wornText();
       if (!playing) draw();
@@ -4638,7 +4648,7 @@ function wornText() {
   $("fitNote").textContent = !on ? "" : !w ? "바뀌는 곳이 없습니다(이미 그 길이이거나 밑단이 하의와 만나지 않음)." :
     [w.k !== 1 ? `길이 ${w.k < 1 ? "줄임" : "늘림"} ×${w.k.toFixed(2)}` : "", w.side ? `밑단 폭 왼쪽 ×${w.side.L.toFixed(2)} · 오른쪽 ×${w.side.R.toFixed(2)}` : ""].filter(Boolean).join(" · ");
 }
-let sampleOn = !motionsView && (() => { try { return localStorage.getItem(SAMPLE_KEY) === "1"; } catch { return false; } })();
+let sampleOn = !motionsView && !DRAFT_WORN_ON && (() => { try { return localStorage.getItem(SAMPLE_KEY) === "1"; } catch { return false; } })();
 $("avatarTarget").querySelectorAll("button").forEach((b) => b.onclick = () => {
   sampleOn = b.dataset.target === "sample"; paintBack(!sampleOn && editBack);
   try { localStorage.setItem(SAMPLE_KEY, sampleOn ? "1" : "0"); } catch { /* (this page only) */ }
@@ -4672,7 +4682,7 @@ if (motionsView) {
   $("makeBox").hidden = false;
   if (parent === window) motionThumbs(); else ghostCards();  // (in the studio, once it says what 편집 has on)
 }
-if (DRAFT && new URLSearchParams(location.search).get("view") !== "draft") {  // (움직여 보기: the 시안 worn, its motions at hand)
+if (DRAFT && !["draft", "pair"].includes(new URLSearchParams(location.search).get("view"))) {  // (움직여 보기: the 시안 worn, its motions at hand)
   wear(draftWorn());
   if (/^(setup|spitem)$/.test(DRAFT.slot)) $("outfitSetup").value = DRAFT.key;
   document.querySelector('#labNav button[data-pane="motion"]').click();
@@ -4691,7 +4701,7 @@ if (DRAFT && new URLSearchParams(location.search).get("view") !== "draft") {  //
     window.partsEdit.mend(fix);
   });
 }
-if (parent !== window && location.protocol !== "file:" && !DRAFT) { avatarDue = true; draw(); }
+if (parent !== window && location.protocol !== "file:" && (!DRAFT || DRAFT_WORN_ON)) { avatarDue = true; draw(); }
 if (parent !== window) parent.postMessage({ type: "rig-test:ready" }, location.origin === "null" ? "*" : location.origin);
 /*PARTS_EDIT_JS*/
 /*MOTION_CHECK_JS*/
@@ -4861,11 +4871,65 @@ const poseNamed = (name) => {  // (a check's pose: one of POSES, or "<motion's l
   const [label, f] = name.split("@");
   return clone(f === undefined ? POSES[name] : motionAt(Object.values(MOTIONS).find((m) => m.label === label), +f));
 };
+// told the avatar it is worn on (the studio's drafts.js, again when that changes) and its rest drawn by the server: then()
+function withAvatar(then) {
+  const told = () => { const asked = avatarAsk, p = askAvatar("idle"); p.then(() => { if (asked !== avatarAsk) return; if (p.error) { $("draftView").textContent = `그리지 못했습니다: ${p.error}`; gridHeight(); } else then(); }); };
+  window.addEventListener("message", (e) => { if (e.source === parent && e.origin === location.origin && e.data?.type === "rig-test:avatar") told(); });  // (after the page's own listener)
+}
+// 베이스와 나란히 (?view=pair): the base and the 시안 in one motion, frame by frame together. Each has its avatar's drawings of its
+// own (PAIR.ask): the page's are put in place while it is drawn
+const PAIR_MOTIONS = ["auto_celebrate", "wave", "surprise", "walk_right"];
+function drawPair() {
+  const esc_ = (t) => String(t).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`), slot = DRAFT.slot, two = [[DRAFT.base, `${slot}/${DRAFT.base}`], [DRAFT.name, DRAFT.id]];
+  const from = DRAFT_WORN_ON ? +(new URLSearchParams(location.search).get("from") || 0) : 0;  // (changed by words: beside the version it was made from)
+  if (from) two[0][0] = `버전 ${from}`;
+  const asks = [new Map(), new Map()];
+  let m = null, f = 0, going = true, last = 0, due = true;
+  $("draftView").innerHTML = `<div class="pair-bar"><nav class="chips" aria-label="모션">${PAIR_MOTIONS.map((k) => `<button type="button" data-m="${k}">${esc_(MOTIONS[k].label)}</button>`).join("")}</nav>
+      <select id="pairMore" aria-label="다른 모션"><option value="">다른 모션…</option>${Object.keys(MOTIONS).filter((k) => k !== "poses" && !PAIR_MOTIONS.includes(k)).map((k) => `<option value="${esc_(k)}">${esc_(MOTIONS[k].label)}</option>`).join("")}</select>
+      <button type="button" id="pairPlay">멈춤</button><input type="range" id="pairAt" min="0" value="0" aria-label="프레임"><span id="pairSays" role="status"></span></div>
+    <div class="pair">${two.map(([name], i) => `<figure><svg viewBox="0 0 200 280" id="pair${i}"></svg><figcaption>${i ? "시안" : from ? "고치기 전" : "베이스"} · ${esc_(name)}</figcaption></figure>`).join("")}</div>`;
+  const as = (i, then) => {
+    const was = [editSelection, avatarAsk];
+    if (DRAFT_WORN_ON && editSelection) { avatarAsk = asks[i]; if (!i) editSelection = { ...editSelection, [slot]: from ? `${DRAFT.key}@${from}` : DRAFT.base }; }
+    try { return then(); } finally { [editSelection, avatarAsk] = was; }
+  };
+  const frameOf = (i) => {
+    if (!DRAFT_WORN_ON) wear({ ...draftWorn(), [slot]: two[i][1] });
+    $("pair" + i).innerHTML = as(i, () => rigSvg(sizedState(motionAt(m, Math.floor(f)))));
+  };
+  const show = () => { [0, 1].forEach(frameOf); $("pairAt").value = Math.floor(f); due = false; };
+  const pick = async (k) => {
+    m = MOTIONS[k]; f = 0; due = true; $("pairAt").max = motionEnd(m);
+    document.querySelectorAll(".pair-bar [data-m]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.m === k)));
+    $("pairMore").value = PAIR_MOTIONS.includes(k) ? "" : k;
+    if (!DRAFT_WORN_ON) return;
+    if (!editSelection) { $("pairSays").textContent = "불러오는 중…"; return; }
+    const motion = m; $("pairSays").textContent = "불러오는 중…";
+    const got = [0, 1].map((i) => as(i, () => ["idle", faceOf(m) || "idle"].map(askAvatar))).flat();
+    await Promise.all(got);
+    if (m !== motion) return;
+    $("pairSays").textContent = got.find((p) => p.error)?.error || ""; due = true;
+  };
+  document.querySelectorAll(".pair-bar [data-m]").forEach((b) => { b.onclick = () => pick(b.dataset.m); });
+  $("pairMore").onchange = () => { if ($("pairMore").value) pick($("pairMore").value); };
+  const set = (on) => { going = on; $("pairPlay").textContent = on ? "멈춤" : "재생"; };
+  $("pairPlay").onclick = () => set(!going);
+  $("pairAt").oninput = () => { set(false); f = +$("pairAt").value; due = true; };
+  const step = (now) => {
+    const by = last ? Math.min(100, now - last) / 1000 * 30 : 0; last = now;
+    if (going && !$("pairSays").textContent) { const was = Math.floor(f); f = (f + by) % motionEnd(m); due ||= Math.floor(f) !== was; }
+    if (due && (!DRAFT_WORN_ON || editSelection)) show();
+    requestAnimationFrame(step);
+  };
+  if (DRAFT_WORN_ON) window.addEventListener("message", (e) => { if (e.source === parent && e.origin === location.origin && e.data?.type === "rig-test:avatar") { asks[0].clear(); asks[1].clear(); pick(Object.keys(MOTIONS).find((k) => MOTIONS[k] === m)); } });
+  pick(PAIR_MOTIONS[0]); requestAnimationFrame(step); gridHeight();
+}
 function drawDraft() {
   const of = DRAFT.slot, other = of === "bottom" ? "top" : "bottom", picker = $(of === "bottom" ? "outfitV2" : "outfitV2Bottom");
   const esc_ = (t) => String(t).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
   const picks = [...picker.options].filter((o) => !isSetup(o.value) && o.value !== DRAFT.id);
-  $("draftView").innerHTML = `<label class="draft-wear"${/^(setup|spitem)$/.test(of) ? " hidden" : ""}>같이 입을 ${other === "top" ? "상의" : "하의"} <select id="draftWith">` +
+  $("draftView").innerHTML = `<label class="draft-wear"${DRAFT_WORN_ON || /^(setup|spitem)$/.test(of) ? " hidden" : ""}>같이 입을 ${other === "top" ? "상의" : "하의"} <select id="draftWith">` +
     `${picks.map((o) => `<option value="${esc_(o.value)}">${esc_(o.textContent)}</option>`).join("")}</select></label>` +
     `<div id="draftLook"></div><div id="draftFine"></div>`;
   let cells = [];
@@ -4963,7 +5027,7 @@ function drawDraft() {
     if (k) { e.preventDefault(); k(); }
   });
   $("draftWith").onchange = show;
-  show();
+  if (DRAFT_WORN_ON) withAvatar(show); else show();
   return { large, spot };
 }
 if (DRAFT && new URLSearchParams(location.search).get("view") === "draft") {
@@ -4985,6 +5049,10 @@ if (DRAFT && new URLSearchParams(location.search).get("view") === "draft") {
     $("draftMemo").value = was.includes(says) ? was : [was, says].filter(Boolean).join("\n");
     $("draftMemo").focus();
   }));
+} else if (DRAFT?.base && new URLSearchParams(location.search).get("view") === "pair") {
+  document.body.classList.add("grid-view", "draft-view");
+  $("draftView").hidden = false;
+  drawPair();
 } else if (new URLSearchParams(location.search).get("view") !== "grid") loadMade();
 else {
   document.body.classList.add("grid-view");
