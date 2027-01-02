@@ -103,6 +103,7 @@ API (JSON)
   GET  /api/outfit-drafts/items  {"top/top001": how many memos}, the catalog's outfits with one
   GET  /api/outfit-drafts/svgs?key=<key>&v=<version>  a zip of its drawings, a file a layer
   POST /api/outfit-drafts/draw   {"request", "name", "slot", "whole", "images"?} | {"request", "key", "v", "images"?}: a hair or a hat drawn or changed by words (words_make.py), a job
+  POST /api/outfit-drafts/mend   {"key", "v"}: 점검하고 고치기 (draft_mend.py), a job: {"v": the best, "was", "had", "count", "changed", "tried", "usage"}
   POST /api/outfit-drafts     {"slot", "name", "svg", "skirt"?} | {"slot", "name", "base": a copy of that item of the catalog} |
                               {"key", "svg", "layer"?} (the next version) -> 202 a job with "key", "v": made
                               parts v2 and checked; /again {"key", "v"}: the same for a version cut off; /trash {"key"} -> the list
@@ -1585,7 +1586,7 @@ MOTION_POSTS = ("/api/motion-ai/settings", "/api/motion-create/export-gif",
                 "/api/import/work", "/api/models/acting",
                 "/api/rig-test/parts/check", "/api/rig-test/build", "/api/rig-test/export", "/api/rig-test/export-gif", "/api/rig-test/export-data", "/api/rig-test/avatar",
                 "/api/motion-v2/create", "/api/motion-v2/plan", "/api/motion-v2/save", "/api/motion-v2/trash", "/api/motion-v2/works", "/api/motion-v2/link",
-                "/api/motion-v2/cancel", "/api/motion-v2/outfits", "/api/motion-v2/tips", "/api/motion-v2/fix", "/api/outfit-drafts", "/api/outfit-drafts/again", "/api/outfit-drafts/draw", "/api/outfit-drafts/note", "/api/outfit-drafts/parts",
+                "/api/motion-v2/cancel", "/api/motion-v2/outfits", "/api/motion-v2/tips", "/api/motion-v2/fix", "/api/outfit-drafts", "/api/outfit-drafts/again", "/api/outfit-drafts/draw", "/api/outfit-drafts/mend", "/api/outfit-drafts/note", "/api/outfit-drafts/parts",
                 "/api/outfit-drafts/trash", "/api/outfit-drafts/confirm", "/api/outfit-drafts/adopt", "/api/memos", "/api/memos/keep",
                 "/api/item-drafts/delete")
 CREATE_ACTIONS = ("itemplan", "partcheck", "motionv2", "motionv2plan", "motionv2tips", "motionv2fix", "wordsmake")  # the jobs that ask the AI: a queue of their own, one at a time
@@ -2116,6 +2117,23 @@ def clean_words_request(body):
     return {**asked, "key": body["key"], "v": body["v"]}
 
 
+def clean_mend_request(body):
+    """POST /api/outfit-drafts/mend {"key", "v"}: what the checks found in that version mended by Claude (run_words_mend), a job of the AI's queue."""
+    body = body if isinstance(body, dict) else {}
+    key, v = body.get("key"), body.get("v")
+    if not isinstance(key, str) or key[:-3] not in outfit_drafts.BY_WORDS:
+        raise ValueError("점검하고 고치기를 할 수 없는 종류입니다")
+    if isinstance(v, bool) or not isinstance(v, int):
+        raise ValueError("고칠 버전이 없습니다")
+    outfit_drafts.recipe(key, v)  # (there, and not 확정)
+    one = outfit_drafts.read(key, v)
+    if one["state"] != "ready":
+        raise ValueError("점검이 끝난 뒤에 고칠 수 있습니다")
+    if not one["mend"]:
+        raise ValueError("고칠 볼 곳이 없습니다")
+    return {"key": key, "v": v, "mend": True, "request": one["name"]}
+
+
 HELD_IN_ONE = ("item011", "Item035")  # the catalog's things in the left hand alone with no movement of their own
 
 
@@ -2139,9 +2157,57 @@ def words_base(slot, whole):
     raise ValueError("이 카탈로그에는 베이스로 쓸 아이템이 없습니다")
 
 
-def run_words_make(job, progress):
+def run_words_mend(job, progress):
+    """What the checks found in a 시안 mended by Claude and checked again, draft_mend.ROUNDS times at most, each from the best so far.
+    One no better is taken away -> {"key", "v": the best (the one begun with: none was better), "was", "count", "had", "changed", "tried", "usage", "mode"}."""
+    import draft_mend
+    inputs = create_inputs.pop(job["id"], None)
+    if inputs is None:
+        raise JobFailed("요청 내용을 찾지 못했습니다. 다시 해 주세요")
+    key, best = inputs["key"], inputs["v"]
+    one = outfit_drafts.read(key, best)
+    had, usage, tried, mode, why = one["count"], {}, 0, "", ""
+    first = {x["key"]: x["svg"] for x in one["layers"]}
+    while tried < draft_mend.ROUNDS and one["mend"]:
+        tried += 1
+        say = lambda n, of, text, at=tried: progress(n, of, f"{at}번째 고치기: {text}")  # noqa: E731
+        say(0, 3, "찾은 곳을 그리는 중")
+        request, note, pictures = draft_mend.told(key, best, draft_mend.left(one))
+        note += f"\nA try before this was thrown away: {why}." if why else ""
+        create_inputs[job["id"]] = {"key": key, "v": best, "request": request, "note": note, "images": pictures}
+        try:
+            got = run_words_make(job, say, check=False)
+        except JobFailed:
+            if tried == 1:
+                raise
+            break  # (what the first round mended is kept)
+        finally:
+            usage = words_make_sum(usage, job.get("usage"))
+            job["usage"] = usage
+        v, mode = got["versions"][0], got["mode"]
+        outfit_drafts.begin(key, v, best)
+        try:
+            outfit_drafts.make(key, v, say)
+            new = outfit_drafts.read(key, v)
+            why = draft_mend.why_not(draft_mend.left(one), draft_mend.left(new), draft_mend.changed(first, {x["key"]: x["svg"] for x in new["layers"]}))
+        except RuntimeError:
+            why = "it could not be worn"
+        if not why:
+            best, one = v, new
+        else:
+            outfit_drafts.drop(key, v)
+    return {"key": key, "v": best, "was": inputs["v"], "had": had, "count": one["count"], "tried": tried,
+            "changed": round(draft_mend.changed(first, {x["key"]: x["svg"] for x in one["layers"]}), 2), "usage": usage, "mode": mode}
+
+
+def words_make_sum(a, b):
+    import words_make
+    return words_make._sum(a, b) if a and b else a or b
+
+
+def run_words_make(job, progress, check=True):
     """A hair or a hat drawn or changed by Claude (words_make.make), kept as a 시안's versions, each then made and checked as one
-    uploaded is -> {"key", "versions", "usage", "mode"}. JobFailed (Korean) when there is no drawing (the usage on the job all the same)."""
+    uploaded is (check: else by the caller) -> {"key", "versions", "usage", "mode"}. JobFailed (Korean) when there is no drawing (the usage on the job all the same)."""
     import words_make
     inputs = create_inputs.pop(job["id"], None)
     if inputs is None:
@@ -2157,6 +2223,7 @@ def run_words_make(job, progress):
         note = "" if "front_bddeco" not in keys else "It is held in both arms." if base in auto_rig.held_whole() else "It is held in the one hand at the left of the picture."
         if was and "bottom" in keys and words_make.is_skirt(was):
             note = "It is a skirt and stays one."
+        note = "\n".join(filter(None, (note, inputs.get("note"))))
         got = words_make.make(inputs["request"], keys, inputs["images"], was, layers, progress, note)
         job["usage"] = got["usage"]
         for h in got["hairs"]:
@@ -2174,7 +2241,7 @@ def run_words_make(job, progress):
         raise JobFailed(f"그리지 못했습니다: {e}") from None
     except ValueError as e:
         raise JobFailed(str(e)) from None
-    for v in versions:
+    for v in versions if check else ():
         new_job([], None, False, f"시안: {outfit_drafts.read(key, v)['name']} v{v}", "outfitdraft", inputs={"key": key, "v": v})
     return {"key": key, "versions": versions, "usage": got["usage"], "mode": got["mode"]}
 
@@ -3609,7 +3676,7 @@ def worker(source=None):
                 continue
             if job["action"] == "wordsmake":
                 with ai_client.stopper(job_stops.setdefault(job_id, threading.Event())):
-                    job["result"] = run_words_make(job, progress)
+                    job["result"] = (run_words_mend if "mend" in create_inputs.get(job_id, {}) else run_words_make)(job, progress)
                 job.update(state="done", finished=time.time(), message="그리기 완료")
                 print(f"[job {job_id}] 말로 그리기 완료 ({time.time() - job['started']:.1f}s)", flush=True)
                 continue
@@ -4359,7 +4426,7 @@ class Handler(SimpleHTTPRequestHandler):
                 asked = motion_outfits.clean_request(body)
                 return self.send_json(summary(new_job([], None, False, f"의상 대응: {asked['motion']['label']}", "motionoutfits", inputs=asked)), HTTPStatus.ACCEPTED)
             if self.path in ("/api/item-motion/plan", "/api/rig-test/parts/check",
-                             "/api/motion-v2/create", "/api/motion-v2/plan", "/api/motion-v2/tips", "/api/motion-v2/fix", "/api/outfit-drafts/draw"):
+                             "/api/motion-v2/create", "/api/motion-v2/plan", "/api/motion-v2/tips", "/api/motion-v2/fix", "/api/outfit-drafts/draw", "/api/outfit-drafts/mend"):
                 with create_lock:  # (the check and the queuing as one: two at once never both go)
                     going = create_going()
                     if going:
@@ -4374,6 +4441,9 @@ class Handler(SimpleHTTPRequestHandler):
                     elif self.path == "/api/outfit-drafts/draw":
                         inputs = clean_words_request(body)
                         job = new_job([], None, False, create_label(inputs["request"], "말로 그리기"), "wordsmake", inputs=inputs)
+                    elif self.path == "/api/outfit-drafts/mend":
+                        inputs = clean_mend_request(body)
+                        job = new_job([], None, False, create_label(inputs["request"], "점검하고 고치기"), "wordsmake", inputs=inputs)
                     elif self.path in ("/api/motion-v2/tips", "/api/motion-v2/fix"):
                         tips = self.path.endswith("tips")
                         inputs = (motion_v2.clean_tips_request if tips else motion_v2.clean_fix_request)(body)

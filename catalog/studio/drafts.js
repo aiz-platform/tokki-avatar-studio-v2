@@ -141,6 +141,9 @@
     showHair(d, locked);
     $("btn-draft-trash").hidden = d.catalog || (locked && !d.adopted);
     $("btn-draft-trash").disabled = d.state === "making";
+    $("btn-draft-mend").hidden = locked || d.catalog || !BY_WORDS[d.slot] || d.state !== "ready" || !d.mend;
+    $("btn-draft-mend").textContent = `볼 곳 ${d.mend}개 AI로 고치기`;
+    $("btn-draft-mend").title = "AI가 볼 곳을 고쳐 새 버전을 그리고 다시 점검합니다. 나아졌을 때만 새 버전이 남고, 지금 버전은 그대로 둡니다. 1~5분 걸립니다";
     $("btn-draft-confirm").disabled = d.state !== "ready" || d.count > 0;
     $("btn-draft-confirm").title = d.state !== "ready" ? "점검이 끝난 뒤에 확정할 수 있습니다" : d.count ? `볼 곳 ${d.count}개를 고치거나 괜찮다고 표시하면 확정할 수 있습니다` : "이 버전을 최종으로 정합니다";
     $("draft-done").hidden = !locked;
@@ -272,7 +275,7 @@
     draftToken++;
     setMode("draft");
     for (const id of ["draft-frame", "draft-state", "draft-layers", "draft-effect", "draft-hat", "draft-done", "draft-versions", "btn-draft-memos", "btn-draft-trash",
-                      "btn-draft-confirm", "btn-draft-upload", ...HAIR_WORDS]) $(id).hidden = true;
+                      "btn-draft-confirm", "btn-draft-mend", "btn-draft-upload", ...HAIR_WORDS]) $(id).hidden = true;
     $("draft-view").replaceChildren();
     $("draft-frame").removeAttribute("src");
     $("draft-title").textContent = `말로 ${BY_WORDS[slot].name} 만들기`; $("draft-about").textContent = "글로 쓰면 Claude가 시안 3개를 그립니다. 보통 1~2분 걸립니다";
@@ -290,11 +293,11 @@
     $("hair-request").placeholder = key ? of.fix : of.like;
     $("btn-hair-go").textContent = key ? "고치기" : "시안 3개 그리기";
     if (!aiSettings) loadAiSettings().then(() => hairState()).catch(() => {});  // (not known: the server says why, if it cannot)
-    hairState();
+    hairState(key && draftOpen.says?.v === draftOpen.v ? draftOpen.says.text : null);  // (what 점검하고 고치기 came to, of that version)
   }
   function hairState(says = null) {
     const why = createBlocked();
-    $("btn-hair-go").disabled = !!hairJob || !!why;
+    $("btn-hair-go").disabled = $("btn-draft-mend").disabled = !!hairJob || !!why;
     $("btn-hair-stop").hidden = !hairJob?.id;
     $("btn-hair-ref").disabled = hairRefs.length >= HAIR_IMAGES;
     if (says !== null || why) $("hair-status").textContent = says || why;
@@ -358,30 +361,46 @@
   $("btn-hair-stop").onclick = () => { if (hairJob?.id) fetchJson("api/motion-v2/cancel", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ job: hairJob.id }) }).catch((e) => toast(e.message)); };
   $("hair-ask").onsubmit = async (e) => {
     e.preventDefault();
-    const request = $("hair-request").value.trim(), key = draftOpen.key, slot = draftOpen.slot, on = $("hair-ask").dataset.key, began = performance.now();
+    const request = $("hair-request").value.trim(), key = draftOpen.key, slot = draftOpen.slot, on = $("hair-ask").dataset.key;
     if (hairJob) return;
     if (!request) { toast(key ? "바꿀 것을 써 주세요" : "무엇을 만들지 써 주세요"); return; }
-    const body = { request, images: hairRefs, ...(key ? { key, v: draftOpen.v } : { name: $("hair-name").value.trim() || request.split(/[.\n]/)[0].trim().slice(0, 40), slot, whole: $("hair-long").checked }) };
+    await hairRun("api/outfit-drafts/draw", { request, images: hairRefs, ...(key ? { key, v: draftOpen.v } : { name: $("hair-name").value.trim() || request.split(/[.\n]/)[0].trim().slice(0, 40), slot, whole: $("hair-long").checked }) }, key, ({ key: made, versions, usage, mode: how }, secs) => {
+      if ($("hair-ask").dataset.key === on) { $("hair-request").value = ""; $("hair-name").value = ""; hairRefs = []; }
+      toast(`${key ? `버전 ${versions[0]}을(를) 만들었습니다` : `시안 ${versions.length}개를 그렸습니다`} (${secs}초) · ${usageText(usage, how)}`);
+      if (mode === "draft" && draftOpen?.key === key && $("hair-ask").dataset.key === on) openDraft(made, versions[0], WORN_ON(slot || made.replace(/\d+$/, "")) ? "pair" : "poses"); else readDrafts();
+    });
+  };
+  // 점검하고 고치기: what the checks found mended by Claude and checked again (run_words_mend)
+  $("btn-draft-mend").onclick = () => {
+    const { key, v } = draftOpen;
+    if (!hairJob) hairRun("api/outfit-drafts/mend", { key, v }, key, (got, secs) => {
+      const says = got.v === got.was ? `${got.tried}번 고쳐 봤지만 나아지지 않아 버전 ${got.was}을(를) 그대로 두었습니다. 「말로 고치기」에 바꿀 것을 직접 써 보세요`
+        : `볼 곳 ${got.had}개 → ${got.count}개. 버전 ${got.v}을(를) 만들었습니다. 그림의 ${Math.max(1, Math.round(got.changed * 100))}%가 바뀌었으니 버전 ${got.was}과(와) 비교해 보세요`;
+      if (mode === "draft" && draftOpen?.key === key) { if (got.v !== got.was) openDraft(key, got.v, "poses"); draftOpen.says = { v: got.v, text: says }; hairState(says); } else readDrafts();
+      toast(`${says} (${secs}초) · ${usageText(got.usage, got.mode)}`);
+    });
+  };
+  // a job of the AI's asked for and waited for: done(its result, how many seconds)
+  async function hairRun(path, body, key, done) {
+    const began = performance.now(), secs = () => ((performance.now() - began) / 1000).toFixed(0);
     hairJob = { key };
     hairState("보내는 중…");
     try {
-      hairJob = { ...(await fetchJson("api/outfit-drafts/draw", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })), key };
+      hairJob = { ...(await fetchJson(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })), key };
       let job;
       for (;;) {
         job = await fetchJson(`api/jobs/${hairJob.id}`);
         if (["done", "failed", "stopped"].includes(job.state)) break;
-        hairState(`${job.message}… ${((performance.now() - began) / 1000).toFixed(0)}초`);
+        hairState(`${job.message}… ${secs()}초`);
         await new Promise((r) => setTimeout(r, 1000));
       }
       hairJob = null;
-      if (job.state === "stopped") { hairState("멈췄습니다"); return; }
+      if (job.state === "stopped") { hairState("멈췄습니다"); readDrafts(); return; }
       if (job.state === "failed") throw new Error(job.message);
-      const { key: made, versions, usage, mode: how } = job.result;
-      if ($("hair-ask").dataset.key === on) { $("hair-request").value = ""; $("hair-name").value = ""; hairRefs = []; }
-      toast(`${key ? `버전 ${versions[0]}을(를) 만들었습니다` : `시안 ${versions.length}개를 그렸습니다`} (${((performance.now() - began) / 1000).toFixed(0)}초) · ${usageText(usage, how)}`);
-      if (mode === "draft" && draftOpen?.key === key && $("hair-ask").dataset.key === on) openDraft(made, versions[0], WORN_ON(slot || made.replace(/\d+$/, "")) ? "pair" : "poses"); else readDrafts();
+      hairState("");
+      done(job.result, secs());
     } catch (err) {
       hairJob = null;
       hairState(err.message);
     }
-  };
+  }

@@ -85,13 +85,18 @@ def _faces(catalog):
     return list({i.get("group"): i["id"] for i in reversed(catalog.slots["faceexpression"]["items"])}.values())[::-1]
 
 
+def first(catalog):
+    """What each is tried on first."""
+    return {"faceexpression": _faces(catalog)[0], "hair": _of(catalog, "hair", 3)[0]}
+
+
 def look(catalog, slot, item):
-    """[{"kind", "at": [x, y], "size", "when": what is on besides}], a kind and place once."""
+    """[{"kind", "at": [x, y], "size", "on": what it is seen with, "when": what of that is not the usual}], a kind and place once."""
     found = []
 
     def add(kind, at, size, worn):
         if not any(f["kind"] == kind and np.hypot(f["at"][0] - at[0], f["at"][1] - at[1]) < 4 for f in found):
-            found.append({"kind": kind, "at": at, "size": round(size, 2), "when": _when(worn, tries) if worn else ""})
+            found.append({"kind": kind, "at": at, "size": round(size, 2), "on": worn or tries[0], "when": _when(worn or tries[0], tries)})
     hair, others = _of(catalog, "hair", 3), _of(catalog, "headwear", 4) if slot == "hair" else [None]
     tries = [{"faceexpression": f, "hair": hair[0]} for f in _faces(catalog)]
     tries += [{**tries[0], "hair": h} for h in hair[1:]] if slot in ("headwear", "headitem") else [{**tries[0], "headwear": h} for h in others if h]

@@ -1,5 +1,5 @@
-// 점검하기 in the maker: asked for, never by itself; what it found put on and looked at; the ways to mend it picked, left out, said of, made in
-// one ask; checked again; saved unasked; 전체 점검 over 저장. usage: node tests/viewer_motion_outfits.js <url of rig_test/index.html?view=motions>
+// 점검하기 in the maker: asked for, by itself only after a mend; what it found put on and looked at; the ways to mend it picked, left out, said of, made in
+// one ask; checked again with no ask of the AI; saved unasked; 전체 점검 over 저장. usage: node tests/viewer_motion_outfits.js <url of rig_test/index.html?view=motions>
 const puppeteer = require('../tools/node_modules/puppeteer-core');
 const up = (...v) => v.map((x, i) => [i * 15, x]);
 const WALK = { label: '걷기', about: '', cannot: '', frames: 60, face: '', over: '', tracks: { legL: up(0, 30, 0, 30, 0), kneeL: up(0, -30, 0, -30, 0), legR: up(0, 30, 0, 30, 0), kneeR: up(0, 0, 0, 0, 0) } };
@@ -49,11 +49,11 @@ const WALK = { label: '걷기', about: '', cannot: '', frames: 60, face: '', ove
       rowOf('skirt').querySelectorAll('.tip input')[1].click(); type('[data-says="skirt"]', '<b>더 작게</b>'); type('[data-says="note"]', '천천히'); if (rowOf('long')?.querySelector('[data-do="leave"]')) press('leave', 'long');
       window.kept = [document.querySelector('[data-says="skirt"]').value, rowOf('skirt').querySelectorAll('.tip input')[1].checked]; press('mend'); window.busy = document.querySelector('.fits [data-do="mend"]').disabled; });
     await versions(2);
-    out.mended = await page.evaluate(() => { const v = made.versions[1]; return { kept, busy, sent: asked.at(-1), request: v.request, bold: document.querySelectorAll('.ask b').length, fits: Object.keys(v.motion.fits), same: JSON.stringify(v.motion.tracks) === JSON.stringify(made.versions[0].motion.tracks),
-      left: v.left, button: document.querySelector('.fits [data-do="check"]').textContent, own: rowOf('skirt').querySelector('.note').textContent }; });
-    await page.evaluate(() => press('check'));
+    out.mended = await page.evaluate(() => { const v = made.versions[1]; return { kept, busy, sent: asked.findLast((a) => a[0] === 'fix'), request: v.request, bold: document.querySelectorAll('.ask b').length, fits: Object.keys(v.motion.fits), same: JSON.stringify(v.motion.tracks) === JSON.stringify(made.versions[0].motion.tracks),
+      left: v.left, own: rowOf('skirt').querySelector('.note').textContent }; });
     await ready('.sum');
-    out.again = await page.evaluate(() => ({ sum: document.querySelector('.fits .sum').textContent, asks: asked.filter((a) => a[0] === 'tips').length }));
+    await page.waitForFunction(() => /다시 점검했습니다/.test($('makeState').textContent), { timeout: 15000 });
+    out.again = await page.evaluate(() => ({ says: $('makeState').textContent, after: asked.slice(asked.findLastIndex((a) => a[0] === 'fix') + 1).map((a) => a[0]), sum: document.querySelector('.fits .sum').textContent, asks: asked.filter((a) => a[0] === 'tips').length }));
     // the one before picked again: what was found is there
     out.back = await page.evaluate(() => { document.querySelectorAll('#makeHistory .ver')[0].click(); const r = !!document.querySelector('.fits [data-do="mend"]'); document.querySelectorAll('#makeHistory .ver')[1].click(); return r; });
     // the motion changed under the skirt's (in trousers): said to be the one before

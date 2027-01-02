@@ -4244,7 +4244,7 @@ async function runJob(run, path, body, each) {
   if (got.state !== "done") throw new Error(got.failures?.[0]?.error || got.message);
   return got.result;
 }
-async function checkOutfits(m, whole = false) {
+async function checkOutfits(m, whole = false, tips = true) {
   const key = checkKey(m), v = made.versions[made.at], had = outfitChecks.get(key);
   if (whole ? had?.whole && had.state !== "failed" : had && had.state !== "failed") return;
   stopCheck();
@@ -4262,7 +4262,7 @@ async function checkOutfits(m, whole = false) {
     if (was) outfitChecks.set(key, Object.assign(was, { wholeError: e.message })); else Object.assign(c, { state: "failed", error: e.message });
   }
   checking = null; drawFits();
-  if (c.state === "done") await askTips();
+  if (c.state === "done" && tips) await askTips();
 }
 // ways to mend asked for the rows that have none yet, of the version on show
 async function askTips() {
@@ -4287,6 +4287,7 @@ async function mend() {
   const note = c.note.trim(), left = bad.filter((r) => c.off[r.kind]).map((r) => r.kind);
   const request = [...picks.map((p) => `${p.name}: ${[p.label, p.comment].filter(Boolean).join(" · ")}`), note].filter(Boolean).join("\n");
   const job = { work: to, n: nextN(to), from, request, refs: [], before: { request: $("makeRequest").value, card: to.card } };
+  const whole = !!c.whole, had = bad.filter((r) => !c.off[r.kind]).length;
   await askAI("/api/motion-v2/fix", { ...toldFor(was, to), picks: picks.map(({ name, ...p }) => p), note }, job, ({ parts, fixes }) => {
     const { main: changed, ...own } = parts, motion = { ...main, ...(changed && { ...changed, tracks: { ...(base && main.tracks), ...changed.tracks } }) };
     const fits = { ...main.fits, ...Object.fromEntries(Object.entries(own).map(([kind, p]) => [kind, { ...p, tracks: { ...(base && (main.fits?.[kind] || main).tracks), ...p.tracks } }])) };
@@ -4296,6 +4297,12 @@ async function mend() {
     if (to === made) { if (makerOpen()) showMade(); makeSay(makerOpen() ? "시안을 재생합니다. 저장해야 목록에 남습니다." : "시안이 완성됐습니다."); }
     else makeSay(`「${workRow(to).title}」의 시안 ${job.n}이(가) 완성됐습니다.`);
   });
+  // (checked again as it was before; the tips, which cost an ask, only when asked for)
+  if (to !== made || !makerOpen() || to.versions[to.at]?.n !== job.n || !to.versions[to.at].mended) return;
+  await checkOutfits(shownMotion(), whole, false);
+  const now = outfitRows(madeNow()), n = now.rows.filter((r) => warns(r) && !now.c?.off[r.kind]).length;
+  if (to === made && to.versions[to.at]?.n === job.n && now.c?.state === "done")
+    makeSay(`다시 점검했습니다. 고치면 좋은 것 ${had}가지 → ${n}가지${n >= had ? ". 나아지지 않았으니 고치기 전 시안과 비교해 보세요" : ""}. 저장해야 목록에 남습니다.`);
 }
 // (another version come on show: what was being looked at for the one before is let go)
 function checkShown() {

@@ -3,6 +3,7 @@ import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import zipfile
@@ -481,6 +482,18 @@ def test_a_draft_is_looked_at_in_every_pose(store, tmp_path, drafts):  # noqa: F
                               "ok": True, "cell": "<b>셔츠</b>시안반영 대기메모 1", "again": True}, out["confirm"]
     assert out["moves"] == {"worn": "top/top901", "name": "<b>셔츠</b>", "playing": "st_idle", "rules": False, "own": [False, True]}, out["moves"]
     assert "<script>" in out["refused"] and out["kept"] == 1, out
+
+
+def test_what_was_found_is_mended_on_the_page(store, drafts):  # noqa: F811
+    """「볼 곳 N개 AI로 고치기」: the fake AI's drawing looked at again for real, what came of it said (tests/viewer_draft_mend.js)."""
+    shutil.copytree(od.GIVEN / "headwear905", drafts / "headwear905")
+    for server in run_server(store, {"AVATAR_OUTFIT_DRAFTS_DIR": str(drafts), "MOTION_AI": "fake"}):
+        done = subprocess.run(["node", str(ROOT / "tests" / "viewer_draft_mend.js"), server], capture_output=True, text=True, cwd=ROOT, timeout=120)
+        assert done.returncode == 0, done.stderr[-3000:]
+    out = json.loads(done.stdout)
+    assert out["errors"] == [] and out["button"] == "볼 곳 1개 AI로 고치기" and out["busy"], out
+    assert out["says"].startswith("2번 고쳐 봤지만") and out["left"] == "볼 곳 1개 AI로 고치기", out  # (the fake's is another hat: thrown away)
+    assert od.read("headwear905")["versions"] == [1]
 
 
 def test_a_log_that_is_no_text_does_not_lose_the_check(monkeypatch):

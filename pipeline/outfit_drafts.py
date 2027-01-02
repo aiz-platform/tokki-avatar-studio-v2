@@ -89,6 +89,7 @@ SAYS = {"꺾임": "가장자리가 꺾여 보입니다", "안쪽 꺾임": "옷 �
         "모자 밖 머리": "머리카락이 모자 위로 나옵니다", "떨어진 조각": "아주 작은 조각이 따로 떨어져 있습니다",
         "거의 안 보임": "몸에 가려 거의 보이지 않습니다", "손에서 떨어짐": "어느 손에도 닿지 않습니다", "캔버스 밖": "그림이 화면 밖으로 잘립니다",
         "모자가 기준보다 넓음": "손을 들 때 손이 가려질 수 있습니다", "모자가 팔꿈치를 가림": "손을 들 때 팔꿈치를 가립니다"}
+JUDGED = {"모자가 기준보다 넓음", "모자가 팔꿈치를 가림"}  # what may be as it is meant: for the designer to say, not for 점검하고 고치기 (it cut a wizard's brim off)
 # found, and decided to be no fault (docs/release-check.md): kind, pose, where, within, no larger than, why
 KNOWN = (("틈", "팔짱", (109.6, 162.5), 3, 4, "팔과 몸통 사이의 빈 곳입니다. 기본 셔츠(top001)에도 있어 고치지 않아도 됩니다"),)
 _lock = threading.Lock()
@@ -554,13 +555,14 @@ def places(found):
                 continue
         spot = out.setdefault((f["pose"], other or ""), {"pose": f["pose"], "with": other or "", "at": [], "says": []})
         spot["at"].append(f["at"])
+        spot["judge"] = spot.get("judge", True) and f["kind"] in JUDGED
         why = next((w for kind, pose, (x, y), near, most, w in KNOWN if (kind, pose) == (f["kind"], f["pose"]) and f["area"] <= most
                     and math.dist((x, y), f["at"]) <= near), "")
         spot["known"] = why if spot.get("known", why) else ""  # (no longer, with another fault there)
         says = SAYS.get(f["kind"], f["kind"]) + (f" ({f['when']})" if f.get("when") else "")
         if says not in spot["says"]:
             spot["says"].append(says)
-    return [{k: x for k, x in spot.items() if k != "known" or x} for spot in out.values()]
+    return [{k: x for k, x in spot.items() if k not in ("known", "judge") or x} for spot in out.values()]
 
 
 def _kept(at, name, none):
@@ -704,6 +706,32 @@ def memo_file(key):
     return f"memo_{path.name}.zip", data.getvalue()
 
 
+def found(key, v):
+    """What the checks of a version found, as they said it."""
+    return _kept(_dir(key) / f"v{v}", "found.json", [])
+
+
+def begin(key, v, like):
+    """A version just drawn about to be made here and now; what was said fine in the one it was drawn from stays so (while the
+    checks say no more there: _notes)."""
+    at = _dir(key)
+    with _lock:
+        _going.add((key, v))
+        fine = [{**n, "memo": "", "worn": ""} for n in _kept(at / f"v{like}", "notes.json", []) if n["ok"]]
+        if fine:
+            _write(at / f"v{v}", "notes.json", fine)
+
+
+def drop(key, v):
+    """The newest version taken away again: one drawn to mend another that did not."""
+    path = _dir(key)
+    with _lock:
+        _open(path)
+        if v != _versions(path)[-1] or v == 1 or (key, v) in _going:
+            raise ValueError("그 버전은 지울 수 없습니다")
+        shutil.rmtree(path / f"v{v}")
+
+
 def _spots(at):
     return places(_kept(at, "found.json", []))
 
@@ -747,6 +775,7 @@ def read(key, v=None):
             "base": info.get("base"), "layers": [{"key": k, "svg": svg} for k, svg in layers.items()], "effect": _kept(at, "effect.json", None),
             "items": _kept(at, "items.json", []), "places": spots, "parts": _kept(at, "parts.json", {}),
             "count": sum((p["pose"], p["with"]) not in fine for p in spots), "confirmed": confirmed, "adopted": adopted,
+            "mend": sum((p["pose"], p["with"]) not in fine and not p.get("judge") for p in spots),
             "match": in_catalog(info["slot"], layers, info.get("base")) if confirmed == v and not adopted else [],
             "notes": notes, "memos": len(_memos(path)),
             "said": {k: said[k] for k in ("request", "about", "fixes", "cannot", "from") if k in said},  # (drawn by words: what was asked, what Claude says of it)

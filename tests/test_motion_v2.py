@@ -388,7 +388,8 @@ def test_a_version_is_seen_in_the_outfits(server):  # noqa: F811
     assert mended["sent"][0] == "fix" and [(p["kind"], p["label"], p["comment"]) for p in mended["sent"][1]["picks"]] == [("skirt", "팔을 크게", "<b>더 작게</b>")], mended
     assert mended["sent"][1]["note"] == "천천히" and mended["request"] == "치마 · 코트: 팔을 크게 · <b>더 작게</b>\n천천히", mended
     assert mended["fits"] == ["skirt"] and mended["same"] and mended["left"] == ["long"], mended
-    assert mended["button"] == "다시 점검하기" and mended["own"].startswith("전용 움직임이 있습니다"), mended
+    assert got["again"]["after"] == ["outfits"] and re.search(r"고치면 좋은 것 \d+가지 → \d+가지", got["again"]["says"]), got["again"]
+    assert mended["own"].startswith("전용 움직임이 있습니다"), mended
     assert got["back"] and mended["busy"], got
     assert got["old"][0] == "고치기 전 움직임" and "고치기 전 것입니다" in got["old"][1], got["old"]
     assert got["left"] == ["stopped", None], got["left"]
