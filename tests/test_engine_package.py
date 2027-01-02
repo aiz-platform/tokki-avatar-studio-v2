@@ -143,6 +143,10 @@ def test_the_v2_motions_marked_go_into_the_kit_and_v1s_clothes_stay_out(built, m
     ran.clear()
     record = {"name": "m2_00000001", "label": "인사"}
     monkeypatch.setattr(engine_package.motion_v2, "released", lambda: [record])
+    with pytest.raises(ValueError, match="인사"):  # (its 출시 점검 first)
+        engine_package.run(["android"])
+    ran.clear()
+    monkeypatch.setattr(engine_package.release_gate, "told", lambda *_: {"passed": True})
     made = engine_package.run(["android"])["platforms"]["android"]
     assert ran[1][-1] == [record] and made["userMotions"] == ["m2_00000001 (인사)"]
     assert record in engine_package.info()["released"]

@@ -144,8 +144,8 @@
     $("btn-draft-mend").hidden = locked || d.catalog || !BY_WORDS[d.slot] || d.state !== "ready" || !d.mend;
     $("btn-draft-mend").textContent = `볼 곳 ${d.mend}개 AI로 고치기`;
     $("btn-draft-mend").title = "AI가 볼 곳을 고쳐 새 버전을 그리고 다시 점검합니다. 나아졌을 때만 새 버전이 남고, 지금 버전은 그대로 둡니다. 1~5분 걸립니다";
-    $("btn-draft-confirm").disabled = d.state !== "ready" || d.count > 0;
-    $("btn-draft-confirm").title = d.state !== "ready" ? "점검이 끝난 뒤에 확정할 수 있습니다" : d.count ? `볼 곳 ${d.count}개를 고치거나 괜찮다고 표시하면 확정할 수 있습니다` : "이 버전을 최종으로 정합니다";
+    $("btn-draft-confirm").disabled = d.state !== "ready" || d.old || d.count > 0;
+    $("btn-draft-confirm").title = d.state !== "ready" ? "점검이 끝난 뒤에 확정할 수 있습니다" : d.old ? "「다시 점검」을 누른 뒤에 확정할 수 있습니다" : d.count ? `볼 곳 ${d.count}개를 고치거나 괜찮다고 표시하면 확정할 수 있습니다` : "이 버전을 최종으로 정합니다";
     $("draft-done").hidden = !locked;
     if (locked) {
       const on = WORN_ON(d.slot), whole = d.slot === "setup", item = CAN_ADOPT && !on && !whole && d.match[0];
@@ -161,7 +161,8 @@
       $("btn-draft-unlock").hidden = !!d.adopted;
     }
     const says = { making: WORN_ON(d.slot) ? "아바타에 입혀 보고 이상한 곳을 찾는 중입니다. 몇 초 걸립니다." : d.converted ? "모든 포즈에서 이상한 곳을 찾는 중입니다. 1분쯤 걸립니다." : "움직이는 조각으로 바꾸는 중입니다.",
-                   failed: d.error, stopped: "이 버전은 아직 점검하지 않았습니다. 「다시 점검」을 누르면 문제를 찾습니다." }[d.state];
+                   failed: d.error, stopped: "이 버전은 아직 점검하지 않았습니다. 「다시 점검」을 누르면 문제를 찾습니다.",
+                   ready: d.old && !locked ? "점검한 뒤 옷을 그리거나 점검하는 규칙이 바뀌었습니다. 확정하려면 「다시 점검」을 누르세요. 1분쯤 걸립니다." : "" }[d.state];
     $("draft-state").hidden = !says;
     $("draft-state").querySelector(".need-text").textContent = says || "";
     $("btn-draft-again").hidden = d.state === "making";
@@ -227,7 +228,7 @@
     } catch (e) { toast(`${failed}: ${e.message}`); return null; }
   };
   $("btn-draft-confirm").onclick = async () => {
-    if (await askYes("이 버전을 확정할까요?", `${draftOpen.wears ? "「베이스와 나란히」에서 움직임을 확인하셨나요?\n" : ""}버전 ${draftOpen.v}을(를) 최종으로 정합니다. 확정하면 고칠 수 없고, 「확정 풀기」를 누르면 다시 고칠 수 있습니다.`, { ok: "확정" }))
+    if (await askYes("이 버전을 확정할까요?", `${draftOpen.wears ? "「베이스와 나란히」에서 움직임을 확인하셨나요?\n" : "「움직이는 모습」을 재생해 보셨나요?\n"}버전 ${draftOpen.v}을(를) 최종으로 정합니다. 확정하면 고칠 수 없고, 「확정 풀기」를 누르면 다시 고칠 수 있습니다.`, { ok: "확정" }))
       draftPost("confirm", { v: draftOpen.v, on: true }, "확정하지 못했습니다");
   };
   $("btn-draft-unlock").onclick = () => draftPost("confirm", { v: draftOpen.v, on: false }, "확정을 풀지 못했습니다");

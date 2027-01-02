@@ -116,9 +116,15 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     out.bar = await page.evaluate(() => { play('poses'); return [[...document.querySelectorAll('.export-bar > button, .export-pick > button')].map((b) => b.id), $('btnMadeEdit').hidden]; });
     // (운동 · 춤 and 시험 샘플 are the 리깅 테스트's: no card, no base)
     out.groups = await page.evaluate(() => [...document.querySelectorAll('#motionBtns .motion-group')].map((e) => e.textContent));
-    // 출시에 넣기 and back: said over the bar
+    // 출시에 넣기: checked in the outfits first, then watched to the end; and back: said over the bar
+    await page.evaluate(() => { document.querySelector('[data-m^="m2_"]').click(); window.wornBefore = wornIs(); $('btnMadeRelease').click(); });
+    await page.waitForFunction(() => document.querySelector('#relPlay svg') || document.querySelector('#relBody .failed'), { timeout: 60000 });
+    out.gate = await page.evaluate(() => ({ outfits: $('relBody').firstElementChild.textContent, before: [$('relIn').disabled, document.querySelector('[data-ok="watched"]').disabled] }));
+    await page.waitForFunction(() => !document.querySelector('[data-ok="watched"]').disabled, { timeout: 60000 });
+    Object.assign(out.gate, await page.evaluate(() => { document.querySelector('[data-ok="watched"]').click();
+      return { after: $('relIn').disabled, drawn: [...document.querySelectorAll('#relPlay svg')].filter((s) => s.innerHTML.length > 1000).length, worn: wornIs() === window.wornBefore }; }));
     out.release = await page.evaluate(async () => { document.querySelector('[data-m^="m2_"]').click(); const says = [];
-      for (const word of ['추가했습니다', '뺐습니다']) { $('btnMadeRelease').click(); for (let i = 0; i < 100 && !$('barToast').textContent.includes(word); i++) await new Promise((r) => setTimeout(r, 50));
+      for (const word of ['추가했습니다', '뺐습니다']) { $(word === '뺐습니다' ? 'btnMadeRelease' : 'relIn').click(); for (let i = 0; i < 100 && !$('barToast').textContent.includes(word); i++) await new Promise((r) => setTimeout(r, 50));
         says.push([$('barToast').textContent.replace(/「.*」/, '「」'), $('barToast').classList.contains('on'), $('btnMadeRelease').textContent, $('exportAll').textContent.includes('「출시에 넣기」')]); }
       play('st_wave'); says.push([$('exportAll').hidden, $('exportAll').textContent.includes('「출시에 넣기」')]);
       play('poses'); says.push([$('exportAll').hidden]); return says; });

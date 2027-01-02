@@ -197,7 +197,7 @@ M/L/C/Z 경로)로만 받고 `part_check.clean_report`를 거친다. 화면은 A
 고치기 전에 `docs/parts-v2.md`의 「말로 모션 만들기」와 `docs/ai-connection.md`를 읽는다. 자주 틀린 규칙:
 
 - 디자이너가 만든 모션은 `user_motions/v2/`(git에서 빠짐, 각자 맥에만)에 있다. 시험이나 도구가 이 폴더를 보게 만들지 않는다(`AVATAR_USER_MOTIONS_DIR`을 빈 폴더로).
-  「출시에 넣기」를 누른 것만 엔진 패키지의 `v2/kit.json`에 들어간다. 지우면 `user_motions/v2/.trash/`로 옮길 뿐이다.
+  「출시에 넣기」를 눌러 출시 점검(`pipeline/release_gate.py`)을 지난 것만 엔진 패키지의 `v2/kit.json`에 들어간다. 지우면 `user_motions/v2/.trash/`로 옮길 뿐이다.
 - AI는 모션 데이터(채널의 키 · 얼굴 이름)만 만든다. 코드를 실행하지 않고, 받은 것은 `motion_v2.clean_motion`을 거친다. AI의 답은 이미 돈이 들었다: 맞출 수 있는 것은 맞추고 「맞춘 것」에 적으며, 거절은 모르는 이름과 형식이 틀린 값에만 한다.
 - AI가 쓴 글은 화면에 `esc`로만 넣는다.
 - 밖에서 온 Lottie(참고 첨부)는 `drawScenesInFrame` + `lottieForScenes`로만 그린다(`catalog/studio/lottie_scenes.js`: 샌드박스 프레임, 네트워크 없음, 표현식 끔). 페이지의 lottie-web에 그대로 주지 않는다.

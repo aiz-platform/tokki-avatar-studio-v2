@@ -21,6 +21,9 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
     Object.assign(out, await frame.evaluate(() => ({ heads: [...document.querySelectorAll('#draftView h3')].map((h) => h.textContent),
       circles: document.querySelectorAll('#draftView circle[stroke="#ff00c8"]').length, look: document.querySelector('figure.look').textContent,
       drawn: [...document.querySelectorAll('#draftView figure svg')].filter((s) => s.querySelector('[data-v2]')).length })));
+    out.plays = await frame.evaluate(async () => { const svgs = () => [...document.querySelectorAll('#draftMoves svg')].map((s) => s.innerHTML), was = wornIs(), wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+      document.getElementById('draftPlay').click(); for (let i = 0; i < 100 && !svgs().some((s) => s.length > 1000); i++) await wait(50);
+      const first = svgs(); await wait(400); return [first.length, svgs().every((s, i) => s !== first[i]), wornIs() === was]; });
     await frame.click('[data-cell="0"]');
     const large = await frame.evaluate(() => ({ open: !document.getElementById('gridZoom').hidden, name: document.getElementById('gridZoomName').textContent }));
     // a place alone, large, and the whole again on the next picture

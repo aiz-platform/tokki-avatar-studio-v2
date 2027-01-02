@@ -134,6 +134,13 @@ class Client:
         raise AssertionError(f"job {job_id} still going after {timeout}s")
 
 
+def pass_check(name):
+    """The 출시 점검 of a kept motion as one that found nothing and was watched leaves it -> what the release is asked with."""
+    import release_gate
+    release_gate.keep(name, release_gate.mark(release_gate.motion_of(name), studio_server.RIG_TEST_PAGE), [{"item": "top/top001", "fit": "", "found": []}])
+    return {"do": "release", "name": name, "ok": ["watched"]}
+
+
 @pytest.fixture
 def server(tmp_path, monkeypatch):
     saved_env = dict(os.environ)  # (the settings write os.environ: put back whatever they changed)

@@ -215,6 +215,16 @@
   #motionMemo::backdrop { background: rgba(20, 20, 24, .45); }
   body.motions-view #motionMemo h3 { display: block; } #motionMemo h3 { margin: 0; font-size: 16px; }
   #motionMemo img { display: block; height: 210px; margin: 10px auto; border-radius: 8px; background: var(--chip); }
+  #relDlg { width: min(760px, 94vw); max-height: 92vh; box-sizing: border-box; padding: 18px; border: 0; border-radius: 14px; background: var(--panel); color: var(--fg); box-shadow: 0 12px 40px rgba(0, 0, 0, .25); }
+  #relDlg::backdrop { background: rgba(20, 20, 24, .45); }
+  body.motions-view #relDlg :is(h3, h4) { display: block; } #relDlg h3 { margin: 0 0 8px; font-size: 16px; } #relDlg h4 { margin: 14px 0 6px; font-size: 14px; }
+  #relDlg .rel-row { display: flex; gap: 12px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); font-size: 13px; }
+  #relDlg .rel-row svg { width: 90px; height: 126px; flex: none; border-radius: 8px; background: var(--chip); }
+  #relDlg .rel-row span { flex: 1; } #relDlg .rel-row small { display: block; color: var(--muted); font-size: 12px; }
+  #relDlg label { display: flex; gap: 6px; align-items: center; font-size: 13px; }
+  #relDlg .memo-foot { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; } #relDlg .memo-foot button { margin: 0; }
+  .side-by { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+  .side-by figure { margin: 0; text-align: center; font-size: 12px; color: var(--muted); } .side-by svg { width: 100%; max-width: 190px; border-radius: 8px; background: var(--chip); }
   #motionMemo textarea { display: block; width: 100%; box-sizing: border-box; padding: 8px 10px; font: inherit; border: 1px solid var(--line); border-radius: 8px; resize: vertical; }
   #motionMemo .memo-foot { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
   #motionMemo .memo-foot button { margin: 0; }
@@ -602,6 +612,8 @@
           <button type="button" id="btnMadeRelease" hidden></button>
           <button type="button" id="btnMadeTrash" hidden>삭제</button>
           <span class="note" id="exportNote" role="status"></span><span id="barToast" role="status"></span></p>
+        <dialog id="relDlg" aria-labelledby="relTitle"><h3 id="relTitle"></h3><div id="relBody"></div>
+          <div class="memo-foot"><button type="button" id="relOut">출시에서 빼기</button><button type="button" id="relClose">닫기</button><button type="button" class="primary" id="relIn" disabled>출시에 넣기</button></div></dialog>
         <dialog id="motionMemo" aria-labelledby="motionMemoTitle"><h3 id="motionMemoTitle">개발자에게 메모</h3>
           <span class="note" id="motionMemoAt"></span><img id="motionMemoShot" alt="멈춘 장면">
           <textarea id="motionMemoText" rows="4" maxlength="1000" aria-labelledby="motionMemoTitle" placeholder="예: 손이 몸을 뚫고 지나가 보여요"></textarea>
@@ -3820,9 +3832,9 @@ function drawMotionBtns() {
   $("btnMotionMemo").hidden = !motionsView || !picked || picked === "draft" || location.protocol === "file:";
   if (!picked) $("motionMemo").close();
   $("btnMadeTrash").hidden = $("btnMadeRelease").hidden = !motionsView || !picked?.startsWith("m2_");
-  $("btnMadeRelease").textContent = kept2[picked]?.release ? "출시에서 빼기" : "출시에 넣기";
+  $("btnMadeRelease").textContent = !kept2[picked]?.release ? "출시에 넣기" : kept2[picked].checked ? "출시에서 빼기" : "출시 점검";
   $("btnMadeRelease").disabled = !!going;
-  $("btnMadeRelease").title = "출시에 넣은 모션만 「출시」 탭에서 모든 아이템으로 내보낼 수 있고 앱의 엔진 데이터에 들어갑니다. 고쳐서 저장하면 다시 빠집니다";
+  $("btnMadeRelease").title = "출시에 넣은 모션만 「출시」 탭에서 모든 아이템으로 내보낼 수 있고 앱의 엔진 데이터에 들어갑니다. 넣기 전에 모든 의상에서 점검합니다. 고쳐서 저장하면 다시 빠집니다";
   // (every item's files are the 출시 tab's: a motion made here is put there first, the page's own are there, REST_GROUPS never)
   const group = picked ? motionGroupOf(picked, MOTIONS[picked]) : "";
   $("exportAll").hidden = !group || REST_GROUPS.includes(group);
@@ -5027,11 +5039,81 @@ $("btnMadeRelease").onclick = async () => {
   const m = kept2[picked], key = picked;
   if (!m) return;
   try { if (!m.release && fxAhead(MOTIONS[key])) fxLayers(MOTIONS[key]); } catch (e) { barToast(e.message); return; }  // (more than the app draws)
-  // (said over the bar, where it was pressed: the 출시 tab lists the motions released)
-  const done = await trashDo({ do: m.release ? "test" : "release", name: m.name }, "");
-  barToast(!done ? $("listSays").textContent : m.release ? `「${m.label}」 모션을 출시 탭에서 뺐습니다` : `「${m.label}」 모션을 출시 탭에 추가했습니다`);
-  if (MOTIONS[key]) play(key);
+  if (m.release && m.checked) releaseDo(key, { do: "test" }); else openRelease(key);
 };
+// (said over the bar, where it was pressed: the 출시 tab lists the motions released)
+async function releaseDo(key, what) {
+  const m = kept2[key], done = await trashDo({ ...what, name: m.name }, "");
+  if (done) $("relDlg").close();
+  barToast(!done ? $("listSays").textContent : what.do === "test" ? `「${m.label}」 모션을 출시 탭에서 뺐습니다` : `「${m.label}」 모션을 출시 탭에 추가했습니다`);
+  if (MOTIONS[key]) play(key);
+  return done;
+}
+// avatars playing side by side, [{name, m, draw: (frame) => inner}], till `box` shows something else; `through`: told once each was played to its end
+function playSide(box, cells, through) {
+  box.className = "side-by";
+  box.innerHTML = cells.map((c) => `<figure><svg viewBox="0 0 200 280"></svg><figcaption>${escText(c.name)}</figcaption></figure>`).join("");
+  const svgs = [...box.querySelectorAll("svg")], at = cells.map(() => -1), ends = Math.max(...cells.map((c) => motionEnd(c.m)));
+  let t = 0, last = 0;
+  const step = (now) => {
+    if (!svgs[0].isConnected) return;
+    t += last ? Math.min(100, now - last) / 1000 * 30 : 0; last = now;
+    cells.forEach((c, i) => { const f = Math.floor(t) % motionEnd(c.m); if (f !== at[i]) { at[i] = f; svgs[i].innerHTML = c.draw(f); } });
+    if (through && t >= ends) { through(); through = null; }
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+// 출시 점검 (pipeline/release_gate.py): the motion seen in every outfit, what must be mended, what is for the eye, and it playing in four outfits. The
+// server takes it into the release only so
+const REL_WORN = [["치마", "bottom/bottom014"], ["긴 셋업", "setup/setup016"], ["상의 · 바지", "top/top003+bottom/bottom001"]];
+let rel = null;
+const inOutfit = (item, draw) => { const was = wornNow(); try { wearOnly(item); v2Cache = null; return draw(); } finally { $("outfitSetup").value = was.setup; wear(was); v2Cache = null; } };
+async function openRelease(key) {
+  const m = kept2[key], run = {}, one = rel = { key, run };
+  if (playing) pause();
+  $("relTitle").textContent = `「${m.label}」 출시 점검`;
+  $("relIn").disabled = true; $("relOut").hidden = !m.release;
+  $("relBody").innerHTML = '<p class="note" role="status">확인하는 중…</p>';
+  $("relDlg").showModal();
+  try {
+    let got = await api(`/api/motion-v2/release/${key}`);
+    if (got.state !== "checked") got = await runJob(run, "/api/motion-v2/outfits", { name: key }, (job) => {
+      if (rel === one) $("relBody").firstElementChild.textContent = job.total ? `모든 의상에서 점검하는 중… ${job.done}/${job.total}벌` : "모든 의상에서 점검합니다. 1분쯤 걸립니다";
+    });
+    run.asked = null;
+    if (!got || rel !== one) return;
+    await Promise.all(editSelection && !sampleOn ? ["idle", faceOf(MOTIONS[key]) || "idle"].map(askAvatar) : []);
+    if (rel === one) drawRelease(key, got);
+  } catch (e) { run.asked = null; if (rel === one) $("relBody").innerHTML = `<p class="note failed" role="status">점검하지 못했습니다: ${escText(e.message)}</p>`; }
+}
+function drawRelease(key, got) {
+  const m = MOTIONS[key], draw = (item) => (f) => inOutfit(item, () => rigSvg(motionAt(m, f)));
+  const row = (f, tick) => `<div class="rel-row"><svg viewBox="0 0 200 280">${draw(f.item)(Math.min(f.frame, motionEnd(m)))}</svg>
+    <span>${escText(f.message)}<small>${escText(outfitName(f.item))}${f.n > 1 ? ` 등 의상 ${f.n}벌` : ""} · ${f.frame}프레임</small></span>${tick ? `<label><input type="checkbox" data-ok="${escText(f.kind)}"> 봤고 괜찮습니다</label>` : ""}</div>`;
+  const part = (name, list, tick) => (list.length ? `<h4>${name} ${list.length}</h4>${list.map((f) => row(f, tick)).join("")}` : "");
+  $("relBody").innerHTML = `<p class="note" role="status">${got.fix.length ? "꼭 고칠 것이 있어 출시에 넣을 수 없습니다. 「편집」에서 고친 뒤 다시 점검하세요. 문제가 아니라고 보면 「개발자에게 메모」로 알려 주세요."
+    : `의상 ${got.outfits}벌에서 ${got.look.length ? "꼭 고칠 것은 없습니다. 아래를 눈으로 확인해 주세요." : "문제를 찾지 못했습니다. 재생을 보고 확인해 주세요."}`}</p>
+    ${part("꼭 고칠 것", got.fix)}${part("눈으로 볼 것", got.look, !got.fix.length)}<h4>움직이는 모습</h4><div id="relPlay"></div>
+    ${got.fix.length ? "" : '<p><label><input type="checkbox" data-ok="watched" disabled> 끝까지 봤고 이상이 없습니다</label><small class="note">한 번 끝까지 재생되면 누를 수 있습니다</small></p>'}`;
+  const ticks = [...$("relBody").querySelectorAll("[data-ok]")], now = wornItem(wornNow());
+  ticks.forEach((t) => { t.onchange = () => { $("relIn").disabled = !ticks.every((x) => x.checked); }; });
+  playSide($("relPlay"), [["지금 입은 옷", now], ...REL_WORN].map(([name, item], i) => ({ name, m, draw: i ? draw(item) : (f) => rigSvg(motionAt(m, f)) })),
+    () => { const w = ticks.find((t) => t.dataset.ok === "watched"); if (w) w.disabled = false; });
+  $("relIn").onclick = async () => {
+    $("relIn").disabled = true;
+    if (!(await releaseDo(key, { do: "release", ok: ticks.map((t) => t.dataset.ok) }))) { $("relBody").firstElementChild.textContent = $("listSays").textContent; }
+  };
+}
+$("relOut").onclick = () => releaseDo(rel.key, { do: "test" });
+$("relClose").onclick = () => $("relDlg").close();
+$("relDlg").addEventListener("close", () => {
+  const run = rel?.run;
+  rel = null; $("relBody").innerHTML = "";  // (what plays there stops)
+  if (!run) return;
+  run.stopped = true;
+  run.asked?.then((got) => api("/api/motion-v2/cancel", { job: got.id })).catch(() => {});
+});
 async function drawTrash(list) {
   try { list ||= await api("/api/motion-v2/trash"); } catch { return; }
   $("btnTrash").textContent = `휴지통 ${list.length}`;
@@ -6350,7 +6432,7 @@ async function mcShapes(keys, onStep = () => {}) {
   for (const [i, key] of keys.entries()) {
     onStep(i, keys.length);
     await new Promise((r) => setTimeout(r, 0));
-    const at = (t) => motionAt(MOTIONS[key], t);
+    const at = (t) => ({ ...motionAt(MOTIONS[key], t), clock: 0 });  // (an item that moves by itself, spitem004's noodles, held still: not the motion's doing)
     for (let f = 1; f <= motionEnd(MOTIONS[key]); f++) {
       const two = [near(at(f - 1)), near(at(f))].sort().join(">");
       if (seen.has(two)) continue;
@@ -6744,7 +6826,17 @@ function drawDraft() {
   const picks = [...picker.options].filter((o) => !isSetup(o.value) && o.value !== DRAFT.id);
   $("draftView").innerHTML = `<label class="draft-wear"${DRAFT_WORN_ON || /^(setup|spitem)$/.test(of) ? " hidden" : ""}>같이 입을 ${other === "top" ? "상의" : "하의"} <select id="draftWith">` +
     `${picks.map((o) => `<option value="${esc_(o.value)}">${esc_(o.textContent)}</option>`).join("")}</select></label>` +
+    (DRAFT.catalog ? "" : `<h3>움직이는 모습<span>출시 전에 재생해 확인하세요</span></h3><div id="draftMoves"><button type="button" id="draftPlay">재생</button></div>`) +
     `<div id="draftLook"></div><div id="draftFine"></div>`;
+  if (!DRAFT.catalog) $("draftPlay").onclick = async () => {
+    $("draftPlay").disabled = true;
+    if (DRAFT_WORN_ON && editSelection) await Promise.all(PAIR_MOTIONS.map((k) => askAvatar(faceOf(MOTIONS[k]) || "idle")));
+    playSide($("draftMoves"), PAIR_MOTIONS.map((k) => ({ name: MOTIONS[k].label, m: MOTIONS[k], draw: (f) => {
+      const was = wornNow();
+      try { wear(draftWorn($("draftWith").value)); return rigSvg(motionAt(MOTIONS[k], f)); } finally { wear(was); }
+    } })));
+    gridHeight();
+  };
   let cells = [];
   const noteOf = (c) => (DRAFT.notes || []).find((n) => n.pose === c.pose && n.with === (c.with || "")) || {};
   const markup = (c) => {

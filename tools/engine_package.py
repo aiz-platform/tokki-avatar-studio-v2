@@ -43,6 +43,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "pipeline"))
 import motion_v2  # noqa: E402  (its motions marked 릴리즈: v2/kit.json holds them)
+import release_gate  # noqa: E402
 
 ENGINE = ROOT / "engine"
 BUNDLE = ROOT / "build" / "engine_bundle"
@@ -155,6 +156,7 @@ def run(platforms, model=False, model_file=None, progress=None):
         check_model()  # (before the builds: not found out minutes later)
     started = time.time()
     v2_motions = motion_v2.released()
+    release_gate.refuse(v2_motions, ROOT / "catalog" / "rig_test" / "index.html")  # (ValueError: their 출시 점검 first)
     work = OUT / ".making"  # (inside the package's folder: taking a platform in is a rename)
     shutil.rmtree(work, ignore_errors=True)
 

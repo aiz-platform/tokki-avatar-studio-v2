@@ -506,6 +506,12 @@ def again(body):
     return path.name, v
 
 
+def clothes_rules():
+    """What the clothes are drawn and checked by, hashed: a version checked by others is checked again before it is 확정."""
+    lab = ROOT / "tools" / "pose_rig_lab"
+    return hashlib.sha256(b"".join((lab / f).read_bytes() for f in ("engine_wasm.js", "outline_check.py", "outline_poses.js"))).hexdigest()
+
+
 def make(key, v, progress, popen=subprocess.Popen):
     """A version made parts v2 and checked, by tools/pose_rig_lab/draft.py in a process of its own. What went wrong is
     kept beside it (error.txt), and raised."""
@@ -527,6 +533,8 @@ def make(key, v, progress, popen=subprocess.Popen):
         if proc.wait():
             print(f"[시안] {key} v{v}: exit {proc.returncode}\n{err[-4000:]}", file=sys.stderr, flush=True)  # (for the developer)
             raise RuntimeError(f"이 그림을 {SLOTS[slot]}{'으로' if SLOTS[slot][-1] in '템염' else '로'} 입히지 못했습니다. 「기본 대기」 자세의 몸에 맞춰 그렸는지 확인하고 다시 올려 주세요")
+        if slot not in WORN_ON:
+            _write(at, "checked.json", {"rules": clothes_rules()})
         progress(2, 2, "점검 완료")
     except Exception as e:
         if at.is_dir():
@@ -774,6 +782,7 @@ def read(key, v=None):
             "versions": versions, "state": state, "error": why, "svg": next(iter(layers.values())),
             "base": info.get("base"), "layers": [{"key": k, "svg": svg} for k, svg in layers.items()], "effect": _kept(at, "effect.json", None),
             "items": _kept(at, "items.json", []), "places": spots, "parts": _kept(at, "parts.json", {}),
+            "old": state == "ready" and info["slot"] not in WORN_ON and _kept(at, "checked.json", {}).get("rules") != clothes_rules(),
             "count": sum((p["pose"], p["with"]) not in fine for p in spots), "confirmed": confirmed, "adopted": adopted,
             "mend": sum((p["pose"], p["with"]) not in fine and not p.get("judge") for p in spots),
             "match": in_catalog(info["slot"], layers, info.get("base")) if confirmed == v and not adopted else [],
@@ -837,6 +846,8 @@ def confirm(body):
             one = read(path.name, v)
             if one["state"] != "ready" or any(k == path.name for k, _ in _going):
                 raise ValueError("점검이 끝난 뒤에 확정할 수 있습니다")
+            if one["old"]:
+                raise ValueError("점검한 뒤 옷을 그리거나 점검하는 규칙이 바뀌었습니다. 「다시 점검」을 누른 뒤 확정해 주세요")
             if one["count"]:
                 raise ValueError(f"볼 곳 {one['count']}개를 고치거나 괜찮다고 표시한 뒤에 확정할 수 있습니다")
         _set_info(path, confirmed=one["v"] if on else None)

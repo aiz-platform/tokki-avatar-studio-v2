@@ -130,7 +130,9 @@ API (JSON)
   GET  /api/motion-v2/works   [the works being made (작업 내역), as the page keeps them] (motion_v2.works)
   POST /api/motion-v2/works   {"do": "keep", "work"} | {"do": "drop", "id"} -> {}: one kept in user_motions/works/, or gone for good
   GET  /api/motion-v2/trash   [{"id", "label", "trashed"}]
-  POST /api/motion-v2/trash   {"do": "trash" | "release" | "test", "name"} | {"do": "restore" | "purge", "id"} -> {"motions", "trash"}
+  POST /api/motion-v2/trash   {"do": "trash" | "release" | "test", "name"} | {"do": "restore" | "purge", "id"} -> {"motions", "trash"};
+                              "release" with "ok": [what was said fine], 400 till its 출시 점검 is passed (release_gate.allow)
+  GET  /api/motion-v2/release/<name> -> what its 출시 점검 found (release_gate.told); POST /api/motion-v2/outfits {"name"}: that check, a job
   PUT  /api/rig-test/hips     {"item": "bottom/<id>", "mode": "" | "match" | "half" | "orig"} -> written to
                               tools/pose_rig_lab/hip_widths.json (git: the page is built from it, docs/parts-v2.md);
                               the app answers it as a left-out feature's (the file is in its bundle)
@@ -333,6 +335,7 @@ import ai_client  # noqa: E402
 import motion_effects  # noqa: E402
 import motion_v2  # noqa: E402
 import motion_outfits  # noqa: E402
+import release_gate  # noqa: E402
 import outfit_drafts  # noqa: E402
 from catalog_model import Catalog  # noqa: E402
 
@@ -2345,8 +2348,35 @@ def link_motion_v2(body):
 
 
 def trash_motion_v2(body):
-    """POST /api/motion-v2/trash -> motion_v2.trash."""
-    return motion_v2.trash(body)
+    """POST /api/motion-v2/trash -> motion_v2.trash; into the release only once its 출시 점검 is passed."""
+    page = rig_page()
+    if isinstance(body, dict) and body.get("do") == "release":
+        release_gate.allow(body.get("name"), body.get("ok"), page)
+    got = motion_v2.trash(body)
+    return {**got, "motions": release_gate.with_state(got["motions"], page)}
+
+
+def rig_page():
+    """The 리깅 테스트's page as the checks open it."""
+    return own_rig_page() if app_paths.in_app_data() else RIG_TEST_PAGE
+
+
+def clean_outfits_request(body):
+    """POST /api/motion-v2/outfits' body: a motion being made (motion_outfits.clean_request), or {"name"}: 출시 점검 of one kept, in every outfit."""
+    if not isinstance(body, dict) or "name" not in body:
+        return motion_outfits.clean_request(body)
+    motion = release_gate.motion_of(body["name"])
+    return {"motion": motion, "whole": True, "worn": "", "release": motion["name"]}
+
+
+def run_motion_outfits(job, progress):
+    asked, page = create_inputs.pop(job["id"]), rig_page()
+    marked = asked.get("release") and release_gate.mark(asked["motion"], page)  # (as it was when asked: one changed meanwhile is to be checked again)
+    rows = motion_outfits.check(asked, page, progress, job_stops.setdefault(job["id"], threading.Event()))
+    if not marked:
+        return rows
+    release_gate.keep(asked["release"], marked, rows)
+    return release_gate.told(asked["motion"], page)
 
 
 STOPPABLE = ("motionv2", "motionv2plan", "motionoutfits", "motionv2tips", "motionv2fix", "wordsmake")  # the maker's jobs it can stop (중지)
@@ -3693,8 +3723,7 @@ def worker(source=None):
                 print(f"[job {job_id}] {action} 완료 ({time.time() - job['started']:.1f}s)", flush=True)
                 continue
             if job["action"] == "motionoutfits":
-                page = own_rig_page() if app_paths.in_app_data() else RIG_TEST_PAGE
-                job["result"] = motion_outfits.check(create_inputs.pop(job_id), page, progress, job_stops.setdefault(job_id, threading.Event()))
+                job["result"] = run_motion_outfits(job, progress)
                 job.update(state="done", finished=time.time(), message="점검 완료")
                 print(f"[job {job_id}] 의상 대응 완료 ({time.time() - job['started']:.1f}s)", flush=True)
                 continue
@@ -4026,6 +4055,7 @@ def start_item_lottie(body):
         raise ValueError("kind: lottie나 data여야 합니다")
     if kind == "lottie" and (ahead := [r["label"] for r in motion_v2.released() if r["name"] in names and motion_effects.ahead(r.get("effects"))]):
         raise ValueError(f"빛나거나 손 · 눈 · 입에 붙거나 그라데이션이 있거나 일렁이거나 계속 나오거나 「몸 뒤」 · 「얼굴 위」에 놓은 효과가 든 모션은 Lottie로 저장할 수 없습니다: {', '.join(ahead)}. 이 모션을 빼거나 「엔진 데이터 (JSON)」로 내보내세요")
+    release_gate.refuse([r for r in motion_v2.released() if r["name"] in names], rig_page())
     action, label = RELEASE_KINDS[kind]
     with release_lock:
         with lock:
@@ -4054,7 +4084,7 @@ def run_item_data(job):
     """-> {"path", "folder", "items", "motions"}: kit.json (the skeleton and the motions asked for), items/ and index.json."""
     folder = export_folder()
     out = OUTPUT_DIR / folder / ITEM_DATA_DIR
-    page = own_rig_page() if app_paths.in_app_data() else RIG_TEST_PAGE
+    page = rig_page()
     with tempfile.TemporaryDirectory() as tmp:
         made = Path(tmp) / "made.json"
         made.write_text(json.dumps(motion_v2.released(), ensure_ascii=False))
@@ -4334,7 +4364,12 @@ class Handler(SimpleHTTPRequestHandler):
             except RuntimeError as e:
                 return self.send_json({"error": f"v2 모션 목록을 읽지 못했습니다: {e}"}, HTTPStatus.INTERNAL_SERVER_ERROR)
         if path == "/api/motion-v2":
-            return self.send_json(motion_v2.saved())
+            return self.send_json(release_gate.with_state(motion_v2.saved(), rig_page()))
+        if path.startswith("/api/motion-v2/release/"):
+            try:
+                return self.send_json(release_gate.told(release_gate.motion_of(path.rpartition("/")[2]), rig_page()))
+            except ValueError as e:
+                return self.send_json({"error": str(e)}, HTTPStatus.NOT_FOUND)
         if path == "/api/motion-v2/works":
             return self.send_json(motion_v2.works())
         if path == "/api/motion-v2/trash":
@@ -4423,8 +4458,8 @@ class Handler(SimpleHTTPRequestHandler):
                 except model_loader.Busy as e:
                     return self.send_json({"error": str(e)}, HTTPStatus.CONFLICT)
             if self.path == "/api/motion-v2/outfits":
-                asked = motion_outfits.clean_request(body)
-                return self.send_json(summary(new_job([], None, False, f"의상 대응: {asked['motion']['label']}", "motionoutfits", inputs=asked)), HTTPStatus.ACCEPTED)
+                asked = clean_outfits_request(body)
+                return self.send_json(summary(new_job([], None, False, f"{'출시 점검' if asked.get('release') else '의상 대응'}: {asked['motion']['label']}", "motionoutfits", inputs=asked)), HTTPStatus.ACCEPTED)
             if self.path in ("/api/item-motion/plan", "/api/rig-test/parts/check",
                              "/api/motion-v2/create", "/api/motion-v2/plan", "/api/motion-v2/tips", "/api/motion-v2/fix", "/api/outfit-drafts/draw", "/api/outfit-drafts/mend"):
                 with create_lock:  # (the check and the queuing as one: two at once never both go)

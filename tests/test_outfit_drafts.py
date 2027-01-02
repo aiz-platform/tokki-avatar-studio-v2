@@ -290,6 +290,11 @@ def test_a_draft_confirmed_waits_for_the_catalog_and_becomes_its_item(drafts, tm
     with pytest.raises(ValueError, match="볼 곳 1개"):
         od.confirm({**at, "on": True})
     od.note({**at, "pose": "동작02", "with": "bottom/bottom001", "ok": True})
+    (drafts / key / "v1" / "checked.json").write_text('{"rules": "another"}')  # (checked by other rules: again first)
+    assert od.read(key)["old"] is True
+    with pytest.raises(ValueError, match="다시 점검"):
+        od.confirm({**at, "on": True})
+    (drafts / key / "v1" / "checked.json").write_text(json.dumps({"rules": od.clothes_rules()}))
     assert od.confirm({**at, "on": True}) == {"confirmed": 1}
     for what in (lambda: od.add({"key": key, "svg": DRAWN}), lambda: od.again(at), lambda: od.set_parts(key, 1, f"top/{key}", {}),
                  lambda: od.trash(at), lambda: od.note({**at, "pose": "동작02", "with": "bottom/bottom001", "ok": False})):
@@ -450,6 +455,7 @@ def ready(drafts, drawn=DRAWN):
     at = drafts / key / "v1"
     (at / "items.json").write_text(json.dumps([{**next(i for i in items if i["id"] == "top/top001"), "id": f"top/{key}"}]))
     (at / "found.json").write_text(json.dumps([{"kind": "허리 틈", "at": [100, 180], "pose": "동작02", "bottom": "bottom/bottom001"}]))
+    (at / "checked.json").write_text(json.dumps({"rules": od.clothes_rules()}))
     return key
 
 
@@ -468,13 +474,14 @@ def test_a_draft_is_looked_at_in_every_pose(store, tmp_path, drafts):  # noqa: F
     (made, mine, _), (rest, _, catalog) = out["parts"]  # (apart from the catalog's own)
     assert made == "만든 아이템1개" and mine == 3 and rest.startswith("카탈로그") and catalog, out["parts"]
     assert out["title"] == "<b>셔츠</b>" and out["tab"] == "edit" and out["versions"] is True, out
-    assert out["heads"] == ["볼 곳 1동그라미 친 곳을 확인해 주세요", "괜찮음 10"] and out["circles"] == 1 and out["drawn"] == 11, out
+    assert out["heads"] == ["움직이는 모습출시 전에 재생해 확인하세요", "볼 곳 1동그라미 친 곳을 확인해 주세요", "괜찮음 10"] and out["circles"] == 1 and out["drawn"] == 11, out
     assert "상의와 하의 사이로 배경이 보입니다" in out["look"] and "하의 bottom001" in out["look"], out["look"]
+    assert out["plays"] == [4, True, True], out["plays"]  # (「재생」: in four motions, going on, the outfit looked at left as it was)
     assert out["large"] == {"open": True, "name": "턱 괴고 다리 차기 · 하의 bottom001", "next": "베이직", "closed": True, "whole": ["0 0 200 280", ["전체*", "확대"]],
                             "near": ["80 152 40 56", ["전체", "확대*"]], "then": ["0 0 200 280", []]}, out["large"]
     assert out["motion"] == {"look": 2, "name": "제자리 걷기 · 하의 bottom001", "spots": ["전체*", "확대", "앞 프레임"], "before": True, "back": True, "zoomed": ["전체", "확대*", "앞 프레임*"]}, out["motion"]
     assert out["memo"] == {"arrow": "턱 괴고 다리 차기 · 하의 bottom001", "caption": True, "link": "메모 1개 내보내기", "zip": "PK", "kept": "<i>허리</i>가 벌어져요"}, out["memo"]
-    assert out["fine"] == {"heads": ["괜찮음 11"], "circles": 0, "cell": True}, out["fine"]
+    assert out["fine"] == {"heads": ["움직이는 모습출시 전에 재생해 확인하세요", "괜찮음 11"], "circles": 0, "cell": True}, out["fine"]
     # AI에게 맡기기: in that pose with that bottom, the piece by the place picked, the answer applied but not saved
     assert out["mended"] == {"pane": True, "pose": "동작02", "bottom": "bottom/bottom001", "bone": "torso", "slots": 0,
                              "fix": "scale", "edited": ["top/top901"], "fixed": 0}, out["mended"]

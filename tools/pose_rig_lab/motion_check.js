@@ -283,7 +283,7 @@ async function mcShapes(keys, onStep = () => {}) {
   for (const [i, key] of keys.entries()) {
     onStep(i, keys.length);
     await new Promise((r) => setTimeout(r, 0));
-    const at = (t) => motionAt(MOTIONS[key], t);
+    const at = (t) => ({ ...motionAt(MOTIONS[key], t), clock: 0 });  // (an item that moves by itself, spitem004's noodles, held still: not the motion's doing)
     for (let f = 1; f <= motionEnd(MOTIONS[key]); f++) {
       const two = [near(at(f - 1)), near(at(f))].sort().join(">");
       if (seen.has(two)) continue;

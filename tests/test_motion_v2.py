@@ -12,7 +12,7 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "pipeline")]
 import motion_v2  # noqa: E402
-from studio_fixtures import _raw, server  # noqa: E402,F401  (the studio in this process, MOTION_AI=fake)
+from studio_fixtures import _raw, pass_check, server  # noqa: E402,F401  (the studio in this process, MOTION_AI=fake)
 
 
 def raw(tracks, **more):
@@ -116,7 +116,7 @@ def test_a_kept_motion_is_saved_over_trashed_and_put_back(server):  # noqa: F811
 
 def test_a_kept_motion_goes_into_the_engine_package_once_marked(server):  # noqa: F811
     motion = motion_v2.clean_motion(motion_v2.fake_motion("", None))[0]
-    post = lambda do, name: server.post("/api/motion-v2/trash", {"do": do, "name": name})["motions"]  # noqa: E731
+    post = lambda do, name: server.post("/api/motion-v2/trash", pass_check(name) if do == "release" else {"do": do, "name": name})["motions"]  # noqa: E731
     name = server.post("/api/motion-v2/save", {"motion": motion, "label": "인사", "request": ""})["name"]
     assert motion_v2.released() == []
     assert [m["release"] for m in post("release", name)] == [True] and [m["name"] for m in motion_v2.released()] == [name]
@@ -158,6 +158,7 @@ def test_the_page_makes_plays_and_saves_one(server):  # noqa: F811
     assert got["code"] == [False, True] and got["bar"] == [["btnMadeEdit", "btnMotionMemo", "btnExportPick", "btnMadeRelease", "btnMadeTrash"], True], got
     assert got["groups"] == ["내가 만든 모션", "동작", "감정"], got["groups"]
     assert got["release"] == [["「」 모션을 출시 탭에 추가했습니다", True, "출시에서 빼기", False], ["「」 모션을 출시 탭에서 뺐습니다", True, "출시에 넣기", True], [False, False], [True]], got["release"]
+    assert got["gate"] == {"outfits": "의상 2벌에서 문제를 찾지 못했습니다. 재생을 보고 확인해 주세요.", "before": [True, True], "after": False, "drawn": 4, "worn": True}, got["gate"]
     assert got["edit"] == {"title": "「<b>인사</b>」 편집", "save": "이 모션에 저장", "name": "<b>인사</b>", "history": "원본"}, got
     assert got["same"] == {"n": 63, "bad": [], "told": True}, got["same"]
     # 왼쪽 · 오른쪽으로 이동: from the rest pose back to it, the one the mirror of the other, every round as the first and the foot
@@ -516,7 +517,7 @@ def test_a_steered_face_is_drawn_and_rests_at_both_ends():
 def test_a_steered_face_goes_into_the_release(server):  # noqa: F811
     post = lambda path, body: _raw(server, "POST", path, json.dumps(body).encode(), {"Content-Type": "application/json"})  # noqa: E731
     kept = post("/api/motion-v2/save", {"motion": raw({"gaze_x": LOOK, "head": [(30, 3)]}), "label": "보기", "request": ""})[1]
-    status, said = post("/api/motion-v2/trash", {"do": "release", "name": kept["name"]})
+    status, said = post("/api/motion-v2/trash", pass_check(kept["name"]))
     assert status == 200, said
     assert [m["name"] for m in motion_v2.released()] == [kept["name"]] and "gaze_x" in motion_v2.released()[0]["tracks"]
 
