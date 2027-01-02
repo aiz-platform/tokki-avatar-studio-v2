@@ -142,7 +142,8 @@ IT MOVES. A program cuts the clothes at the shoulders, elbows, waist, hips and k
 - The body shapes below are made to the body: always build the mass of them, with your numbers; they bend well. Other steps only add to or cut from them a little.
 - What is drawn on the cloth lies wholly on one part (the chest, one upper arm, a thigh), or is a plain band straight across a limb or the trunk. \
 Nothing runs from the trunk onto a sleeve except a band across both; no small motif at an elbow (sleeve y 167 to 177), a knee (y 202 to 212), an armpit, or over the middle line of trousers.
-- Nothing hangs free off the cloth's edge (no fringe, ribbon, chain or flap outside the outline): it would be torn off. What stands out (a cargo pocket, at y 191 to 201 between hip and knee, a frill) is in the mass too, at most 2 out.
+- Nothing hangs free off the cloth's edge (no fringe, ribbon, chain or flap outside the outline): it would be torn off. What stands out (a frill) is in the mass too, at most 2 out. \
+A cargo pocket does not stand out: it is painted on the leg, at y 190 to 201, a flap (tone 0.16) over a body a little darker (tone 0.07), both run past the leg's outer edge and cut there by clip. Put in the mass it steps the side and comes loose as the leg folds.
 """
 SHAPES_SAID = {"torso": """- torso at [chest, hem, y, shoulder, neck]: the trunk. Half widths: chest under the arms (9.1 with sleeves, always, or the arms cannot part from it; with none to 11), hem (10.7 straight, 11.6 loose, with long sleeves no more than 12; 8.5 drawn in). y: the hem's height (165 to 172 cropped, 184 usual, \
 188 the longest: what hangs lower, a long coat or a robe, is a skirt of the same colour in a whole outfit). shoulder: half width at the shoulders: 12.2 with sleeves or for a wide vest, 8 to 10 a tank top. neck: the y of the neckline's lowest place: 143 closed, 146.9 round, 150 to 156 low. For a V or a square neck use 143 and cut a path.
@@ -154,7 +155,7 @@ knee 11.6 straight, 13 to 15 wide, hem 12.7 straight, 14.5 to 16 wide or flared.
 """, "shoe": """- shoe at [top, shaft, big]: the ONE shoe at the left of the picture, x 78 to 98; the program mirrors everything you draw here to the other foot, so draw only this one and stay under x 99.5. \
 top 226.2 a low shoe, 222 an ankle boot, 210 to 218 a boot; shaft: half the boot's width, 6.3; big 0 to 2: a chunky sole.
 Boots worn over trousers: the trousers hide a tall shoe. Make the shoe low (226.2) and paint the shaft on the trousers as a detail in the boot's colour, from y 210 down past the hem, its upper edge a clear shape (a point, a band). A tall shoe is for bare legs and under a skirt.
-""", "sock": """- sock at [top]: the ONE sock at the left of the picture, foot and leg, x 79.7 to 97.2, its edges a little outside the leg's. top: 222 an ankle sock, 216 a crew sock, 212 the longest that may have any pattern, 202 to 206 a knee sock, 178 one over the knee (only when asked).
+""", "sock": """- sock at [top]: the ONE sock at the left of the picture, foot and leg, x 79.7 to 97.2, its edges a little outside the leg's. top: 222 an ankle sock, 216 a crew sock, 212 the longest that may have any pattern, 202 to 206 a knee sock, 178 one over the knee (only when asked). The knee crumples what is on it: a knee sock is plain from its top down to y 209, its first stripe under that.
 """}
 FEET_CANVAS = """THE CANVAS: 200 x 280, y down. The avatar stands facing us. You draw only the {what}, seen straight from the FRONT, toes towards us: no side view, no toe pointing sideways.
 - You draw the ONE at the left of the picture; the program mirrors it to the other foot. Never use mirror, and stay left of x 99.4.
