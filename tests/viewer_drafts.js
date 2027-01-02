@@ -12,6 +12,7 @@ const puppeteer = require('../tools/node_modules/puppeteer-core');
       await page.evaluate((row, text) => [...document.querySelectorAll(`#${row} button`)].find((b) => b.textContent === text).click(), row, text);
     await page.waitForFunction(() => document.querySelectorAll('#grid button.cell').length === 3);
     out.cells = await page.$$eval('#grid button.cell', (cs) => cs.map((c) => [c.textContent]));
+    out.parts = await page.$$eval('#grid .group-section', (ss) => ss.map((s) => [s.querySelector('h3').textContent, s.querySelectorAll('button.cell').length, s.querySelectorAll('div.cell').length > 1]));
     await page.evaluate(() => document.querySelectorAll('#grid button.cell')[2].click());
     let frame = await (await page.$('#draft-frame')).contentFrame();
     await frame.waitForFunction(() => document.querySelectorAll('#draftView figure').length === 11, { timeout: 30000 });

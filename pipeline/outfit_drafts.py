@@ -39,6 +39,7 @@ SETUP = ("top", "bottom", "shoes")  # a whole outfit's layers, each cut and worn
 FEET = ("shoes", "socks")  # drawn from the front, taken as they are (tools/pose_rig_lab/foot_drafts.py): no pieces to mend
 BY_WORDS = (*OUTFITS, "setup", *FEET, "hair", "headwear", "headitem", "faceitem", "facedeco", "beard", "bditem", "bddeco")  # 말로 만들기 (words_make.py)
 WORN_ON = tuple(s for s in SLOTS if s not in (*OUTFITS, *FEET, "setup"))  # on the head, the back, in a hand: drawn by parts_v2_avatar.py; only from a base
+GIVEN = ROOT / "catalog" / "made_items"  # drafts given to every Mac with the repository (take_given)
 FIRST, LAST = 901, 999  # the catalog's own numbers are far under these
 KEY = re.compile(rf"({'|'.join(SLOTS)})9\d\d")
 WORN_DRAFT = re.compile(rf"((?:{'|'.join(SLOTS)})9\d\d)@([1-9]\d{{0,2}})")  # a version as an avatar's selection names it
@@ -379,17 +380,54 @@ def _of(slot, layer):
     return layer if slot == "setup" else slot
 
 
-def _new(slot, name, base, layers, skirt=None):
-    """A new draft's folder, with no version yet."""
+def _free(slot):
+    """The next number no draft has, here or in the trash: "hair901"."""
     taken = {p.name[:len(slot) + 3] for at in (folder(), folder() / ".trash") if at.is_dir() for p in at.iterdir()}
     free = next((n for n in range(FIRST, LAST + 1) if f"{slot}{n}" not in taken), None)
     if free is None:
         raise ValueError("시안이 너무 많습니다. 쓰지 않는 시안을 지워 주세요")
-    path = folder() / f"{slot}{free}"
+    return f"{slot}{free}"
+
+
+def _new(slot, name, base, layers, skirt=None):
+    """A new draft's folder, with no version yet."""
+    path = folder() / _free(slot)
     path.mkdir(parents=True)
     info = {"slot": slot, "name": name, **({"base": base, "layers": list(layers)} if base else {}), **({"skirt": skirt} if skirt else {})}
     (path / "draft.json").write_text(json.dumps(info, ensure_ascii=False))
     return path
+
+
+def _files(path):
+    return {str(f.relative_to(path)): f.read_bytes() for f in path.rglob("*") if f.is_file()}
+
+
+def take_given():
+    """Each draft of GIVEN put among this Mac's once, as the studio starts (.given.json: those already put in), so one changed or
+    thrown away here stays so. Where its number is another draft's here it gets the next free one. -> how many were put in.
+    A folder of drafts given by its own variable (the tests') gets none."""
+    if os.environ.get("AVATAR_OUTFIT_DRAFTS_DIR"):
+        return 0
+    with _lock:
+        had, n = _kept(folder(), ".given.json", []), 0
+        for src in sorted(GIVEN.glob("*9??")):
+            key = src.name
+            if not KEY.fullmatch(key) or key in had:
+                continue
+            to = folder() / key
+            if not (to.exists() and _files(to) == _files(src)):  # (the Mac it was made on has it)
+                if to.exists() or any((folder() / ".trash").glob(f"{key}-*")):
+                    to = folder() / _free(key[:-3])
+                tmp = folder() / f".{key}.new"
+                shutil.rmtree(tmp, ignore_errors=True)  # (left by one cut off)
+                shutil.copytree(src, tmp)
+                for f in tmp.glob("v*/*.json") if to.name != key else ():  # (its pieces are named by its number)
+                    f.write_text(f.read_text(encoding="utf-8").replace(key, to.name), encoding="utf-8")
+                os.replace(tmp, to)
+                n += 1
+            had.append(key)
+            _write(folder(), ".given.json", had)
+        return n
 
 
 def _put(path, drawn, recipe=None):

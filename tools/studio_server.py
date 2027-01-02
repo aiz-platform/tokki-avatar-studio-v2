@@ -4685,6 +4685,9 @@ def main():
     if moved or pinned:
         return restart()  # (every module read its paths as it was imported: run again to read the pinned folder's)
     server = bind(args.port)
+    given = outfit_drafts.take_given()
+    if given:
+        print(f"함께 받은 만든 아이템 {given}개를 시안에 넣었습니다", flush=True)
     # (a stop by signal is an exit: the acting model this studio loaded stops with it, model_loader's atexit)
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     threading.Thread(target=worker, daemon=True).start()

@@ -487,8 +487,18 @@
     }
 
     const items = listed.filter((i) => !groupFilter || i.group === groupFilter);
-    $("grid").replaceChildren(gridOf([...draftCells(slot.key), ...noneCell, ...items.map(itemCell)]));
-    if (!items.length) $("grid").innerHTML = `<p class="empty">아이템이 없습니다.</p>`;
+    const made = draftCells(slot.key), list = items.length ? gridOf([...noneCell, ...items.map(itemCell)]) : Object.assign(document.createElement("p"), { className: "empty", textContent: "아이템이 없습니다." });
+    if (!made.length) { $("grid").replaceChildren(list); return; }
+    // (what is made here apart from the catalog's: drafts.js)
+    const part = (title, note, cells) => {
+      const s = document.createElement("section");
+      s.className = "group-section";
+      s.innerHTML = `<h3>${title}<span>${note}</span></h3>`;
+      s.append(cells);
+      return s;
+    };
+    const n = made.filter((c) => !c.classList.contains("upload")).length;
+    $("grid").replaceChildren(part("만든 아이템", n ? `${n}개` : "", gridOf(made)), part("카탈로그", `${items.length}개`, list));
   }
 
   // ---------------------------------------------------------------- 세트: the sets saved, or random ones to pick from

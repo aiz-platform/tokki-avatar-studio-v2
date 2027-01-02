@@ -464,6 +464,8 @@ def test_a_draft_is_looked_at_in_every_pose(store, tmp_path, drafts):  # noqa: F
     out = json.loads(done.stdout)
     assert out["errors"] == [], out
     assert out["cells"] == [["✎말로 만들기"], ["+SVG 올리기"], ["<b>셔츠</b>시안볼 곳 1"]], out["cells"]
+    (made, mine, _), (rest, _, catalog) = out["parts"]  # (apart from the catalog's own)
+    assert made == "만든 아이템1개" and mine == 3 and rest.startswith("카탈로그") and catalog, out["parts"]
     assert out["title"] == "<b>셔츠</b>" and out["tab"] == "edit" and out["versions"] is True, out
     assert out["heads"] == ["볼 곳 1동그라미 친 곳을 확인해 주세요", "괜찮음 10"] and out["circles"] == 1 and out["drawn"] == 11, out
     assert "상의와 하의 사이로 배경이 보입니다" in out["look"] and "하의 bottom001" in out["look"], out["look"]
@@ -648,6 +650,29 @@ def test_a_draft_of_another_base_takes_its_fits_to_the_page_and_to_the_item_it_b
     assert saved == [("top_fits", "top/top038", {"length": "normal", "skirt": "out"})]
     was, now = json.loads((ROOT / "tools" / "pose_rig_lab" / "item_types.json").read_text()), json.loads(types.read_text())
     assert now["bottom"] == [{"name": "치마 · bottom038", "skirt": True, "items": ["bottom038"]}, *was["bottom"]] and {**now, "bottom": 0} == {**was, "bottom": 0}
+
+
+def test_the_drafts_in_git_are_put_in_once(tmp_path, monkeypatch):
+    """take_given: a draft here of the same number stays, one thrown away does not come back, and a folder of its own
+    (the tests') gets none."""
+    given, mine = tmp_path / "given", tmp_path / "outfit_drafts"
+    for at, name in ((given / "top901", "받은 것"), (given / "top902", "둘째"), (mine / "top901", "내 것")):
+        (at / "v1").mkdir(parents=True)
+        (at / "draft.json").write_text(json.dumps({"slot": "top", "name": name}))
+        (at / "v1" / "drawing.svg").write_text(name)
+        (at / "v1" / "items.json").write_text(json.dumps([{"id": f"top/{at.name}"}]))
+    monkeypatch.setattr(od, "GIVEN", given)
+    monkeypatch.setenv("AVATAR_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("AVATAR_OUTFIT_DRAFTS_DIR", str(mine))
+    assert od.take_given() == 0
+    monkeypatch.delenv("AVATAR_OUTFIT_DRAFTS_DIR")
+    assert od.take_given() == 2
+    names = {p.name: json.loads((p / "draft.json").read_text())["name"] for p in mine.glob("top9*")}
+    assert names == {"top901": "내 것", "top902": "받은 것", "top903": "둘째"} or names == {"top901": "내 것", "top902": "둘째", "top903": "받은 것"}, names
+    for key in names:
+        assert json.loads((mine / key / "v1" / "items.json").read_text()) == [{"id": f"top/{key}"}]
+    od.trash({"key": "top902"})
+    assert od.take_given() == 0 and not (mine / "top902").exists()
 
 
 def test_a_work_zip_takes_a_drafts_base_and_layers(drafts):
